@@ -1,0 +1,144 @@
+# Build app iOS (mobile_tasks/) trên máy macOS của GitHub → file .ipa + đẩy lên TestFlight.
+# Chạy tay: tab Actions → "iOS build" → Run workflow. Hoặc đẩy tag dạng ios-v2.5.0.
+# Hướng dẫn tạo chứng chỉ / secrets trên Windows: mobile_tasks/IOS_BUILD.md
+name: iOS build
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: 'Đẩy lên TestFlight sau khi build'
+        type: boolean
+        default: true
+  push:
+    tags: ['ios-v*']
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile_tasks
+    env:
+      BUNDLE_ID: com.chumchumbakery.chumchumBep
+      FLUTTER_VERSION: '3.47.2'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Chọn Xcode mới nhất (App Store đòi SDK mới)
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Kiểm tra secrets
+        env:
+          P12: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          PROFILE: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          missing=""
+          [ -z "$P12" ] && missing="$missing IOS_DIST_CERT_P12_BASE64"
+          [ -z "$PROFILE" ] && missing="$missing IOS_PROVISION_PROFILE_BASE64"
+          [ -z "$TEAM" ] && missing="$missing IOS_TEAM_ID"
+          if [ -n "$missing" ]; then echo "::error::Thiếu secrets:$missing"; exit 1; fi
+
+      - name: Nạp chứng chỉ ký vào keychain tạm
+        env:
+          P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASS="$(openssl rand -base64 24)"
+          echo "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASS" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security find-identity -v -p codesigning "$KEYCHAIN"
+
+      - name: Cài provisioning profile
+        env:
+          PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+        run: |
+          PP="$RUNNER_TEMP/app.mobileprovision"
+          echo "$PROFILE_BASE64" | base64 --decode > "$PP"
+          security cms -D -i "$PP" > "$RUNNER_TEMP/pp.plist"
+          UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/pp.plist")
+          NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/pp.plist")
+          APPID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$RUNNER_TEMP/pp.plist")
+          echo "Profile: $NAME ($UUID) — $APPID"
+          case "$APPID" in *".$BUNDLE_ID") ;; *) echo "::error::Profile không dành cho $BUNDLE_ID"; exit 1 ;; esac
+          for d in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$d"; cp "$PP" "$d/$UUID.mobileprovision"
+          done
+          echo "PROFILE_NAME=$NAME" >> "$GITHUB_ENV"
+
+      - name: Cấu hình ký cho target Runner
+        env:
+          TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          ruby ios/ci/configure_signing.rb
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>provisioningProfiles</key>
+            <dict><key>$BUNDLE_ID</key><string>$PROFILE_NAME</string></dict>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          EOF
+
+      - name: Build .ipa
+        run: |
+          flutter pub get
+          flutter build ipa --release \
+            --build-number=${{ github.run_number }} \
+            --export-options-plist="$RUNNER_TEMP/ExportOptions.plist"
+          ls -la build/ios/ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chumchum-ios-${{ github.run_number }}
+          path: mobile_tasks/build/ios/ipa/*.ipa
+          retention-days: 14
+
+      - name: Đẩy lên TestFlight
+        if: github.event_name == 'push' || inputs.upload
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_PRIVATE_KEY" ]; then
+            echo "::error::Thiếu ASC_KEY_ID / ASC_ISSUER_ID / ASC_PRIVATE_KEY"; exit 1
+          fi
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          IPA=$(ls build/ios/ipa/*.ipa | head -1)
+          xcrun altool --upload-app --type ios --file "$IPA" \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+
+      - name: Dọn keychain + khoá
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/build.keychain-db" 2>/dev/null || true
+          rm -rf "$HOME/.appstoreconnect/private_keys" "$RUNNER_TEMP"/*.mobileprovision

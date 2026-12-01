@@ -1692,9 +1692,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1796106615.0215397,
-    "seen": 1796106624.0597806,
-    "ast_hash": "aa5d2077950a0f3f3825e26b6271c342",
+    "mtime": 1796107921.9037251,
+    "seen": 1796107930.280564,
+    "ast_hash": "f49b095231350daa12a664e2a7adfefa",
     "semantic_hash": ""
   },
   "GEMINI.md": {
@@ -3339,6 +3339,24 @@
     "mtime": 1796106352.2254307,
     "seen": 1796106624.04368,
     "ast_hash": "0e6d4768d604ccc654b576c92b1a9d62",
+    "semantic_hash": ""
+  },
+  ".github/workflows/ios.yml": {
+    "mtime": 1796107881.4170108,
+    "seen": 1796107930.1628683,
+    "ast_hash": "414bcf3d84dc3db2b6db82bc0adbcec0",
+    "semantic_hash": ""
+  },
+  "mobile_tasks/ios/ci/configure_signing.rb": {
+    "mtime": 1796107851.7089424,
+    "seen": 1796107930.17287,
+    "ast_hash": "9afdf99098de04d7ffffc2efd0daf713",
+    "semantic_hash": ""
+  },
+  "mobile_tasks/IOS_BUILD.md": {
+    "mtime": 1796107912.0350473,
+    "seen": 1796107930.2820964,
+    "ast_hash": "2ef9a99150d6bef85fe4c56936e693a8",
     "semantic_hash": ""
   },
   "package-lock.json": {

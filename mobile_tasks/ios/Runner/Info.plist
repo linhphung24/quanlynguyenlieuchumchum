@@ -6,6 +6,12 @@
 	<string>Chụp ảnh bánh đã làm xong để gửi khách và xác nhận với quầy.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Chọn ảnh bánh đã chụp để đính kèm công việc.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
