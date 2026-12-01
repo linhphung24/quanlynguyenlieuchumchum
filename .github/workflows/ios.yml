@@ -28,7 +28,7 @@ jobs:
       BUNDLE_ID: com.chumchumbakery.chumchumBep
       FLUTTER_VERSION: '3.47.2'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Chọn Xcode mới nhất (App Store đòi SDK mới)
         uses: maxim-lobanov/setup-xcode@v1
