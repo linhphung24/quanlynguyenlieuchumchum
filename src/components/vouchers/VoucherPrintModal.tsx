@@ -40,8 +40,8 @@ export default function VoucherPrintModal({
   const creditAccounts = Array.from(new Set(details.map((d) => d.CreditAccount).filter(Boolean))).join(', ');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 print-modal-overlay">
-      <div className="bg-white text-black w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl p-8 print-modal-box">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 print-modal-overlay">
+      <div className="bg-white text-black w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-lg shadow-xl p-8 print-modal-box">
         {/* Action bar (hidden on print) */}
         <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-200 print:hidden no-print">
           <div className="flex items-center gap-2 text-sm text-gray-600">
@@ -53,14 +53,13 @@ export default function VoucherPrintModal({
           <div className="flex items-center gap-3">
             <button
               onClick={handlePrint}
-              className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors flex items-center gap-1.5"
+              className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
             >
-              <span>🖨️</span>
               <span>In phiếu ngay</span>
             </button>
             <button
               onClick={onClose}
-              className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium rounded-xl transition-colors"
+              className="h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 transition-colors"
             >
               Đóng
             </button>

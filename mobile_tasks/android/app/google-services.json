@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1065599082017",
+    "project_id": "chumchum-app",
+    "storage_bucket": "chumchum-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1065599082017:android:5193b04d8189e396d48d60",
+        "android_client_info": {
+          "package_name": "com.chumchumbakery.chumchum_bep"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAFXT-8mwAVcKSgHEtJZwgSlU0Ynq8BMo0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1065599082017:android:3b57e4708338f059d48d60",
+        "android_client_info": {
+          "package_name": "com.chumchumbakery.chumchum_chat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAFXT-8mwAVcKSgHEtJZwgSlU0Ynq8BMo0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

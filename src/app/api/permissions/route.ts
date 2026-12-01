@@ -3,7 +3,7 @@ import {
   getAllRolePermissions,
   saveRolePermissions,
 } from '@/services/permissionService';
-import { getCurrentUser } from '@/lib/serverUtils';
+import { requirePermission } from '@/lib/serverAuth';
 
 export async function GET() {
   try {
@@ -16,11 +16,11 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { permissions } = body;
-    const currentUser = getCurrentUser(req, body, 'system');
+    const auth = await requirePermission(req, 'Menu_RolePermissions', 'edit');
+    if (auth instanceof NextResponse) return auth;
+    const { permissions } = await req.json();
 
-    await saveRolePermissions(permissions, currentUser);
+    await saveRolePermissions(permissions, auth.user);
     return NextResponse.json({ success: true });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

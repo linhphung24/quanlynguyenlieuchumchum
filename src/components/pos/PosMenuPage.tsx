@@ -5,6 +5,30 @@ import { PosMenuItem, PosMenuItemRecipe, Product, Recipe } from '@/types';
 import { fmtPrice, fmtNum, parseDecimal } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
 import { DecimalInput } from '@/components/shared/DecimalInput';
+import PosMenuImportModal from './PosMenuImportModal';
+import {
+  Badge,
+  Icon,
+  Kpi,
+  KpiGrid,
+  Modal,
+  SearchInput,
+  Spinner,
+  btnDanger,
+  btnPrimary,
+  btnSecondary,
+  fieldCls,
+  inputCls,
+  labelCls,
+  pageCls,
+  rowIconBtn,
+  rowIconBtnDanger,
+  tdCls,
+  textareaCls,
+  thCls,
+  theadCls,
+  toolbarCls,
+} from '@/components/shared/ui';
 
 const COMMON_UNITS = ['ly', 'cốc', 'cái', 'ổ', 'miếng', 'hộp', 'hũ', 'phần', 'set'];
 const DEFAULT_CATEGORIES = [
@@ -19,7 +43,12 @@ const DEFAULT_CATEGORIES = [
 ];
 
 export default function PosMenuPage() {
-  const { toast } = useApp();
+  const { toast, user, hasPermission } = useApp();
+
+  const isSalesStaff = user?.Role === 'staff' || user?.Role === 'banhang';
+  const canCreate = !isSalesStaff && hasPermission('Menu_POSMenu', 'create');
+  const canEdit = !isSalesStaff && hasPermission('Menu_POSMenu', 'edit');
+  const canDelete = !isSalesStaff && hasPermission('Menu_POSMenu', 'delete');
 
   // State
   const [items, setItems] = useState<PosMenuItem[]>([]);
@@ -35,12 +64,14 @@ export default function PosMenuPage() {
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<PosMenuItem | null>(null);
   const [activeTab, setActiveTab] = useState<'info' | 'recipe'>('info');
 
   // Form State
   const [formName, setFormName] = useState('');
   const [formCode, setFormCode] = useState('');
+  const [formBarcode, setFormBarcode] = useState('');
   const [formCategory, setFormCategory] = useState('Bánh ngọt');
   const [formUnit, setFormUnit] = useState('cái');
   const [formPrice, setFormPrice] = useState<number>(0);
@@ -52,6 +83,31 @@ export default function PosMenuPage() {
 
   // Quick view BOM popover item
   const [viewingBomItem, setViewingBomItem] = useState<PosMenuItem | null>(null);
+
+  // Clear all menu items
+  const handleClearAllMenu = async () => {
+    if (items.length === 0) return;
+    if (
+      !confirm(
+        `CẢNH BÁO QUAN TRỌNG:\nBạn có chắc chắn muốn XÓA TOÀN BỘ ${items.length} món trong Menu bán hàng không?\n\nThao tác này sẽ xóa sạch danh sách món và toàn bộ công thức định mức liên quan!`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const res = await fetch('/api/pos/menu', { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Xóa menu thất bại');
+      toast(data.message || 'Đã xóa toàn bộ menu bán hàng thành công.', 'success');
+      await loadMenu();
+    } catch (err: any) {
+      toast(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Load menu items
   const loadMenu = useCallback(async () => {
@@ -120,6 +176,7 @@ export default function PosMenuPage() {
     setFormName('');
     const randomCode = 'MN-' + Math.floor(1000 + Math.random() * 9000);
     setFormCode(randomCode);
+    setFormBarcode('');
     setFormCategory('Bánh ngọt');
     setFormUnit('cái');
     setFormPrice(35000);
@@ -136,6 +193,7 @@ export default function PosMenuPage() {
     setEditingItem(item);
     setFormName(item.Name);
     setFormCode(item.Code);
+    setFormBarcode(item.Barcode || '');
     setFormCategory(item.Category);
     setFormUnit(item.Unit);
     setFormPrice(item.Price);
@@ -163,10 +221,18 @@ export default function PosMenuPage() {
   // Toggle active status
   const handleToggleActive = async (item: PosMenuItem, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!canEdit) {
+      toast('Bạn không có quyền thay đổi trạng thái kinh doanh của món!', 'error');
+      return;
+    }
     try {
       const res = await fetch(`/api/pos/menu/${item.Id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user': encodeURIComponent(user?.FullName || user?.Username || 'staff'),
+          'x-user-role': encodeURIComponent(user?.Role || 'staff'),
+        },
         body: JSON.stringify({ toggleActive: true, isActive: !item.IsActive }),
       });
       if (res.ok) {
@@ -174,6 +240,9 @@ export default function PosMenuPage() {
           prev.map((i) => (i.Id === item.Id ? { ...i, IsActive: !item.IsActive } : i))
         );
         toast(`${!item.IsActive ? 'Đã bật' : 'Đã tạm ngưng'} kinh doanh món: ${item.Name}`, 'success');
+      } else {
+        const data = await res.json();
+        toast(data.error || 'Lỗi cập nhật trạng thái món', 'error');
       }
     } catch {
       toast('Lỗi cập nhật trạng thái món', 'error');
@@ -183,10 +252,20 @@ export default function PosMenuPage() {
   // Delete item
   const handleDeleteItem = async (item: PosMenuItem, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!canDelete) {
+      toast('Bạn không có quyền xóa món khỏi Menu!', 'error');
+      return;
+    }
     if (!confirm(`Bạn có chắc chắn muốn xóa món "${item.Name}" khỏi Menu?`)) return;
 
     try {
-      const res = await fetch(`/api/pos/menu/${item.Id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/pos/menu/${item.Id}`, {
+        method: 'DELETE',
+        headers: {
+          'x-user': encodeURIComponent(user?.FullName || user?.Username || 'staff'),
+          'x-user-role': encodeURIComponent(user?.Role || 'staff'),
+        },
+      });
       if (res.ok) {
         setItems((prev) => prev.filter((i) => i.Id !== item.Id));
         toast(`Đã xóa món ${item.Name}`, 'success');
@@ -320,6 +399,7 @@ export default function PosMenuPage() {
         item: {
           Id: editingItem?.Id || 0,
           Code: formCode.trim() || undefined,
+          Barcode: formBarcode.trim() || undefined,
           Name: formName.trim(),
           Category: formCategory.trim() || 'Khác',
           Unit: formUnit.trim() || 'cái',
@@ -334,9 +414,22 @@ export default function PosMenuPage() {
       const url = editingItem ? `/api/pos/menu/${editingItem.Id}` : '/api/pos/menu';
       const method = editingItem ? 'PUT' : 'POST';
 
+      if (editingItem && !canEdit) {
+        toast('Bạn không có quyền chỉnh sửa món!', 'error');
+        return;
+      }
+      if (!editingItem && !canCreate) {
+        toast('Bạn không có quyền tạo món mới!', 'error');
+        return;
+      }
+
       const res = await fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user': encodeURIComponent(user?.FullName || user?.Username || 'staff'),
+          'x-user-role': encodeURIComponent(user?.Role || 'staff'),
+        },
         body: JSON.stringify(payload),
       });
 
@@ -376,260 +469,225 @@ export default function PosMenuPage() {
     }
   };
 
+  const tabCls = (active: boolean) =>
+    `py-2.5 text-xs font-medium border-b-2 flex items-center gap-1.5 transition-colors ${
+      active ? 'border-[#c8773a] text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'
+    }`;
+  const catChipCls = (active: boolean) =>
+    `h-7 px-2.5 rounded-md text-xs font-medium whitespace-nowrap flex items-center gap-1 border transition-colors ${
+      active ? 'bg-[#fdf6ec] border-[#e0b48c] text-[#a35f2c]' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+    }`;
+
   return (
-    <div className="flex flex-col h-full bg-slate-100 select-none overflow-hidden">
-      {/* Top Banner & Stats */}
-      <div className="bg-white border-b border-slate-200 px-6 py-4 shadow-2xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-2xl">🥐</span>
-              <h2 className="text-lg font-bold text-slate-800">Menu Bánh & Đồ Uống</h2>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 border border-rose-200">
-                POS Menu
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Quản lý danh sách món bánh, đồ uống tại quầy và cấu hình định mức trừ kho nguyên vật liệu khi bán hàng
-            </p>
-          </div>
-
-          {/* Quick Stats Badges */}
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <div className="bg-slate-50 border border-slate-200 px-3.5 py-2 rounded-xl flex items-center gap-2">
-              <span className="text-slate-500">Tổng số món:</span>
-              <strong className="text-slate-800 font-mono text-sm">{totalCount}</strong>
-            </div>
-
-            <div className="bg-emerald-50 border border-emerald-200 px-3.5 py-2 rounded-xl flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span className="text-emerald-700">Đang bán:</span>
-              <strong className="text-emerald-800 font-mono text-sm">{activeCount}</strong>
-            </div>
-
-            <div className="bg-indigo-50 border border-indigo-200 px-3.5 py-2 rounded-xl flex items-center gap-2">
-              <span className="text-indigo-600">🧪 Đã có định mức NVL:</span>
-              <strong className="text-indigo-800 font-mono text-sm">{withBomCount}</strong>
-            </div>
-
-            <div className="bg-amber-50 border border-amber-200 px-3.5 py-2 rounded-xl flex items-center gap-2">
-              <span className="text-amber-700">⚠️ Chưa cấu hình định mức:</span>
-              <strong className="text-amber-800 font-mono text-sm">{noBomCount}</strong>
-            </div>
-
-            <button
-              onClick={handleOpenCreate}
-              className="px-4 py-2 bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white font-semibold rounded-xl text-xs shadow-md shadow-rose-500/20 flex items-center gap-2 transition-all transform active:scale-95"
-            >
-              <span>➕</span>
-              <span>Thêm món mới</span>
+    <div className={pageCls}>
+      {/* Toolbar */}
+      <div className={toolbarCls}>
+        <div className="flex flex-wrap items-center gap-2">
+          {canCreate && (
+            <button type="button" onClick={handleOpenCreate} className={btnPrimary}>
+              <Icon name="plus" />
+              Thêm món
             </button>
-          </div>
+          )}
+          {canCreate && (
+            <button type="button" onClick={() => setIsImportModalOpen(true)} className={btnSecondary}>
+              <Icon name="import" />
+              Nhập từ Excel
+            </button>
+          )}
+          {canDelete && items.length > 0 && (
+            <button type="button" onClick={handleClearAllMenu} title="Xoá toàn bộ món trong Menu hiện tại" className={btnDanger}>
+              <Icon name="trash" />
+              Xoá hết menu
+            </button>
+          )}
+          {isSalesStaff && <Badge tone="amber">Chỉ xem thực đơn (nhân viên bán hàng)</Badge>}
         </div>
 
-        {/* Filters bar */}
-        <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-          {/* Category Chips */}
-          <div className="flex flex-wrap items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1">
-            <button
-              onClick={() => setSelectedCategory('Tất cả')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                selectedCategory === 'Tất cả'
-                  ? 'bg-rose-500 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              Tất cả ({items.length})
-            </button>
-            {categories.map((cat) => {
-              const countInCat = items.filter((i) => i.Category === cat).length;
-              return (
-                <button
-                  key={cat}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
-                    selectedCategory === cat
-                      ? 'bg-rose-500 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  <span>{cat}</span>
-                  <span className="text-[10px] opacity-80">({countInCat})</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Search & BOM Status Filter */}
-          <div className="flex items-center gap-2.5 w-full sm:w-auto">
-            <select
-              value={recipeFilter}
-              onChange={(e) => setRecipeFilter(e.target.value as any)}
-              className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-rose-500 shadow-2xs font-medium"
-            >
-              <option value="all">Tất cả định mức</option>
-              <option value="has_recipe">🧪 Đã có định mức NVL</option>
-              <option value="no_recipe">⚠️ Chưa có định mức</option>
-            </select>
-
-            <div className="relative flex-1 sm:w-64">
-              <input
-                type="text"
-                placeholder="Tìm tên món, mã món..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500 shadow-2xs"
-              />
-              <span className="absolute left-2.5 top-2 text-slate-400 text-xs">🔍</span>
-              {search && (
-                <button
-                  onClick={() => setSearch('')}
-                  className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select value={recipeFilter} onChange={(e) => setRecipeFilter(e.target.value as any)} className={inputCls}>
+            <option value="all">Tất cả định mức</option>
+            <option value="has_recipe">Đã có định mức NVL</option>
+            <option value="no_recipe">Chưa có định mức</option>
+          </select>
+          <SearchInput value={search} onChange={setSearch} placeholder="Tìm tên món, mã món..." />
         </div>
       </div>
 
-      {/* Main Content: Menu Items Cards Grid */}
-      <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+      {/* KPI */}
+      <KpiGrid cols={4}>
+        <Kpi label="Tổng số món" value={totalCount} />
+        <Kpi label="Đang bán" value={activeCount} tone="text-emerald-700" />
+        <Kpi
+          label="Đã có định mức NVL"
+          value={withBomCount}
+          active={recipeFilter === 'has_recipe'}
+          onClick={() => setRecipeFilter(recipeFilter === 'has_recipe' ? 'all' : 'has_recipe')}
+        />
+        <Kpi
+          label="Chưa có định mức"
+          value={noBomCount}
+          tone={noBomCount > 0 ? 'text-[#a35f2c]' : 'text-slate-900'}
+          active={recipeFilter === 'no_recipe'}
+          onClick={() => setRecipeFilter(recipeFilter === 'no_recipe' ? 'all' : 'no_recipe')}
+        />
+      </KpiGrid>
+
+      {/* Nhóm món */}
+      <div className="px-4 py-2 bg-white border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto custom-scrollbar">
+        <button onClick={() => setSelectedCategory('Tất cả')} className={catChipCls(selectedCategory === 'Tất cả')}>
+          Tất cả <span className="text-[10px] opacity-70">({items.length})</span>
+        </button>
+        {categories.map((cat) => {
+          const countInCat = items.filter((i) => i.Category === cat).length;
+          return (
+            <button key={cat} onClick={() => setSelectedCategory(cat)} className={catChipCls(selectedCategory === cat)}>
+              {cat} <span className="text-[10px] opacity-70">({countInCat})</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Danh sách món */}
+      <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
         {loading ? (
-          <div className="h-64 flex flex-col items-center justify-center gap-3 text-slate-500 text-sm">
-            <span className="w-6 h-6 border-2 border-rose-500/30 border-t-rose-600 rounded-full animate-spin" />
-            <span>Đang tải danh mục Menu Bánh & Đồ uống...</span>
+          <div className="h-64 flex items-center justify-center text-xs">
+            <Spinner label="Đang tải menu bánh & đồ uống..." />
+          </div>
+        ) : items.length === 0 ? (
+          <div className="h-72 bg-white rounded-lg border border-dashed border-slate-300 flex flex-col items-center justify-center p-8 text-center">
+            <span className="text-slate-300 mb-2">
+              <Icon name="cake" size={36} />
+            </span>
+            <h3 className="text-sm font-semibold text-slate-800">Chưa có món nào trong Menu bán hàng</h3>
+            <p className="text-xs text-slate-500 mt-1.5 max-w-md leading-relaxed">
+              Nhập nhanh danh mục bánh và đồ uống từ file Excel mẫu hoặc thêm từng món.
+            </p>
+            {canCreate && (
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <button onClick={() => setIsImportModalOpen(true)} className={btnPrimary}>
+                  <Icon name="import" />
+                  Nhập menu từ Excel
+                </button>
+                <button onClick={handleOpenCreate} className={btnSecondary}>
+                  <Icon name="plus" />
+                  Thêm món
+                </button>
+              </div>
+            )}
           </div>
         ) : filteredItems.length === 0 ? (
-          <div className="h-64 bg-white rounded-2xl border border-slate-200/90 flex flex-col items-center justify-center p-8 text-center shadow-xs">
-            <span className="text-4xl mb-2">🍽️</span>
-            <h3 className="text-sm font-bold text-slate-800">Không tìm thấy món nào phù hợp</h3>
-            <p className="text-xs text-slate-500 mt-1 max-w-sm">
-              Hãy thử tìm kiếm với từ khóa khác hoặc bấm nút &quot;Thêm món mới&quot; để bổ sung vào thực đơn.
-            </p>
-            <button
-              onClick={handleOpenCreate}
-              className="mt-4 px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white rounded-xl text-xs font-semibold transition-all"
-            >
-              ➕ Thêm món mới vào Menu
-            </button>
+          <div className="h-56 bg-white rounded-lg border border-slate-200 flex flex-col items-center justify-center p-8 text-center">
+            <h3 className="text-sm font-semibold text-slate-800">Không tìm thấy món nào phù hợp</h3>
+            <p className="text-xs text-slate-500 mt-1 max-w-sm">Thử từ khoá khác hoặc bỏ bớt bộ lọc.</p>
+            {canCreate && (
+              <button onClick={handleOpenCreate} className={`${btnSecondary} mt-4`}>
+                <Icon name="plus" />
+                Thêm món
+              </button>
+            )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
             {filteredItems.map((item) => {
               const hasRecipe = (item.RecipeCount || 0) > 0;
               const grossProfit = item.Price - item.CostPrice;
-              const marginPercent =
-                item.Price > 0 ? Math.round((grossProfit / item.Price) * 100) : 0;
+              const marginPercent = item.Price > 0 ? Math.round((grossProfit / item.Price) * 100) : 0;
 
               return (
                 <div
                   key={item.Id}
-                  onClick={() => handleOpenEdit(item)}
-                  className={`bg-white rounded-2xl border transition-all duration-200 shadow-xs hover:shadow-md cursor-pointer flex flex-col justify-between overflow-hidden relative group ${
-                    !item.IsActive
-                      ? 'border-slate-200 opacity-60 bg-slate-50'
-                      : 'border-slate-200 hover:border-rose-300'
+                  onClick={(e) => {
+                    if (canEdit) {
+                      handleOpenEdit(item);
+                    } else {
+                      handleOpenViewBom(item, e);
+                    }
+                  }}
+                  className={`bg-white rounded-lg border transition-colors cursor-pointer flex flex-col justify-between overflow-hidden group ${
+                    !item.IsActive ? 'border-slate-200 opacity-60' : 'border-slate-200 hover:border-[#e0b48c]'
                   }`}
                 >
-                  {/* Card Top Banner */}
-                  <div className="p-4 pb-3">
+                  <div className="p-3 pb-2">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600 uppercase tracking-wider">
-                        {item.Category}
-                      </span>
-
-                      {/* Active Status Badge & Toggle */}
-                      <button
-                        onClick={(e) => handleToggleActive(item, e)}
-                        title={item.IsActive ? 'Đang bán (bấm để tạm ngưng)' : 'Tạm ngưng (bấm để bán)'}
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-all ${
-                          item.IsActive
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                            : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
-                        }`}
-                      >
-                        {item.IsActive ? '● Đang bán' : '○ Tạm ngưng'}
-                      </button>
+                      <span className="text-[10px] font-medium text-slate-500 uppercase tracking-wide truncate">{item.Category}</span>
+                      {canEdit ? (
+                        <button
+                          onClick={(e) => handleToggleActive(item, e)}
+                          title={item.IsActive ? 'Đang bán (bấm để tạm ngưng)' : 'Tạm ngưng (bấm để bán)'}
+                        >
+                          <Badge tone={item.IsActive ? 'green' : 'red'}>{item.IsActive ? 'Đang bán' : 'Tạm ngưng'}</Badge>
+                        </button>
+                      ) : (
+                        <Badge tone={item.IsActive ? 'green' : 'red'}>{item.IsActive ? 'Đang bán' : 'Tạm ngưng'}</Badge>
+                      )}
                     </div>
 
-                    {/* Item Name & Code */}
-                    <h3 className="font-bold text-slate-800 text-sm mt-2 line-clamp-2 group-hover:text-rose-600 transition-colors">
-                      {item.Name}
-                    </h3>
-                    <div className="text-[11px] font-mono text-slate-400 mt-0.5">
-                      {item.Code}
+                    <h3 className="font-semibold text-slate-900 text-sm mt-1.5 line-clamp-2">{item.Name}</h3>
+                    <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-400 mt-0.5 flex-wrap">
+                      <span>{item.Code}</span>
+                      {item.Barcode && (
+                        <span className="inline-flex items-center gap-1 text-slate-500" title={`Mã vạch: ${item.Barcode}`}>
+                          <Icon name="scan" size={11} />
+                          {item.Barcode}
+                        </span>
+                      )}
                     </div>
 
                     {item.Description && (
-                      <p className="text-[11px] text-slate-500 mt-1 line-clamp-2 leading-relaxed">
-                        {item.Description}
-                      </p>
+                      <p className="text-[11px] text-slate-500 mt-1 line-clamp-2 leading-relaxed">{item.Description}</p>
                     )}
                   </div>
 
-                  {/* Card Bottom: Prices & BOM badge */}
-                  <div className="p-4 pt-2 border-t border-slate-100 bg-slate-50/50">
-                    <div className="flex items-baseline justify-between mb-2">
+                  <div className="px-3 py-2 border-t border-slate-100">
+                    <div className="flex items-baseline justify-between mb-1.5">
                       <div>
                         <span className="text-[10px] text-slate-400 block">Giá bán</span>
-                        <span className="text-base font-extrabold text-rose-600 font-mono">
-                          {fmtPrice(item.Price)}
-                        </span>
+                        <span className="text-sm font-semibold text-slate-900 font-mono">{fmtPrice(item.Price)}</span>
                         <span className="text-[11px] text-slate-400 ml-1">/{item.Unit}</span>
                       </div>
-
                       <div className="text-right">
                         <span className="text-[10px] text-slate-400 block">Vốn NVL</span>
-                        <span className="text-xs font-semibold text-slate-700 font-mono">
+                        <span className="text-xs text-slate-700 font-mono">
                           {item.CostPrice > 0 ? fmtPrice(item.CostPrice) : '—'}
                         </span>
                         {item.Price > 0 && item.CostPrice > 0 && (
-                          <span className="text-[10px] text-emerald-600 font-bold block">
-                            Lãi ~{marginPercent}%
-                          </span>
+                          <span className="text-[10px] text-slate-500 block">Lãi ~{marginPercent}%</span>
                         )}
                       </div>
                     </div>
 
-                    {/* BOM badge */}
-                    <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-xs">
+                    <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between text-xs">
                       {hasRecipe ? (
                         <button
                           onClick={(e) => handleOpenViewBom(item, e)}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-semibold transition-colors"
-                          title="Bấm để xem nhanh các nguyên liệu trong định mức"
+                          className="text-[11px] text-slate-600 hover:text-[#a35f2c] hover:underline"
+                          title="Xem nhanh các nguyên liệu trong định mức"
                         >
-                          <span>🧪</span>
-                          <span>{item.RecipeCount} NVL trừ kho</span>
+                          {item.RecipeCount} NVL định mức
                         </button>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-amber-700 font-medium">
-                          <span>⚠️</span>
-                          <span>Chưa có định mức</span>
-                        </span>
+                        <span className="text-[11px] text-[#a35f2c]">Chưa có định mức</span>
                       )}
 
-                      {/* Action buttons */}
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleOpenEdit(item);
-                          }}
-                          className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors"
-                          title="Chỉnh sửa món & Định mức"
-                        >
-                          ✏️
-                        </button>
-                        <button
-                          onClick={(e) => handleDeleteItem(item, e)}
-                          className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                          title="Xóa món khỏi menu"
-                        >
-                          🗑️
-                        </button>
+                      <div className="flex items-center gap-0.5">
+                        {canEdit && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenEdit(item);
+                            }}
+                            className={rowIconBtn}
+                            title="Sửa món & định mức"
+                          >
+                            <Icon name="edit" />
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button onClick={(e) => handleDeleteItem(item, e)} className={rowIconBtnDanger} title="Xoá món khỏi menu">
+                            <Icon name="trash" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -640,492 +698,382 @@ export default function PosMenuPage() {
         )}
       </div>
 
-      {/* QUICK VIEW BOM MODAL */}
+      {/* XEM NHANH ĐỊNH MỨC */}
       {viewingBomItem && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-              <div className="flex items-center gap-2">
-                <span className="text-xl">🧪</span>
-                <div>
-                  <h3 className="font-bold text-slate-800 text-sm">
-                    Định mức nguyên liệu: {viewingBomItem.Name}
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Mã món: {viewingBomItem.Code} • ĐVT: {viewingBomItem.Unit}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setViewingBomItem(null)}
-                className="w-7 h-7 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 flex items-center justify-center text-sm"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="p-5 max-h-[60vh] overflow-y-auto custom-scrollbar">
-              <p className="text-xs text-slate-600 mb-3 bg-amber-50 p-2.5 rounded-xl border border-amber-200">
-                Khi thanh toán <strong>1 {viewingBomItem.Unit}</strong> món này tại POS, kho sẽ tự động trừ các nguyên liệu sau:
-              </p>
-
-              <div className="border border-slate-200 rounded-xl overflow-hidden">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
-                    <tr>
-                      <th className="p-2.5">Nguyên liệu kho</th>
-                      <th className="p-2.5 text-right">Định mức/món</th>
-                      <th className="p-2.5 text-center">ĐVT</th>
-                      <th className="p-2.5 text-right">Đơn giá vốn</th>
-                      <th className="p-2.5 text-right">Thành tiền</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {(viewingBomItem.Recipes || []).map((r, idx) => {
-                      const cost = (Number(r.Amount) || 0) * (Number(r.CostPrice) || 0);
-                      return (
-                        <tr key={idx} className="hover:bg-slate-50">
-                          <td className="p-2.5 font-medium text-slate-800">{r.ProductName}</td>
-                          <td className="p-2.5 text-right font-mono font-bold text-rose-600">
-                            {fmtNum(r.Amount)}
-                          </td>
-                          <td className="p-2.5 text-center text-slate-500">{r.Unit}</td>
-                          <td className="p-2.5 text-right font-mono text-slate-600">
-                            {fmtPrice(r.CostPrice || 0)}
-                          </td>
-                          <td className="p-2.5 text-right font-mono font-semibold text-slate-800">
-                            {fmtPrice(cost)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="mt-4 flex items-center justify-between text-xs text-slate-600 border-t border-slate-100 pt-3">
-                <span>Tổng chi phí vốn NVL định mức:</span>
-                <strong className="text-base font-mono font-bold text-rose-600">
-                  {fmtPrice(viewingBomItem.CostPrice)}
-                </strong>
-              </div>
-            </div>
-
-            <div className="px-5 py-3 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
-              <button
-                onClick={() => {
-                  const it = viewingBomItem;
-                  setViewingBomItem(null);
-                  handleOpenEdit(it);
-                }}
-                className="px-4 py-1.5 bg-rose-500 hover:bg-rose-600 text-white rounded-xl text-xs font-semibold shadow-xs"
-              >
-                ✏️ Chỉnh sửa định mức
-              </button>
-              <button
-                onClick={() => setViewingBomItem(null)}
-                className="px-4 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-medium"
-              >
+        <Modal
+          title={`Định mức nguyên liệu: ${viewingBomItem.Name}`}
+          subtitle={`Mã món: ${viewingBomItem.Code} · ĐVT: ${viewingBomItem.Unit}`}
+          onClose={() => setViewingBomItem(null)}
+          footer={
+            <>
+              {canEdit && (
+                <button
+                  onClick={() => {
+                    const it = viewingBomItem;
+                    setViewingBomItem(null);
+                    handleOpenEdit(it);
+                  }}
+                  className={btnPrimary}
+                >
+                  <Icon name="edit" />
+                  Sửa định mức
+                </button>
+              )}
+              <button onClick={() => setViewingBomItem(null)} className={btnSecondary}>
                 Đóng
               </button>
+            </>
+          }
+        >
+          <div className="p-5">
+            <p className="text-xs text-slate-600 mb-3">
+              Giá vốn <strong>1 {viewingBomItem.Unit}</strong> món này tính từ các nguyên liệu sau (chỉ để tính giá vốn, POS
+              không trừ kho nguyên liệu):
+            </p>
+            <div className="border border-slate-200 rounded-md overflow-hidden">
+              <table className="w-full text-left text-xs">
+                <thead className={theadCls}>
+                  <tr>
+                    <th className={thCls}>Nguyên liệu kho</th>
+                    <th className={`${thCls} text-right`}>Định mức/món</th>
+                    <th className={`${thCls} text-center`}>ĐVT</th>
+                    <th className={`${thCls} text-right`}>Đơn giá vốn</th>
+                    <th className={`${thCls} text-right`}>Thành tiền</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {(viewingBomItem.Recipes || []).map((r, idx) => {
+                    const cost = (Number(r.Amount) || 0) * (Number(r.CostPrice) || 0);
+                    return (
+                      <tr key={idx}>
+                        <td className={`${tdCls} text-slate-800`}>{r.ProductName}</td>
+                        <td className={`${tdCls} text-right font-mono font-semibold`}>{fmtNum(r.Amount)}</td>
+                        <td className={`${tdCls} text-center text-slate-500`}>{r.Unit}</td>
+                        <td className={`${tdCls} text-right font-mono text-slate-600`}>{fmtPrice(r.CostPrice || 0)}</td>
+                        <td className={`${tdCls} text-right font-mono text-slate-800`}>{fmtPrice(cost)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot className="border-t border-slate-200 bg-slate-50">
+                  <tr>
+                    <td colSpan={4} className={`${tdCls} text-right text-slate-600`}>
+                      Tổng giá vốn NVL
+                    </td>
+                    <td className={`${tdCls} text-right font-mono font-semibold text-slate-900`}>
+                      {fmtPrice(viewingBomItem.CostPrice)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
-      {/* CREATE / EDIT MODAL */}
+      {/* THÊM / SỬA MÓN */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-3xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] animate-in fade-in zoom-in-95 duration-150">
-            {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-              <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-rose-500 text-white flex items-center justify-center text-lg shadow-sm">
-                  {editingItem ? '✏️' : '➕'}
-                </span>
-                <div>
-                  <h3 className="font-bold text-slate-800 text-base">
-                    {editingItem ? `Chỉnh sửa món: ${editingItem.Name}` : 'Thêm món mới vào Menu'}
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Cấu hình thông tin bán hàng và định mức nguyên vật liệu tiêu hao
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="w-8 h-8 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200 flex items-center justify-center text-base"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Modal Tabs */}
-            <div className="flex border-b border-slate-200 bg-slate-100/70 px-6 gap-3">
-              <button
-                onClick={() => setActiveTab('info')}
-                className={`py-3 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
-                  activeTab === 'info'
-                    ? 'border-rose-500 text-rose-600 bg-white px-4 rounded-t-xl -mb-px'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                <span>📋</span>
-                <span>Thông tin món</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('recipe')}
-                className={`py-3 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
-                  activeTab === 'recipe'
-                    ? 'border-rose-500 text-rose-600 bg-white px-4 rounded-t-xl -mb-px'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                <span>🧪</span>
-                <span>Định mức trừ kho (BOM)</span>
-                {formRecipes.length > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-100 text-rose-700 font-mono">
-                    {formRecipes.length}
-                  </span>
-                )}
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-6 flex-1 overflow-y-auto custom-scrollbar">
-              {activeTab === 'info' ? (
-                <div className="space-y-4">
-                  {/* Row 1: Name & Code */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Tên món bánh / đồ uống <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={formName}
-                        onChange={(e) => setFormName(e.target.value)}
-                        placeholder="Ví dụ: Cà Phê Muối Kem Béo, Bánh Croissant..."
-                        className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-800 font-semibold focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Mã món <span className="text-slate-400 font-normal">(Code)</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={formCode}
-                        onChange={(e) => setFormCode(e.target.value.toUpperCase())}
-                        placeholder="DU_CAFE_MUOI"
-                        className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Row 2: Category, Unit, Prices */}
-                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Nhóm món
-                      </label>
-                      <input
-                        list="category-suggestions"
-                        value={formCategory}
-                        onChange={(e) => setFormCategory(e.target.value)}
-                        placeholder="Chọn hoặc nhập nhóm..."
-                        className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
-                      />
-                      <datalist id="category-suggestions">
-                        {categories.map((c) => (
-                          <option key={c} value={c} />
-                        ))}
-                      </datalist>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Đơn vị tính (ĐVT)
-                      </label>
-                      <input
-                        list="unit-suggestions"
-                        value={formUnit}
-                        onChange={(e) => setFormUnit(e.target.value)}
-                        placeholder="ly, cái, ổ..."
-                        className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
-                      />
-                      <datalist id="unit-suggestions">
-                        {COMMON_UNITS.map((u) => (
-                          <option key={u} value={u} />
-                        ))}
-                      </datalist>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Giá bán niêm yết (₫) <span className="text-rose-500">*</span>
-                      </label>
-                      <DecimalInput
-                        value={formPrice}
-                        onChange={(val) => setFormPrice(val || 0)}
-                        className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs font-mono font-bold text-rose-600 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500 text-right"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Giá vốn ước tính (₫)
-                      </label>
-                      <div className="relative">
-                        <DecimalInput
-                          value={bomEstimatedCost > 0 ? Math.round(bomEstimatedCost) : formCostPrice}
-                          onChange={(val) => setFormCostPrice(val || 0)}
-                          disabled={bomEstimatedCost > 0}
-                          className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs font-mono font-semibold text-slate-700 focus:outline-none focus:border-rose-500 text-right disabled:bg-slate-100 disabled:text-slate-500"
-                        />
-                      </div>
-                      {bomEstimatedCost > 0 && (
-                        <span className="text-[10px] text-indigo-600 font-medium block mt-0.5">
-                          ✓ Tự động tính từ định mức BOM
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Row 3: Description */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Mô tả / Thành phần nổi bật
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={formDescription}
-                      onChange={(e) => setFormDescription(e.target.value)}
-                      placeholder="Mô tả hương vị, topping, hướng dẫn pha chế hoặc lưu ý..."
-                      className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
-                    />
-                  </div>
-
-                  {/* Row 4: Status */}
-                  <div className="flex items-center gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-                    <input
-                      type="checkbox"
-                      id="form-is-active"
-                      checked={formIsActive}
-                      onChange={(e) => setFormIsActive(e.target.checked)}
-                      className="w-4 h-4 text-rose-600 rounded border-slate-300 focus:ring-rose-500 cursor-pointer"
-                    />
-                    <label htmlFor="form-is-active" className="text-xs font-bold text-slate-800 cursor-pointer">
-                      Đang kinh doanh món này trên Menu POS
-                    </label>
-                  </div>
-                </div>
-              ) : (
-                /* TAB 2: RECIPES / BOM */
-                <div className="space-y-4">
-                  {/* Guide Alert */}
-                  <div className="bg-indigo-50/80 border border-indigo-200 rounded-2xl p-4 text-xs text-indigo-950 flex items-start gap-3">
-                    <span className="text-xl">💡</span>
-                    <div className="leading-relaxed">
-                      <strong className="font-bold text-indigo-900 block mb-0.5">
-                        Quy tắc trừ kho tự động theo Định mức (BOM):
-                      </strong>
-                      Khi thu ngân thanh toán <strong>{formName || 'món'}</strong> trên màn hình POS, hệ thống sẽ tự động nhân số lượng bán với định mức bên dưới để sinh Phiếu xuất kho NVL, tự động trừ các lô hàng FIFO và cập nhật tồn kho tức thì.
-                    </div>
-                  </div>
-
-                  {/* Action row: Load template & Add row */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-500 font-medium">Nạp nhanh từ:</span>
-                      <select
-                        onChange={(e) => handleImportFromRecipeTemplate(Number(e.target.value))}
-                        defaultValue=""
-                        className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-rose-500 shadow-2xs"
-                      >
-                        <option value="" disabled>
-                          -- Chọn Công thức Bánh sẵn có --
-                        </option>
-                        {recipesTemplates.map((r) => (
-                          <option key={r.Id} value={r.Id}>
-                            🥖 {r.Name} (Cơ sở: {r.BaseYield})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {formRecipes.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setFormRecipes([])}
-                          className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold transition-colors"
-                        >
-                          Xóa hết định mức
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={handleAddRecipeRow}
-                        className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-all transform active:scale-95"
-                      >
-                        <span>➕</span>
-                        <span>Thêm nguyên liệu kho</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Table of BOM items */}
-                  {formRecipes.length === 0 ? (
-                    <div className="border-2 border-dashed border-slate-200 rounded-2xl p-8 text-center bg-slate-50">
-                      <span className="text-3xl block mb-2">🥣</span>
-                      <h4 className="text-xs font-bold text-slate-700">Món này chưa có định mức nguyên liệu</h4>
-                      <p className="text-[11px] text-slate-500 mt-1 max-w-md mx-auto">
-                        Nếu món này không cấu hình định mức, khi bán hàng POS sẽ không trừ nguyên liệu kho (phù hợp với món mua sẵn bán thẳng hoặc không quản lý kho).
-                      </p>
-                      <button
-                        type="button"
-                        onClick={handleAddRecipeRow}
-                        className="mt-3 px-3.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold rounded-xl text-xs shadow-2xs"
-                      >
-                        + Cấu hình định mức ngay
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
-                      <table className="w-full text-left text-xs border-collapse">
-                        <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
-                          <tr>
-                            <th className="p-3">Nguyên liệu trong Kho</th>
-                            <th className="p-3 w-32 text-right">
-                              Định mức / 1 {formUnit}
-                            </th>
-                            <th className="p-3 w-20 text-center">ĐVT</th>
-                            <th className="p-3 w-28 text-right">Đơn giá vốn</th>
-                            <th className="p-3 w-28 text-right">Thành tiền</th>
-                            <th className="p-3 w-10 text-center"></th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {formRecipes.map((r, idx) => {
-                            const lineCost = (Number(r.Amount) || 0) * (Number(r.CostPrice) || 0);
-
-                            return (
-                              <tr key={idx} className="hover:bg-slate-50/80">
-                                <td className="p-2.5">
-                                  <input
-                                    list={`warehouse-prod-list-${idx}`}
-                                    value={r.ProductName}
-                                    onChange={(e) => handleRecipeProductChange(idx, e.target.value)}
-                                    placeholder="Gõ tìm nguyên liệu kho..."
-                                    className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-medium focus:outline-none focus:border-rose-500"
-                                  />
-                                  <datalist id={`warehouse-prod-list-${idx}`}>
-                                    {warehouseProducts.map((p) => (
-                                      <option key={p.Id} value={p.Name}>
-                                        {p.Code} - {p.Unit} - Giá: {fmtPrice(p.CostPrice)}
-                                      </option>
-                                    ))}
-                                  </datalist>
-                                </td>
-
-                                <td className="p-2.5 text-right">
-                                  <DecimalInput
-                                    value={r.Amount}
-                                    onChange={(val) => handleUpdateRecipeRow(idx, 'Amount', val)}
-                                    step={0.01}
-                                    min={0.0001}
-                                    className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-rose-600 text-right focus:outline-none focus:border-rose-500"
-                                  />
-                                </td>
-
-                                <td className="p-2.5 text-center text-slate-600 font-medium">
-                                  {r.Unit}
-                                </td>
-
-                                <td className="p-2.5 text-right font-mono text-slate-600">
-                                  {fmtPrice(r.CostPrice || 0)}
-                                </td>
-
-                                <td className="p-2.5 text-right font-mono font-bold text-slate-800">
-                                  {fmtPrice(lineCost)}
-                                </td>
-
-                                <td className="p-2.5 text-center">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveRecipeRow(idx)}
-                                    className="w-6 h-6 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors flex items-center justify-center text-xs"
-                                    title="Xóa dòng nguyên liệu này"
-                                  >
-                                    ✕
-                                  </button>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-
-                      {/* Summary footer */}
-                      <div className="bg-slate-50 px-4 py-3 border-t border-slate-200 flex items-center justify-between text-xs">
-                        <span className="text-slate-600 font-medium">
-                          Số lượng nguyên liệu: <strong>{formRecipes.length} loại</strong>
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <span className="text-slate-500">Ước tính giá vốn 1 {formUnit}:</span>
-                          <strong className="text-sm font-mono font-extrabold text-rose-600">
-                            {fmtPrice(bomEstimatedCost)}
-                          </strong>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
-              <div className="text-xs text-slate-500">
+        <Modal
+          title={editingItem ? `Sửa món: ${editingItem.Name}` : 'Thêm món vào Menu'}
+          subtitle="Thông tin bán hàng và định mức nguyên vật liệu để tính giá vốn"
+          onClose={() => setModalOpen(false)}
+          width="max-w-3xl"
+          footer={
+            <div className="w-full flex items-center justify-between gap-3">
+              <span className="text-xs text-slate-500">
                 {activeTab === 'info' ? (
-                  <span>
-                    Chuyển sang tab <strong>Định mức trừ kho (BOM)</strong> để cấu hình NVL tiêu hao
-                  </span>
+                  <>
+                    Tab <strong>Định mức NVL</strong> để cấu hình nguyên liệu và giá vốn món
+                  </>
                 ) : (
-                  <span>
-                    Tổng chi phí nguyên liệu: <strong className="text-rose-600">{fmtPrice(bomEstimatedCost)}</strong>
-                  </span>
+                  <>
+                    Tổng chi phí nguyên liệu: <strong className="font-mono text-slate-800">{fmtPrice(bomEstimatedCost)}</strong>
+                  </>
                 )}
-              </div>
-
+              </span>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-medium rounded-xl text-xs transition-colors"
-                >
-                  Hủy bỏ
+                <button type="button" onClick={() => setModalOpen(false)} className={btnSecondary}>
+                  Huỷ
                 </button>
-
-                <button
-                  type="button"
-                  onClick={handleSaveItem}
-                  disabled={saving}
-                  className="px-5 py-2 bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white font-bold rounded-xl text-xs shadow-md shadow-rose-500/20 transition-all flex items-center gap-2 disabled:opacity-50"
-                >
-                  {saving && (
-                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  )}
-                  <span>{editingItem ? 'Lưu thay đổi' : 'Thêm vào Menu'}</span>
+                <button type="button" onClick={handleSaveItem} disabled={saving} className={btnPrimary}>
+                  <Icon name="save" />
+                  {saving ? 'Đang lưu...' : editingItem ? 'Lưu thay đổi' : 'Thêm vào Menu'}
                 </button>
               </div>
             </div>
+          }
+        >
+          {/* Tabs */}
+          <div className="flex border-b border-slate-200 px-5 gap-5">
+            <button onClick={() => setActiveTab('info')} className={tabCls(activeTab === 'info')}>
+              Thông tin món
+            </button>
+            <button onClick={() => setActiveTab('recipe')} className={tabCls(activeTab === 'recipe')}>
+              Định mức NVL (BOM)
+              {formRecipes.length > 0 && <Badge>{formRecipes.length}</Badge>}
+            </button>
           </div>
-        </div>
+
+          <div className="p-5">
+            {activeTab === 'info' ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div className="sm:col-span-6">
+                    <label className={labelCls}>
+                      Tên món bánh / đồ uống <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formName}
+                      onChange={(e) => setFormName(e.target.value)}
+                      placeholder="Ví dụ: Cà phê muối, Bánh Croissant..."
+                      className={`${fieldCls} font-semibold`}
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className={labelCls}>Mã món</label>
+                    <input
+                      type="text"
+                      value={formCode}
+                      onChange={(e) => setFormCode(e.target.value.toUpperCase())}
+                      placeholder="DU_CAFE_MUOI"
+                      className={`${fieldCls} font-mono`}
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className={`${labelCls} flex items-center justify-between`}>
+                      <span>Mã vạch</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const randomEan = '893' + Math.floor(1000000000 + Math.random() * 9000000000);
+                          setFormBarcode(randomEan);
+                        }}
+                        title="Tạo mã vạch ngẫu nhiên"
+                        className="text-[11px] text-[#a35f2c] hover:underline"
+                      >
+                        Tạo mã
+                      </button>
+                    </label>
+                    <input
+                      type="text"
+                      value={formBarcode}
+                      onChange={(e) => setFormBarcode(e.target.value.trim())}
+                      placeholder="Quét mã hoặc nhập..."
+                      className={`${fieldCls} font-mono`}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className={labelCls}>Nhóm món</label>
+                    <input
+                      list="category-suggestions"
+                      value={formCategory}
+                      onChange={(e) => setFormCategory(e.target.value)}
+                      placeholder="Chọn hoặc nhập nhóm..."
+                      className={fieldCls}
+                    />
+                    <datalist id="category-suggestions">
+                      {categories.map((c) => (
+                        <option key={c} value={c} />
+                      ))}
+                    </datalist>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Đơn vị tính</label>
+                    <input
+                      list="unit-suggestions"
+                      value={formUnit}
+                      onChange={(e) => setFormUnit(e.target.value)}
+                      placeholder="ly, cái, ổ..."
+                      className={fieldCls}
+                    />
+                    <datalist id="unit-suggestions">
+                      {COMMON_UNITS.map((u) => (
+                        <option key={u} value={u} />
+                      ))}
+                    </datalist>
+                  </div>
+                  <div>
+                    <label className={labelCls}>
+                      Giá bán (₫) <span className="text-rose-500">*</span>
+                    </label>
+                    <DecimalInput
+                      value={formPrice}
+                      onChange={(val) => setFormPrice(val || 0)}
+                      className={`${fieldCls} font-mono font-semibold text-right`}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Giá vốn ước tính (₫)</label>
+                    <DecimalInput
+                      value={bomEstimatedCost > 0 ? Math.round(bomEstimatedCost) : formCostPrice}
+                      onChange={(val) => setFormCostPrice(val || 0)}
+                      disabled={bomEstimatedCost > 0}
+                      className={`${fieldCls} font-mono text-right`}
+                    />
+                    {bomEstimatedCost > 0 && (
+                      <span className="text-[11px] text-slate-500 block mt-0.5">Tự tính từ định mức BOM</span>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <label className={labelCls}>Mô tả / thành phần nổi bật</label>
+                  <textarea
+                    rows={2}
+                    value={formDescription}
+                    onChange={(e) => setFormDescription(e.target.value)}
+                    placeholder="Hương vị, topping, hướng dẫn pha chế hoặc lưu ý..."
+                    className={textareaCls}
+                  />
+                </div>
+
+                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formIsActive}
+                    onChange={(e) => setFormIsActive(e.target.checked)}
+                    className="w-4 h-4 rounded accent-[#c8773a]"
+                  />
+                  Đang bán món này trên Menu POS
+                </label>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-md px-3 py-2 leading-relaxed">
+                  Giá vốn <strong>{formName || 'món'}</strong> = Σ (định mức × giá vốn NVL trong kho). Bán hàng POS{' '}
+                  <strong>không</strong> trừ kho nguyên liệu — xuất NVL cho sản xuất lập bằng phiếu xuất kho ở phân hệ Kho.
+                </p>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-500">Nạp nhanh từ</span>
+                    <select
+                      onChange={(e) => handleImportFromRecipeTemplate(Number(e.target.value))}
+                      defaultValue=""
+                      className={inputCls}
+                    >
+                      <option value="" disabled>
+                        -- Chọn công thức bánh --
+                      </option>
+                      {recipesTemplates.map((r) => (
+                        <option key={r.Id} value={r.Id}>
+                          {r.Name} (Cơ sở: {r.BaseYield})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {formRecipes.length > 0 && (
+                      <button type="button" onClick={() => setFormRecipes([])} className={btnDanger}>
+                        Xoá hết định mức
+                      </button>
+                    )}
+                    <button type="button" onClick={handleAddRecipeRow} className={btnSecondary}>
+                      <Icon name="plus" />
+                      Thêm nguyên liệu
+                    </button>
+                  </div>
+                </div>
+
+                {formRecipes.length === 0 ? (
+                  <div className="border border-dashed border-slate-300 rounded-md p-8 text-center">
+                    <h4 className="text-xs font-semibold text-slate-700">Món này chưa có định mức nguyên liệu</h4>
+                    <p className="text-[11px] text-slate-500 mt-1 max-w-md mx-auto">
+                      Không có định mức thì giá vốn món lấy theo số nhập tay ở tab Thông tin món (phù hợp với món mua sẵn bán
+                      thẳng).
+                    </p>
+                    <button type="button" onClick={handleAddRecipeRow} className={`${btnSecondary} mt-3 mx-auto`}>
+                      <Icon name="plus" />
+                      Cấu hình định mức
+                    </button>
+                  </div>
+                ) : (
+                  <div className="border border-slate-200 rounded-md overflow-hidden">
+                    <table className="w-full text-left text-xs">
+                      <thead className={theadCls}>
+                        <tr>
+                          <th className={thCls}>Nguyên liệu trong kho</th>
+                          <th className={`${thCls} w-32 text-right`}>Định mức / 1 {formUnit}</th>
+                          <th className={`${thCls} w-20 text-center`}>ĐVT</th>
+                          <th className={`${thCls} w-28 text-right`}>Đơn giá vốn</th>
+                          <th className={`${thCls} w-28 text-right`}>Thành tiền</th>
+                          <th className={`${thCls} w-10`}></th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {formRecipes.map((r, idx) => {
+                          const lineCost = (Number(r.Amount) || 0) * (Number(r.CostPrice) || 0);
+                          return (
+                            <tr key={idx}>
+                              <td className="px-3 py-1.5">
+                                <input
+                                  list={`warehouse-prod-list-${idx}`}
+                                  value={r.ProductName}
+                                  onChange={(e) => handleRecipeProductChange(idx, e.target.value)}
+                                  placeholder="Gõ tìm nguyên liệu kho..."
+                                  className={fieldCls}
+                                />
+                                <datalist id={`warehouse-prod-list-${idx}`}>
+                                  {warehouseProducts.map((p) => (
+                                    <option key={p.Id} value={p.Name}>
+                                      {p.Code} - {p.Unit} - Giá: {fmtPrice(p.CostPrice)}
+                                    </option>
+                                  ))}
+                                </datalist>
+                              </td>
+                              <td className="px-3 py-1.5 text-right">
+                                <DecimalInput
+                                  value={r.Amount}
+                                  onChange={(val) => handleUpdateRecipeRow(idx, 'Amount', val)}
+                                  step={0.01}
+                                  min={0.0001}
+                                  className={`${fieldCls} font-mono font-semibold text-right`}
+                                />
+                              </td>
+                              <td className="px-3 py-1.5 text-center text-slate-600">{r.Unit}</td>
+                              <td className="px-3 py-1.5 text-right font-mono text-slate-600">{fmtPrice(r.CostPrice || 0)}</td>
+                              <td className="px-3 py-1.5 text-right font-mono text-slate-800">{fmtPrice(lineCost)}</td>
+                              <td className="px-3 py-1.5 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveRecipeRow(idx)}
+                                  className={rowIconBtnDanger}
+                                  title="Xoá dòng nguyên liệu này"
+                                >
+                                  <Icon name="x" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot className="border-t border-slate-200 bg-slate-50">
+                        <tr>
+                          <td className="px-3 py-2 text-slate-600">{formRecipes.length} nguyên liệu</td>
+                          <td colSpan={3} className="px-3 py-2 text-right text-slate-500">
+                            Giá vốn ước tính 1 {formUnit}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900">
+                            {fmtPrice(bomEstimatedCost)}
+                          </td>
+                          <td></td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </Modal>
       )}
+
+      {/* Import Menu Modal */}
+      <PosMenuImportModal isOpen={isImportModalOpen} onClose={() => setIsImportModalOpen(false)} onSuccess={loadMenu} />
     </div>
   );
 }

@@ -2,6 +2,11 @@ import { executeQuery, executeNonQuery, executeScalar, sql } from '@/lib/db';
 import { StockOpeningAdj } from '@/types';
 import { logAudit } from '@/lib/audit';
 import { rebuildAllFifoBatches } from './fifoBatchService';
+import { findUnknownProducts, unknownProductsError } from './productService';
+
+// Tồn đầu kỳ gắn với sản phẩm theo ProductId; tên người dùng nhập chỉ dùng để tìm ra Id
+const PRODUCT_ID_BY_NAME = `SELECT TOP 1 Id FROM Products
+  WHERE IsActive = 1 AND LOWER(LTRIM(RTRIM(Name))) = LOWER(LTRIM(RTRIM(@ProductName))) ORDER BY Id DESC`;
 
 export async function getOpeningStocks(
   month: number,
@@ -16,9 +21,45 @@ export async function getOpeningStocks(
         p.Unit, 
         ISNULL(s.Id, 0) AS Id,
         (
-            ISNULL((SELECT TOP 1 AdjQty FROM StockOpeningAdj WHERE ProductName = p.Name ORDER BY Year DESC, Month DESC), 0)
-            + ISNULL((SELECT SUM(d.Amount) FROM InvoiceDetails d INNER JOIN Invoices i ON d.InvoiceId = i.Id WHERE (d.ProductId = p.Id OR d.ProductName = p.Name) AND i.Type = 'in' AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'), 0)
-            - ISNULL((SELECT SUM(d.Amount) FROM InvoiceDetails d INNER JOIN Invoices i ON d.InvoiceId = i.Id WHERE (d.ProductId = p.Id OR d.ProductName = p.Name) AND i.Type = 'out' AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'), 0)
+            ISNULL((SELECT TOP 1 s.AdjQty FROM StockOpeningAdj s WHERE s.ProductId = p.Id ORDER BY s.Year DESC, s.Month DESC), 0)
+            + ISNULL((
+                SELECT SUM(d.Amount) 
+                FROM InvoiceDetails d 
+                INNER JOIN Invoices i ON d.InvoiceId = i.Id 
+                WHERE d.ProductId = p.Id 
+                  AND i.Type = 'in' 
+                  AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'
+                  AND (
+                      i.InvDate >= (
+                          SELECT TOP 1 DATEFROMPARTS(s.Year, s.Month, 1)
+                          FROM StockOpeningAdj s
+                          WHERE s.ProductId = p.Id
+                          ORDER BY s.Year DESC, s.Month DESC
+                      )
+                      OR NOT EXISTS (
+                          SELECT 1 FROM StockOpeningAdj s WHERE s.ProductId = p.Id
+                      )
+                  )
+            ), 0)
+            - ISNULL((
+                SELECT SUM(d.Amount) 
+                FROM InvoiceDetails d 
+                INNER JOIN Invoices i ON d.InvoiceId = i.Id 
+                WHERE d.ProductId = p.Id 
+                  AND i.Type = 'out' 
+                  AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'
+                  AND (
+                      i.InvDate >= (
+                          SELECT TOP 1 DATEFROMPARTS(s.Year, s.Month, 1)
+                          FROM StockOpeningAdj s
+                          WHERE s.ProductId = p.Id
+                          ORDER BY s.Year DESC, s.Month DESC
+                      )
+                      OR NOT EXISTS (
+                          SELECT 1 FROM StockOpeningAdj s WHERE s.ProductId = p.Id
+                      )
+                  )
+            ), 0)
         ) AS CurrentStock,
         ISNULL(s.AdjQty, 0) AS AdjQty,
         ISNULL(s.CreatedBy, '') AS CreatedBy,
@@ -26,7 +67,7 @@ export async function getOpeningStocks(
         @Year AS Year,
         @Month AS Month
     FROM Products p
-    LEFT JOIN StockOpeningAdj s ON p.Name = s.ProductName AND s.Year = @Year AND s.Month = @Month
+    LEFT JOIN StockOpeningAdj s ON s.ProductId = p.Id AND s.Year = @Year AND s.Month = @Month
     WHERE p.IsActive = 1
     ORDER BY p.Category, p.Name
   `;
@@ -108,7 +149,7 @@ export async function getDoubleCountWarnings(
     `SELECT p.Name, p.CreatedAt,
             ISNULL((SELECT SUM(d.Amount) FROM InvoiceDetails d INNER JOIN Invoices i ON d.InvoiceId = i.Id
                      WHERE i.Type = 'in' AND i.InvDate >= @Start AND i.InvDate <= @End
-                       AND d.ProductName = p.Name), 0) AS NhapTrongKy
+                       AND d.ProductId = p.Id), 0) AS NhapTrongKy
      FROM Products p WHERE p.IsActive = 1`,
     {
       Start: { type: sql.Date, value: startStr },
@@ -155,21 +196,35 @@ export async function saveOpeningStocks(
   stocks: StockOpeningAdj[],
   currentUser: string = 'system'
 ): Promise<void> {
+  // Kiểm tra TRƯỚC khi ghi dòng nào — tên ngoài danh mục sẽ thành lô "lạc" khi rebuild FIFO
+  const unknown = await findUnknownProducts(stocks);
+  if (unknown.length) throw unknownProductsError(unknown);
+
   const upsertSql = `
     MERGE StockOpeningAdj AS target
-    USING (SELECT @ProductName AS ProductName, @Year AS Year, @Month AS Month, @AdjQty AS AdjQty, @CostPrice AS CostPrice, @UpdatedBy AS UpdatedBy) AS source
-    ON (target.ProductName = source.ProductName AND target.Year = source.Year AND target.Month = source.Month)
+    USING (
+      SELECT 
+        (${PRODUCT_ID_BY_NAME}) AS ProductId,
+        @ProductName AS ProductName, 
+        @Year AS Year, 
+        @Month AS Month, 
+        @AdjQty AS AdjQty, 
+        @CostPrice AS CostPrice, 
+        @UpdatedBy AS UpdatedBy
+    ) AS source
+    ON (target.ProductId = source.ProductId AND target.Year = source.Year AND target.Month = source.Month)
     WHEN MATCHED THEN
-        UPDATE SET AdjQty = source.AdjQty, CostPrice = source.CostPrice, UpdatedBy = source.UpdatedBy, UpdatedAt = GETDATE()
+        UPDATE SET ProductId = source.ProductId, ProductName = source.ProductName, AdjQty = source.AdjQty, CostPrice = source.CostPrice, UpdatedBy = source.UpdatedBy, UpdatedAt = GETDATE()
     WHEN NOT MATCHED THEN
-        INSERT (ProductName, Year, Month, AdjQty, CostPrice, CreatedBy, CreatedAt, UpdatedBy, UpdatedAt)
-        VALUES (source.ProductName, source.Year, source.Month, source.AdjQty, source.CostPrice, source.UpdatedBy, GETDATE(), source.UpdatedBy, GETDATE());
+        INSERT (ProductId, ProductName, Year, Month, AdjQty, CostPrice, CreatedBy, CreatedAt, UpdatedBy, UpdatedAt)
+        VALUES (source.ProductId, source.ProductName, source.Year, source.Month, source.AdjQty, source.CostPrice, source.UpdatedBy, GETDATE(), source.UpdatedBy, GETDATE());
   `;
 
   for (const s of stocks) {
     const costPriceVal = s.CostPrice !== undefined && s.CostPrice !== null ? Number(s.CostPrice) : null;
+    const cleanProductName = (s.ProductName || '').trim();
     await executeNonQuery(upsertSql, {
-      ProductName: { type: sql.NVarChar(255), value: s.ProductName },
+      ProductName: { type: sql.NVarChar(255), value: cleanProductName },
       Year: { type: sql.Int, value: year },
       Month: { type: sql.Int, value: month },
       AdjQty: { type: sql.Decimal(18, 4), value: Number(s.AdjQty) || 0 },
@@ -183,8 +238,8 @@ export async function saveOpeningStocks(
       currentUser,
       'UPDATE_OPENING',
       'StockOpeningAdj',
-      s.ProductName,
-      `Khai tồn đầu kỳ '${s.ProductName}' tháng ${String(month).padStart(2, '0')}/${year} = ${Number(s.AdjQty).toFixed(2)}${priceLog}`
+      cleanProductName,
+      `Khai tồn đầu kỳ '${cleanProductName}' tháng ${String(month).padStart(2, '0')}/${year} = ${Number(s.AdjQty).toFixed(2)}${priceLog}`
     );
   }
 
@@ -201,11 +256,12 @@ export async function deleteOpeningStock(
   year: number,
   currentUser: string = 'system'
 ): Promise<void> {
+  const cleanProductName = (productName || '').trim();
   await executeNonQuery(
     `UPDATE StockOpeningAdj SET AdjQty = 0, UpdatedBy = @UpdatedBy, UpdatedAt = GETDATE()
-     WHERE ProductName = @ProductName AND Year = @Year AND Month = @Month`,
+     WHERE ProductId = (${PRODUCT_ID_BY_NAME}) AND Year = @Year AND Month = @Month`,
     {
-      ProductName: { type: sql.NVarChar(255), value: productName },
+      ProductName: { type: sql.NVarChar(255), value: cleanProductName },
       Year: { type: sql.Int, value: year },
       Month: { type: sql.Int, value: month },
       UpdatedBy: { type: sql.NVarChar(100), value: currentUser },

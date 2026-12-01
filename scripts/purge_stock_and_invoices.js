@@ -35,7 +35,7 @@ if (fs.existsSync(envPath)) {
 
 const config = {
   user: process.env.MSSQL_USER || env.MSSQL_USER || 'chumchum_app',
-  password: process.env.MSSQL_PASSWORD || env.MSSQL_PASSWORD || 'Chumchum123@',
+  password: process.env.MSSQL_PASSWORD || env.MSSQL_PASSWORD,
   server: process.env.MSSQL_SERVER || env.MSSQL_SERVER || '103.163.214.101',
   database: process.env.MSSQL_DATABASE || env.MSSQL_DATABASE || 'ChumChumDB',
   options: {

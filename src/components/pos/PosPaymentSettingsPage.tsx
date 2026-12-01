@@ -3,6 +3,24 @@
 import React, { useState, useEffect } from 'react';
 import { PosPaymentSettings } from '@/types';
 import { useApp } from '@/contexts/AppContext';
+import {
+  isSecondaryDisplayEnabled,
+  setSecondaryDisplayEnabled,
+  openCustomerDisplayWindow,
+} from '@/lib/customerDisplaySync';
+import CustomerDisplaySettings from './CustomerDisplaySettings';
+import {
+  Badge,
+  Icon,
+  btnPrimary,
+  btnSecondary,
+  fieldCls,
+  labelCls,
+  pageCls,
+  thCls,
+  theadCls,
+  toolbarCls,
+} from '@/components/shared/ui';
 
 export const VIETNAM_BANKS = [
   { bin: '970422', shortName: 'MBBank', fullName: 'Ngân hàng TMCP Quân Đội' },
@@ -27,7 +45,7 @@ export const VIETNAM_BANKS = [
 ];
 
 export default function PosPaymentSettingsPage() {
-  const { addToast } = useApp();
+  const { toast } = useApp();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -38,6 +56,17 @@ export default function PosPaymentSettingsPage() {
   const [qrPrefix, setQrPrefix] = useState('CCB');
   const [webhookSecret, setWebhookSecret] = useState('');
   const [testAmount, setTestAmount] = useState('50000');
+  const [secondaryDisplayEnabled, setSecondaryDisplayEnabledState] = useState(false);
+  const [testingWebhook, setTestingWebhook] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const [webhookUrl, setWebhookUrl] = useState('');
+
+  useEffect(() => {
+    setSecondaryDisplayEnabledState(isSecondaryDisplayEnabled());
+    if (typeof window !== 'undefined') {
+      setWebhookUrl(`${window.location.origin}/api/pos/payments/webhook`);
+    }
+  }, []);
 
   useEffect(() => {
     async function loadSettings() {
@@ -75,11 +104,11 @@ export default function PosPaymentSettingsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!accountNumber.trim()) {
-      addToast({ type: 'error', message: 'Vui lòng nhập số tài khoản ngân hàng' });
+      toast('Vui lòng nhập số tài khoản ngân hàng', 'error');
       return;
     }
     if (!accountHolder.trim()) {
-      addToast({ type: 'error', message: 'Vui lòng nhập tên chủ tài khoản' });
+      toast('Vui lòng nhập tên chủ tài khoản', 'error');
       return;
     }
 
@@ -99,15 +128,49 @@ export default function PosPaymentSettingsPage() {
       });
 
       if (res.ok) {
-        addToast({ type: 'success', message: 'Đã lưu cấu hình tài khoản VietQR thành công!' });
+        toast('Đã lưu cấu hình tài khoản VietQR thành công!', 'success');
       } else {
         const err = await res.json();
-        addToast({ type: 'error', message: err.error || 'Lỗi lưu cấu hình' });
+        toast(err.error || 'Lỗi lưu cấu hình', 'error');
       }
     } catch (err: any) {
-      addToast({ type: 'error', message: 'Lỗi kết nối máy chủ' });
+      toast('Lỗi kết nối máy chủ', 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleCopyWebhookUrl = () => {
+    if (!webhookUrl) return;
+    navigator.clipboard.writeText(webhookUrl);
+    setCopiedUrl(true);
+    toast('Đã sao chép đường dẫn Webhook vào bộ nhớ tạm!', 'success');
+    setTimeout(() => setCopiedUrl(false), 2000);
+  };
+
+  const handleTestWebhook = async () => {
+    setTestingWebhook(true);
+    try {
+      const res = await fetch('/api/pos/payments/webhook', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          transferType: 'in',
+          transferAmount: 10000,
+          content: `${qrPrefix || 'CCB'} TEST1234`,
+          referenceCode: `TEST_${Date.now()}`,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast('Kết nối Webhook thành công! ' + (data.message || ''), 'success');
+      } else {
+        toast('Webhook đã nhận dữ liệu: ' + (data.message || 'Chưa có đơn chờ khớp'), 'info');
+      }
+    } catch {
+      toast('Lỗi gửi yêu cầu tới Webhook', 'error');
+    } finally {
+      setTestingWebhook(false);
     }
   };
 
@@ -120,251 +183,344 @@ export default function PosPaymentSettingsPage() {
     cleanAccountHolder
   )}`;
 
+  // Các phương án tự xác nhận chuyển khoản (biến động số dư)
+  const SOLUTIONS: { name: string; tag: string; desc: string; cost: string; delay: string; setup: string; recommended?: boolean }[] = [
+    {
+      name: 'SePay.vn',
+      tag: 'Tự động 100%',
+      desc: 'Kết nối trực tiếp tài khoản ngân hàng của tiệm (MB, Vietcombank, Techcombank, ACB, VPBank...). Tiền vào là POS tự xác nhận.',
+      cost: 'Miễn phí 100 GD đầu, sau đó ~69k/tháng',
+      delay: '1 – 3 giây',
+      setup: 'Đăng ký SePay.vn → thêm tài khoản ngân hàng → tạo Webhook với URL ở trên.',
+      recommended: true,
+    },
+    {
+      name: 'Casso.vn',
+      tag: 'Open Banking API',
+      desc: 'Đồng bộ lịch sử giao dịch ngân hàng và gửi Webhook về POS theo cú pháp mã đơn.',
+      cost: 'Từ 110.000đ/tháng',
+      delay: '2 – 5 giây',
+      setup: 'Đăng ký Casso.vn → đồng bộ tài khoản ngân hàng → cài Webhook URL của tiệm.',
+    },
+    {
+      name: 'PayOS.vn',
+      tag: 'Kênh VietQR miễn phí',
+      desc: 'Cổng kết nối thanh toán VietQR, không mất phí giao dịch hàng tháng. Hỗ trợ MB, TPB, OCB...',
+      cost: 'Miễn phí',
+      delay: '1 – 2 giây',
+      setup: 'Đăng ký payOS.vn → tạo kênh thanh toán VietQR → dán Webhook URL.',
+    },
+    {
+      name: 'Loa báo thanh toán (Soundbox)',
+      tag: 'Thiết bị tại quầy',
+      desc: 'Loa 4G/Wifi đặt tại quầy (SePay Soundbox, MB Loa Thần Tài) đọc to số tiền vừa nhận. Không thể làm giả bill.',
+      cost: 'Mua thiết bị',
+      delay: 'Tức thì',
+      setup: 'Phù hợp khi quán đông khách — thu ngân nghe loa rồi xác nhận đơn.',
+    },
+    {
+      name: 'App chuyển tiếp Android',
+      tag: 'MacroDroid / Tasker',
+      desc: 'App bắt thông báo ngân hàng trên điện thoại Android, tự gửi HTTP POST về Webhook tiệm. Cần giữ điện thoại luôn có mạng.',
+      cost: 'Miễn phí',
+      delay: 'Vài giây',
+      setup: 'Tự quản lý 100%, không qua bên thứ 3.',
+    },
+    {
+      name: 'Thu ngân xác nhận thủ công',
+      tag: 'Có sẵn trên POS',
+      desc: 'Khách chuyển khoản xong, nhân viên kiểm tra rồi bấm "Xác nhận thủ công" trên hộp thoại QR. Cần nhìn kỹ bill.',
+      cost: 'Không',
+      delay: '—',
+      setup: 'Luôn dùng được, làm phương án dự phòng khi mất mạng hoặc chưa có webhook.',
+    },
+  ];
+
   return (
-    <div className="flex flex-col h-full bg-slate-100 select-none overflow-y-auto custom-scrollbar p-6">
-      <div className="max-w-5xl mx-auto w-full space-y-6">
-        {/* Header Title */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-black text-slate-800 flex items-center gap-2.5">
-              <span>🏦 Cấu Hình Ngân Hàng & Thanh Toán VietQR</span>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
-                VietQR Chuẩn NAPAS 247
-              </span>
-            </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              Thiết lập thông tin tài khoản thụ hưởng để hệ thống tạo mã QR động tự động điền đúng số tiền và cú pháp đơn hàng tại quầy thu ngân.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="px-5 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md shadow-rose-600/20 flex items-center gap-2 transition-all disabled:opacity-60"
-          >
-            {saving ? (
-              <>
-                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                <span>Đang lưu...</span>
-              </>
-            ) : (
-              <>
-                <span>💾</span>
-                <span>Lưu Cấu Hình</span>
-              </>
-            )}
-          </button>
+    <div className={pageCls}>
+      {/* Toolbar */}
+      <div className={toolbarCls}>
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold text-slate-900">Cấu hình ngân hàng & thanh toán VietQR</h2>
+          <p className="text-[11px] text-slate-500">
+            Tài khoản nhận tiền để tạo mã QR động, tự điền đúng số tiền và nội dung đơn tại quầy thu ngân.
+          </p>
         </div>
+        <button type="button" onClick={handleSave} disabled={saving || loading} className={btnPrimary}>
+          <Icon name="save" />
+          {saving ? 'Đang lưu...' : 'Lưu cấu hình'}
+        </button>
+      </div>
 
-        {/* Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Form: Bank Details (7 cols) */}
-          <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm space-y-5">
-            <h3 className="font-bold text-sm text-slate-800 border-b border-slate-100 pb-3 flex items-center gap-2">
-              <span>💳 Thông Tin Tài Khoản Thụ Hưởng</span>
-            </h3>
-
-            {/* Quick Bank Selector */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Chọn Ngân Hàng Thụ Hưởng:
-              </label>
-              <select
-                value={bankBin}
-                onChange={(e) => handleSelectBank(e.target.value)}
-                className="w-full p-3 rounded-2xl border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500 bg-slate-50"
-              >
-                {VIETNAM_BANKS.map((b) => (
-                  <option key={b.bin} value={b.bin}>
-                    {b.shortName} - {b.fullName} (Mã BIN: {b.bin})
-                  </option>
-                ))}
-                <option value="custom">-- Ngân hàng khác (Nhập thủ công) --</option>
-              </select>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Tên Ngân Hàng (Viết tắt):
-                </label>
-                <input
-                  type="text"
-                  value={bankName}
-                  onChange={(e) => setBankName(e.target.value)}
-                  placeholder="Ví dụ: MBBank, Vietcombank..."
-                  className="w-full p-3 rounded-2xl border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500 bg-slate-50"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Mã BIN Ngân Hàng (Napas):
-                </label>
-                <input
-                  type="text"
-                  value={bankBin}
-                  onChange={(e) => setBankBin(e.target.value)}
-                  placeholder="Ví dụ: 970422"
-                  className="w-full p-3 rounded-2xl border border-slate-200 text-xs font-mono font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500 bg-slate-50"
-                />
-              </div>
-            </div>
-
-            {/* Account Number */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Số Tài Khoản Ngân Hàng: <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={accountNumber}
-                onChange={(e) => setAccountNumber(e.target.value.replace(/\s+/g, ''))}
-                placeholder="Ví dụ: 0988123456"
-                className="w-full p-3 rounded-2xl border border-slate-200 text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500 bg-slate-50"
-              />
-              <p className="text-[11px] text-slate-400 mt-1">
-                Nhập chính xác số tài khoản ngân hàng của cửa hàng để nhận tiền chuyển khoản.
-              </p>
-            </div>
-
-            {/* Account Holder */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Tên Chủ Tài Khoản (In hoa không dấu): <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={accountHolder}
-                onChange={(e) => setAccountHolder(e.target.value.toUpperCase())}
-                placeholder="Ví dụ: TIEM BANH CHUM CHUM hoặc NGUYEN VAN A"
-                className="w-full p-3 rounded-2xl border border-slate-200 text-sm font-bold uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500 bg-slate-50"
-              />
-              <p className="text-[11px] text-slate-400 mt-1">
-                Tên chủ tài khoản sẽ hiển thị khi khách hàng quét mã QR trên ứng dụng ngân hàng.
-              </p>
-            </div>
-
-            {/* QR Prefix */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Tiền Tố Nội Dung Chuyển Khoản:
-              </label>
-              <input
-                type="text"
-                value={qrPrefix}
-                onChange={(e) => setQrPrefix(e.target.value.toUpperCase().replace(/\s+/g, ''))}
-                placeholder="Ví dụ: CCB"
-                className="w-full p-3 rounded-2xl border border-slate-200 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500 bg-slate-50"
-              />
-              <p className="text-[11px] text-slate-400 mt-1">
-                Ví dụ: Mã đơn là <strong>ORD-20261009-0012</strong>, nội dung chuyển khoản tự động sẽ là: <strong>{qrPrefix || 'CCB'} ORD-20261009-0012</strong>.
-              </p>
-            </div>
-
-            {/* Webhook Secret */}
-            <div className="pt-2 border-t border-slate-100">
-              <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
-                <span>Mã Bí Mật Webhook (Tự động xác nhận biến động số dư):</span>
-                <span className="text-[10px] text-slate-400 font-normal">Tùy chọn nâng cao</span>
-              </label>
-              <input
-                type="text"
-                value={webhookSecret}
-                onChange={(e) => setWebhookSecret(e.target.value)}
-                placeholder="Nhập Secret Key từ dịch vụ đối soát ngân hàng (nếu có)"
-                className="w-full p-3 rounded-2xl border border-slate-200 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500 bg-slate-50"
-              />
-            </div>
-          </div>
-
-          {/* Right Panel: Live VietQR Preview (5 cols) */}
-          <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm space-y-4 flex flex-col items-center text-center">
-            <div className="w-full flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-bold text-sm text-slate-800 flex items-center gap-2">
-                <span>📱 Xem Trước Mã VietQR Thực Tế</span>
+      <div className="flex-1 overflow-y-auto custom-scrollbar p-4">
+        <div className="max-w-5xl mx-auto w-full space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* Tài khoản thụ hưởng */}
+            <section className="lg:col-span-7 bg-white rounded-lg border border-slate-200">
+              <h3 className="px-4 py-2.5 border-b border-slate-200 text-xs font-semibold text-slate-700 flex items-center gap-2">
+                <Icon name="bank" />
+                Tài khoản thụ hưởng
               </h3>
-              <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                Live Test
-              </span>
-            </div>
+              <div className="p-4 space-y-3">
+                <div>
+                  <label className={labelCls}>Ngân hàng thụ hưởng</label>
+                  <select value={bankBin} onChange={(e) => handleSelectBank(e.target.value)} className={fieldCls}>
+                    {VIETNAM_BANKS.map((b) => (
+                      <option key={b.bin} value={b.bin}>
+                        {b.shortName} - {b.fullName} (Mã BIN: {b.bin})
+                      </option>
+                    ))}
+                    <option value="custom">-- Ngân hàng khác (nhập thủ công) --</option>
+                  </select>
+                </div>
 
-            <p className="text-xs text-slate-500">
-              Mã QR dưới đây là mã thực tế sinh ra từ thông tin cấu hình trên. Bạn có thể mở App ngân hàng quét thử ngay để kiểm tra!
-            </p>
-
-            {/* QR Card Container */}
-            <div className="w-full max-w-xs bg-gradient-to-b from-rose-50 via-white to-amber-50 p-4 rounded-3xl border-2 border-rose-200 shadow-lg flex flex-col items-center">
-              <div className="text-xs font-extrabold text-rose-700 uppercase tracking-wider mb-2">
-                QUÉT MÃ ĐỂ THANH TOÁN
-              </div>
-
-              {/* QR Image */}
-              <div className="bg-white p-2.5 rounded-2xl shadow-sm border border-slate-200 mb-3">
-                {accountNumber ? (
-                  <img
-                    src={previewVietQrUrl}
-                    alt="VietQR Preview"
-                    className="w-56 h-56 object-contain rounded-xl"
-                  />
-                ) : (
-                  <div className="w-56 h-56 flex flex-col items-center justify-center text-slate-400 text-xs">
-                    <span>Vui lòng nhập số tài khoản</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className={labelCls}>Tên ngân hàng (viết tắt)</label>
+                    <input
+                      type="text"
+                      value={bankName}
+                      onChange={(e) => setBankName(e.target.value)}
+                      placeholder="Ví dụ: MBBank, Vietcombank..."
+                      className={fieldCls}
+                    />
                   </div>
-                )}
-              </div>
+                  <div>
+                    <label className={labelCls}>Mã BIN ngân hàng (Napas)</label>
+                    <input
+                      type="text"
+                      value={bankBin}
+                      onChange={(e) => setBankBin(e.target.value)}
+                      placeholder="Ví dụ: 970422"
+                      className={`${fieldCls} font-mono`}
+                    />
+                  </div>
+                </div>
 
-              {/* Beneficiary Details */}
-              <div className="w-full space-y-1 text-xs text-slate-700 bg-white/80 p-3 rounded-2xl border border-slate-200/80">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Ngân hàng:</span>
-                  <strong className="text-slate-900">{bankName} ({bankBin})</strong>
+                <div>
+                  <label className={labelCls}>
+                    Số tài khoản <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={accountNumber}
+                    onChange={(e) => setAccountNumber(e.target.value.replace(/\s+/g, ''))}
+                    placeholder="Ví dụ: 0988123456"
+                    className={`${fieldCls} font-mono font-semibold`}
+                  />
+                  <p className="text-[11px] text-slate-400 mt-1">Số tài khoản của cửa hàng để nhận tiền chuyển khoản.</p>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Số tài khoản:</span>
-                  <strong className="font-mono text-rose-600 font-bold">{accountNumber || '---'}</strong>
+
+                <div>
+                  <label className={labelCls}>
+                    Tên chủ tài khoản (in hoa không dấu) <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={accountHolder}
+                    onChange={(e) => setAccountHolder(e.target.value.toUpperCase())}
+                    placeholder="Ví dụ: TIEM BANH CHUM CHUM"
+                    className={`${fieldCls} font-semibold uppercase`}
+                  />
+                  <p className="text-[11px] text-slate-400 mt-1">Hiển thị khi khách quét mã QR trên ứng dụng ngân hàng.</p>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Chủ tài khoản:</span>
-                  <strong className="text-slate-900 uppercase text-[11px]">{cleanAccountHolder || '---'}</strong>
+
+                <div>
+                  <label className={labelCls}>Tiền tố nội dung chuyển khoản</label>
+                  <input
+                    type="text"
+                    value={qrPrefix}
+                    onChange={(e) => setQrPrefix(e.target.value.toUpperCase().replace(/\s+/g, ''))}
+                    placeholder="Ví dụ: CCB"
+                    className={`${fieldCls} font-mono font-semibold`}
+                  />
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Mã đơn <strong>ORD-20261009-0012</strong> → nội dung chuyển khoản tự động:{' '}
+                    <strong className="font-mono">{qrPrefix || 'CCB'} ORD-20261009-0012</strong>
+                  </p>
                 </div>
-                <div className="flex justify-between pt-1 border-t border-slate-100">
-                  <span className="text-slate-500">Nội dung mẫu:</span>
-                  <strong className="font-mono text-amber-700 text-[11px]">{cleanTestContent}</strong>
+
+                <div className="pt-3 border-t border-slate-100">
+                  <label className={`${labelCls} flex items-center justify-between`}>
+                    <span>Mã bí mật Webhook (tự xác nhận biến động số dư)</span>
+                    <span className="text-[10px] text-slate-400">Tuỳ chọn</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={webhookSecret}
+                    onChange={(e) => setWebhookSecret(e.target.value)}
+                    placeholder="Secret key từ dịch vụ đối soát ngân hàng (nếu có)"
+                    className={`${fieldCls} font-mono`}
+                  />
                 </div>
               </div>
-            </div>
+            </section>
 
-            {/* Test amount changer */}
-            <div className="w-full max-w-xs bg-slate-50 p-3 rounded-2xl border border-slate-200 text-left">
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                Số tiền thử nghiệm trên mã QR:
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  step="10000"
-                  value={testAmount}
-                  onChange={(e) => setTestAmount(e.target.value)}
-                  className="flex-1 p-1.5 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-800 focus:outline-none"
-                />
-                <span className="text-xs text-slate-500 font-bold">VNĐ</span>
-              </div>
-            </div>
+            {/* Xem trước QR + màn hình phụ */}
+            <div className="lg:col-span-5 space-y-4">
+              <section className="bg-white rounded-lg border border-slate-200">
+                <h3 className="px-4 py-2.5 border-b border-slate-200 text-xs font-semibold text-slate-700 flex items-center gap-2">
+                  <Icon name="qr" />
+                  Xem trước mã VietQR
+                </h3>
+                <div className="p-4 flex flex-col items-center gap-3">
+                  <p className="text-[11px] text-slate-500 text-center">
+                    Mã QR thật sinh từ cấu hình bên trái — mở app ngân hàng quét thử để kiểm tra.
+                  </p>
+                  <div className="bg-white p-2 rounded-lg border border-slate-200">
+                    {accountNumber ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={previewVietQrUrl} alt="VietQR Preview" className="w-52 h-52 object-contain" />
+                    ) : (
+                      <div className="w-52 h-52 flex items-center justify-center text-slate-400 text-xs">
+                        Nhập số tài khoản để xem mã
+                      </div>
+                    )}
+                  </div>
+                  <dl className="w-full text-xs text-slate-700 divide-y divide-slate-100 border border-slate-200 rounded-md">
+                    <div className="flex justify-between px-3 py-1.5">
+                      <dt className="text-slate-500">Ngân hàng</dt>
+                      <dd className="font-semibold">
+                        {bankName} ({bankBin})
+                      </dd>
+                    </div>
+                    <div className="flex justify-between px-3 py-1.5">
+                      <dt className="text-slate-500">Số tài khoản</dt>
+                      <dd className="font-mono font-semibold">{accountNumber || '—'}</dd>
+                    </div>
+                    <div className="flex justify-between px-3 py-1.5">
+                      <dt className="text-slate-500">Chủ tài khoản</dt>
+                      <dd className="font-semibold uppercase">{cleanAccountHolder || '—'}</dd>
+                    </div>
+                    <div className="flex justify-between px-3 py-1.5">
+                      <dt className="text-slate-500">Nội dung mẫu</dt>
+                      <dd className="font-mono text-[#a35f2c]">{cleanTestContent}</dd>
+                    </div>
+                  </dl>
+                  <div className="w-full">
+                    <label className={labelCls}>Số tiền thử trên mã QR (VNĐ)</label>
+                    <input
+                      type="number"
+                      step="10000"
+                      value={testAmount}
+                      onChange={(e) => setTestAmount(e.target.value)}
+                      className={`${fieldCls} font-mono`}
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 w-full">
+                    Mã theo chuẩn VietQR Napas247 — khách dùng mọi app ngân hàng hoặc ví (MoMo, ZaloPay...) đều quét được.
+                  </p>
+                </div>
+              </section>
 
-            <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-left text-[11px] text-amber-900 space-y-1 w-full">
-              <p className="font-bold flex items-center gap-1">
-                <span>💡 Lưu ý quan trọng:</span>
-              </p>
-              <p>
-                • Hệ thống tự động tạo mã QR VietQR theo định dạng chuẩn quốc gia Napas247.
-              </p>
-              <p>
-                • Khách hàng dùng bất kỳ ứng dụng ngân hàng nào (MB, VCB, Techcom, BIDV...) hoặc ví điện tử (MoMo, ZaloPay...) đều có thể quét và chuyển khoản nhận tiền ngay lập tức 24/7.
-              </p>
+              <section className="bg-white rounded-lg border border-slate-200">
+                <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold text-slate-700 flex items-center gap-2">
+                    <Icon name="monitor" />
+                    Màn hình phụ (2 màn)
+                  </h3>
+                  <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={secondaryDisplayEnabled}
+                      onChange={() => {
+                        const next = !secondaryDisplayEnabled;
+                        setSecondaryDisplayEnabledState(next);
+                        setSecondaryDisplayEnabled(next);
+                        toast(next ? 'Đã bật chế độ 2 màn hình cho máy này' : 'Đã tắt chế độ 2 màn hình', 'info');
+                      }}
+                      className="accent-[#c8773a]"
+                    />
+                    {secondaryDisplayEnabled ? 'Đang bật' : 'Đang tắt'}
+                  </label>
+                </div>
+                <div className="p-4 space-y-3">
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    Khi bật, thu ngân bấm Tiền mặt hoặc Chuyển khoản sẽ tự mở màn hình phụ toàn màn hình (F11). Không mở bàn → hình
+                    nền; mở bàn → hóa đơn; QR chỉ hiện khi bấm Chuyển khoản. Cài đặt bật/tắt lưu theo từng máy.
+                  </p>
+                  <button type="button" onClick={() => openCustomerDisplayWindow()} className={`${btnSecondary} w-full`}>
+                    <Icon name="maximize" />
+                    Mở thử màn hình phụ
+                  </button>
+                  <CustomerDisplaySettings />
+                </div>
+              </section>
             </div>
           </div>
+
+          {/* Tự động xác nhận chuyển khoản */}
+          <section className="bg-white rounded-lg border border-slate-200">
+            <div className="px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-semibold text-slate-700 flex items-center gap-2">
+                  <Icon name="link" />
+                  Tự động xác nhận chuyển khoản (biến động số dư)
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Quầy tự nhận biết khách đã chuyển khoản, tự đóng đơn và in hóa đơn mà không cần mở app ngân hàng.
+                </p>
+              </div>
+              <button type="button" onClick={handleTestWebhook} disabled={testingWebhook} className={btnSecondary}>
+                <Icon name="send" />
+                {testingWebhook ? 'Đang gửi...' : 'Thử webhook'}
+              </button>
+            </div>
+
+            <div className="p-4 space-y-4">
+              <div>
+                <label className={labelCls}>Địa chỉ webhook nhận biến động số dư của tiệm</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    readOnly
+                    value={webhookUrl || 'https://pos.chumchumbakery.vn/api/pos/payments/webhook'}
+                    className={`${fieldCls} font-mono bg-slate-50 select-all`}
+                  />
+                  <button type="button" onClick={handleCopyWebhookUrl} className={`${btnSecondary} whitespace-nowrap`}>
+                    <Icon name={copiedUrl ? 'check' : 'copy'} />
+                    {copiedUrl ? 'Đã chép' : 'Sao chép'}
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Dán đường dẫn này vào cấu hình Webhook của dịch vụ đối soát (SePay / Casso / PayOS).
+                </p>
+              </div>
+
+              <div className="overflow-x-auto border border-slate-200 rounded-md">
+                <table className="w-full text-xs">
+                  <thead className={theadCls}>
+                    <tr className="text-left">
+                      <th className={thCls}>Phương án</th>
+                      <th className={thCls}>Mô tả</th>
+                      <th className={`${thCls} whitespace-nowrap`}>Chi phí</th>
+                      <th className={`${thCls} whitespace-nowrap`}>Độ trễ</th>
+                      <th className={thCls}>Cách dùng</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {SOLUTIONS.map((s) => (
+                      <tr key={s.name} className="align-top">
+                        <td className="px-3 py-2 min-w-[10rem]">
+                          <p className="font-semibold text-slate-800">{s.name}</p>
+                          <p className="text-[11px] text-slate-500">{s.tag}</p>
+                          {s.recommended && (
+                            <span className="mt-1 inline-block">
+                              <Badge tone="amber">Khuyên dùng</Badge>
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600 min-w-[14rem]">{s.desc}</td>
+                        <td className="px-3 py-2 text-slate-700 whitespace-nowrap">{s.cost}</td>
+                        <td className="px-3 py-2 text-slate-700 whitespace-nowrap font-mono">{s.delay}</td>
+                        <td className="px-3 py-2 text-slate-500 min-w-[12rem]">{s.setup}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </div>

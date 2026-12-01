@@ -69,20 +69,20 @@ export default function RecipeCalcPage() {
   const hasShortage = calculatedItems.some((item) => item.isShort);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden select-none">
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden">
       {/* Top Controller */}
-      <div className="p-4 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+      <div className="p-4 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-600 font-semibold uppercase">Chọn bánh:</span>
             <select
               value={selectedRecipeId}
               onChange={(e) => setSelectedRecipeId(Number(e.target.value))}
-              className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 shadow-xs"
+              className="bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#c8773a]"
             >
               {recipes.map((r) => (
                 <option key={r.Id} value={r.Id}>
-                  🥖 {r.Name} (Cơ sở: {r.BaseYield} mẻ)
+                  {r.Name} (Cơ sở: {r.BaseYield} mẻ)
                 </option>
               ))}
             </select>
@@ -97,7 +97,7 @@ export default function RecipeCalcPage() {
               step={0.5}
               value={targetYield}
               onChange={(val) => setTargetYield(val || 1)}
-              className="w-24 bg-white border border-slate-300 rounded-xl px-3 py-2 text-center text-xs font-bold text-amber-700 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 shadow-xs"
+              className="w-24 bg-white border border-slate-300 rounded-lg px-3 py-2 text-center text-xs font-bold text-[#a35f2c] focus:outline-none focus:border-[#c8773a]"
               placeholder="1"
             />
             <span className="text-xs text-slate-600 font-medium">mẻ / chiếc</span>
@@ -107,9 +107,8 @@ export default function RecipeCalcPage() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => setActivePage('invoices')}
-            className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-xl shadow-sm transition-all flex items-center gap-1.5"
+            className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
           >
-            <span>📤</span>
             <span>Xuất kho sản xuất ngay</span>
           </button>
         </div>
@@ -118,19 +117,18 @@ export default function RecipeCalcPage() {
       {/* Main Table */}
       <div className="flex-1 overflow-y-auto p-4 custom-scrollbar bg-slate-50">
         {hasShortage && (
-          <div className="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2 shadow-xs">
-            <span className="text-base">⚠️</span>
+          <div className="mb-4 p-3.5 rounded-lg bg-[#fdf6ec] border border-[#e8c9a8] text-[#a35f2c] text-xs flex items-center gap-2">
             <span>
               Cảnh báo: Có nguyên liệu trong kho không đủ để sản xuất số lượng mẻ này. Hãy kiểm tra các dòng đánh dấu đỏ bên dưới.
             </span>
           </div>
         )}
 
-        <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-xs">
+        <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
           <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-slate-100 text-slate-600 border-b border-slate-200 font-semibold">
+            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] uppercase tracking-wide">
               <tr>
-                <th className="p-3 w-12 text-center">STT</th>
+                <th className="p-3 w-12 text-center">#</th>
                 <th className="p-3">Tên nguyên vật liệu</th>
                 <th className="p-3 w-28 text-right">Định mức/mẻ</th>
                 <th className="p-3 w-32 text-right">Tổng cần dùng</th>
@@ -154,7 +152,7 @@ export default function RecipeCalcPage() {
                   <td className="p-3 text-right font-mono text-slate-600">
                     {Number(item.Amount).toLocaleString('vi-VN', { maximumFractionDigits: 4 })}
                   </td>
-                  <td className="p-3 text-right font-mono font-bold text-amber-700 text-sm">
+                  <td className="p-3 text-right font-mono font-bold text-[#a35f2c] text-sm">
                     {item.needed.toLocaleString('vi-VN', { maximumFractionDigits: 4 })}
                   </td>
                   <td className="p-3 text-center text-slate-600">{item.unit}</td>
@@ -186,14 +184,14 @@ export default function RecipeCalcPage() {
       </div>
 
       {/* Footer Total */}
-      <div className="h-14 bg-white border-t border-slate-200 px-6 flex items-center justify-between text-xs text-slate-600 shadow-xs">
+      <div className="h-14 bg-white border-t border-slate-200 px-6 flex items-center justify-between text-xs text-slate-600">
         <div>
           <span>Tổng số nguyên liệu: </span>
           <strong className="text-slate-800 font-mono font-bold">{calculatedItems.length}</strong>
         </div>
         <div className="flex items-center gap-3">
           <span className="text-slate-500 uppercase font-semibold">Ước tính giá thành sản xuất:</span>
-          <span className="text-xl font-bold font-mono text-amber-700">
+          <span className="text-xl font-bold font-mono text-[#a35f2c]">
             {totalCost.toLocaleString('vi-VN')} ₫
           </span>
         </div>

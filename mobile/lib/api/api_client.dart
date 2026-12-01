@@ -1,0 +1,158 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+/// Lỗi API có thông điệp tiếng Việt lấy từ server (`{ error: '...' }`).
+class ApiException implements Exception {
+  ApiException(this.message, [this.status]);
+  final String message;
+  final int? status;
+  @override
+  String toString() => message;
+}
+
+String errorMessage(Object e) {
+  if (e is ApiException) return e.message;
+  if (e is DioException) {
+    final data = e.response?.data;
+    if (data is Map && data['error'] != null) return data['error'].toString();
+    if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.receiveTimeout) {
+      return 'Mạng chậm hoặc mất kết nối, thử lại sau.';
+    }
+    if (e.type == DioExceptionType.connectionError) return 'Không kết nối được server.';
+    return 'Lỗi ${e.response?.statusCode ?? ''}'.trim();
+  }
+  return e.toString();
+}
+
+/// Phiên đăng nhập lưu trong Keychain / Keystore.
+class AuthStore {
+  static const _s = FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
+
+  String baseUrl = '';
+  String? accessToken;
+  String? refreshToken;
+  Map<String, dynamic>? user;
+
+  Future<void> load() async {
+    baseUrl = await _s.read(key: 'baseUrl') ?? '';
+    accessToken = await _s.read(key: 'accessToken');
+    refreshToken = await _s.read(key: 'refreshToken');
+    final u = await _s.read(key: 'user');
+    user = u == null ? null : jsonDecode(u) as Map<String, dynamic>;
+  }
+
+  Future<void> save(Map<String, dynamic> tokens) async {
+    accessToken = tokens['accessToken'] as String?;
+    refreshToken = tokens['refreshToken'] as String?;
+    user = (tokens['user'] as Map?)?.cast<String, dynamic>();
+    await _s.write(key: 'baseUrl', value: baseUrl);
+    await _s.write(key: 'accessToken', value: accessToken);
+    await _s.write(key: 'refreshToken', value: refreshToken);
+    await _s.write(key: 'user', value: jsonEncode(user));
+  }
+
+  Future<void> clear() async {
+    accessToken = null;
+    refreshToken = null;
+    user = null;
+    await _s.delete(key: 'accessToken');
+    await _s.delete(key: 'refreshToken');
+    await _s.delete(key: 'user');
+  }
+}
+
+String deviceName() => '${Platform.operatingSystem} ${Platform.operatingSystemVersion}'.trim();
+
+/// Gọi API server: gắn `Authorization: Bearer`, gặp 401 `token_invalid` thì tự đổi refresh token 1 lần rồi gửi lại.
+class ApiClient {
+  ApiClient(this.store) {
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          options.baseUrl = store.baseUrl;
+          final t = store.accessToken;
+          if (t != null) options.headers['Authorization'] = 'Bearer $t';
+          handler.next(options);
+        },
+        onError: (e, handler) async {
+          final res = e.response;
+          final retried = e.requestOptions.extra['retried'] == true;
+          final isTokenError =
+              res?.statusCode == 401 && res?.data is Map && (res!.data as Map)['code'] == 'token_invalid';
+          if (!isTokenError || retried || store.refreshToken == null) return handler.next(e);
+          try {
+            await _refreshOnce();
+          } catch (_) {
+            onSessionExpired?.call();
+            return handler.next(e);
+          }
+          final opts = e.requestOptions
+            ..extra['retried'] = true
+            ..headers['Authorization'] = 'Bearer ${store.accessToken}';
+          try {
+            handler.resolve(await dio.fetch(opts));
+          } on DioException catch (e2) {
+            handler.next(e2);
+          }
+        },
+      ),
+    );
+  }
+
+  final AuthStore store;
+  final Dio dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 60),
+      sendTimeout: const Duration(seconds: 120),
+    ),
+  );
+
+  /// Gọi khi refresh token cũng hết hạn → về màn đăng nhập.
+  void Function()? onSessionExpired;
+
+  Future<void>? _refreshing;
+  Future<void> _refreshOnce() => _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
+
+  Future<void> _doRefresh() async {
+    final res = await Dio(BaseOptions(baseUrl: store.baseUrl)).post<Map<String, dynamic>>(
+      '/api/auth/refresh',
+      data: {'refreshToken': store.refreshToken, 'deviceName': deviceName()},
+    );
+    await store.save(res.data!);
+  }
+
+  /// Đăng nhập lần đầu (không qua interceptor).
+  Future<Map<String, dynamic>> login(String baseUrl, String username, String password) async {
+    try {
+      final res = await Dio(BaseOptions(baseUrl: baseUrl, connectTimeout: const Duration(seconds: 15)))
+          .post<Map<String, dynamic>>(
+            '/api/auth/token',
+            data: {'username': username, 'password': password, 'deviceName': deviceName()},
+          );
+      return res.data!;
+    } on DioException catch (e) {
+      throw ApiException(errorMessage(e), e.response?.statusCode);
+    }
+  }
+
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) => _wrap(() => dio.get(path, queryParameters: query));
+  Future<dynamic> post(String path, {Object? data}) => _wrap(() => dio.post(path, data: data));
+  Future<dynamic> patch(String path, {Object? data}) => _wrap(() => dio.patch(path, data: data));
+  Future<dynamic> delete(String path, {Object? data}) => _wrap(() => dio.delete(path, data: data));
+
+  Future<dynamic> _wrap(Future<Response<dynamic>> Function() run) async {
+    try {
+      return (await run()).data;
+    } on DioException catch (e) {
+      throw ApiException(errorMessage(e), e.response?.statusCode);
+    }
+  }
+
+  /// URL tệp: server trả đường dẫn tương đối (/api/chat/files/...) hoặc URL CDN tuyệt đối.
+  String absoluteUrl(String url) => url.startsWith('http') ? url : '${store.baseUrl}$url';
+}

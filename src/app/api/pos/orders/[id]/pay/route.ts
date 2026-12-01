@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { executeQuery, executeNonQuery, executeScalar, sql } from '@/lib/db';
-import { deductBatchesFifo } from '@/services/fifoBatchService';
-import { logAudit } from '@/lib/audit';
+import { executeQuery, executeNonQuery, sql } from '@/lib/db';
+import { getSafeHeaderUser } from '@/lib/serverUtils';
+import { getOpenShiftId } from '@/lib/pos/shifts';
+import { deductFgForPosOrder } from '@/lib/pos/fgSale';
+import { autoIssueForPosOrder } from '@/lib/einvoice/store';
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -30,10 +32,19 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       return NextResponse.json({ success: true, message: 'Đơn hàng đã được thanh toán trước đó' });
     }
 
+    if (order.OrderStatus === 'cancelled' || order.PaymentStatus === 'cancelled') {
+      return NextResponse.json({ error: 'Đơn hàng đã bị huỷ, không thể thanh toán' }, { status: 400 });
+    }
+
     const finalAmount = order.FinalAmount;
 
-    // 1. Update Order status
-    await executeNonQuery(
+    // Đơn thuộc ca ĐANG MỞ lúc thanh toán (tiền vào két ca nào thì tính cho ca đó).
+    // Không có ca mở → ShiftId = NULL (đơn thanh toán ngoài ca, trang Chốt ca có cảnh báo).
+    const openShiftId = await getOpenShiftId();
+
+    // 1. Update Order status — "giành" bằng điều kiện PaymentStatus để webhook QR + nút thanh toán
+    //    chạy cùng lúc không ghi 2 lần (tích điểm 2 lần...)
+    const affected = await executeNonQuery(
       `UPDATE PosOrders SET
         PaymentMethod = @PaymentMethod,
         CashReceived = @CashReceived,
@@ -41,17 +52,22 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         PaymentStatus = 'paid',
         OrderStatus = 'completed',
         TransactionRef = @TransactionRef,
+        ShiftId = @ShiftId,
         PaidAt = GETDATE(),
         UpdatedAt = GETDATE()
-      WHERE Id = @OrderId`,
+      WHERE Id = @OrderId AND PaymentStatus = 'unpaid' AND OrderStatus <> 'cancelled'`,
       {
         PaymentMethod: { type: sql.NVarChar(20), value: paymentMethod },
         CashReceived: { type: sql.Decimal(18, 2), value: cashReceived },
         CashChange: { type: sql.Decimal(18, 2), value: cashChange },
         TransactionRef: { type: sql.NVarChar(100), value: transactionRef || null },
+        ShiftId: { type: sql.Int, value: openShiftId },
         OrderId: { type: sql.Int, value: orderId },
       }
     );
+    if (!affected) {
+      return NextResponse.json({ success: true, message: 'Đơn hàng đã được thanh toán trước đó' });
+    }
 
     // 2. Free Table
     if (order.TableId) {
@@ -66,258 +82,126 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       );
     }
 
-    // 3. Deduct stock based on recipe (định mức nguyên vật liệu) if available
-    const orderDetails = await executeQuery<any>(
-      `SELECT Id, OrderId, ProductId, MenuItemId, ProductCode, ProductName, Unit, Quantity, Price
-       FROM PosOrderDetails 
-       WHERE OrderId = @OrderId AND Status <> 'cancelled'`,
-      { OrderId: { type: sql.Int, value: orderId } }
-    );
-
-    // Map to aggregate materials to deduct: key -> { productId, productName, unit, amount, price }
-    const materialsToDeduct = new Map<
-      string,
-      {
-        productId: number | null;
-        productName: string;
-        unit: string;
-        amount: number;
-        price: number;
-      }
-    >();
-
-    for (const d of orderDetails) {
-      const orderQty = Number(d.Quantity) || 0;
-      if (orderQty <= 0) continue;
-
-      // Find matching PosMenuItem: by MenuItemId or ProductCode or ProductName
-      const menuItemRows = await executeQuery<any>(
-        `SELECT TOP 1 Id, Code, Name FROM PosMenuItems 
-         WHERE (@MenuItemId IS NOT NULL AND Id = @MenuItemId)
-            OR (@ProductCode IS NOT NULL AND Code = @ProductCode)
-            OR LOWER(LTRIM(RTRIM(Name))) = LOWER(LTRIM(RTRIM(@ProductName)))`,
-        {
-          MenuItemId: { type: sql.Int, value: d.MenuItemId || d.ProductId || null },
-          ProductCode: { type: sql.NVarChar(50), value: d.ProductCode || null },
-          ProductName: { type: sql.NVarChar(255), value: d.ProductName },
-        }
+    // 2.5 Accumulate Customer Loyalty Points & Total Spent
+    let targetCustomerId = order.CustomerId;
+    if (!targetCustomerId && order.CustomerPhone) {
+      const matchCust = await executeQuery<any>(
+        `SELECT TOP 1 Id FROM Customers WHERE Phone = @Phone`,
+        { Phone: { type: sql.NVarChar(20), value: String(order.CustomerPhone).trim() } }
       );
-
-      let foundRecipes: any[] = [];
-      if (menuItemRows.length > 0) {
-        const menuItemId = menuItemRows[0].Id;
-        // Query recipe ingredients for this menu item
-        foundRecipes = await executeQuery<any>(
-          `SELECT r.ProductId, r.ProductName, r.Amount, r.Unit, r.CostPrice,
-                  p.Id AS WarehouseProdId, p.Unit AS WarehouseProdUnit, p.CostPrice AS WarehouseProdPrice
-           FROM PosMenuItemRecipes r
-           LEFT JOIN Products p ON (r.ProductId = p.Id OR LOWER(LTRIM(RTRIM(r.ProductName))) = LOWER(LTRIM(RTRIM(p.Name))))
-           WHERE r.MenuItemId = @MenuItemId`,
-          { MenuItemId: { type: sql.Int, value: menuItemId } }
-        );
-      }
-
-      if (foundRecipes.length > 0) {
-        // Recipe found: deduct raw materials according to recipe BOM!
-        for (const r of foundRecipes) {
-          const reqAmount = orderQty * (Number(r.Amount) || 0);
-          if (reqAmount <= 0) continue;
-
-          const pName = (r.ProductName || '').trim();
-          const key = pName.toLowerCase();
-
-          if (!materialsToDeduct.has(key)) {
-            materialsToDeduct.set(key, {
-              productId: r.WarehouseProdId || r.ProductId || null,
-              productName: pName,
-              unit: r.WarehouseProdUnit || r.Unit || 'g',
-              amount: 0,
-              price: Number(r.WarehouseProdPrice) || Number(r.CostPrice) || 0,
-            });
-          }
-          materialsToDeduct.get(key)!.amount += reqAmount;
-        }
-      } else {
-        // No recipe defined for this item.
-        // Check if item itself is directly a warehouse product (hàng bán sẵn trong kho Products)
-        const directProdRows = await executeQuery<any>(
-          `SELECT TOP 1 Id, Name, Unit, CostPrice FROM Products 
-           WHERE (@ProdId IS NOT NULL AND Id = @ProdId)
-              OR LOWER(LTRIM(RTRIM(Name))) = LOWER(LTRIM(RTRIM(@ProductName)))`,
-          {
-            ProdId: { type: sql.Int, value: d.ProductId || null },
-            ProductName: { type: sql.NVarChar(255), value: d.ProductName },
-          }
-        );
-
-        // If it's a finished product sold directly and exists in warehouse Products, deduct it
-        if (directProdRows.length > 0) {
-          const p = directProdRows[0];
-          const key = p.Name.trim().toLowerCase();
-          if (!materialsToDeduct.has(key)) {
-            materialsToDeduct.set(key, {
-              productId: p.Id,
-              productName: p.Name.trim(),
-              unit: p.Unit || d.Unit || 'cái',
-              amount: 0,
-              price: Number(p.CostPrice) || Number(d.Price) || 0,
-            });
-          }
-          materialsToDeduct.get(key)!.amount += orderQty;
-        }
+      if (matchCust.length > 0) {
+        targetCustomerId = matchCust[0].Id;
       }
     }
 
-    // 4. Create Export Invoice & Deduct Batches FIFO if there are materials to deduct
-    let exportInvoiceId: number | null = null;
-    if (materialsToDeduct.size > 0) {
-      const now = new Date();
-      const dateStr = now.toISOString().split('T')[0];
-      const invCode = `XKBH-${order.OrderCode}`;
+    if (targetCustomerId) {
+      try {
+        const custRows = await executeQuery<any>(
+          `SELECT * FROM Customers WHERE Id = @CustId`,
+          { CustId: { type: sql.Int, value: targetCustomerId } }
+        );
 
-      // Check if an export invoice already exists for this order
-      const existingInv = await executeQuery<any>(
-        `SELECT TOP 1 Id FROM Invoices WHERE Code = @Code`,
-        { Code: { type: sql.NVarChar(50), value: invCode } }
-      );
+        if (custRows.length > 0) {
+          const cust = custRows[0];
+          // 1 point per 10.000 VND spent
+          const pointsEarned = Math.max(0, Math.floor(Number(finalAmount) / 10000));
+          const pointsUsed = Number(order.PointsUsed) || 0;
+          const newTotalSpent = Number(cust.TotalSpent || 0) + Number(finalAmount);
+          const newPoints = Math.max(0, Number(cust.Points || 0) + pointsEarned - pointsUsed);
 
-      if (existingInv.length > 0) {
-        exportInvoiceId = existingInv[0].Id;
-      } else {
-        const insertInvSql = `
-          INSERT INTO Invoices (
-            Type, InvDate, Code, Partner, Note, CreatedBy, CreatedAt,
-            ApprovalStatus, ApprovedBy, ApprovedAt
-          )
-          OUTPUT INSERTED.Id
-          VALUES (
-            'out', @InvDate, @Code, @Partner, @Note, @CreatedBy, GETDATE(),
-            'approved', @CreatedBy, GETDATE()
-          )
-        `;
+          // Auto-promote VIP / Diamond tier based on cumulative spending
+          let newRank = cust.Rank || 'regular';
+          if (newTotalSpent >= 5000000) {
+            newRank = 'diamond';
+          } else if (newTotalSpent >= 2000000) {
+            newRank = 'vip';
+          } else if (newTotalSpent >= 500000 && newRank === 'regular') {
+            newRank = 'member';
+          }
 
-        const partnerText = `Bán lẻ POS (${order.OrderCode})${order.TableName ? ` - ${order.TableName}` : ''}`;
-        const noteText = `Xuất kho NVL bán hàng theo định mức - Đơn ${order.OrderCode}`;
-        const createdByText = order.CreatedBy || 'Thu ngân POS';
+          await executeNonQuery(
+            `UPDATE Customers SET
+              Points = @Points,
+              TotalSpent = @TotalSpent,
+              [Rank] = @Rank,
+              UpdatedAt = GETDATE()
+            WHERE Id = @CustId`,
+            {
+              Points: { type: sql.Int, value: newPoints },
+              TotalSpent: { type: sql.Decimal(18, 2), value: newTotalSpent },
+              Rank: { type: sql.NVarChar(20), value: newRank },
+              CustId: { type: sql.Int, value: targetCustomerId },
+            }
+          );
 
-        exportInvoiceId = await executeScalar<number>(insertInvSql, {
-          InvDate: { type: sql.Date, value: dateStr },
-          Code: { type: sql.NVarChar(50), value: invCode },
-          Partner: { type: sql.NVarChar(255), value: partnerText },
-          Note: { type: sql.NVarChar(sql.MAX), value: noteText },
-          CreatedBy: { type: sql.NVarChar(100), value: createdByText },
-        });
-
-        // Insert InvoiceDetails
-        const insertDetailSql = `
-          INSERT INTO InvoiceDetails (InvoiceId, ProductId, ProductName, Unit, Amount, Price, Subtotal)
-          VALUES (@InvoiceId, @ProductId, @ProductName, @Unit, @Amount, @Price, @Subtotal)
-        `;
-
-        const fifoDeductList: Array<{ productName: string; qty: number; unit: string }> = [];
-
-        for (const mat of Array.from(materialsToDeduct.values())) {
-          const roundedAmount = Number(mat.amount.toFixed(4));
-          const subtotal = Math.round(roundedAmount * mat.price);
-
-          await executeNonQuery(insertDetailSql, {
-            InvoiceId: { type: sql.Int, value: exportInvoiceId },
-            ProductId: { type: sql.Int, value: mat.productId },
-            ProductName: { type: sql.NVarChar(255), value: mat.productName },
-            Unit: { type: sql.NVarChar(50), value: mat.unit },
-            Amount: { type: sql.Decimal(18, 4), value: roundedAmount },
-            Price: { type: sql.Decimal(18, 2), value: mat.price },
-            Subtotal: { type: sql.Decimal(18, 2), value: subtotal },
-          });
-
-          // Also reduce StockQty in Products table for fast querying
-          if (mat.productId) {
+          // Log Points Earned
+          if (pointsEarned > 0) {
             await executeNonQuery(
-              `UPDATE Products 
-               SET StockQty = StockQty - @Amount, UpdatedAt = GETDATE() 
-               WHERE Id = @ProductId`,
+              `INSERT INTO CustomerPointsLog (CustomerId, OrderId, PointDelta, CurrentPoints, Reason, CreatedBy, CreatedAt)
+               VALUES (@CustomerId, @OrderId, @PointDelta, @CurrentPoints, @Reason, @CreatedBy, GETDATE())`,
               {
-                Amount: { type: sql.Decimal(18, 4), value: roundedAmount },
-                ProductId: { type: sql.Int, value: mat.productId },
-              }
-            );
-          } else {
-            await executeNonQuery(
-              `UPDATE Products 
-               SET StockQty = StockQty - @Amount, UpdatedAt = GETDATE() 
-               WHERE LOWER(LTRIM(RTRIM(Name))) = LOWER(LTRIM(RTRIM(@ProductName)))`,
-              {
-                Amount: { type: sql.Decimal(18, 4), value: roundedAmount },
-                ProductName: { type: sql.NVarChar(255), value: mat.productName },
+                CustomerId: { type: sql.Int, value: targetCustomerId },
+                OrderId: { type: sql.Int, value: orderId },
+                PointDelta: { type: sql.Int, value: pointsEarned },
+                CurrentPoints: { type: sql.Int, value: newPoints },
+                Reason: { type: sql.NVarChar(255), value: `Tích điểm đơn hàng #${order.OrderCode}` },
+                CreatedBy: { type: sql.NVarChar(100), value: order.CreatedBy || 'Thu ngân POS' },
               }
             );
           }
 
-          fifoDeductList.push({
-            productName: mat.productName,
-            qty: roundedAmount,
-            unit: mat.unit,
-          });
-        }
-
-        // Deduct FIFO batches
-        try {
-          if (fifoDeductList.length > 0 && exportInvoiceId) {
-            await deductBatchesFifo(exportInvoiceId, invCode, dateStr, fifoDeductList);
+          // Log Points Used
+          if (pointsUsed > 0) {
+            await executeNonQuery(
+              `INSERT INTO CustomerPointsLog (CustomerId, OrderId, PointDelta, CurrentPoints, Reason, CreatedBy, CreatedAt)
+               VALUES (@CustomerId, @OrderId, @PointDelta, @CurrentPoints, @Reason, @CreatedBy, GETDATE())`,
+              {
+                CustomerId: { type: sql.Int, value: targetCustomerId },
+                OrderId: { type: sql.Int, value: orderId },
+                PointDelta: { type: sql.Int, value: -pointsUsed },
+                CurrentPoints: { type: sql.Int, value: newPoints },
+                Reason: { type: sql.NVarChar(255), value: `Dùng điểm giảm giá đơn #${order.OrderCode}` },
+                CreatedBy: { type: sql.NVarChar(100), value: order.CreatedBy || 'Thu ngân POS' },
+              }
+            );
           }
-        } catch (fifoErr) {
-          console.error('Error deducting FIFO batches for POS order:', fifoErr);
+
+          // Update PointsEarned and CustomerId on Order
+          await executeNonQuery(
+            `UPDATE PosOrders SET
+              PointsEarned = @PointsEarned,
+              CustomerId = @CustomerId
+            WHERE Id = @OrderId`,
+            {
+              PointsEarned: { type: sql.Int, value: pointsEarned },
+              CustomerId: { type: sql.Int, value: targetCustomerId },
+              OrderId: { type: sql.Int, value: orderId },
+            }
+          );
         }
-
-        // Link ExportInvoiceId to PosOrders
-        await executeNonQuery(
-          `UPDATE PosOrders SET ExportInvoiceId = @ExportInvoiceId WHERE Id = @OrderId`,
-          {
-            ExportInvoiceId: { type: sql.Int, value: exportInvoiceId },
-            OrderId: { type: sql.Int, value: orderId },
-          }
-        );
-
-        await logAudit(
-          createdByText,
-          createdByText,
-          'EXPORT_POS',
-          'Invoice',
-          String(exportInvoiceId),
-          `Tự động xuất kho NVL theo định mức cho đơn hàng POS: ${order.OrderCode}`
-        );
+      } catch (custErr) {
+        console.error('Error accumulating customer points:', custErr);
       }
     }
 
-    // 5. Update Shift sales
-    const shiftId = order.ShiftId;
-    if (shiftId) {
-      if (paymentMethod === 'cash') {
-        await executeNonQuery(
-          `UPDATE PosShifts SET TotalCashSales = TotalCashSales + @Amount WHERE Id = @ShiftId`,
-          { Amount: { type: sql.Decimal(18, 2), value: finalAmount }, ShiftId: { type: sql.Int, value: shiftId } }
-        );
-      } else if (paymentMethod === 'qr_transfer') {
-        await executeNonQuery(
-          `UPDATE PosShifts SET TotalQRSales = TotalQRSales + @Amount WHERE Id = @ShiftId`,
-          { Amount: { type: sql.Decimal(18, 2), value: finalAmount }, ShiftId: { type: sql.Int, value: shiftId } }
-        );
-      } else {
-        await executeNonQuery(
-          `UPDATE PosShifts SET TotalOtherSales = TotalOtherSales + @Amount WHERE Id = @ShiftId`,
-          { Amount: { type: sql.Decimal(18, 2), value: finalAmount }, ShiftId: { type: sql.Int, value: shiftId } }
-        );
-      }
-    }
+    // POS tách khỏi kho nguyên liệu: thanh toán KHÔNG tạo phiếu xuất kho, KHÔNG trừ lô FIFO / tồn NVL.
+    // Xuất NVL cho sản xuất lập bằng phiếu xuất kho ở phân hệ Kho.
+
+    // Doanh thu ca tính lại từ PosOrders (lib/pos/shifts.ts) — không cộng dồn bộ đếm PosShifts nữa.
+
+    // Trừ kho THÀNH PHẨM (bánh bán tại quầy). Lỗi không ảnh hưởng thanh toán.
+    await deductFgForPosOrder(orderId, getSafeHeaderUser(req, order.CreatedBy || 'Thu ngân POS'));
+
+    // Hóa đơn máy tính tiền bán lẻ: phát hành nền NGAY, không chờ — lỗi MISA không ảnh hưởng thanh toán.
+    // Đơn có MST công ty → không phát hành, chờ duyệt ở "Duyệt đơn bán & HĐĐT" (lib/einvoice/review.ts).
+    void autoIssueForPosOrder(orderId, getSafeHeaderUser(req, order.CreatedBy || 'Thu ngân POS'));
 
     return NextResponse.json({
       success: true,
-      message: 'Thanh toán thành công & đã trừ kho theo định mức',
+      message: 'Thanh toán thành công',
       orderId,
       finalAmount,
       paymentMethod,
-      exportInvoiceId,
-      deductedMaterialsCount: materialsToDeduct.size,
     });
   } catch (error: any) {
     console.error('Error processing POS order payment:', error);

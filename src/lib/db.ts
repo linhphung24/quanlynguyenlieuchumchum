@@ -1,10 +1,17 @@
 import sql from 'mssql';
 
-const sqlConfig: sql.config = {
-  user: process.env.MSSQL_USER || 'chumchum_app',
-  password: process.env.MSSQL_PASSWORD || 'Chumchum123@',
-  server: process.env.MSSQL_SERVER || '103.163.214.101',
-  database: process.env.MSSQL_DATABASE || 'ChumChumDB',
+/** Thông tin kết nối CHỈ lấy từ biến môi trường (.env.local / .env.production) — không ghi cứng mật khẩu trong code. */
+function requiredEnv(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`Thiếu biến môi trường ${name} (cấu hình kết nối SQL Server)`);
+  return v;
+}
+
+const sqlConfig = (): sql.config => ({
+  user: requiredEnv('MSSQL_USER'),
+  password: requiredEnv('MSSQL_PASSWORD'),
+  server: requiredEnv('MSSQL_SERVER'),
+  database: requiredEnv('MSSQL_DATABASE'),
   options: {
     encrypt: process.env.MSSQL_ENCRYPT !== 'false',
     trustServerCertificate: true,
@@ -16,13 +23,13 @@ const sqlConfig: sql.config = {
     min: 0,
     idleTimeoutMillis: 30000,
   },
-};
+});
 
 let poolPromise: Promise<sql.ConnectionPool> | null = null;
 
 export async function getDbPool(): Promise<sql.ConnectionPool> {
   if (!poolPromise) {
-    poolPromise = new sql.ConnectionPool(sqlConfig)
+    poolPromise = new sql.ConnectionPool(sqlConfig())
       .connect()
       .then((pool) => {
         return pool;

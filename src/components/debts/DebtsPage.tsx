@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { toLocalDateStr, fmtDate } from '@/lib/utils';
 import {
   SupplierDebtSummary,
   SupplierDebtDetailReport,
@@ -55,22 +56,22 @@ export default function DebtsPage() {
     const m = now.getMonth();
 
     if (period === 'today') {
-      const today = now.toISOString().split('T')[0];
+      const today = toLocalDateStr(now);
       setFromDate(today);
       setToDate(today);
     } else if (period === 'this_month') {
-      const start = new Date(y, m, 1).toISOString().split('T')[0];
-      const end = new Date(y, m + 1, 0).toISOString().split('T')[0];
+      const start = toLocalDateStr(new Date(y, m, 1));
+      const end = toLocalDateStr(new Date(y, m + 1, 0));
       setFromDate(start);
       setToDate(end);
     } else if (period === 'last_month') {
-      const start = new Date(y, m - 1, 1).toISOString().split('T')[0];
-      const end = new Date(y, m, 0).toISOString().split('T')[0];
+      const start = toLocalDateStr(new Date(y, m - 1, 1));
+      const end = toLocalDateStr(new Date(y, m, 0));
       setFromDate(start);
       setToDate(end);
     } else if (period === 'this_year') {
-      const start = new Date(y, 0, 1).toISOString().split('T')[0];
-      const end = new Date(y, 11, 31).toISOString().split('T')[0];
+      const start = toLocalDateStr(new Date(y, 0, 1));
+      const end = toLocalDateStr(new Date(y, 11, 31));
       setFromDate(start);
       setToDate(end);
     }
@@ -152,11 +153,15 @@ export default function DebtsPage() {
   }, [fromDate, toDate, loadDebts]);
 
   // Filtered suppliers
+  // Sắp xếp theo ngày nhập gần nhất giảm dần (NCC chưa nhập lần nào xuống cuối)
   const filteredSuppliers = useMemo(() => {
-    return suppliers.filter((s) => {
-      if (statusFilter && s.Status !== statusFilter) return false;
-      return true;
-    });
+    return suppliers
+      .filter((s) => !statusFilter || s.Status === statusFilter)
+      .sort(
+        (a, b) =>
+          (b.LastImportDate || '').localeCompare(a.LastImportDate || '') ||
+          a.SupplierName.localeCompare(b.SupplierName, 'vi')
+      );
   }, [suppliers, statusFilter]);
 
   const selectedSupplier = useMemo(() => {
@@ -172,9 +177,11 @@ export default function DebtsPage() {
       'Điện thoại',
       'Địa chỉ',
       'Dư nợ Đầu Kỳ (đ)',
-      'Phát sinh Tăng - Nhập kho (đ)',
-      'Phát sinh Giảm - Đã trả (đ)',
+      'Nhập hàng trong kỳ (đ)',
+      'Đã trả trong kỳ (đ)',
       'Dư nợ Cuối Kỳ (đ)',
+      'Nhập gần nhất',
+      'Trả gần nhất',
       'Trạng thái',
     ];
 
@@ -187,6 +194,8 @@ export default function DebtsPage() {
       s.TangTrongKy,
       s.GiamTrongKy,
       s.CuoiKy,
+      s.LastImportDate ? fmtDate(s.LastImportDate) : '',
+      s.LastPaymentDate ? fmtDate(s.LastPaymentDate) : '',
       s.Status === 'in_debt' ? 'Còn nợ' : s.Status === 'settled' ? 'Hết nợ' : 'Trả dư',
     ]);
 
@@ -205,74 +214,54 @@ export default function DebtsPage() {
     toast('Đã xuất báo cáo công nợ ra file Excel thành công', 'success');
   };
 
+  const fmt = (n: number) => n.toLocaleString('vi-VN');
+
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden select-none print:h-auto print:overflow-visible print:bg-white print:p-0 print:m-0 print:block">
-      {/* On-screen Page Content (Hidden when printing modal) */}
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden print:h-auto print:overflow-visible print:bg-white print:p-0 print:m-0 print:block">
       <div className="print:hidden no-print flex flex-col flex-1 min-h-0 overflow-hidden">
-        {/* Top Toolbar */}
-        <div className="p-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-2">
+        {/* Toolbar */}
+        <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               disabled={!selectedSupplier}
               onClick={() => setCashVoucherOpen(true)}
-              className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg shadow-sm flex items-center gap-1.5 transition-all disabled:opacity-40"
+              className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center gap-1.5 transition-colors disabled:opacity-40"
             >
-              <span>💸</span>
-              <span>Chi trả tiền NCC</span>
+              <Icon name="pay" />
+              Trả tiền NCC
+            </button>
+            <button disabled={!selectedSupplier} onClick={() => setInvoiceModalOpen(true)} className={btnSecondary}>
+              <Icon name="import" />
+              Nhập kho
+            </button>
+            <button onClick={() => setDebtOpeningModalOpen(true)} className={btnSecondary}>
+              <Icon name="edit" />
+              Số dư đầu kỳ
             </button>
 
-            <button
-              disabled={!selectedSupplier}
-              onClick={() => setInvoiceModalOpen(true)}
-              className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm flex items-center gap-1.5 transition-all disabled:opacity-40"
-            >
-              <span>📥</span>
-              <span>Nhập kho NCC</span>
-            </button>
-
-            <button
-              onClick={() => setDebtOpeningModalOpen(true)}
-              className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm flex items-center gap-1.5 transition-all"
-            >
-              <span>📝</span>
-              <span>Nhập Số Dư Đầu Kỳ</span>
-            </button>
-
-            <div className="h-5 w-[1px] bg-slate-200 mx-1" />
+            <div className="h-5 w-px bg-slate-200 mx-1" />
 
             <button
               disabled={!detailReport || detailReport.Transactions.length === 0}
               onClick={() => setPrintModalOpen(true)}
-              className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white border border-amber-600 text-xs font-semibold rounded-lg disabled:opacity-40 transition-colors flex items-center gap-1.5 shadow-xs"
+              title="In biên bản đối soát công nợ"
+              className={btnSecondary}
             >
-              <span>🖨️</span>
-              <span>In Biên bản Đối soát</span>
+              <Icon name="print" />
+              In đối soát
             </button>
-
-            <button
-              onClick={handleExportCSV}
-              className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 shadow-xs"
-            >
-              <span>📊</span>
-              <span>Xuất Excel</span>
+            <button onClick={handleExportCSV} title="Xuất Excel" className={btnSecondary}>
+              <Icon name="download" />
+              Excel
             </button>
-
-            <button
-              onClick={loadDebts}
-              className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 shadow-xs"
-            >
-              <span>🔄</span>
-              <span>Nạp lại</span>
+            <button onClick={loadDebts} title="Nạp lại" className={btnIcon}>
+              <Icon name="refresh" />
             </button>
           </div>
 
-          {/* Filters */}
+          {/* Bộ lọc */}
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <select
-              value={period}
-              onChange={(e) => setPeriod(e.target.value)}
-              className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:border-amber-500 shadow-xs"
-            >
+            <select value={period} onChange={(e) => setPeriod(e.target.value)} className={inputCls}>
               <option value="today">Hôm nay</option>
               <option value="this_month">Tháng này</option>
               <option value="last_month">Tháng trước</option>
@@ -282,127 +271,69 @@ export default function DebtsPage() {
 
             {period === 'custom' && (
               <div className="flex items-center gap-1">
-                <input
-                  type="date"
-                  value={fromDate}
-                  onChange={(e) => setFromDate(e.target.value)}
-                  className="bg-white border border-slate-300 rounded-lg px-2 py-1 text-slate-700"
-                />
-                <span className="text-slate-400">-</span>
-                <input
-                  type="date"
-                  value={toDate}
-                  onChange={(e) => setToDate(e.target.value)}
-                  className="bg-white border border-slate-300 rounded-lg px-2 py-1 text-slate-700"
-                />
+                <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={inputCls} />
+                <span className="text-slate-400">–</span>
+                <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className={inputCls} />
               </div>
             )}
 
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:border-amber-500 shadow-xs"
-            >
-              <option value="">Tất cả trạng thái nợ</option>
-              <option value="in_debt">🔴 Còn nợ</option>
-              <option value="settled">🟢 Đã thanh toán hết</option>
-              <option value="overpaid">🔵 Đã trả dư</option>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={inputCls}>
+              <option value="">Tất cả trạng thái</option>
+              <option value="in_debt">Còn nợ</option>
+              <option value="settled">Hết nợ</option>
+              <option value="overpaid">Trả dư</option>
             </select>
 
-            <input
-              type="text"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && loadDebts()}
-              placeholder="Tìm tên NCC, SĐT..."
-              className="bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-700 placeholder-slate-400 w-48 focus:outline-none focus:border-amber-500 shadow-xs"
-            />
-          </div>
-        </div>
-
-        {/* 4 KPI Summary Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-3 bg-slate-100/70 border-b border-slate-200">
-          <div className="bg-white p-3 rounded-xl border border-rose-200 shadow-2xs flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-semibold text-rose-800 uppercase tracking-wide">
-                Tổng Công Nợ Phải Trả
-              </p>
-              <p className="text-lg font-bold font-mono text-rose-600 mt-0.5">
-                {kpiTotals.totalPayable.toLocaleString('vi-VN')} ₫
-              </p>
-              <p className="text-[10px] text-slate-500 mt-0.5">Số tiền còn phải thanh toán</p>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-xl">
-              💳
-            </div>
-          </div>
-
-          <div className="bg-white p-3 rounded-xl border border-blue-200 shadow-2xs flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-semibold text-blue-800 uppercase tracking-wide">
-                Tiền Hàng Nhập Trong Kỳ
-              </p>
-              <p className="text-lg font-bold font-mono text-blue-700 mt-0.5">
-                {kpiTotals.totalPurchased.toLocaleString('vi-VN')} ₫
-              </p>
-              <p className="text-[10px] text-slate-500 mt-0.5">Phát sinh tăng từ phiếu nhập kho</p>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
-              📥
-            </div>
-          </div>
-
-          <div className="bg-white p-3 rounded-xl border border-emerald-200 shadow-2xs flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-semibold text-emerald-800 uppercase tracking-wide">
-                Đã Thanh Toán Trong Kỳ
-              </p>
-              <p className="text-lg font-bold font-mono text-emerald-700 mt-0.5">
-                {kpiTotals.totalPaid.toLocaleString('vi-VN')} ₫
-              </p>
-              <p className="text-[10px] text-slate-500 mt-0.5">Đã chi trả qua phiếu chi tiền mặt</p>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
-              💸
-            </div>
-          </div>
-
-          <div className="bg-white p-3 rounded-xl border border-amber-200 shadow-2xs flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-semibold text-amber-800 uppercase tracking-wide">
-                Nhà Cung Cấp Còn Nợ
-              </p>
-              <p className="text-lg font-bold font-mono text-amber-800 mt-0.5">
-                {kpiTotals.suppliersInDebtCount}{' '}
-                <span className="text-xs font-normal text-slate-500 font-sans">
-                  / {suppliers.length} NCC
-                </span>
-              </p>
-              <p className="text-[10px] text-slate-500 mt-0.5">Có số dư nợ cuối kỳ {'>'} 0</p>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-xl">
-              🏢
+            <div className="relative">
+              <span className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400">
+                <Icon name="search" />
+              </span>
+              <input
+                type="text"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && loadDebts()}
+                placeholder="Tìm tên NCC, SĐT..."
+                className={`${inputCls} pl-7 w-48`}
+              />
             </div>
           </div>
         </div>
 
-        {/* Main Workspace: Split Master (Top 55%) & Detail (Bottom 45%) */}
+        {/* KPI */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-slate-200 border-b border-slate-200">
+          <Kpi label="Còn phải trả" value={`${fmt(kpiTotals.totalPayable)} ₫`} hint="Tổng dư nợ cuối kỳ" tone="text-rose-700" />
+          <Kpi label="Tiền hàng nhập trong kỳ" value={`${fmt(kpiTotals.totalPurchased)} ₫`} hint="Từ phiếu nhập kho đã duyệt" tone="text-slate-900" />
+          <Kpi label="Đã thanh toán trong kỳ" value={`${fmt(kpiTotals.totalPaid)} ₫`} hint="Qua phiếu chi" tone="text-emerald-700" />
+          <Kpi
+            label="NCC còn nợ"
+            value={
+              <>
+                {kpiTotals.suppliersInDebtCount}
+                <span className="text-xs font-normal text-slate-500"> / {suppliers.length}</span>
+              </>
+            }
+            hint="Dư nợ cuối kỳ > 0"
+            tone="text-slate-900"
+          />
+        </div>
+
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          {/* Master Table: Debt Summary by Supplier */}
+          {/* Bảng tổng hợp theo NCC */}
           <div className="flex-[52] overflow-y-auto border-b border-slate-200 custom-scrollbar bg-white">
             <table className="w-full text-left text-xs border-collapse">
-              <thead className="sticky top-0 bg-slate-100 text-slate-600 border-b border-slate-200 z-10 font-semibold shadow-xs">
+              <thead className="sticky top-0 bg-slate-50 text-slate-500 border-b border-slate-200 z-10 text-[11px] uppercase tracking-wide">
                 <tr>
-                  <th className="p-2.5 w-10 text-center">STT</th>
-                  <th className="p-2.5 w-72">Nhà Cung Cấp</th>
-                  <th className="p-2.5 w-28">Số điện thoại</th>
-                  <th className="p-2.5">Địa chỉ</th>
-                  <th className="p-2.5 w-32 text-right">Dư đầu kỳ (₫)</th>
-                  <th className="p-2.5 w-36 text-right">Tăng (Nhập kho ₫)</th>
-                  <th className="p-2.5 w-36 text-right">Giảm (Đã trả ₫)</th>
-                  <th className="p-2.5 w-36 text-right font-bold">Dư cuối kỳ (₫)</th>
-                  <th className="p-2.5 w-28 text-center">Trạng thái</th>
-                  <th className="p-2.5 w-24 text-center">Thao tác</th>
+                  <th className="px-3 py-2 w-10 text-center font-medium">#</th>
+                  <th className="px-3 py-2 font-medium">Nhà cung cấp</th>
+                  <th className="px-3 py-2 w-32 text-right font-medium">Đầu kỳ</th>
+                  <th className="px-3 py-2 w-36 text-right font-medium">Nhập hàng</th>
+                  <th className="px-3 py-2 w-36 text-right font-medium">Đã trả</th>
+                  <th className="px-3 py-2 w-36 text-right font-medium">Cuối kỳ</th>
+                  <th className="px-3 py-2 w-28 text-center font-medium">Nhập gần nhất</th>
+                  <th className="px-3 py-2 w-28 text-center font-medium">Trả gần nhất</th>
+                  <th className="px-3 py-2 w-24 text-center font-medium">Trạng thái</th>
+                  <th className="px-3 py-2 w-20" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -410,15 +341,15 @@ export default function DebtsPage() {
                   <tr>
                     <td colSpan={10} className="p-8 text-center text-slate-400">
                       <div className="flex items-center justify-center gap-2">
-                        <span className="w-4 h-4 border-2 border-amber-500/30 border-t-amber-600 rounded-full animate-spin" />
-                        <span>Đang tải số liệu công nợ nhà cung cấp...</span>
+                        <span className="w-4 h-4 border-2 border-slate-300 border-t-[#c8773a] rounded-full animate-spin" />
+                        <span>Đang tải...</span>
                       </div>
                     </td>
                   </tr>
                 ) : filteredSuppliers.length === 0 ? (
                   <tr>
                     <td colSpan={10} className="p-8 text-center text-slate-400">
-                      Không có phát sinh công nợ nhà cung cấp nào trong kỳ lọc.
+                      Không có công nợ nhập hàng nào trong kỳ.
                     </td>
                   </tr>
                 ) : (
@@ -428,65 +359,56 @@ export default function DebtsPage() {
                       <tr
                         key={s.SupplierId}
                         onClick={() => setSelectedSupplierId(s.SupplierId)}
-                        className={`cursor-pointer transition-colors ${
-                          isSelected
-                            ? 'bg-amber-100/70 text-slate-900 font-medium'
-                            : 'hover:bg-amber-50/50 text-slate-700'
+                        className={`group cursor-pointer transition-colors ${
+                          isSelected ? 'bg-[#fdf6ec] shadow-[inset_3px_0_0_#c8773a]' : 'hover:bg-slate-50'
                         }`}
                       >
-                        <td className="p-2 text-center text-slate-400">{idx + 1}</td>
-                        <td className="p-2 font-semibold text-slate-800">{s.SupplierName}</td>
-                        <td className="p-2 font-mono text-slate-600">{s.Phone || '—'}</td>
-                        <td className="p-2 truncate max-w-xs text-slate-500">{s.Address || '—'}</td>
-                        <td className="p-2 text-right font-mono text-slate-700">
-                          {s.DauKy.toLocaleString('vi-VN')}
+                        <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
+                        <td className="px-3 py-2">
+                          <div className="font-semibold text-slate-800">{s.SupplierName}</div>
+                          {(s.Phone || s.Address) && (
+                            <div className="text-[11px] text-slate-400 truncate max-w-md">
+                              {[s.Phone, s.Address].filter(Boolean).join(' · ')}
+                            </div>
+                          )}
                         </td>
-                        <td className="p-2 text-right font-mono text-blue-700 font-medium">
-                          {s.TangTrongKy > 0 ? `+${s.TangTrongKy.toLocaleString('vi-VN')}` : '0'}
+                        <td className="px-3 py-2 text-right font-mono text-slate-600">{fmt(s.DauKy)}</td>
+                        <td className="px-3 py-2 text-right font-mono text-slate-800">
+                          {s.TangTrongKy ? fmt(s.TangTrongKy) : <span className="text-slate-300">—</span>}
                         </td>
-                        <td className="p-2 text-right font-mono text-emerald-700 font-medium">
-                          {s.GiamTrongKy > 0 ? `-${s.GiamTrongKy.toLocaleString('vi-VN')}` : '0'}
+                        <td className="px-3 py-2 text-right font-mono text-emerald-700">
+                          {s.GiamTrongKy ? fmt(s.GiamTrongKy) : <span className="text-slate-300">—</span>}
                         </td>
                         <td
-                          className={`p-2 text-right font-mono font-bold ${
-                            s.CuoiKy > 0
-                              ? 'text-rose-700 text-sm'
-                              : s.CuoiKy < 0
-                              ? 'text-blue-700'
-                              : 'text-slate-600'
+                          className={`px-3 py-2 text-right font-mono font-semibold ${
+                            s.CuoiKy > 0 ? 'text-rose-700' : s.CuoiKy < 0 ? 'text-blue-700' : 'text-slate-500'
                           }`}
                         >
-                          {s.CuoiKy.toLocaleString('vi-VN')}
+                          {fmt(s.CuoiKy)}
                         </td>
-                        <td className="p-2 text-center">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border ${
-                              s.Status === 'in_debt'
-                                ? 'bg-rose-50 text-rose-800 border-rose-200'
-                                : s.Status === 'overpaid'
-                                ? 'bg-blue-50 text-blue-800 border-blue-200'
-                                : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            }`}
-                          >
-                            {s.Status === 'in_debt'
-                              ? 'Còn nợ'
-                              : s.Status === 'overpaid'
-                              ? 'Đã trả dư'
-                              : 'Đã hết nợ'}
-                          </span>
+                        <td className="px-3 py-2 text-center text-slate-600">
+                          {s.LastImportDate ? fmtDate(s.LastImportDate) : <span className="text-slate-300">—</span>}
                         </td>
-                        <td className="p-1.5 text-center">
-                          <button
-                            title="Chi trả tiền hàng cho NCC này"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedSupplierId(s.SupplierId);
-                              setCashVoucherOpen(true);
-                            }}
-                            className="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-semibold transition-colors"
-                          >
-                            💸 Trả tiền
-                          </button>
+                        <td className="px-3 py-2 text-center text-slate-600">
+                          {s.LastPaymentDate ? fmtDate(s.LastPaymentDate) : <span className="text-slate-300">—</span>}
+                        </td>
+                        <td className="px-3 py-2 text-center">
+                          <StatusBadge status={s.Status} />
+                        </td>
+                        <td className="px-2 py-1.5 text-center">
+                          {s.CuoiKy > 0 && (
+                            <button
+                              title="Lập phiếu chi trả NCC này"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedSupplierId(s.SupplierId);
+                                setCashVoucherOpen(true);
+                              }}
+                              className="px-2 py-0.5 rounded border border-slate-300 bg-white text-slate-600 hover:border-[#c8773a] hover:text-[#c8773a] text-[11px] font-medium opacity-70 group-hover:opacity-100 transition"
+                            >
+                              Trả tiền
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );
@@ -496,55 +418,45 @@ export default function DebtsPage() {
             </table>
           </div>
 
-          {/* Detail Panel: Transaction History & Reconciliation */}
-          <div className="flex-[48] flex flex-col bg-white border-t border-slate-200 overflow-hidden">
-            {/* Detail Bar */}
-            <div className="flex items-center justify-between px-4 py-2 bg-slate-50 border-b border-slate-200">
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-semibold text-amber-900 flex items-center gap-1.5">
-                  <span>📜</span>
-                  <span>Sổ Chi tiết Giao dịch & Đối soát Công nợ:</span>
-                  <strong className="text-slate-900 underline">
-                    {selectedSupplier?.SupplierName || 'Chưa chọn NCC'}
-                  </strong>
+          {/* Sổ chi tiết của NCC đang chọn */}
+          <div className="flex-[48] flex flex-col bg-white overflow-hidden">
+            <div className="flex items-center justify-between gap-3 px-4 py-2 border-b border-slate-200">
+              <div className="flex items-baseline gap-2 min-w-0">
+                <span className="text-[11px] uppercase tracking-wide text-slate-500">Sổ chi tiết</span>
+                <span className="text-sm font-semibold text-slate-900 truncate">
+                  {selectedSupplier?.SupplierName || 'Chưa chọn NCC'}
                 </span>
-                {selectedSupplier && (
-                  <span className="text-[11px] text-slate-500 font-mono">
-                    (Dư nợ cuối kỳ:{' '}
-                    <strong className="text-rose-700">
-                      {selectedSupplier.CuoiKy.toLocaleString('vi-VN')} ₫
-                    </strong>
-                    )
-                  </span>
-                )}
               </div>
-
               {detailReport && (
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setPrintModalOpen(true)}
-                    className="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded text-[11px] font-medium transition-colors flex items-center gap-1"
-                  >
-                    <span>🖨️</span>
-                    <span>In Biên bản Đối soát</span>
-                  </button>
+                <div className="flex items-center gap-4 text-xs text-slate-500 whitespace-nowrap">
+                  <span>
+                    Nhập: <strong className="font-mono text-slate-800">{fmt(detailReport.TangTrongKy)}</strong>
+                  </span>
+                  <span>
+                    Trả: <strong className="font-mono text-emerald-700">{fmt(detailReport.GiamTrongKy)}</strong>
+                  </span>
+                  <span>
+                    Còn nợ:{' '}
+                    <strong className={`font-mono ${detailReport.CuoiKy > 0 ? 'text-rose-700' : 'text-slate-800'}`}>
+                      {fmt(detailReport.CuoiKy)} ₫
+                    </strong>
+                  </span>
                 </div>
               )}
             </div>
 
-            {/* Detail Table */}
-            <div className="flex-1 overflow-y-auto p-3 custom-scrollbar bg-slate-50/50">
-              <table className="w-full text-left text-xs border-collapse bg-white border border-slate-200 rounded-lg shadow-xs overflow-hidden">
-                <thead>
-                  <tr className="bg-slate-100 text-slate-600 border-b border-slate-200 font-semibold">
-                    <th className="p-2 w-8 text-center">#</th>
-                    <th className="p-2 w-24 text-center">Ngày hạch toán</th>
-                    <th className="p-2 w-28 text-center">Số chứng từ</th>
-                    <th className="p-2 w-32">Nghiệp vụ</th>
-                    <th className="p-2">Diễn giải chứng từ</th>
-                    <th className="p-2 w-32 text-right">Tăng (Tiền hàng ₫)</th>
-                    <th className="p-2 w-32 text-right">Giảm (Thanh toán ₫)</th>
-                    <th className="p-2 w-36 text-right font-bold">Dư nợ sau GD (₫)</th>
+            <div className="flex-1 overflow-y-auto custom-scrollbar">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="sticky top-0 bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] uppercase tracking-wide">
+                  <tr>
+                    <th className="px-3 py-2 w-8 text-center font-medium">#</th>
+                    <th className="px-3 py-2 w-24 font-medium">Ngày</th>
+                    <th className="px-3 py-2 w-32 font-medium">Số chứng từ</th>
+                    <th className="px-3 py-2 w-24 font-medium">Loại</th>
+                    <th className="px-3 py-2 font-medium">Diễn giải</th>
+                    <th className="px-3 py-2 w-32 text-right font-medium">Nhập hàng</th>
+                    <th className="px-3 py-2 w-32 text-right font-medium">Thanh toán</th>
+                    <th className="px-3 py-2 w-32 text-right font-medium">Còn nợ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -552,80 +464,60 @@ export default function DebtsPage() {
                     <tr>
                       <td colSpan={8} className="p-6 text-center text-slate-400">
                         <div className="flex items-center justify-center gap-2">
-                          <span className="w-4 h-4 border-2 border-amber-500/30 border-t-amber-600 rounded-full animate-spin" />
-                          <span>Đang tải lịch sử giao dịch...</span>
+                          <span className="w-4 h-4 border-2 border-slate-300 border-t-[#c8773a] rounded-full animate-spin" />
+                          <span>Đang tải...</span>
                         </div>
                       </td>
                     </tr>
                   ) : !detailReport ? (
                     <tr>
                       <td colSpan={8} className="p-6 text-center text-slate-400">
-                        Chọn một nhà cung cấp ở bảng trên để xem chi tiết lịch sử mua hàng và thanh toán.
+                        Chọn một nhà cung cấp ở bảng trên để xem chi tiết.
                       </td>
                     </tr>
                   ) : (
                     <>
-                      {/* Dư đầu kỳ row */}
-                      <tr className="bg-slate-50/80 font-medium italic text-slate-700">
-                        <td className="p-2 text-center text-slate-400">—</td>
-                        <td className="p-2 text-center text-slate-500">{detailReport.FromDate}</td>
-                        <td className="p-2 text-center font-mono text-slate-500">DƯ_ĐẦU_KỲ</td>
-                        <td className="p-2">Số dư nợ chuyển sang</td>
-                        <td className="p-2 text-slate-500">
-                          Số dư công nợ chuyển sang đầu kỳ này
-                          {detailReport.InitialOpeningDebt !== undefined && detailReport.InitialOpeningDebt > 0 && (
-                            <span className="ml-1.5 text-[11px] font-semibold text-indigo-700">
-                              (Đầu kỳ khai báo: {detailReport.InitialOpeningDebt.toLocaleString('vi-VN')} ₫{detailReport.InitialOpeningDate ? ` ngày ${detailReport.InitialOpeningDate}` : ''})
+                      <tr className="bg-slate-50/60 text-slate-500">
+                        <td className="px-3 py-2" />
+                        <td className="px-3 py-2">{fmtDate(detailReport.FromDate)}</td>
+                        <td className="px-3 py-2" colSpan={3}>
+                          Dư nợ đầu kỳ
+                          {!!detailReport.InitialOpeningDebt && detailReport.InitialOpeningDebt > 0 && (
+                            <span className="ml-1.5 text-[11px] text-slate-400">
+                              (khai báo ban đầu {fmt(detailReport.InitialOpeningDebt)} ₫
+                              {detailReport.InitialOpeningDate ? ` ngày ${fmtDate(detailReport.InitialOpeningDate)}` : ''})
                             </span>
                           )}
                         </td>
-                        <td className="p-2 text-right text-slate-400">—</td>
-                        <td className="p-2 text-right text-slate-400">—</td>
-                        <td className="p-2 text-right font-mono font-bold text-slate-800">
-                          {detailReport.DauKy.toLocaleString('vi-VN')}
+                        <td className="px-3 py-2" />
+                        <td className="px-3 py-2" />
+                        <td className="px-3 py-2 text-right font-mono font-semibold text-slate-800">
+                          {fmt(detailReport.DauKy)}
                         </td>
                       </tr>
 
                       {detailReport.Transactions.length === 0 ? (
                         <tr>
                           <td colSpan={8} className="p-6 text-center text-slate-400">
-                            Không có phát sinh giao dịch nhập hàng hoặc thanh toán trong khoảng thời gian này.
+                            Không có phiếu nhập hoặc thanh toán trong kỳ này.
                           </td>
                         </tr>
                       ) : (
                         detailReport.Transactions.map((tx, idx) => (
                           <tr key={tx.Id} className="hover:bg-slate-50">
-                            <td className="p-2 text-center text-slate-400">{idx + 1}</td>
-                            <td className="p-2 text-center text-slate-600">{tx.DocDate}</td>
-                            <td className="p-2 text-center font-mono font-bold text-slate-800">
-                              {tx.DocCode}
+                            <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
+                            <td className="px-3 py-2 text-slate-600">{tx.DocDate ? fmtDate(tx.DocDate) : ''}</td>
+                            <td className="px-3 py-2 font-mono font-medium text-slate-800">{tx.DocCode}</td>
+                            <td className="px-3 py-2 text-slate-600">{tx.DocTypeName}</td>
+                            <td className="px-3 py-2 text-slate-700">{tx.Description}</td>
+                            <td className="px-3 py-2 text-right font-mono text-slate-800">
+                              {tx.AmountIncrease > 0 ? fmt(tx.AmountIncrease) : <span className="text-slate-300">—</span>}
                             </td>
-                            <td className="p-2">
-                              <span
-                                className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold border ${
-                                  tx.DocType === 'nhap_kho'
-                                    ? 'bg-blue-50 text-blue-800 border-blue-200'
-                                    : tx.DocType === 'phieu_chi'
-                                    ? 'bg-rose-50 text-rose-800 border-rose-200'
-                                    : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                }`}
-                              >
-                                {tx.DocTypeName}
-                              </span>
+                            <td className="px-3 py-2 text-right font-mono text-emerald-700">
+                              {tx.AmountDecrease > 0 ? fmt(tx.AmountDecrease) : <span className="text-slate-300">—</span>}
                             </td>
-                            <td className="p-2 text-slate-700 font-medium">{tx.Description}</td>
-                            <td className="p-2 text-right font-mono text-blue-700 font-medium">
-                              {tx.AmountIncrease > 0
-                                ? `+${tx.AmountIncrease.toLocaleString('vi-VN')}`
-                                : '—'}
-                            </td>
-                            <td className="p-2 text-right font-mono text-emerald-700 font-medium">
-                              {tx.AmountDecrease > 0
-                                ? `-${tx.AmountDecrease.toLocaleString('vi-VN')}`
-                                : '—'}
-                            </td>
-                            <td className="p-2 text-right font-mono font-bold text-slate-900">
-                              {tx.RunningBalance.toLocaleString('vi-VN')}
+                            <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900">
+                              {fmt(tx.RunningBalance)}
                             </td>
                           </tr>
                         ))
@@ -635,36 +527,6 @@ export default function DebtsPage() {
                 </tbody>
               </table>
             </div>
-          </div>
-        </div>
-
-        {/* Footer Summary Bar */}
-        <div className="h-10 bg-slate-100 border-t border-slate-200 px-6 flex items-center justify-between text-xs text-slate-600 print:hidden no-print">
-          <div className="flex items-center gap-6">
-            <span>
-              Tổng số NCC phát sinh: <strong className="text-slate-800 font-mono">{suppliers.length}</strong>
-            </span>
-            <span>
-              Tổng công nợ còn lại (TK 331):{' '}
-              <strong className="text-rose-700 font-mono font-bold text-sm">
-                {kpiTotals.totalPayable.toLocaleString('vi-VN')} ₫
-              </strong>
-            </span>
-            <span>
-              Tiền hàng nhập kỳ này:{' '}
-              <strong className="text-blue-700 font-mono">
-                {kpiTotals.totalPurchased.toLocaleString('vi-VN')} ₫
-              </strong>
-            </span>
-            <span>
-              Đã chi thanh toán kỳ này:{' '}
-              <strong className="text-emerald-700 font-mono">
-                {kpiTotals.totalPaid.toLocaleString('vi-VN')} ₫
-              </strong>
-            </span>
-          </div>
-          <div className="text-[11px] text-slate-500">
-            Hạch toán công nợ phải trả Nhà cung cấp • TK 331
           </div>
         </div>
       </div>
@@ -693,7 +555,7 @@ export default function DebtsPage() {
             {
               Id: 0,
               Type: 'chi',
-              VoucherDate: new Date().toISOString().split('T')[0],
+              VoucherDate: toLocalDateStr(new Date()),
               Code: '',
               Partner: selectedSupplier.SupplierName,
               SupplierId: selectedSupplier.SupplierId,
@@ -721,7 +583,7 @@ export default function DebtsPage() {
             {
               Id: 0,
               Type: 'in',
-              InvDate: new Date().toISOString().split('T')[0],
+              InvDate: toLocalDateStr(new Date()),
               Code: '',
               Partner: selectedSupplier.SupplierName,
               SupplierId: selectedSupplier.SupplierId,
@@ -746,5 +608,63 @@ export default function DebtsPage() {
         />
       )}
     </div>
+  );
+}
+
+const inputCls =
+  'h-8 bg-white border border-slate-300 rounded-md px-2.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-[#c8773a]';
+const btnSecondary =
+  'h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-md flex items-center gap-1.5 transition-colors disabled:opacity-40';
+const btnIcon =
+  'h-8 w-8 bg-white hover:bg-slate-50 text-slate-600 border border-slate-300 rounded-md flex items-center justify-center transition-colors';
+
+function Kpi({ label, value, hint, tone }: { label: string; value: React.ReactNode; hint: string; tone: string }) {
+  return (
+    <div className="bg-white px-4 py-2.5">
+      <p className="text-[11px] text-slate-500">{label}</p>
+      <p className={`text-lg font-semibold font-mono leading-tight ${tone}`}>{value}</p>
+      <p className="text-[10px] text-slate-400">{hint}</p>
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: SupplierDebtSummary['Status'] }) {
+  const map = {
+    in_debt: { label: 'Còn nợ', cls: 'text-rose-700 bg-rose-50' },
+    overpaid: { label: 'Trả dư', cls: 'text-blue-700 bg-blue-50' },
+    settled: { label: 'Hết nợ', cls: 'text-slate-500 bg-slate-100' },
+  } as const;
+  const { label, cls } = map[status];
+  return <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-medium ${cls}`}>{label}</span>;
+}
+
+// Icon đơn sắc (stroke = currentColor), không dùng thư viện ngoài
+const ICON_PATHS = {
+  pay: ['M3 7h18v10H3z', 'M3 10h18', 'M7 14h3'],
+  import: ['M12 3v12', 'M7 10l5 5 5-5', 'M4 19h16'],
+  edit: ['M4 20h4L19 9l-4-4L4 16z', 'M13 7l4 4'],
+  print: ['M7 9V3h10v6', 'M7 17H4v-7h16v7h-3', 'M7 14h10v7H7z'],
+  download: ['M12 3v12', 'M7 10l5 5 5-5', 'M4 15v5h16v-5'],
+  refresh: ['M20 11a8 8 0 1 0-2.3 5.7', 'M20 4v7h-7'],
+  search: ['M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', 'M20 20l-4-4'],
+};
+
+function Icon({ name }: { name: keyof typeof ICON_PATHS }) {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {ICON_PATHS[name].map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
   );
 }

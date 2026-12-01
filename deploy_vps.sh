@@ -68,12 +68,14 @@ if [ -f "$SSL_CERT" ] && [ -f "$SSL_KEY" ]; then
 server {
     listen 80;
     server_name kho.chumchumbakery.com;
+    client_max_body_size 30m;
     return 301 https://$host$request_uri;
 }
 
 server {
     listen 443 ssl http2;
     server_name kho.chumchumbakery.com;
+    client_max_body_size 30m;
 
     ssl_certificate /etc/letsencrypt/live/kho.chumchumbakery.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/kho.chumchumbakery.com/privkey.pem;
@@ -97,6 +99,7 @@ else
 server {
     listen 80;
     server_name kho.chumchumbakery.com;
+    client_max_body_size 30m;
 
     location / {
         proxy_pass http://127.0.0.1:3005;
@@ -121,10 +124,65 @@ fi
 ln -sf /etc/nginx/sites-available/kho.chumchumbakery.com /etc/nginx/sites-enabled/
 nginx -t && systemctl reload nginx
 
+echo "==> 4b. Nginx cho cửa hàng online shop.chumchumbakery.com (cùng app cổng 3005, middleware định tuyến theo tên miền)..."
+# Cần bản ghi DNS A: shop → IP VPS TRƯỚC khi Certbot cấp chứng chỉ. Chưa có DNS → chỉ cấu hình HTTP, Certbot báo lỗi và bỏ qua.
+SHOP_DOMAIN="shop.chumchumbakery.com"
+SHOP_PROXY='
+    location / {
+        proxy_pass http://127.0.0.1:3005;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }'
+if [ -f "/etc/letsencrypt/live/$SHOP_DOMAIN/fullchain.pem" ]; then
+    cat > /etc/nginx/sites-available/$SHOP_DOMAIN << NGINX_SHOP
+server {
+    listen 80;
+    server_name $SHOP_DOMAIN;
+    return 301 https://\$host\$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name $SHOP_DOMAIN;
+    client_max_body_size 2m;
+
+    ssl_certificate /etc/letsencrypt/live/$SHOP_DOMAIN/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/$SHOP_DOMAIN/privkey.pem;
+$SHOP_PROXY
+}
+NGINX_SHOP
+    ln -sf /etc/nginx/sites-available/$SHOP_DOMAIN /etc/nginx/sites-enabled/
+    nginx -t && systemctl reload nginx
+else
+    cat > /etc/nginx/sites-available/$SHOP_DOMAIN << NGINX_SHOP
+server {
+    listen 80;
+    server_name $SHOP_DOMAIN;
+    client_max_body_size 2m;
+$SHOP_PROXY
+}
+NGINX_SHOP
+    ln -sf /etc/nginx/sites-available/$SHOP_DOMAIN /etc/nginx/sites-enabled/
+    nginx -t && systemctl reload nginx
+    if command -v certbot &> /dev/null; then
+        certbot --nginx -d $SHOP_DOMAIN --non-interactive --agree-tos --redirect -m admin@chumchumbakery.com \
+          || echo "⚠️ Chưa cấp được SSL cho $SHOP_DOMAIN — kiểm tra DNS rồi chạy lại script"
+    fi
+fi
+
 echo "==> 5. Kiểm tra kết quả truy cập qua Nginx..."
 sleep 2
 TEST_TITLE=$(curl -k -s https://kho.chumchumbakery.com/ | grep -o "<title>.*</title>" || true)
 echo "Trang web hiện tại hiển thị: $TEST_TITLE"
+
+echo "==> 6. Cấu hình Crontab 5 phút/lần kiểm tra lịch gửi cảnh báo Zalo tồn kho..."
+CRON_CMD="*/5 * * * * /usr/bin/node /var/www/chumchum-web/scripts/cron_zalo_low_stock.js >> /var/log/chumchum_zalo_cron.log 2>&1"
+(crontab -l 2>/dev/null | grep -v "cron_zalo_low_stock.js" || true; echo "$CRON_CMD") | crontab -
+echo "Danh sách crontab hiện tại:"
+crontab -l
 
 echo "=========================================================="
 echo "🎉 HOÀN TẤT TRIỂN KHAI BẢN MỚI!"

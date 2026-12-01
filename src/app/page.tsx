@@ -2,35 +2,70 @@
 
 import React from 'react';
 import { useApp } from '@/contexts/AppContext';
+import { isChatOnlyRole, isPosOnlyRole } from '@/lib/constants';
 import AuthScreen from '@/components/auth/AuthScreen';
 import Nav from '@/components/layout/Nav';
 import Header from '@/components/layout/Header';
 import Toast from '@/components/shared/Toast';
+import PushBridge from '@/components/chat/PushBridge';
 
-import InvoicesPage from '@/components/invoices/InvoicesPage';
-import BatchesPage from '@/components/batches/BatchesPage';
-import CashVouchersPage from '@/components/vouchers/CashVouchersPage';
-import CashReportPage from '@/components/vouchers/CashReportPage';
-import DebtsPage from '@/components/debts/DebtsPage';
-import StockOpeningPage from '@/components/stock-opening/StockOpeningPage';
-import SummaryPage from '@/components/summary/SummaryPage';
-import ProductsPage from '@/components/products/ProductsPage';
-import RecipesPage from '@/components/recipes/RecipesPage';
-import RecipeCalcPage from '@/components/calc/RecipeCalcPage';
-import SuppliersPage from '@/components/suppliers/SuppliersPage';
-import CompanyInfoPage from '@/components/company/CompanyInfoPage';
-import UsersPage from '@/components/users/UsersPage';
-import RolePermissionsPage from '@/components/permissions/RolePermissionsPage';
-import AuditLogPage from '@/components/audit/AuditLogPage';
-import AccountingDashboardPage from '@/components/dashboard/AccountingDashboardPage';
-import PosTablesPage from '@/components/pos/PosTablesPage';
-import PosReceiptTemplatePage from '@/components/pos/PosReceiptTemplatePage';
-import PosPaymentSettingsPage from '@/components/pos/PosPaymentSettingsPage';
-import PosShiftsPage from '@/components/pos/PosShiftsPage';
-import PosMenuPage from '@/components/pos/PosMenuPage';
+import dynamic from 'next/dynamic';
+
+const PageLoading = () => (
+  <div className="flex items-center justify-center h-full min-h-[350px] text-slate-500 text-xs">
+    <div className="flex items-center gap-2.5">
+      <span className="w-4 h-4 border-2 border-amber-500/30 border-t-amber-600 rounded-full animate-spin" />
+      <span>Đang tải nội dung...</span>
+    </div>
+  </div>
+);
+
+const InvoicesPage = dynamic(() => import('@/components/invoices/InvoicesPage'), { loading: () => <PageLoading /> });
+const BatchesPage = dynamic(() => import('@/components/batches/BatchesPage'), { loading: () => <PageLoading /> });
+const CashVouchersPage = dynamic(() => import('@/components/vouchers/CashVouchersPage'), { loading: () => <PageLoading /> });
+const CashReportPage = dynamic(() => import('@/components/vouchers/CashReportPage'), { loading: () => <PageLoading /> });
+const DebtsPage = dynamic(() => import('@/components/debts/DebtsPage'), { loading: () => <PageLoading /> });
+const StockOpeningPage = dynamic(() => import('@/components/stock-opening/StockOpeningPage'), { loading: () => <PageLoading /> });
+const SummaryPage = dynamic(() => import('@/components/summary/SummaryPage'), { loading: () => <PageLoading /> });
+const StockGroupReportPage = dynamic(() => import('@/components/reports/StockGroupReportPage'), { loading: () => <PageLoading /> });
+const StockExpiryReportPage = dynamic(() => import('@/components/reports/StockExpiryReportPage'), { loading: () => <PageLoading /> });
+const StockAgingReportPage = dynamic(() => import('@/components/reports/StockAgingReportPage'), { loading: () => <PageLoading /> });
+const StockReconcileReportPage = dynamic(() => import('@/components/reports/StockReconcileReportPage'), { loading: () => <PageLoading /> });
+const MinStockReportPage = dynamic(() => import('@/components/reports/MinStockReportPage'), { loading: () => <PageLoading /> });
+const ProductsPage = dynamic(() => import('@/components/products/ProductsPage'), { loading: () => <PageLoading /> });
+const RecipesPage = dynamic(() => import('@/components/recipes/RecipesPage'), { loading: () => <PageLoading /> });
+const RecipeCalcPage = dynamic(() => import('@/components/calc/RecipeCalcPage'), { loading: () => <PageLoading /> });
+const SuppliersPage = dynamic(() => import('@/components/suppliers/SuppliersPage'), { loading: () => <PageLoading /> });
+const CompanyInfoPage = dynamic(() => import('@/components/company/CompanyInfoPage'), { loading: () => <PageLoading /> });
+const UsersPage = dynamic(() => import('@/components/users/UsersPage'), { loading: () => <PageLoading /> });
+const RolePermissionsPage = dynamic(() => import('@/components/permissions/RolePermissionsPage'), { loading: () => <PageLoading /> });
+const AuditLogPage = dynamic(() => import('@/components/audit/AuditLogPage'), { loading: () => <PageLoading /> });
+const AccountingDashboardPage = dynamic(() => import('@/components/dashboard/AccountingDashboardPage'), { loading: () => <PageLoading /> });
+const PosTablesPage = dynamic(() => import('@/components/pos/PosTablesPage'), { loading: () => <PageLoading /> });
+const PosTableSettingsPage = dynamic(() => import('@/components/pos/PosTableSettingsPage'), { loading: () => <PageLoading /> });
+const PosReceiptTemplatePage = dynamic(() => import('@/components/pos/PosReceiptTemplatePage'), { loading: () => <PageLoading /> });
+const PosPaymentSettingsPage = dynamic(() => import('@/components/pos/PosPaymentSettingsPage'), { loading: () => <PageLoading /> });
+const PosShiftsPage = dynamic(() => import('@/components/pos/PosShiftsPage'), { loading: () => <PageLoading /> });
+const PosMenuPage = dynamic(() => import('@/components/pos/PosMenuPage'), { loading: () => <PageLoading /> });
+const PosRevenueReportPage = dynamic(() => import('@/components/pos/PosRevenueReportPage'), { loading: () => <PageLoading /> });
+const PosCustomersPage = dynamic(() => import('@/components/pos/PosCustomersPage'), { loading: () => <PageLoading /> });
+const PosWebOrdersPage = dynamic(() => import('@/components/pos/PosWebOrdersPage'), { loading: () => <PageLoading /> });
+const ZaloNotificationPage = dynamic(() => import('@/components/settings/ZaloNotificationPage'), { loading: () => <PageLoading /> });
+const ChatInboxPage = dynamic(() => import('@/components/chat/ChatInboxPage'), { loading: () => <PageLoading /> });
+const ChatOrdersPage = dynamic(() => import('@/components/chat/ChatOrdersPage'), { loading: () => <PageLoading /> });
+const ProductionBoardPage = dynamic(() => import('@/components/production/ProductionBoardPage'), { loading: () => <PageLoading /> });
+const ChatCustomersPage = dynamic(() => import('@/components/chat/ChatCustomersPage'), { loading: () => <PageLoading /> });
+const FinishedGoodsPage = dynamic(() => import('@/components/production/FinishedGoodsPage'), { loading: () => <PageLoading /> });
+const WorkflowsPage = dynamic(() => import('@/components/admin/WorkflowsPage'), { loading: () => <PageLoading /> });
+const KitchenAppPage = dynamic(() => import('@/components/admin/KitchenAppPage'), { loading: () => <PageLoading /> });
+const ShopAdminPage = dynamic(() => import('@/components/admin/ShopAdminPage'), { loading: () => <PageLoading /> });
+const EInvoicesPage = dynamic(() => import('@/components/einvoices/EInvoicesPage'), { loading: () => <PageLoading /> });
+const ExpenseApprovalPage = dynamic(() => import('@/components/vouchers/ExpenseApprovalPage'), { loading: () => <PageLoading /> });
+const SalesReviewPage = dynamic(() => import('@/components/einvoices/SalesReviewPage'), { loading: () => <PageLoading /> });
+const ChatSettingsPage = dynamic(() => import('@/components/chat/ChatSettingsPage'), { loading: () => <PageLoading /> });
 
 export default function Home() {
-  const { user, initialized, activePage } = useApp();
+  const { user, initialized, activePage, canAccess, setActivePage } = useApp();
 
   if (!initialized) {
     return (
@@ -53,6 +88,34 @@ export default function Home() {
   }
 
   const renderActivePage = () => {
+    if (!canAccess(activePage)) {
+      return (
+        <div className="flex flex-col items-center justify-center h-full p-8 text-center bg-slate-50">
+          <div className="w-16 h-16 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-3xl mb-4 shadow-sm">
+            🔒
+          </div>
+          <h2 className="text-lg font-bold text-slate-800 mb-1">Không có quyền truy cập</h2>
+          <p className="text-xs text-slate-500 max-w-md mb-6 leading-relaxed">
+            Tài khoản của bạn không được phân quyền xem hoặc thao tác trên chức năng này. Vui lòng liên hệ Quản trị viên nếu cần cấp quyền.
+          </p>
+          <button
+            onClick={() =>
+              setActivePage(
+                isPosOnlyRole(user?.Role)
+                  ? 'pos-tables'
+                  : isChatOnlyRole(user?.Role)
+                  ? 'chat-inbox'
+                  : 'invoices'
+              )
+            }
+            className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
+          >
+            Quay lại trang được phép
+          </button>
+        </div>
+      );
+    }
+
     switch (activePage) {
       case 'accounting-dashboard':
         return <AccountingDashboardPage />;
@@ -70,6 +133,16 @@ export default function Home() {
         return <StockOpeningPage />;
       case 'reports':
         return <SummaryPage />;
+      case 'report-stock-group':
+        return <StockGroupReportPage />;
+      case 'report-stock-expiry':
+        return <StockExpiryReportPage />;
+      case 'report-stock-aging':
+        return <StockAgingReportPage />;
+      case 'report-min-stock':
+        return <MinStockReportPage />;
+      case 'report-stock-reconcile':
+        return <StockReconcileReportPage />;
       case 'products':
         return <ProductsPage />;
       case 'recipes':
@@ -88,6 +161,8 @@ export default function Home() {
         return <AuditLogPage />;
       case 'pos-tables':
         return <PosTablesPage />;
+      case 'pos-table-settings':
+        return <PosTableSettingsPage />;
       case 'pos-menu':
         return <PosMenuPage />;
       case 'pos-receipt-template':
@@ -96,13 +171,45 @@ export default function Home() {
         return <PosPaymentSettingsPage />;
       case 'pos-shifts':
         return <PosShiftsPage />;
+      case 'pos-revenue-report':
+        return <PosRevenueReportPage />;
+      case 'pos-customers':
+        return <PosCustomersPage />;
+      case 'pos-web-orders':
+        return <PosWebOrdersPage />;
+      case 'zalo-notification':
+        return <ZaloNotificationPage />;
+      case 'chat-inbox':
+        return <ChatInboxPage />;
+      case 'chat-orders':
+        return <ChatOrdersPage />;
+      case 'chat-tasks':
+        return <ProductionBoardPage />;
+      case 'chat-customers':
+        return <ChatCustomersPage />;
+      case 'chat-settings':
+        return <ChatSettingsPage />;
+      case 'fg-stock':
+        return <FinishedGoodsPage />;
+      case 'admin-workflows':
+        return <WorkflowsPage />;
+      case 'admin-kitchen-app':
+        return <KitchenAppPage />;
+      case 'admin-shop':
+        return <ShopAdminPage />;
+      case 'einvoices':
+        return <EInvoicesPage />;
+      case 'sales-review':
+        return <SalesReviewPage />;
+      case 'expense-review':
+        return <ExpenseApprovalPage />;
       default:
         return <PosTablesPage />;
     }
   };
 
   return (
-    <div className="flex h-screen bg-slate-100 text-slate-800 overflow-hidden print:block print:h-auto print:overflow-visible print:bg-white">
+    <div className="flex h-[100dvh] bg-slate-100 text-slate-800 overflow-hidden print:block print:h-auto print:overflow-visible print:bg-white">
       {/* Sidebar Navigation */}
       <Nav />
 
@@ -113,6 +220,8 @@ export default function Home() {
           {renderActivePage()}
         </main>
       </div>
+
+      <PushBridge />
 
       {/* Toast Notification Container */}
       <div className="print:hidden no-print">

@@ -1,4 +1,8 @@
-export const todayStr = () => new Date().toISOString().slice(0, 10)
+// yyyy-mm-dd theo giờ địa phương — toISOString() đổi sang UTC nên ở VN (UTC+7) bị lùi 1 ngày
+export const toLocalDateStr = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+export const todayStr = () => toLocalDateStr(new Date())
 
 export const fmtDate = (d: string) => {
   const [y, m, dd] = d.split('-')

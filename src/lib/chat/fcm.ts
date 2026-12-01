@@ -1,0 +1,98 @@
+/**
+ * Gửi thông báo tới app điện thoại qua Firebase Cloud Messaging (HTTP v1) — Android trực tiếp, iPhone qua APNs của Firebase.
+ * Không dùng firebase-admin: tự ký JWT RS256 bằng service account để lấy access token OAuth2.
+ * Cấu hình: env FCM_SERVICE_ACCOUNT_FILE (đường dẫn file JSON) hoặc FCM_SERVICE_ACCOUNT_JSON (nội dung JSON).
+ */
+import crypto from 'crypto';
+import fs from 'fs';
+
+interface ServiceAccount {
+  project_id: string;
+  client_email: string;
+  private_key: string;
+  token_uri?: string;
+}
+
+let account: ServiceAccount | null | undefined;
+function getAccount(): ServiceAccount | null {
+  if (account !== undefined) return account;
+  try {
+    const raw = process.env.FCM_SERVICE_ACCOUNT_JSON || (process.env.FCM_SERVICE_ACCOUNT_FILE ? fs.readFileSync(process.env.FCM_SERVICE_ACCOUNT_FILE, 'utf8') : '');
+    account = raw ? (JSON.parse(raw) as ServiceAccount) : null;
+  } catch (e) {
+    console.error('[fcm] đọc service account lỗi', (e as Error).message);
+    account = null;
+  }
+  return account;
+}
+
+export function isFcmConfigured() {
+  return !!getAccount();
+}
+
+let cachedToken: { token: string; exp: number } | null = null;
+async function getAccessToken(sa: ServiceAccount): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  if (cachedToken && cachedToken.exp - 60 > now) return cachedToken.token;
+  const tokenUri = sa.token_uri || 'https://oauth2.googleapis.com/token';
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
+    iss: sa.client_email,
+    scope: 'https://www.googleapis.com/auth/firebase.messaging',
+    aud: tokenUri,
+    iat: now,
+    exp: now + 3600,
+  })}`;
+  const sig = crypto.createSign('RSA-SHA256').update(unsigned).sign(sa.private_key).toString('base64url');
+  const res = await fetch(tokenUri, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${sig}` }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok || !d.access_token) throw new Error(`FCM OAuth lỗi: ${d.error_description || d.error || res.status}`);
+  cachedToken = { token: d.access_token, exp: now + (Number(d.expires_in) || 3600) };
+  return cachedToken.token;
+}
+
+export interface FcmMessage {
+  title: string;
+  body: string;
+  /** Cùng tag → thông báo mới thay thông báo cũ (Android tag / iOS collapse-id) */
+  tag: string;
+  data: Record<string, string>;
+}
+
+/** Gửi tới 1 thiết bị. Trả 'ok' | 'gone' (token không còn dùng được → xoá) | 'error'. */
+export async function sendFcm(deviceToken: string, m: FcmMessage): Promise<'ok' | 'gone' | 'error'> {
+  const sa = getAccount();
+  if (!sa) return 'error';
+  try {
+    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await getAccessToken(sa)}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: {
+          token: deviceToken,
+          notification: { title: m.title, body: m.body },
+          data: m.data,
+          android: { priority: 'HIGH', notification: { tag: m.tag, sound: 'default' } },
+          apns: {
+            headers: { 'apns-collapse-id': m.tag.slice(0, 64), 'apns-priority': '10' },
+            payload: { aps: { sound: 'default', 'thread-id': m.tag } },
+          },
+        },
+      }),
+    });
+    if (res.ok) return 'ok';
+    const d = await res.json().catch(() => ({}));
+    const code = d?.error?.details?.find?.((x: any) => x.errorCode)?.errorCode || d?.error?.status;
+    // Chỉ coi là token chết khi FCM nói rõ; INVALID_ARGUMENT có thể do payload → không xoá thiết bị
+    if (res.status === 404 || code === 'UNREGISTERED') return 'gone';
+    console.error('[fcm] send failed', res.status, code, d?.error?.message);
+    return 'error';
+  } catch (e) {
+    console.error('[fcm] send error', (e as Error).message);
+    return 'error';
+  }
+}

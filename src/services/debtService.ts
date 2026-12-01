@@ -39,7 +39,8 @@ export async function getSupplierDebtSummary(
           WHERE d.InvoiceId = i.Id
         ), 0) AS TotalAmount
       FROM Invoices i
-      WHERE i.Partner IS NOT NULL AND LTRIM(RTRIM(i.Partner)) <> ''
+      WHERE i.Type = 'in'
+        AND (i.SupplierId IS NOT NULL OR (i.Partner IS NOT NULL AND LTRIM(RTRIM(i.Partner)) <> ''))
     ),
     VouchersWithSupplier AS (
       SELECT 
@@ -97,14 +98,6 @@ export async function getSupplierDebtSummary(
           AND (i.SupplierId = s.Id OR i.NormalizedPartner = s.NormalizedName)
       ), 0) 
       - ISNULL((
-        SELECT SUM(i.TotalAmount)
-        FROM InvoicesWithTotal i
-        WHERE i.Type = 'out' 
-          AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'
-          AND i.InvDate >= s.InitialOpeningDate AND i.InvDate < @FromDate
-          AND (i.SupplierId = s.Id OR i.NormalizedPartner = s.NormalizedName)
-      ), 0)
-      - ISNULL((
         SELECT SUM(v.Amount)
         FROM VouchersWithSupplier v
         WHERE v.Type = 'chi'
@@ -130,7 +123,7 @@ export async function getSupplierDebtSummary(
           AND (i.SupplierId = s.Id OR i.NormalizedPartner = s.NormalizedName)
       ), 0) AS TangTrongKy,
 
-      -- Phát sinh GIẢM trong kỳ (Chi tiền mặt + Xuất trả [FromDate, ToDate])
+      -- Phát sinh GIẢM trong kỳ (Phiếu chi trả NCC − phiếu thu NCC hoàn lại [FromDate, ToDate])
       ISNULL((
         SELECT SUM(v.Amount)
         FROM VouchersWithSupplier v
@@ -139,15 +132,6 @@ export async function getSupplierDebtSummary(
           AND v.VoucherDate >= s.InitialOpeningDate
           AND (v.SupplierId = s.Id OR v.NormalizedPartner = s.NormalizedName)
       ), 0)
-      + ISNULL((
-        SELECT SUM(i.TotalAmount)
-        FROM InvoicesWithTotal i
-        WHERE i.Type = 'out'
-          AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'
-          AND i.InvDate >= @FromDate AND i.InvDate <= @ToDate
-          AND i.InvDate >= s.InitialOpeningDate
-          AND (i.SupplierId = s.Id OR i.NormalizedPartner = s.NormalizedName)
-      ), 0)
       - ISNULL((
         SELECT SUM(v.Amount)
         FROM VouchersWithSupplier v
@@ -155,9 +139,25 @@ export async function getSupplierDebtSummary(
           AND v.VoucherDate >= @FromDate AND v.VoucherDate <= @ToDate
           AND v.VoucherDate >= s.InitialOpeningDate
           AND (v.SupplierId = s.Id OR v.NormalizedPartner = s.NormalizedName)
-      ), 0) AS GiamTrongKy
+      ), 0) AS GiamTrongKy,
+
+      -- Ngày phiếu nhập / phiếu chi gần nhất tính đến cuối kỳ
+      (
+        SELECT CONVERT(VARCHAR(10), MAX(i.InvDate), 120)
+        FROM InvoicesWithTotal i
+        WHERE ISNULL(i.ApprovalStatus, 'approved') = 'approved'
+          AND i.InvDate <= @ToDate
+          AND (i.SupplierId = s.Id OR i.NormalizedPartner = s.NormalizedName)
+      ) AS LastImportDate,
+      (
+        SELECT CONVERT(VARCHAR(10), MAX(v.VoucherDate), 120)
+        FROM VouchersWithSupplier v
+        WHERE v.Type = 'chi'
+          AND v.VoucherDate <= @ToDate
+          AND (v.SupplierId = s.Id OR v.NormalizedPartner = s.NormalizedName)
+      ) AS LastPaymentDate
     FROM CanonicalSuppliers s
-    ORDER BY TangTrongKy DESC, s.Name ASC
+    ORDER BY LastImportDate DESC, s.Name ASC
   `;
 
   const rows = await executeQuery<any>(query, {
@@ -190,6 +190,8 @@ export async function getSupplierDebtSummary(
         Status: status,
         InitialOpeningDebt: Number(r.InitialOpeningDebt) || 0,
         InitialOpeningDate: r.InitialOpeningDate !== '2000-01-01' ? r.InitialOpeningDate : undefined,
+        LastImportDate: r.LastImportDate || undefined,
+        LastPaymentDate: r.LastPaymentDate || undefined,
       };
     })
     .filter((s) => {
@@ -280,19 +282,11 @@ export async function getSupplierDebtDetail(
     SELECT 
       @InitialOpeningDebt
       + ISNULL((
-        SELECT SUM(d.Amount * d.Price)
+        SELECT SUM(CASE WHEN d.Subtotal > 0 THEN d.Subtotal ELSE d.Amount * d.Price END)
         FROM Invoices i
         JOIN InvoiceDetails d ON i.Id = d.InvoiceId
         WHERE i.Type = 'in'
           AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'
-          AND i.InvDate >= @InitialOpeningDate AND i.InvDate < @FromDate
-          AND (i.SupplierId = @SupplierId OR LOWER(LTRIM(RTRIM(i.Partner))) = @NormalizedName)
-      ), 0)
-      - ISNULL((
-        SELECT SUM(d.Amount * d.Price)
-        FROM Invoices i
-        JOIN InvoiceDetails d ON i.Id = d.InvoiceId
-        WHERE i.Type = 'out' AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'
           AND i.InvDate >= @InitialOpeningDate AND i.InvDate < @FromDate
           AND (i.SupplierId = @SupplierId OR LOWER(LTRIM(RTRIM(i.Partner))) = @NormalizedName)
       ), 0)
@@ -335,7 +329,8 @@ export async function getSupplierDebtDetail(
         FROM InvoiceDetails d WHERE d.InvoiceId = i.Id
       ), 0) AS TotalAmount
     FROM Invoices i
-    WHERE i.InvDate >= @FromDate AND i.InvDate <= @ToDate
+    WHERE i.Type = 'in'
+      AND i.InvDate >= @FromDate AND i.InvDate <= @ToDate
       AND i.InvDate >= @InitialOpeningDate
       AND (i.SupplierId = @SupplierId OR LOWER(LTRIM(RTRIM(i.Partner))) = @NormalizedName)
       AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'
@@ -386,18 +381,18 @@ export async function getSupplierDebtDetail(
 
   const rawTxList: RawTx[] = [];
 
+  // Chỉ phiếu nhập kho mới phát sinh công nợ phải trả NCC
   for (const inv of invoicesRes) {
-    const isImport = inv.Type === 'in';
     const amount = Number(inv.TotalAmount) || 0;
     rawTxList.push({
       id: `inv-${inv.Id}`,
-      docType: isImport ? 'nhap_kho' : 'xuat_kho',
-      docTypeName: isImport ? 'Phiếu Nhập kho' : 'Phiếu Xuất trả',
+      docType: 'nhap_kho',
+      docTypeName: 'Nhập kho',
       docDate: inv.InvDate ? new Date(inv.InvDate).toISOString().split('T')[0] : '',
       docCode: inv.Code || '',
-      description: inv.Note || (isImport ? 'Nhập kho nguyên vật liệu' : 'Xuất kho trả hàng NCC'),
-      increase: isImport ? amount : 0,
-      decrease: isImport ? 0 : amount,
+      description: inv.Note || 'Nhập kho nguyên vật liệu',
+      increase: amount,
+      decrease: 0,
     });
   }
 
@@ -407,7 +402,7 @@ export async function getSupplierDebtDetail(
     rawTxList.push({
       id: `vou-${vou.Id}`,
       docType: isChi ? 'phieu_chi' : 'phieu_thu',
-      docTypeName: isChi ? 'Phiếu Chi tiền mặt' : 'Phiếu Thu tiền mặt',
+      docTypeName: isChi ? 'Phiếu chi' : 'Phiếu thu',
       docDate: vou.VoucherDate ? new Date(vou.VoucherDate).toISOString().split('T')[0] : '',
       docCode: vou.Code || '',
       description: vou.Reason || (isChi ? 'Chi thanh toán tiền hàng' : 'Thu hoàn tiền NCC'),

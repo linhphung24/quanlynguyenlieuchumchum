@@ -1,0 +1,309 @@
+/// Công việc sản xuất — khớp `ProductionTask` ở server (src/lib/production/tasks.ts).
+class TaskItem {
+  TaskItem({required this.name, required this.qty, this.unit, this.note, this.menuItemId, this.price});
+  final String name;
+  final num qty;
+
+  /// Đơn vị: hộp, lốc, kg, cái...
+  final String? unit;
+  final String? note;
+
+  /// Món trong Menu bán (chọn từ danh sách sản phẩm) — để kho thành phẩm khớp đúng món
+  final int? menuItemId;
+
+  /// Giá bán (chỉ đơn bánh đặt)
+  final num? price;
+
+  factory TaskItem.fromJson(Map<String, dynamic> j) => TaskItem(
+    name: '${j['name'] ?? ''}',
+    qty: (j['qty'] as num?) ?? 0,
+    unit: j['unit'] as String?,
+    note: j['note'] as String?,
+    menuItemId: (j['menuItemId'] as num?)?.toInt(),
+    price: j['price'] as num?,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'qty': qty,
+    if (unit != null && unit!.isNotEmpty) 'unit': unit,
+    if (note != null && note!.isNotEmpty) 'note': note,
+    if (menuItemId != null) 'menuItemId': menuItemId,
+    if (price != null) 'price': price,
+  };
+}
+
+/// Sản phẩm trong Menu bán (GET /api/production/menu-items).
+class MenuItem {
+  MenuItem(this.j);
+  final Map<String, dynamic> j;
+  // Nhận cả dạng /api/production/menu-items (id, name...) lẫn /api/pos/menu (Id, Name...)
+  dynamic _v(String k) => j[k] ?? j[k[0].toUpperCase() + k.substring(1)];
+  int get id => ((_v('id') as num?) ?? 0).toInt();
+  String get code => '${_v('code') ?? ''}';
+  String get name => '${_v('name') ?? ''}';
+  String get category => '${_v('category') ?? ''}';
+  String get unit => '${_v('unit') ?? ''}';
+  num get price => num.tryParse('${_v('price') ?? 0}') ?? 0;
+}
+
+/// Nhóm nhân sự để giao việc theo nhóm (GET /api/production/workers → groups).
+class WorkerGroup {
+  WorkerGroup(this.j);
+  final Map<String, dynamic> j;
+  int get id => (j['id'] as num).toInt();
+  String get name => '${j['name'] ?? ''}';
+  List<String> get members => ((j['members'] as List?) ?? const []).map((e) => '$e').toList();
+}
+
+/// Thông tin đơn chat của bánh đặt (để quản lý sửa đơn).
+class OrderInfo {
+  OrderInfo(this.j);
+  final Map<String, dynamic> j;
+  List<TaskItem> get items =>
+      ((j['Items'] as List?) ?? const []).map((e) => TaskItem.fromJson((e as Map).cast<String, dynamic>())).toList();
+  String get cakeMessage => '${j['CakeMessage'] ?? ''}';
+  String get accessories => '${j['Accessories'] ?? ''}';
+  num get shippingFee => (j['ShippingFee'] as num?) ?? 0;
+  num get deposit => (j['Deposit'] as num?) ?? 0;
+  num get total => (j['Total'] as num?) ?? 0;
+  String get note => '${j['Note'] ?? ''}';
+}
+
+class TaskPhoto {
+  TaskPhoto({required this.id, required this.url, required this.name});
+  final String id;
+  final String url;
+  final String name;
+  factory TaskPhoto.fromJson(Map<String, dynamic> j) =>
+      TaskPhoto(id: '${j['id'] ?? ''}', url: '${j['url'] ?? ''}', name: '${j['name'] ?? ''}');
+}
+
+List<TaskPhoto> _photos(dynamic v) =>
+    ((v as List?) ?? const []).map((e) => TaskPhoto.fromJson((e as Map).cast<String, dynamic>())).toList();
+
+DateTime? _date(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
+
+/// 1 mục checklist (thay checklist Trello).
+class ChecklistItem {
+  ChecklistItem(this.j);
+  final Map<String, dynamic> j;
+  String get id => '${j['id'] ?? ''}';
+  String get text => '${j['text'] ?? ''}';
+  bool get done => j['done'] == true;
+  String? get doneBy => j['doneBy'] as String?;
+}
+
+/// Bình luận ('comment') hoặc dòng nhật ký hoạt động ('event').
+class TaskComment {
+  TaskComment(this.j);
+  final Map<String, dynamic> j;
+  int get id => (j['Id'] as num).toInt();
+  bool get isEvent => j['Kind'] == 'event';
+  String get user => '${j['UserName'] ?? ''}';
+  String get body => '${j['Body'] ?? ''}';
+  List<TaskPhoto> get photos => _photos(j['Photos']);
+  DateTime? get createdAt => _date(j['CreatedAt']);
+}
+
+class ProductionTask {
+  ProductionTask(this.j);
+  final Map<String, dynamic> j;
+
+  int get id => (j['Id'] as num).toInt();
+  String get code => '${j['Code'] ?? ''}';
+  String get kind => '${j['Kind'] ?? ''}'; // order | wholesale | retail
+  bool get isOrder => kind == 'order';
+  bool get isWholesale => kind == 'wholesale';
+  String get title => '${j['Title'] ?? ''}';
+  String get detail => '${j['Detail'] ?? ''}';
+
+  /// 0 thấp · 1 bình thường · 2 cao · 3 gấp
+  int get priority => (j['Priority'] as num?)?.toInt() ?? 1;
+  String get status => '${j['Status'] ?? ''}'; // todo | doing | done | received | delivered | cancelled
+  bool get isOpen => status == 'todo' || status == 'doing';
+  DateTime? get dueAt => _date(j['DueAt']);
+  String? get assignedTo => j['AssignedTo'] as String?;
+
+  /// Nhóm nhân sự được giao (Quản trị → App Bếp: tab & nhóm)
+  int? get assignedGroupId => (j['AssignedGroupId'] as num?)?.toInt();
+  String? get assignedGroupName => j['AssignedGroupName'] as String?;
+
+  /// Tab trên bảng (server tính theo cấu hình; '_other' = Khác). Null = server cũ.
+  String? get boardTab => j['BoardTab'] as String?;
+  String? get completedBy => j['CompletedBy'] as String?;
+  DateTime? get completedAt => _date(j['CompletedAt']);
+  DateTime? get customerNotifiedAt => _date(j['CustomerNotifiedAt']);
+  String? get notifyError => j['NotifyError'] as String?;
+  String? get orderCode => j['OrderCode'] as String?;
+  String? get customerName => j['CustomerName'] as String?;
+  String? get phone => j['Phone'] as String?;
+  String? get address => j['Address'] as String?;
+  String? get deliveryMethod => j['DeliveryMethod'] as String?;
+  bool get isShip => deliveryMethod == 'delivery';
+  String? get receivedBy => j['ReceivedBy'] as String?;
+  DateTime? get receivedAt => _date(j['ReceivedAt']);
+  String? get deliveredBy => j['DeliveredBy'] as String?;
+  DateTime? get deliveredAt => _date(j['DeliveredAt']);
+  bool get isRetail => kind == 'retail';
+  String get createdBy => '${j['CreatedBy'] ?? ''}';
+  DateTime? get createdAt => _date(j['CreatedAt']);
+
+  /// Người sửa THÔNG TIN lần cuối (không tính làm bước quy trình)
+  String? get editedBy => j['EditedBy'] as String?;
+  DateTime? get editedAt => _date(j['EditedAt']);
+
+  /// Thông tin đơn chat (chỉ bánh đặt): giá từng bánh, phí ship, cọc, chữ trên bánh, phụ kiện, ghi chú nội bộ
+  OrderInfo? get order => j['Order'] is Map ? OrderInfo((j['Order'] as Map).cast<String, dynamic>()) : null;
+  int? get workflowId => (j['WorkflowId'] as num?)?.toInt();
+
+  /// Đã làm bước có tính kho thành phẩm → server không cho đổi sản phẩm (việc cũ chưa có bản chụp quy trình: không tính kho)
+  bool get stockLocked {
+    if (j['HasStepSnapshot'] != true) return false;
+    final s = steps;
+    for (var i = 0; i <= stepIndex && i < s.length; i++) {
+      if (s[i].stock != 'none') return true;
+    }
+    return false;
+  }
+
+  /// Đổi quy trình chỉ được khi chưa làm bước nào
+  bool get workflowLocked => stepIndex >= 0 || stepLog.isNotEmpty;
+
+  List<TaskItem> get items =>
+      ((j['Items'] as List?) ?? const []).map((e) => TaskItem.fromJson((e as Map).cast<String, dynamic>())).toList();
+  List<TaskPhoto> get photos => _photos(j['Photos']);
+
+  /// Ảnh mẫu khách gửi (để bếp làm theo)
+  List<TaskPhoto> get refPhotos => _photos(j['RefPhotos']);
+  List<ChecklistItem> get checklist =>
+      ((j['Checklist'] as List?) ?? const []).map((e) => ChecklistItem((e as Map).cast<String, dynamic>())).toList();
+  int get commentCount => (j['CommentCount'] as num?)?.toInt() ?? 0;
+
+  bool get overdue => isOpen && dueAt != null && dueAt!.isBefore(DateTime.now());
+
+  // ── Quy trình (Quản trị → Quy trình sản xuất) ──
+  String? get workflowName => j['WorkflowName'] as String?;
+  List<WorkflowStep> get steps => _steps(j['Steps']);
+
+  /// Bước đã làm gần nhất (-1 = chưa làm bước nào)
+  int get stepIndex => (j['StepIndex'] as num?)?.toInt() ?? -1;
+
+  /// Bước bấm được tiếp theo (bước kế + bước sau nó nếu bước kế được bỏ qua)
+  List<WorkflowStep> get nextSteps => _steps(j['NextSteps']);
+  List<StepLogEntry> get stepLog =>
+      ((j['StepLog'] as List?) ?? const []).map((e) => StepLogEntry((e as Map).cast<String, dynamic>())).toList();
+  bool get isFinished => j['IsFinished'] == true;
+  bool get hasThread => j['HasThread'] == true;
+
+  /// "Gato đã xong" / "Chưa làm"
+  String get currentStepLabel {
+    if (status == 'cancelled') return 'Đã huỷ';
+    final s = steps;
+    return stepIndex >= 0 && stepIndex < s.length ? s[stepIndex].label : 'Chưa làm';
+  }
+
+  bool isFinalStep(WorkflowStep s) => steps.isNotEmpty && steps.last.key == s.key;
+}
+
+List<WorkflowStep> _steps(dynamic v) =>
+    ((v as List?) ?? const []).map((e) => WorkflowStep((e as Map).cast<String, dynamic>())).toList();
+
+/// 1 bước của quy trình — khớp WorkflowStep ở server (src/lib/production/workflows.ts).
+class WorkflowStep {
+  WorkflowStep(this.j);
+  final Map<String, dynamic> j;
+  String get key => '${j['key'] ?? ''}';
+  String get label => '${j['label'] ?? ''}';
+
+  /// Trạng thái việc sau bước: doing | done | received | delivered
+  String get phase => '${j['phase'] ?? ''}';
+
+  /// Ai xác nhận: kitchen (bếp) | store (cửa hàng) | manager (quản lý)
+  String get actor => '${j['actor'] ?? 'kitchen'}';
+  bool get requirePhoto => j['requirePhoto'] == true;
+  int get minPhotos => requirePhoto ? ((j['minPhotos'] as num?)?.toInt() ?? 1).clamp(1, 40) : 0;
+
+  /// Chụp riêng TỪNG chiếc (số ảnh = số bánh) — mỗi ảnh lên web cho khách chọn đúng chiếc
+  bool get photoPerUnit => j['photoPerUnit'] == true;
+
+  /// Tổ phụ trách bước (nhóm nhân sự) — tab tổ trên app
+  int? get groupId => (j['groupId'] as num?)?.toInt();
+  bool get requireChecklist => j['requireChecklist'] == true;
+  bool get notifyCustomer => j['notifyCustomer'] == true;
+
+  /// none | in (tăng kho thành phẩm) | out (giảm kho)
+  String get stock => '${j['stock'] ?? 'none'}';
+  bool get optional => j['optional'] == true;
+
+  /// Chỉ áp dụng cho hàng cần ship (vd "Giao hàng")
+  bool get onlyDelivery => j['onlyDelivery'] == true;
+
+  /// Server tính: bước không áp dụng cho việc này (bước chỉ đơn ship ở đơn lấy tại CH) → ẩn
+  bool get notApplicable => j['notApplicable'] == true;
+  String? get hint => (j['hint'] as String?)?.trim().isEmpty ?? true ? null : j['hint'] as String;
+
+  /// Bước phải mở màn xác nhận (chụp ảnh / kiểm checklist / báo kho) thay vì bấm là xong
+  bool get needsScreen => requirePhoto || requireChecklist || stock != 'none';
+}
+
+class StepLogEntry {
+  StepLogEntry(this.j);
+  final Map<String, dynamic> j;
+  String get key => '${j['key'] ?? ''}';
+  String get label => '${j['label'] ?? ''}';
+  String get by => '${j['by'] ?? ''}';
+  DateTime? get at => _date(j['at']);
+  String? get note => j['note'] as String?;
+  List<TaskPhoto> get photos => _photos(j['photos']);
+  List<String> get stock => ((j['stock'] as List?) ?? const []).map((e) => '$e').toList();
+}
+
+/// Quy trình (để chọn khi lên việc).
+class Workflow {
+  Workflow(this.j);
+  final Map<String, dynamic> j;
+  int get id => (j['Id'] as num).toInt();
+  String get name => '${j['Name'] ?? ''}';
+  String get kind => '${j['Kind'] ?? ''}';
+  bool get isDefault => j['IsDefault'] == true;
+  String get description => '${j['Description'] ?? ''}';
+  List<WorkflowStep> get steps => _steps(j['Steps']);
+}
+
+/// Quyền trên Công việc sản xuất (server trả kèm danh sách việc) → bấm được bước của nhóm nào.
+class TaskRights {
+  const TaskRights({this.view = true, this.create = false, this.edit = false});
+  final bool view;
+  final bool create;
+  final bool edit;
+  factory TaskRights.fromJson(Map<String, dynamic> j) =>
+      TaskRights(view: j['view'] == true, create: j['create'] == true, edit: j['edit'] == true);
+  bool canDo(WorkflowStep s) => switch (s.actor) {
+    'manager' => create,
+    'kitchen' => edit,
+    _ => view,
+  };
+}
+
+const actorLabels = {'kitchen': 'bếp', 'store': 'cửa hàng', 'manager': 'quản lý'};
+
+const taskStatusLabels = {
+  'todo': 'Chưa làm',
+  'doing': 'Đang làm',
+  'done': 'Đã xong',
+  'received': 'CH đã nhận',
+  'delivered': 'Đã giao khách',
+  'cancelled': 'Đã huỷ',
+};
+const taskKindLabels = {
+  'order': 'Bánh đặt',
+  'retail': 'Bánh lẻ',
+  'wholesale': 'Đơn sỉ',
+  'ready': 'Bánh bán sẵn',
+  'waste': 'Hủy hàng',
+};
+const priorityLabels = ['Thấp', 'Bình thường', 'Cao', 'Gấp'];
+
+/// Đơn vị gợi ý khi nhập món (giống cách ghi trên Trello: 5h = 5 hộp, 15 lốc).
+const unitSuggestions = ['hộp', 'lốc', 'cái', 'kg', 'khay', 'túi', 'set'];

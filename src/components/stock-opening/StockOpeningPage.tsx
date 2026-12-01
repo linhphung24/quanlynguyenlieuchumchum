@@ -6,6 +6,7 @@ import { useApp } from '@/contexts/AppContext';
 import StockOpeningModal from './StockOpeningModal';
 import StockOpeningImportModal from './StockOpeningImportModal';
 
+import { pageCls, toolbarCls, inputCls, btnPrimary, btnSecondary, btnIcon, theadCls, thCls, selectedRowCls, rowIconBtn, rowIconBtnDanger, Divider, KpiGrid, Kpi, Spinner, SearchInput, Icon, fmtMoney } from '@/components/shared/ui';
 export default function StockOpeningPage() {
   const { toast, setActivePage } = useApp();
 
@@ -46,9 +47,8 @@ export default function StockOpeningPage() {
       if (dataStocks.stocks) setStocks(dataStocks.stocks);
 
       const dataProducts = await resProducts.json();
-      if (Array.isArray(dataProducts)) {
-        setProducts(dataProducts);
-      }
+      const productList = Array.isArray(dataProducts) ? dataProducts : (dataProducts.products || []);
+      setProducts(productList);
     } catch (err: any) {
       console.error(err);
       toast('Lỗi tải dữ liệu tồn đầu kỳ: ' + err.message, 'error');
@@ -171,10 +171,6 @@ export default function StockOpeningPage() {
   }, [filteredStocks, page, pageSize]);
 
   // Thống kê
-  const totalStockQty = useMemo(() => {
-    return filteredStocks.reduce((sum, s) => sum + Number(s.AdjQty || 0), 0);
-  }, [filteredStocks]);
-
   const totalStockValue = useMemo(() => {
     return filteredStocks.reduce(
       (sum, s) => sum + Number(s.AdjQty || 0) * Number(s.CostPrice || 0),
@@ -202,109 +198,61 @@ export default function StockOpeningPage() {
     setSelectedItems(next);
   };
 
+  const qty2 = (n: number) => Number(n || 0).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const periodLabel = `${String(period.month).padStart(2, '0')}/${period.year}`;
+
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-100 text-slate-800 overflow-hidden select-none font-sans">
-      {/* 1. MISA Header Tabs Navigation */}
-      <div className="bg-white border-b border-slate-200 px-6 pt-3 flex items-center justify-between shadow-2xs">
-        <div className="flex items-center gap-8">
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium pb-2.5">
-            <span>Kho hàng</span>
-            <span>›</span>
-            <span>Quản lý kho</span>
-            <span>›</span>
-            <span className="text-slate-800 font-semibold">Tồn kho đầu kỳ</span>
-          </div>
+    <div className={pageCls}>
+      <div className={toolbarCls}>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => {
+              setEditingItem(null);
+              setIsAddEditModalOpen(true);
+            }}
+            className={btnPrimary}
+          >
+            <Icon name="plus" />
+            Thêm tồn đầu
+          </button>
+          <button onClick={() => setIsImportModalOpen(true)} className={btnSecondary}>
+            <Icon name="upload" />
+            Nhập từ Excel
+          </button>
 
-          <div className="flex items-center gap-6 text-xs">
-            <button
-              onClick={() => setActivePage('products')}
-              className="pb-2.5 text-slate-600 hover:text-blue-600 transition-colors flex items-center gap-1.5"
-            >
-              <span>Danh mục VTHH</span>
-              <span className="bg-slate-200 text-slate-600 text-[10px] px-1.5 py-0.2 rounded-full font-mono">
-                {products.length}
-              </span>
-            </button>
+          <Divider />
 
-            <button className="pb-2.5 font-bold text-blue-700 border-b-2 border-blue-600 transition-colors flex items-center gap-1.5">
-              <span>Tồn kho đầu kỳ</span>
-              <span className="bg-blue-100 text-blue-800 text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold">
-                {declaredCount}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActivePage('invoices')}
-              className="pb-2.5 text-slate-500 hover:text-blue-600 transition-colors"
-            >
-              Quy trình nhập kho
-            </button>
-
-            <button
-              onClick={() => setActivePage('batches')}
-              className="pb-2.5 text-slate-500 hover:text-blue-600 transition-colors"
-            >
-              Phân bổ lô FIFO
-            </button>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 pb-2">
-          <div className="px-2.5 py-1 bg-amber-50 border border-amber-200 rounded-lg text-xs flex items-center gap-1.5">
-            <span className="text-slate-500">Kỳ gốc:</span>
-            <span className="font-bold text-amber-900 font-mono">
-              Tháng {String(period.month).padStart(2, '0')}/{period.year}
+          <button onClick={() => setActivePage('batches')} className={btnSecondary} title="Xem lô FIFO tạo từ tồn đầu kỳ">
+            <Icon name="book" />
+            Lô FIFO
+          </button>
+          <button onClick={() => setActivePage('recipes')} className={btnSecondary} title="Xem và chỉnh sửa định mức công thức">
+            <Icon name="calc" />
+            Định mức
+          </button>
+          <button onClick={loadData} disabled={loading} title="Nạp lại" className={btnIcon}>
+            <span className={loading ? 'animate-spin' : ''}>
+              <Icon name="refresh" />
             </span>
-          </div>
+          </button>
         </div>
-      </div>
 
-      {/* 2. MISA AMIS Toolbar */}
-      <div className="p-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Ô Tìm kiếm */}
-          <div className="relative">
-            <span className="absolute left-2.5 top-2 text-slate-400 text-xs">🔍</span>
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Tìm kiếm theo mã, tên VTHH..."
-              className="bg-white border border-slate-300 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-700 placeholder-slate-400 w-64 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 shadow-2xs"
-            />
-            {search && (
-              <button
-                onClick={() => setSearch('')}
-                className="absolute right-2 top-1.5 text-slate-400 hover:text-slate-600 text-xs"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-
-          {/* Lọc Kho */}
-          <div className="flex items-center text-xs">
-            <select
-              value={selectedWarehouse}
-              onChange={(e) => {
-                setSelectedWarehouse(e.target.value);
-                setPage(1);
-              }}
-              className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-blue-600 shadow-2xs"
-            >
-              <option value="all">Kho: Tất cả</option>
-              <option value="Kho Tổng">Kho Tổng</option>
-              <option value="Kho Nguyên liệu">Kho Nguyên liệu</option>
-              <option value="Kho Vật liệu">Kho Vật liệu & Bao bì</option>
-              <option value="Kho Bánh">Kho Thành phẩm / Bánh</option>
-            </select>
-          </div>
-
-          {/* Checkbox lọc đã có tồn */}
-          <label className="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer hover:text-slate-800 ml-1">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <select
+            value={selectedWarehouse}
+            onChange={(e) => {
+              setSelectedWarehouse(e.target.value);
+              setPage(1);
+            }}
+            className={inputCls}
+          >
+            <option value="all">Tất cả kho</option>
+            <option value="Kho Tổng">Kho Tổng</option>
+            <option value="Kho Nguyên liệu">Kho Nguyên liệu</option>
+            <option value="Kho Vật liệu">Kho Vật liệu & Bao bì</option>
+            <option value="Kho Bánh">Kho Thành phẩm / Bánh</option>
+          </select>
+          <label className="flex items-center gap-1.5 text-slate-600 cursor-pointer">
             <input
               type="checkbox"
               checked={onlyHasStock}
@@ -312,105 +260,73 @@ export default function StockOpeningPage() {
                 setOnlyHasStock(e.target.checked);
                 setPage(1);
               }}
-              className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+              className="accent-[#c8773a]"
             />
-            <span>Chỉ hiện SP đã có tồn</span>
+            Chỉ hàng đã khai tồn
           </label>
-        </div>
-
-        {/* Các nút hành động chính theo MISA AMIS */}
-        <div className="flex items-center gap-2">
-          {/* Định mức VTHH */}
-          <button
-            onClick={() => setActivePage('recipes')}
-            className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 shadow-2xs"
-            title="Xem và chỉnh sửa định mức công thức"
-          >
-            <span>⭐</span>
-            <span>Định mức VTHH</span>
-          </button>
-
-          {/* Nạp lại */}
-          <button
-            onClick={loadData}
-            disabled={loading}
-            className="p-1.5 px-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs rounded-lg transition-colors shadow-2xs"
-            title="Tải lại danh sách"
-          >
-            <span className={loading ? 'animate-spin inline-block' : ''}>🔄</span>
-          </button>
-
-          {/* Nhập từ Excel (Nút 3 trong ảnh MISA) */}
-          <button
-            onClick={() => setIsImportModalOpen(true)}
-            className="px-3.5 py-1.5 bg-white hover:bg-emerald-50 text-emerald-700 hover:text-emerald-800 border border-emerald-300 font-semibold text-xs rounded-lg transition-colors flex items-center gap-1.5 shadow-2xs"
-          >
-            <span>📥</span>
-            <span>Nhập từ Excel</span>
-          </button>
-
-          {/* Nút Thêm (Nút xanh MISA trong ảnh) */}
-          <button
-            onClick={() => {
-              setEditingItem(null);
-              setIsAddEditModalOpen(true);
+          <SearchInput
+            value={search}
+            onChange={(v) => {
+              setSearch(v);
+              setPage(1);
             }}
-            className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg shadow-sm transition-colors flex items-center gap-1.5"
-          >
-            <span>➕</span>
-            <span>Thêm</span>
-          </button>
+            placeholder="Tìm mã, tên hàng..."
+          />
         </div>
       </div>
 
-      {/* 3. Lưới dữ liệu Master Grid chuẩn MISA */}
+      <KpiGrid>
+        <Kpi label="Kỳ gốc" value={<span className="text-sm">Tháng {periodLabel}</span>} hint="Tồn đầu kỳ tính từ kỳ này" />
+        <Kpi
+          label="Mặt hàng đã khai tồn"
+          value={
+            <>
+              {declaredCount}
+              <span className="text-xs font-normal text-slate-500"> / {products.length}</span>
+            </>
+          }
+          hint="Trên tổng danh mục"
+        />
+        <Kpi label="Số dòng đang xem" value={filteredStocks.length} hint={selectedItems.size > 0 ? `Đã chọn ${selectedItems.size}` : 'Theo bộ lọc hiện tại'} />
+        <Kpi label="Giá trị tồn đầu" value={`${fmtMoney(totalStockValue)} ₫`} hint="Số lượng × đơn giá tồn" tone="text-[#c8773a]" />
+      </KpiGrid>
+
       <div className="flex-1 overflow-auto custom-scrollbar bg-white">
-        <table className="w-full text-left text-xs border-collapse">
-          <thead className="sticky top-0 bg-slate-50 text-slate-700 border-b border-slate-200 z-10 font-bold shadow-2xs">
-            <tr className="divide-x divide-slate-200">
-              <th className="p-2.5 w-10 text-center">
+        <table className="w-full text-left text-xs border-collapse min-w-[1200px]">
+          <thead className={theadCls}>
+            <tr>
+              <th className={`${thCls} w-10 text-center`}>
                 <input
                   type="checkbox"
-                  checked={
-                    paginatedStocks.length > 0 &&
-                    paginatedStocks.every((s) => selectedItems.has(s.ProductName))
-                  }
+                  checked={paginatedStocks.length > 0 && paginatedStocks.every((s) => selectedItems.has(s.ProductName))}
                   onChange={handleSelectAll}
-                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                  className="accent-[#c8773a] cursor-pointer"
                 />
               </th>
-              <th className="p-2.5 w-28">Ngày nhập kho</th>
-              <th className="p-2.5 w-28">Số phiếu nhập</th>
-              <th className="p-2.5 w-28">Mã hàng</th>
-              <th className="p-2.5">Tên hàng</th>
-              <th className="p-2.5 w-28">Nhóm VTHH</th>
-              <th className="p-2.5 w-32">Mã kho</th>
-              <th className="p-2.5 w-24">Số lô</th>
-              <th className="p-2.5 w-24 text-center">Hạn sử dụng</th>
-              <th className="p-2.5 w-16 text-center">ĐVT</th>
-              <th className="p-2.5 w-28 text-right">Số lượng tồn</th>
-              <th className="p-2.5 w-28 text-right">Đơn giá tồn (₫)</th>
-              <th className="p-2.5 w-32 text-right">Thành tiền tồn (₫)</th>
-              <th className="p-2.5 w-28 text-right">Tồn hiện tại</th>
-              <th className="p-2.5 w-20 text-center">Thao tác</th>
+              <th className={`${thCls} w-24`}>Ngày</th>
+              <th className={`${thCls} w-28`}>Số phiếu</th>
+              <th className={`${thCls} w-24`}>Mã hàng</th>
+              <th className={thCls}>Tên hàng</th>
+              <th className={`${thCls} w-32`}>Kho</th>
+              <th className={`${thCls} w-24`}>Số lô</th>
+              <th className={`${thCls} w-24 text-center`}>Hạn dùng</th>
+              <th className={`${thCls} w-14 text-center`}>ĐVT</th>
+              <th className={`${thCls} w-24 text-right`}>SL tồn đầu</th>
+              <th className={`${thCls} w-28 text-right`}>Đơn giá</th>
+              <th className={`${thCls} w-32 text-right`}>Thành tiền</th>
+              <th className={`${thCls} w-24 text-right`}>Tồn hiện tại</th>
+              <th className={`${thCls} w-16`} />
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 text-slate-700">
+          <tbody className="divide-y divide-slate-100">
             {paginatedStocks.length === 0 ? (
               <tr>
-                <td colSpan={15} className="p-12 text-center text-slate-400">
-                  {loading ? (
-                    <div className="flex items-center justify-center gap-2">
-                      <span className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                      <span>Đang tải danh sách tồn kho đầu kỳ...</span>
-                    </div>
-                  ) : (
-                    <div>Không tìm thấy vật tư hàng hóa nào phù hợp.</div>
-                  )}
+                <td colSpan={14} className="p-8 text-center text-slate-400">
+                  {loading ? <Spinner /> : 'Không tìm thấy hàng hoá nào phù hợp.'}
                 </td>
               </tr>
             ) : (
-              paginatedStocks.map((s, idx) => {
+              paginatedStocks.map((s) => {
                 const hasStock = Number(s.AdjQty || 0) > 0;
                 const isSelected = selectedItems.has(s.ProductName);
                 const itemCost = Number(s.CostPrice || 0);
@@ -419,106 +335,60 @@ export default function StockOpeningPage() {
                 return (
                   <tr
                     key={s.ProductName}
-                    className={`hover:bg-blue-50/50 transition-colors divide-x divide-slate-100 ${
-                      isSelected ? 'bg-blue-50/70' : hasStock ? 'bg-amber-50/20' : ''
-                    }`}
+                    onDoubleClick={() => {
+                      setEditingItem(s);
+                      setIsAddEditModalOpen(true);
+                    }}
+                    className={`group transition-colors ${isSelected ? selectedRowCls : 'hover:bg-slate-50'}`}
                   >
-                    <td className="p-2 text-center">
+                    <td className="px-3 py-2 text-center">
                       <input
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => handleSelectItem(s.ProductName)}
-                        className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                        className="accent-[#c8773a] cursor-pointer"
                       />
                     </td>
-                    <td className="p-2 font-mono text-slate-600 whitespace-nowrap">
-                      {s.InvDate
-                        ? new Date(s.InvDate).toLocaleDateString('vi-VN')
-                        : `01/${String(period.month).padStart(2, '0')}/${period.year}`}
+                    <td className="px-3 py-2 text-slate-600 whitespace-nowrap">
+                      {s.InvDate ? new Date(s.InvDate).toLocaleDateString('vi-VN') : `01/${periodLabel}`}
                     </td>
-                    <td className="p-2 font-mono text-slate-700 font-medium">
-                      {s.VoucherCode || 'OPN'}
+                    <td className="px-3 py-2 font-mono text-slate-600">{s.VoucherCode || 'OPN'}</td>
+                    <td className="px-3 py-2 font-mono text-slate-500">{s.ProductCode || '—'}</td>
+                    <td className="px-3 py-2">
+                      <div className="font-medium text-slate-800">{s.ProductName}</div>
+                      <div className="text-[11px] text-slate-400">{s.Category || 'Nguyên liệu'}</div>
                     </td>
-                    <td className="p-2 font-mono text-slate-700 font-semibold">
-                      {s.ProductCode || '—'}
+                    <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{s.Warehouse || 'Kho Tổng'}</td>
+                    <td className="px-3 py-2 font-mono text-slate-500">{s.BatchNo || '—'}</td>
+                    <td className="px-3 py-2 text-center text-slate-600 whitespace-nowrap">
+                      {s.ExpDate ? new Date(s.ExpDate).toLocaleDateString('vi-VN') : <span className="text-slate-300">—</span>}
                     </td>
-                    <td className="p-2 font-medium text-slate-900">
-                      <span>{s.ProductName}</span>
+                    <td className="px-3 py-2 text-center text-slate-600">{s.Unit || 'kg'}</td>
+                    <td className={`px-3 py-2 text-right font-mono ${hasStock ? 'font-semibold text-slate-900' : 'text-slate-300'}`}>
+                      {qty2(Number(s.AdjQty || 0))}
                     </td>
-                    <td className="p-2">
-                      <span
-                        className={`px-2 py-0.5 rounded text-[11px] font-medium ${
-                          s.Category === 'Vật liệu'
-                            ? 'bg-orange-50 text-orange-700 border border-orange-200'
-                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        }`}
-                      >
-                        {s.Category || 'Nguyên liệu'}
-                      </span>
+                    <td className="px-3 py-2 text-right font-mono text-slate-500">
+                      {itemCost > 0 ? fmtMoney(itemCost) : <span className="text-slate-300">—</span>}
                     </td>
-                    <td className="p-2 text-slate-700 whitespace-nowrap">
-                      {s.Warehouse || 'Kho Tổng'}
+                    <td className="px-3 py-2 text-right font-mono text-slate-900">
+                      {hasStock && itemCost > 0 ? fmtMoney(itemSubtotal) : <span className="text-slate-300">—</span>}
                     </td>
-                    <td className="p-2 font-mono text-slate-600">
-                      {s.BatchNo || '—'}
-                    </td>
-                    <td className="p-2 text-center font-mono text-slate-600 whitespace-nowrap">
-                      {s.ExpDate ? new Date(s.ExpDate).toLocaleDateString('vi-VN') : '—'}
-                    </td>
-                    <td className="p-2 text-center text-slate-600 font-medium">
-                      {s.Unit || 'kg'}
-                    </td>
-                    <td className="p-2 text-right">
-                      <span
-                        className={`font-mono font-bold text-xs ${
-                          hasStock ? 'text-blue-700' : 'text-slate-400'
-                        }`}
-                      >
-                        {Number(s.AdjQty || 0).toLocaleString('vi-VN', {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}
-                      </span>
-                    </td>
-                    <td className="p-2 text-right font-mono text-slate-700">
-                      {itemCost > 0 ? (
-                        <span>{itemCost.toLocaleString('vi-VN')}</span>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </td>
-                    <td className="p-2 text-right font-mono font-semibold text-emerald-800">
-                      {hasStock && itemCost > 0 ? (
-                        <span>{itemSubtotal.toLocaleString('vi-VN')}</span>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </td>
-                    <td className="p-2 text-right font-mono text-slate-600">
-                      {Number(s.CurrentStock || 0).toLocaleString('vi-VN', {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </td>
-                    <td className="p-2 text-center">
-                      <div className="flex items-center justify-center gap-1.5">
+                    <td className="px-3 py-2 text-right font-mono text-slate-500">{qty2(Number(s.CurrentStock || 0))}</td>
+                    <td className="px-2 py-2 text-center">
+                      <div className="flex items-center justify-center gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity">
                         <button
                           onClick={() => {
                             setEditingItem(s);
                             setIsAddEditModalOpen(true);
                           }}
-                          className="p-1 hover:bg-blue-100 text-blue-700 rounded transition-colors"
-                          title="Chỉnh sửa tồn đầu"
+                          className={rowIconBtn}
+                          title="Sửa tồn đầu"
                         >
-                          ✏
+                          <Icon name="edit" />
                         </button>
                         {hasStock && (
-                          <button
-                            onClick={() => handleDeleteItem(s)}
-                            className="p-1 hover:bg-red-100 text-red-600 rounded transition-colors"
-                            title="Xóa tồn đầu"
-                          >
-                            🗑
+                          <button onClick={() => handleDeleteItem(s)} className={rowIconBtnDanger} title="Xoá tồn đầu">
+                            <Icon name="trash" />
                           </button>
                         )}
                       </div>
@@ -528,45 +398,36 @@ export default function StockOpeningPage() {
               })
             )}
           </tbody>
+          {filteredStocks.length > 0 && (
+            <tfoot className="sticky bottom-0 bg-slate-50 border-t border-slate-200">
+              <tr>
+                <td colSpan={11} className="px-3 py-2 text-right text-[11px] uppercase tracking-wide text-slate-500">
+                  Cộng {filteredStocks.length} dòng
+                </td>
+                <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">{fmtMoney(totalStockValue)}</td>
+                <td colSpan={2} />
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
 
-      {/* 4. Footer Bar & Pagination */}
-      <div className="h-11 bg-white border-t border-slate-200 px-6 flex items-center justify-between text-xs text-slate-600 shadow-xs">
-        <div className="flex items-center gap-6">
-          <span>
-            Tổng số: <strong className="text-slate-900 font-mono">{filteredStocks.length}</strong> bản ghi
-          </span>
-          {selectedItems.size > 0 && (
-            <span className="text-blue-700 font-medium">
-              Đã chọn: <strong className="font-mono">{selectedItems.size}</strong>
-            </span>
-          )}
-          <span>
-            Tổng lượng tồn đầu:{' '}
-            <strong className="text-blue-700 font-mono font-bold">
-              {totalStockQty.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </strong>
-          </span>
-          <span>
-            Tổng giá trị tồn đầu:{' '}
-            <strong className="text-emerald-700 font-mono font-bold">
-              {totalStockValue.toLocaleString('vi-VN')} ₫
-            </strong>
-          </span>
-        </div>
-
-        {/* Phân trang */}
-        <div className="flex items-center gap-4">
+      {/* Phân trang */}
+      <div className="bg-white border-t border-slate-200 px-4 py-1.5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+        <span>
+          {filteredStocks.length} dòng
+          {selectedItems.size > 0 && <span className="ml-2 text-[#a35f2c]">· đã chọn {selectedItems.size}</span>}
+        </span>
+        <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] text-slate-500">Số dòng/trang:</span>
+            <span className="text-[11px]">Dòng/trang</span>
             <select
               value={pageSize}
               onChange={(e) => {
                 setPageSize(Number(e.target.value));
                 setPage(1);
               }}
-              className="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-white focus:outline-none"
+              className="h-7 border border-slate-300 rounded-md px-1.5 text-xs bg-white text-slate-700 focus:outline-none focus:border-[#c8773a]"
             >
               <option value={25}>25</option>
               <option value={50}>50</option>
@@ -574,30 +435,20 @@ export default function StockOpeningPage() {
               <option value={500}>Tất cả</option>
             </select>
           </div>
-
           <div className="flex items-center gap-1">
-            <button
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-2 py-0.5 border border-slate-300 rounded bg-white hover:bg-slate-50 disabled:opacity-40"
-            >
+            <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className={pagerBtn} title="Trang trước">
               ‹
             </button>
-            <span className="font-mono text-slate-700 px-1">
+            <span className="font-mono text-slate-700 px-2 min-w-[4rem] text-center">
               {page} / {totalPages}
             </span>
-            <button
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="px-2 py-0.5 border border-slate-300 rounded bg-white hover:bg-slate-50 disabled:opacity-40"
-            >
+            <button disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className={pagerBtn} title="Trang sau">
               ›
             </button>
           </div>
         </div>
       </div>
 
-      {/* Modal Thêm / Sửa tồn đầu kỳ chuẩn MISA AMIS */}
       <StockOpeningModal
         isOpen={isAddEditModalOpen}
         onClose={() => {
@@ -610,7 +461,6 @@ export default function StockOpeningPage() {
         period={period}
       />
 
-      {/* Modal Nhập khẩu từ Excel */}
       <StockOpeningImportModal
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
@@ -621,3 +471,5 @@ export default function StockOpeningPage() {
     </div>
   );
 }
+
+const pagerBtn = 'h-7 w-7 border border-slate-300 rounded-md bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 disabled:cursor-not-allowed';

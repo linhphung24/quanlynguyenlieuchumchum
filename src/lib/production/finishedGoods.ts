@@ -1,0 +1,289 @@
+/**
+ * Kho thành phẩm (bánh đã làm xong) — TÁCH HẲN kho nguyên liệu: không đụng Products / Invoices / Batches / NXT.
+ * Mặt hàng = món trong Menu bán (PosMenuItems). Tồn = SUM(FgMovements.Qty) theo món (không có bảng tồn riêng
+ * → không bao giờ lệch giữa tồn và sổ chi tiết).
+ *
+ * Nguồn phát sinh:
+ *  - task      : bước quy trình có tính kho (stock in/out) — 1 dòng / (việc, bước, món), unique → không cộng 2 lần.
+ *                Hoàn tác bước / huỷ việc → xoá dòng của bước đó.
+ *  - pos_sale  : POS bán tại quầy (lib/pos/fgSale.ts) — 1 dòng / (đơn POS, món), chỉ món đang theo dõi tồn
+ *  - adjust    : kiểm kê (nhập số đếm thực tế → ghi chênh lệch)
+ *  - waste     : huỷ hàng hỏng / hết hạn (số âm) — ghi tay, nút "Huỷ hàng hết hạn", hoặc bước giảm kho của việc Hủy hàng
+ *                (RefType 'task', Kind 'waste', Note = lý do)
+ * Món không có trong Menu bán → KHÔNG tính kho (ghi cảnh báo vào nhật ký việc), giống quy tắc "chặn hàng ngoài danh mục".
+ */
+import { executeQuery, executeNonQuery, sql } from '@/lib/db';
+import { logAudit } from '@/lib/audit';
+import { normalizeProductName } from '@/lib/productMatch';
+
+export const FG_KINDS = ['task_in', 'task_out', 'pos_sale', 'adjust', 'waste'] as const;
+export type FgKind = (typeof FG_KINDS)[number];
+export const FG_KIND_LABELS: Record<FgKind, string> = {
+  task_in: 'Nhập từ bếp',
+  task_out: 'Xuất giao khách',
+  pos_sale: 'Bán tại quầy (POS)',
+  adjust: 'Kiểm kê điều chỉnh',
+  waste: 'Huỷ hàng',
+};
+
+let schemaReady: Promise<void> | null = null;
+export function ensureFgSchema(): Promise<void> {
+  if (!schemaReady) {
+    schemaReady = executeNonQuery(`
+      IF OBJECT_ID('FgMovements') IS NULL
+      BEGIN
+        CREATE TABLE FgMovements (
+          Id INT IDENTITY(1,1) PRIMARY KEY,
+          MenuItemId INT NOT NULL,
+          ItemName NVARCHAR(255) NOT NULL,
+          Qty DECIMAL(18,3) NOT NULL,
+          Kind VARCHAR(20) NOT NULL,
+          RefType VARCHAR(20) NULL,
+          RefId INT NULL,
+          RefCode NVARCHAR(50) NULL,
+          StepKey VARCHAR(40) NULL,
+          Note NVARCHAR(500) NULL,
+          CreatedBy NVARCHAR(100) NOT NULL,
+          CreatedAt DATETIME2 NOT NULL CONSTRAINT DF_FgMovements_CreatedAt DEFAULT SYSUTCDATETIME()
+        );
+        CREATE INDEX IX_FgMovements_Item ON FgMovements (MenuItemId, CreatedAt);
+        CREATE UNIQUE INDEX UX_FgMovements_TaskStep ON FgMovements (RefType, RefId, StepKey, MenuItemId) WHERE RefType = 'task';
+      END`)
+      .then(() => undefined)
+      .catch((err) => {
+        schemaReady = null;
+        throw err;
+      });
+  }
+  return schemaReady;
+}
+
+interface MenuRow {
+  Id: number;
+  Name: string;
+}
+
+/** Tìm Id món trong Menu bán theo tên (bỏ dấu, không phân biệt hoa thường). Chỉ khớp chính xác, không đoán. */
+export async function resolveMenuItemIds<T extends { name: string; menuItemId?: number | null }>(items: T[]): Promise<T[]> {
+  if (!items.some((i) => !i.menuItemId)) return items;
+  let menu: MenuRow[] = [];
+  try {
+    menu = await executeQuery<MenuRow>('SELECT Id, Name FROM PosMenuItems');
+  } catch {
+    return items;
+  }
+  const byName = new Map<string, number>();
+  for (const m of menu) {
+    const k = normalizeProductName(m.Name);
+    if (k && !byName.has(k)) byName.set(k, Number(m.Id));
+  }
+  return items.map((i) => (i.menuItemId ? i : { ...i, menuItemId: byName.get(normalizeProductName(i.name)) ?? null }));
+}
+
+/** Dòng đầu của đoạn văn (lý do hủy). */
+export const firstLine = (s: string) => s.trim().split(/\r?\n/)[0];
+
+export interface StockLine {
+  name: string;
+  qty: number;
+  menuItemId?: number | null;
+}
+
+/**
+ * Ghi kho thành phẩm cho 1 bước của việc. Trả danh sách cảnh báo (món ngoài menu) để ghi nhật ký.
+ * Gọi lại cho cùng (việc, bước) không cộng thêm (unique index).
+ */
+export async function applyTaskStock(
+  task: { Id: number; Code: string; Items: StockLine[]; Kind?: string; Title?: string; Detail?: string; WasteType?: string | null },
+  stepKey: string,
+  direction: 'in' | 'out',
+  user: string
+): Promise<{ applied: string[]; warnings: string[] }> {
+  await ensureFgSchema();
+  const items = await resolveMenuItemIds(task.Items.filter((i) => Number(i.qty) > 0));
+  const applied: string[] = [];
+  const warnings: string[] = [];
+  for (const i of items) {
+    if (!i.menuItemId) {
+      warnings.push(i.name);
+      continue;
+    }
+    const qty = Math.abs(Number(i.qty)) * (direction === 'in' ? 1 : -1);
+    // Việc Hủy hàng: bước giảm kho = huỷ hàng (vào sổ huỷ), không phải "xuất giao khách"
+    const isWaste = task.Kind === 'waste' && direction === 'out';
+    const kind: FgKind = isWaste ? 'waste' : direction === 'in' ? 'task_in' : 'task_out';
+    const note = isWaste
+      ? `${task.WasteType === 'expired' ? 'Hết hạn sử dụng' : 'Hàng hỏng'}${task.Detail ? ' — ' + firstLine(task.Detail) : ''}`.slice(0, 500)
+      : null;
+    try {
+      await executeNonQuery(
+        `INSERT INTO FgMovements (MenuItemId, ItemName, Qty, Kind, RefType, RefId, RefCode, StepKey, Note, CreatedBy)
+         VALUES (@M, @N, @Q, @K, 'task', @R, @C, @S, @Note, @U)`,
+        {
+          M: { type: sql.Int, value: i.menuItemId },
+          N: { type: sql.NVarChar(255), value: i.name.slice(0, 255) },
+          Q: { type: sql.Decimal(18, 3), value: qty },
+          K: { type: sql.VarChar(20), value: kind },
+          Note: { type: sql.NVarChar(500), value: note },
+          R: { type: sql.Int, value: task.Id },
+          C: { type: sql.NVarChar(50), value: task.Code },
+          S: { type: sql.VarChar(40), value: stepKey },
+          U: { type: sql.NVarChar(100), value: user },
+        }
+      );
+      applied.push(`${direction === 'in' ? '+' : '−'}${Math.abs(qty)} ${i.name}`);
+    } catch (e: any) {
+      const n = e?.number ?? e?.originalError?.info?.number;
+      if (n !== 2601 && n !== 2627) throw e; // đã ghi rồi (bấm lại) → bỏ qua
+    }
+  }
+  return { applied, warnings };
+}
+
+/** Xoá phát sinh kho của 1 bước (hoàn tác) hoặc mọi bước (huỷ việc). Trả số dòng đã xoá. */
+export async function reverseTaskStock(taskId: number, stepKey?: string): Promise<number> {
+  await ensureFgSchema();
+  const r = await executeQuery<any>(
+    `DELETE FROM FgMovements OUTPUT DELETED.Id WHERE RefType = 'task' AND RefId = @R ${stepKey ? 'AND StepKey = @S' : ''}`,
+    {
+      R: { type: sql.Int, value: taskId },
+      ...(stepKey ? { S: { type: sql.VarChar(40), value: stepKey } } : {}),
+    }
+  );
+  return r.length;
+}
+
+export async function getFgStock(f: { search?: string; category?: string; onlyInStock?: boolean } = {}) {
+  await ensureFgSchema();
+  const rows = await executeQuery<any>(`
+    SELECT m.Id, m.Code, m.Name, m.Category, m.Unit, m.Price, m.CostPrice, m.ImageUrl, m.IsActive,
+           ISNULL(s.Qty, 0) AS Qty, ISNULL(s.InQty, 0) AS InQty, ISNULL(s.OutQty, 0) AS OutQty, s.LastAt
+    FROM PosMenuItems m
+    LEFT JOIN (
+      SELECT MenuItemId, SUM(Qty) AS Qty,
+             SUM(CASE WHEN Qty > 0 THEN Qty ELSE 0 END) AS InQty,
+             SUM(CASE WHEN Qty < 0 THEN -Qty ELSE 0 END) AS OutQty,
+             MAX(CreatedAt) AS LastAt
+      FROM FgMovements GROUP BY MenuItemId
+    ) s ON s.MenuItemId = m.Id
+    WHERE m.IsActive = 1 OR s.MenuItemId IS NOT NULL
+    ORDER BY m.Category, m.SortOrder, m.Name`);
+  const q = normalizeProductName(f.search || '');
+  return rows
+    .map((r) => ({
+      MenuItemId: Number(r.Id),
+      Code: r.Code || '',
+      Name: r.Name,
+      Category: r.Category || '',
+      Unit: r.Unit || '',
+      Price: Number(r.Price) || 0,
+      CostPrice: Number(r.CostPrice) || 0,
+      ImageUrl: r.ImageUrl || null,
+      IsActive: !!r.IsActive,
+      Qty: Number(r.Qty) || 0,
+      InQty: Number(r.InQty) || 0,
+      OutQty: Number(r.OutQty) || 0,
+      LastAt: r.LastAt || null,
+    }))
+    .filter((r) => (!f.category || r.Category === f.category) && (!f.onlyInStock || r.Qty !== 0))
+    .filter((r) => !q || normalizeProductName(`${r.Code} ${r.Name}`).includes(q));
+}
+
+export async function listFgMovements(f: { menuItemId?: number; from?: string; to?: string; limit?: number; kind?: FgKind } = {}) {
+  await ensureFgSchema();
+  const where: string[] = [];
+  const params: Record<string, { type: any; value: any }> = {};
+  if (f.menuItemId) {
+    where.push('f.MenuItemId = @M');
+    params.M = { type: sql.Int, value: f.menuItemId };
+  }
+  if (f.kind && (FG_KINDS as readonly string[]).includes(f.kind)) {
+    where.push('f.Kind = @Kind');
+    params.Kind = { type: sql.VarChar(20), value: f.kind };
+  }
+  const day = 'CAST(DATEADD(HOUR, 7, f.CreatedAt) AS DATE)';
+  if (f.from && /^\d{4}-\d{2}-\d{2}$/.test(f.from)) {
+    where.push(`${day} >= @From`);
+    params.From = { type: sql.Date, value: f.from };
+  }
+  if (f.to && /^\d{4}-\d{2}-\d{2}$/.test(f.to)) {
+    where.push(`${day} <= @To`);
+    params.To = { type: sql.Date, value: f.to };
+  }
+  const limit = Math.min(Math.max(Number(f.limit) || 300, 1), 1000);
+  const rows = await executeQuery<any>(
+    `SELECT TOP ${limit} f.*, m.Name AS MenuName, m.Unit
+     FROM FgMovements f LEFT JOIN PosMenuItems m ON m.Id = f.MenuItemId
+     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+     ORDER BY f.CreatedAt DESC, f.Id DESC`,
+    params
+  );
+  return rows.map((r) => ({
+    Id: Number(r.Id),
+    MenuItemId: Number(r.MenuItemId),
+    Name: r.MenuName || r.ItemName,
+    Unit: r.Unit || '',
+    Qty: Number(r.Qty) || 0,
+    Kind: r.Kind as FgKind,
+    RefType: r.RefType || null,
+    RefId: r.RefId != null ? Number(r.RefId) : null,
+    RefCode: r.RefCode || null,
+    StepKey: r.StepKey || null,
+    Note: r.Note || '',
+    CreatedBy: r.CreatedBy,
+    CreatedAt: r.CreatedAt,
+  }));
+}
+
+/**
+ * Điều chỉnh tay. mode 'count' = kiểm kê: nhập số đếm thực tế, ghi chênh lệch; 'waste' = huỷ hàng (số dương = số huỷ).
+ */
+export async function adjustFgStock(
+  input: { menuItemId: number; mode: 'count' | 'waste'; qty: number; note?: string },
+  user: string
+) {
+  await ensureFgSchema();
+  const menuItemId = Number(input.menuItemId);
+  const rows = await executeQuery<any>(
+    `SELECT m.Name, ISNULL((SELECT SUM(Qty) FROM FgMovements WHERE MenuItemId = m.Id), 0) AS Qty FROM PosMenuItems m WHERE m.Id = @M`,
+    { M: { type: sql.Int, value: menuItemId } }
+  );
+  const m = rows[0];
+  if (!m) throw new Error('Không tìm thấy món trong Menu bán');
+  const qty = Number(input.qty);
+  if (!Number.isFinite(qty) || qty < 0) throw new Error('Số lượng không hợp lệ');
+  const current = Number(m.Qty) || 0;
+  let delta: number;
+  let kind: FgKind;
+  if (input.mode === 'waste') {
+    if (!qty) throw new Error('Nhập số lượng huỷ');
+    delta = -qty;
+    kind = 'waste';
+  } else {
+    delta = Math.round((qty - current) * 1000) / 1000;
+    kind = 'adjust';
+    if (!delta) return { delta: 0, qty: current };
+  }
+  const note = String(input.note || '').trim().slice(0, 500);
+  if (kind === 'waste' && !note) throw new Error('Ghi lý do huỷ hàng');
+  await executeNonQuery(
+    `INSERT INTO FgMovements (MenuItemId, ItemName, Qty, Kind, Note, CreatedBy) VALUES (@M, @N, @Q, @K, @Note, @U)`,
+    {
+      M: { type: sql.Int, value: menuItemId },
+      N: { type: sql.NVarChar(255), value: m.Name },
+      Q: { type: sql.Decimal(18, 3), value: delta },
+      K: { type: sql.VarChar(20), value: kind },
+      Note: { type: sql.NVarChar(500), value: note || null },
+      U: { type: sql.NVarChar(100), value: user },
+    }
+  );
+  await logAudit(
+    user,
+    user,
+    'UPDATE',
+    'FgMovements',
+    String(menuItemId),
+    kind === 'waste' ? `Huỷ ${qty} ${m.Name}: ${note}` : `Kiểm kê ${m.Name}: ${current} → ${qty}${note ? ' (' + note + ')' : ''}`
+  );
+  return { delta, qty: current + delta };
+}

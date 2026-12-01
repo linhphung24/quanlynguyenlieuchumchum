@@ -4,8 +4,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { PosOrder, PosReceiptTemplate, PosPaymentSettings } from '@/types';
 import { fmtPrice } from '@/lib/utils';
 import { playPaymentSuccessSound } from './sound';
-import { broadcastCustomerOrder, broadcastPaymentSuccess } from '@/lib/customerDisplaySync';
+import {
+  broadcastCustomerOrder,
+  broadcastPaymentSuccess,
+  openCustomerDisplayWindow,
+} from '@/lib/customerDisplaySync';
 import { VIETNAM_BANKS } from './PosPaymentSettingsPage';
+import { Icon } from '@/components/shared/ui';
+import { tBtnPrimary, tBtnSecondary, tIconBtn, tInput } from './posUi';
 
 interface Props {
   order: PosOrder | null;
@@ -80,14 +86,19 @@ export default function PosQrPaymentModal({
   // Broadcast to Customer Display whenever QR is ready or order changes
   useEffect(() => {
     if (!isOpen || !order) return;
-    broadcastCustomerOrder(order, true, {
-      vietQrUrl,
-      bankName,
-      accountNumber,
-      accountHolder,
-      transferContent,
-      amount: order.FinalAmount,
-    });
+    broadcastCustomerOrder(
+      order,
+      true,
+      {
+        vietQrUrl,
+        bankName,
+        accountNumber,
+        accountHolder,
+        transferContent,
+        amount: order.FinalAmount,
+      },
+      'qr_transfer'
+    );
   }, [isOpen, order, vietQrUrl, bankName, accountNumber, accountHolder, transferContent]);
 
   // Polling order status (only when order.Id > 0)
@@ -166,8 +177,7 @@ export default function PosQrPaymentModal({
   };
 
   const handleOpenCustomerDisplay = () => {
-    const url = order.Id > 0 ? `/customer-display?orderId=${order.Id}` : '/customer-display';
-    window.open(url, 'CustomerDisplayWindow', 'width=900,height=900,menubar=no,toolbar=no');
+    openCustomerDisplayWindow(order.Id);
   };
 
   const handleSaveQuickSettings = async (e: React.FormEvent) => {
@@ -203,46 +213,44 @@ export default function PosQrPaymentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden max-h-[96vh] flex flex-col">
         {/* Header */}
-        <div className="bg-gradient-to-r from-rose-600 via-rose-500 to-amber-500 p-5 text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center text-xl shadow-inner">
-              📱
-            </div>
-            <div>
-              <h3 className="font-bold text-base leading-tight">Thanh Toán Chuyển Khoản QR</h3>
-              <p className="text-xs text-rose-100 mt-0.5">
-                {order.TableName ? `Bàn: ${order.TableName}` : 'Đơn mang về'} • #{order.OrderCode}
+        <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-lg bg-[#fdf6ec] text-[#c8773a] flex items-center justify-center shrink-0">
+              <Icon name="qr" size={20} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-semibold text-base text-slate-900 leading-tight">Thanh toán chuyển khoản QR</h3>
+              <p className="text-xs text-slate-500 mt-0.5 truncate">
+                {order.TableName ? `Bàn: ${order.TableName}` : 'Đơn mang về'} · #{order.OrderCode}
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
-          >
-            ✕
+          <button type="button" onClick={onClose} title="Đóng" className={`${tIconBtn} text-slate-500 hover:bg-slate-100`}>
+            <Icon name="x" size={20} />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-6 flex flex-col items-center">
+        <div className="p-5 flex flex-col items-center overflow-y-auto">
           {showQuickSettings ? (
             <form onSubmit={handleSaveQuickSettings} className="w-full space-y-4 text-left">
-              <div className="flex items-center justify-between border-b pb-2">
-                <h4 className="font-bold text-sm text-slate-800">Cấu hình nhanh tài khoản nhận tiền</h4>
+              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                <h4 className="font-semibold text-sm text-slate-800">Cấu hình nhanh tài khoản nhận tiền</h4>
                 <button
                   type="button"
                   onClick={() => setShowQuickSettings(false)}
-                  className="text-xs text-slate-400 hover:text-slate-600"
+                  title="Đóng"
+                  className="h-9 w-9 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-600"
                 >
-                  ✕
+                  <Icon name="x" size={16} />
                 </button>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Chọn Ngân hàng:</label>
+                <label className="block text-xs text-slate-500 mb-1">Ngân hàng</label>
                 <select
                   value={editBankBin}
                   onChange={(e) => {
@@ -250,7 +258,7 @@ export default function PosQrPaymentModal({
                     const b = VIETNAM_BANKS.find((x) => x.bin === e.target.value);
                     if (b) setEditBankName(b.shortName);
                   }}
-                  className="w-full p-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none"
+                  className={`${tInput} w-full text-sm`}
                 >
                   {VIETNAM_BANKS.map((b) => (
                     <option key={b.bin} value={b.bin}>
@@ -261,23 +269,23 @@ export default function PosQrPaymentModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Số tài khoản:</label>
+                <label className="block text-xs text-slate-500 mb-1">Số tài khoản</label>
                 <input
                   type="text"
                   value={editAccountNumber}
                   onChange={(e) => setEditAccountNumber(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-mono font-bold focus:outline-none"
+                  className={`${tInput} w-full font-mono font-semibold`}
                   placeholder="Nhập số tài khoản"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Tên chủ tài khoản:</label>
+                <label className="block text-xs text-slate-500 mb-1">Tên chủ tài khoản</label>
                 <input
                   type="text"
                   value={editAccountHolder}
                   onChange={(e) => setEditAccountHolder(e.target.value.toUpperCase())}
-                  className="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-bold uppercase focus:outline-none"
+                  className={`${tInput} w-full font-semibold uppercase`}
                   placeholder="TIEM BANH CHUM CHUM"
                 />
               </div>
@@ -286,14 +294,14 @@ export default function PosQrPaymentModal({
                 <button
                   type="button"
                   onClick={() => setShowQuickSettings(false)}
-                  className="flex-1 py-2 text-xs font-semibold text-slate-600 rounded-xl border border-slate-200"
+                  className={`${tBtnSecondary} flex-1 min-h-12`}
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={savingQuickSettings}
-                  className="flex-1 py-2 text-xs font-bold text-white bg-rose-600 rounded-xl hover:bg-rose-700"
+                  className={`${tBtnPrimary} flex-1 min-h-12`}
                 >
                   {savingQuickSettings ? 'Đang lưu...' : 'Lưu & Đổi QR ngay'}
                 </button>
@@ -301,10 +309,10 @@ export default function PosQrPaymentModal({
             </form>
           ) : isPaidSuccess ? (
             <div className="py-12 flex flex-col items-center text-center animate-in zoom-in-95 duration-300">
-              <div className="w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-4xl mb-4 shadow-lg shadow-emerald-500/20 animate-bounce">
-                ✓
+              <div className="w-20 h-20 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4">
+                <Icon name="check" size={40} />
               </div>
-              <h4 className="text-xl font-bold text-slate-800">Đã Thanh Toán Thành Công!</h4>
+              <h4 className="text-xl font-semibold text-slate-800">Đã thanh toán thành công</h4>
               <p className="text-sm text-slate-500 mt-1">
                 Số tiền: <strong className="text-emerald-600">{fmtPrice(order.FinalAmount)} đ</strong>
               </p>
@@ -316,21 +324,18 @@ export default function PosQrPaymentModal({
           ) : (
             <>
               {/* Amount badge */}
-              <div className="w-full bg-rose-50/80 border border-rose-100 rounded-2xl p-3.5 text-center mb-3">
-                <span className="text-[11px] font-semibold text-rose-700 uppercase tracking-wider block mb-0.5">
-                  Số tiền cần thanh toán
-                </span>
-                <span className="text-3xl font-extrabold text-rose-600">
-                  {fmtPrice(order.FinalAmount)}{' '}
-                  <span className="text-lg font-bold text-rose-500">đ</span>
+              <div className="w-full bg-[#fdf6ec] border border-[#f0dcc6] rounded-xl p-3.5 text-center mb-3">
+                <span className="text-xs text-slate-500 block mb-0.5">Số tiền cần thanh toán</span>
+                <span className="text-3xl font-bold font-mono text-slate-900">
+                  {fmtPrice(order.FinalAmount)} <span className="text-lg font-semibold text-slate-500">đ</span>
                 </span>
               </div>
 
               {/* QR Image Frame */}
-              <div className="relative p-2.5 bg-white rounded-2xl border-2 border-dashed border-rose-200 shadow-sm flex flex-col items-center">
+              <div className="relative p-2.5 bg-white rounded-xl border border-slate-200 flex flex-col items-center">
                 {loadingSettings ? (
                   <div className="w-60 h-60 flex items-center justify-center text-slate-400">
-                    <span className="w-8 h-8 border-3 border-rose-500 border-t-transparent rounded-full animate-spin" />
+                    <span className="w-8 h-8 border-2 border-slate-300 border-t-[#c8773a] rounded-full animate-spin" />
                   </div>
                 ) : (
                   <img
@@ -348,7 +353,7 @@ export default function PosQrPaymentModal({
               </div>
 
               {/* Account details */}
-              <div className="w-full mt-3 bg-slate-50 border border-slate-200/80 rounded-2xl p-3 text-xs space-y-1.5 text-slate-700">
+              <div className="w-full mt-3 bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm space-y-1.5 text-slate-700">
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500">Ngân hàng:</span>
                   <div className="flex items-center gap-2">
@@ -356,9 +361,10 @@ export default function PosQrPaymentModal({
                     <button
                       type="button"
                       onClick={() => setShowQuickSettings(true)}
-                      className="text-[10px] text-rose-600 hover:underline font-bold"
+                      className="min-h-9 px-2 rounded-lg text-xs text-[#a35f2c] hover:bg-[#fdf6ec] font-semibold flex items-center gap-1"
                     >
-                      ⚙️ Đổi
+                      <Icon name="settings" size={13} />
+                      Đổi
                     </button>
                   </div>
                 </div>
@@ -372,7 +378,7 @@ export default function PosQrPaymentModal({
                 </div>
                 <div className="flex justify-between border-t border-slate-200 pt-1">
                   <span className="text-slate-500">Nội dung CK:</span>
-                  <span className="font-mono font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded">
+                  <span className="font-mono font-bold text-[#a35f2c] bg-[#fdf6ec] px-1.5 py-0.5 rounded">
                     {transferContent}
                   </span>
                 </div>
@@ -383,9 +389,9 @@ export default function PosQrPaymentModal({
                 <button
                   type="button"
                   onClick={handleOpenCustomerDisplay}
-                  className="px-3 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
+                  className={`${tBtnSecondary} min-h-14`}
                 >
-                  <span>🖥️</span>
+                  <Icon name="monitor" size={18} />
                   <span>Màn hình phụ</span>
                 </button>
 
@@ -393,12 +399,12 @@ export default function PosQrPaymentModal({
                   type="button"
                   onClick={handleManualConfirm}
                   disabled={manualConfirming}
-                  className="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-sm disabled:opacity-50"
+                  className={`${tBtnPrimary} min-h-14`}
                 >
                   {manualConfirming ? (
                     <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                   ) : (
-                    <span>✓</span>
+                    <Icon name="check" size={18} />
                   )}
                   <span>Xác nhận thủ công</span>
                 </button>

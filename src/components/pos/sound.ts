@@ -46,3 +46,53 @@ export function playPaymentSuccessSound() {
     console.warn('AudioContext playback error:', err);
   }
 }
+
+// Crisp scanner 'beep' on successful barcode scan (Honeywell / Zebra POS style)
+export function playBarcodeBeep() {
+  try {
+    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextClass) return;
+    const ctx = new AudioContextClass();
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    // 2093 Hz (C7 tone) crisp scanner beep
+    osc.frequency.setValueAtTime(2093, now);
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  } catch (err) {
+    console.warn('Barcode beep audio error:', err);
+  }
+}
+
+// Warning buzzer tone for barcode not found
+export function playBarcodeErrorBeep() {
+  try {
+    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextClass) return;
+    const ctx = new AudioContextClass();
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(220, now);
+    gain.gain.setValueAtTime(0.25, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.25);
+  } catch (err) {
+    console.warn('Barcode error beep audio error:', err);
+  }
+}
+

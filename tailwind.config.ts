@@ -18,8 +18,22 @@ const config: Config = {
         card: '#fffaf4',
       },
       fontFamily: {
-        sans: ['DM Sans', 'sans-serif'],
-        display: ['Playfair Display', 'serif'],
+        sans: [
+          'Inter',
+          'var(--font-inter)',
+          'system-ui',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          'Segoe UI',
+          'Roboto',
+          'Helvetica Neue',
+          'Arial',
+          'sans-serif',
+        ],
+        display: [
+          'Inter',
+          'sans-serif',
+        ],
       },
       keyframes: {
         float: {

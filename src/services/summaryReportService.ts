@@ -7,131 +7,151 @@ export async function getInventorySummary(year: number, month: number): Promise<
   const startStr = `${year}-${String(month).padStart(2, '0')}-01`;
   const lastDay = new Date(year, month, 0).getDate();
   const endStr = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  const startDate = new Date(year, month - 1, 1);
 
   // 1. Query danh sách sản phẩm active
   const dtProducts = await executeQuery<any>(
     'SELECT Id, Code, Name, Category, Unit, CostPrice FROM Products WHERE IsActive = 1 ORDER BY Category, Name'
   );
 
-  // 2. Query hoá đơn nhập/xuất trong tháng (xuất chỉ tính hóa đơn ĐÃ DUYỆT)
-  const dtInMonth = await executeQuery<any>(
-    `SELECT i.Type, d.ProductName, d.Amount, d.Price, d.Unit
-     FROM InvoiceDetails d
-     INNER JOIN Invoices i ON d.InvoiceId = i.Id
-     WHERE i.InvDate >= @Start AND i.InvDate <= @End
-       AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'`,
-    {
-      Start: { type: sql.Date, value: startStr },
-      End: { type: sql.Date, value: endStr },
-    }
-  );
+  // Gom theo ProductId — dòng thiếu ProductId (tên ngoài danh mục) không được tính
+  const productById = new Map<number, any>();
+  for (const p of dtProducts) productById.set(Number(p.Id), p);
 
-  // 3. Query stock_opening_adj (điều chỉnh tồn đầu)
+  // 2. Query tất cả StockOpeningAdj đến kỳ này (để lấy tồn đầu kỳ này hoặc tồn kỳ gần nhất trước đó)
   const dtAdj = await executeQuery<any>(
-    'SELECT ProductName, AdjQty, CostPrice FROM StockOpeningAdj WHERE Year = @Year AND Month = @Month',
+    `SELECT ProductId, Year, Month, AdjQty, CostPrice
+     FROM StockOpeningAdj
+     WHERE ProductId IS NOT NULL AND ((Year < @Year) OR (Year = @Year AND Month <= @Month))
+     ORDER BY Year DESC, Month DESC`,
     {
       Year: { type: sql.Int, value: year },
       Month: { type: sql.Int, value: month },
     }
   );
 
-  const adjMap = new Map<string, { qty: number; costPrice: number | null }>();
+  const currentMonthAdj = new Map<number, { qty: number; costPrice: number | null }>();
+  const latestPrevAdj = new Map<number, { qty: number; costPrice: number | null; date: Date }>();
+
   for (const r of dtAdj) {
-    const pName = (r.ProductName || '').toLowerCase().trim();
-    adjMap.set(pName, {
-      qty: Number(r.AdjQty) || 0,
-      costPrice: r.CostPrice !== null && r.CostPrice !== undefined ? Number(r.CostPrice) : null,
-    });
+    const pId = Number(r.ProductId);
+    if (!productById.has(pId)) continue;
+
+    if (r.Year === year && r.Month === month) {
+      if (!currentMonthAdj.has(pId)) {
+        currentMonthAdj.set(pId, {
+          qty: Number(r.AdjQty) || 0,
+          costPrice: r.CostPrice !== null && r.CostPrice !== undefined ? Number(r.CostPrice) : null,
+        });
+      }
+    } else {
+      if (!latestPrevAdj.has(pId)) {
+        latestPrevAdj.set(pId, {
+          qty: Number(r.AdjQty) || 0,
+          costPrice: r.CostPrice !== null && r.CostPrice !== undefined ? Number(r.CostPrice) : null,
+          date: new Date(r.Year, r.Month - 1, 1),
+        });
+      }
+    }
   }
 
-  // 4. Query batches tồn hiện tại
-  const dtBatches = await executeQuery<any>(
-    'SELECT ProductName, SUM(RemainingQty) AS TotalBatch FROM Batches WHERE RemainingQty > 0.005 GROUP BY ProductName'
-  );
-  const batchMap = new Map<string, number>();
-  for (const r of dtBatches) {
-    const pName = (r.ProductName || '').toLowerCase().trim();
-    batchMap.set(pName, Number(r.TotalBatch) || 0);
-  }
-
-  // 5. Query hoá đơn SAU kỳ (xuất chỉ tính đã duyệt)
-  const dtAfter = await executeQuery<any>(
-    `SELECT i.Type, d.ProductName, d.Amount
+  // 3. Query toàn bộ hoá đơn nhập/xuất đã duyệt đến hết tháng này
+  const dtInvoices = await executeQuery<any>(
+    `SELECT i.Type, i.InvDate, d.ProductId, d.Amount, d.Price, d.Unit
      FROM InvoiceDetails d
      INNER JOIN Invoices i ON d.InvoiceId = i.Id
-     WHERE i.InvDate > @End
+     WHERE i.InvDate <= @End
+       AND d.ProductId IS NOT NULL
        AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'`,
     {
       End: { type: sql.Date, value: endStr },
     }
   );
 
-  const futureMap = new Map<string, { fn: number; fx: number }>();
-  for (const r of dtAfter) {
-    const pName = (r.ProductName || '').toLowerCase().trim();
-    const type = r.Type;
-    const amt = Number(r.Amount) || 0;
-    if (!futureMap.has(pName)) futureMap.set(pName, { fn: 0, fx: 0 });
-    const cur = futureMap.get(pName)!;
-    if (type === 'in') cur.fn += amt;
-    else cur.fx += amt;
-  }
-
-  // 6. Gom phát sinh trong tháng theo sản phẩm (case-insensitive)
-  const pmap = new Map<
-    string,
+  // Phân loại phát sinh:
+  // - inMonth: startDate <= InvDate <= endStr
+  // - beforeMonth: InvDate < startDate
+  const pmapInMonth = new Map<
+    number,
     { nhap: number; tienNhap: number; xuat: number; tienXuat: number }
   >();
-  for (const r of dtInMonth) {
-    const pName = (r.ProductName || '').toLowerCase().trim();
-    const type = r.Type;
+  const pmapBefore = new Map<number, Array<{ type: string; date: Date; amt: number }>>();
+
+  for (const r of dtInvoices) {
+    const pId = Number(r.ProductId);
+    if (!productById.has(pId)) continue;
+
+    const invDate = new Date(r.InvDate);
     const amt = Number(r.Amount) || 0;
     const price = Number(r.Price) || 0;
-    const subtotal = amt * price;
 
-    if (!pmap.has(pName))
-      pmap.set(pName, { nhap: 0, tienNhap: 0, xuat: 0, tienXuat: 0 });
-
-    const cur = pmap.get(pName)!;
-    if (type === 'in') {
-      cur.nhap += amt;
-      cur.tienNhap += subtotal;
+    if (invDate >= startDate) {
+      if (!pmapInMonth.has(pId)) {
+        pmapInMonth.set(pId, { nhap: 0, tienNhap: 0, xuat: 0, tienXuat: 0 });
+      }
+      const cur = pmapInMonth.get(pId)!;
+      if (r.Type === 'in') {
+        cur.nhap += amt;
+        cur.tienNhap += amt * price;
+      } else {
+        cur.xuat += amt;
+        cur.tienXuat += amt * price;
+      }
     } else {
-      cur.xuat += amt;
-      cur.tienXuat += subtotal;
+      if (!pmapBefore.has(pId)) {
+        pmapBefore.set(pId, []);
+      }
+      pmapBefore.get(pId)!.push({
+        type: r.Type,
+        date: invDate,
+        amt: amt,
+      });
     }
   }
 
-  // 7. Tổng hợp dữ liệu từng dòng
+  // 4. Tổng hợp dữ liệu từng sản phẩm
   let stt = 1;
   for (const r of dtProducts) {
+    const pId = Number(r.Id);
     const pName = (r.Name || '').trim();
-    const key = pName.toLowerCase();
     const donGia = Number(r.CostPrice) || 0;
     const category = r.Category || 'Khác';
     const unit = r.Unit || 'kg';
     const code = r.Code || '';
 
-    const e = pmap.get(key) || { nhap: 0, tienNhap: 0, xuat: 0, tienXuat: 0 };
-    const batchQty = batchMap.get(key) || 0;
-    const fut = futureMap.get(key) || { fn: 0, fx: 0 };
-    const hasAdj = adjMap.has(key);
+    const e = pmapInMonth.get(pId) || { nhap: 0, tienNhap: 0, xuat: 0, tienXuat: 0 };
+    const curAdj = currentMonthAdj.get(pId);
+    const hasAdj = Boolean(curAdj);
 
-    let tonDau: number;
-    let tonCuoi: number;
+    let tonDau = 0;
     let donGiaDau = donGia;
 
-    if (hasAdj) {
-      const adjInfo = adjMap.get(key)!;
-      tonDau = adjInfo.qty;
-      if (adjInfo.costPrice !== null && adjInfo.costPrice > 0) {
-        donGiaDau = adjInfo.costPrice;
+    if (curAdj) {
+      tonDau = curAdj.qty;
+      if (curAdj.costPrice !== null && curAdj.costPrice > 0) {
+        donGiaDau = curAdj.costPrice;
       }
-      tonCuoi = tonDau + e.nhap - e.xuat;
     } else {
-      tonCuoi = batchQty + fut.fx - fut.fn;
-      tonDau = tonCuoi - e.nhap + e.xuat;
+      const prevAdj = latestPrevAdj.get(pId);
+      const beforeList = pmapBefore.get(pId) || [];
+      if (prevAdj) {
+        tonDau = prevAdj.qty;
+        if (prevAdj.costPrice !== null && prevAdj.costPrice > 0) {
+          donGiaDau = prevAdj.costPrice;
+        }
+        for (const item of beforeList) {
+          if (item.date >= prevAdj.date) {
+            tonDau += (item.type === 'in' ? item.amt : -item.amt);
+          }
+        }
+      } else {
+        for (const item of beforeList) {
+          tonDau += (item.type === 'in' ? item.amt : -item.amt);
+        }
+      }
     }
+
+    const tonCuoi = tonDau + e.nhap - e.xuat;
 
     if (
       Math.abs(tonDau) < 0.001 &&
@@ -144,6 +164,7 @@ export async function getInventorySummary(year: number, month: number): Promise<
 
     result.push({
       STT: stt++,
+      ProductId: pId,
       Code: code,
       Name: pName,
       Category: category,
@@ -203,11 +224,12 @@ export async function getStockCardReport(
   const prodRows = await executeQuery<any>(
     `SELECT TOP 1 Id, Code, Name, Category, Unit, CostPrice 
      FROM Products 
-     WHERE LOWER(LTRIM(RTRIM(Name))) = @Name`,
+     WHERE LOWER(LTRIM(RTRIM(Name))) = @Name OR Code = @Name`,
     { Name: { type: sql.NVarChar(255), value: normName } }
   );
 
   const product = prodRows.length > 0 ? prodRows[0] : null;
+  const prodId = product ? Number(product.Id) : null;
   const unit = product?.Unit || 'kg';
   const code = product?.Code || '';
   const category = product?.Category || '';
@@ -218,11 +240,11 @@ export async function getStockCardReport(
     `SELECT ISNULL(SUM(CASE WHEN i.Type = 'in' THEN d.Amount ELSE -d.Amount END), 0) AS OpeningQty
      FROM InvoiceDetails d
      INNER JOIN Invoices i ON d.InvoiceId = i.Id
-     WHERE LOWER(LTRIM(RTRIM(d.ProductName))) = @Name
+     WHERE d.ProductId = @ProductId
        AND i.InvDate < @FromDate
        AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'`,
     {
-      Name: { type: sql.NVarChar(255), value: normName },
+      ProductId: { type: sql.Int, value: prodId },
       FromDate: { type: sql.Date, value: fromDate },
     }
   );
@@ -233,12 +255,12 @@ export async function getStockCardReport(
     `SELECT i.Id AS InvoiceId, i.InvDate, i.Code, i.Type, i.Partner, i.Note, d.Amount, d.Price, d.Unit
      FROM InvoiceDetails d
      INNER JOIN Invoices i ON d.InvoiceId = i.Id
-     WHERE LOWER(LTRIM(RTRIM(d.ProductName))) = @Name
+     WHERE d.ProductId = @ProductId
        AND i.InvDate >= @FromDate AND i.InvDate <= @ToDate
        AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'
      ORDER BY i.InvDate ASC, i.Id ASC`,
     {
-      Name: { type: sql.NVarChar(255), value: normName },
+      ProductId: { type: sql.Int, value: prodId },
       FromDate: { type: sql.Date, value: fromDate },
       ToDate: { type: sql.Date, value: toDate },
     }
@@ -287,4 +309,66 @@ export async function getStockCardReport(
     ClosingBalance: running,
     Transactions: transactions,
   };
+}
+
+export interface PeriodMovement {
+  InvoiceId: number;
+  InvDate: string;
+  InvoiceCode: string;
+  Type: 'in' | 'out';
+  Partner: string;
+  Note: string;
+  ProductId: number;
+  ProductCode: string;
+  ProductName: string;
+  Unit: string;
+  Qty: number;
+  Price: number;
+  Amount: number;
+}
+
+/**
+ * Phát sinh nhập/xuất từng dòng phiếu trong tháng — cùng điều kiện với getInventorySummary
+ * (phiếu đã duyệt, dòng có ProductId, sản phẩm đang dùng) để cộng lại khớp bảng NXT.
+ */
+export async function getPeriodMovements(year: number, month: number): Promise<PeriodMovement[]> {
+  const startStr = `${year}-${String(month).padStart(2, '0')}-01`;
+  const lastDay = new Date(year, month, 0).getDate();
+  const endStr = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+
+  const rows = await executeQuery<any>(
+    `SELECT i.Id AS InvoiceId, i.InvDate, i.Code AS InvoiceCode, i.Type, i.Partner, i.Note,
+            p.Id AS ProductId, p.Code AS ProductCode, p.Name AS ProductName, p.Unit AS ProductUnit,
+            d.Unit, d.Amount, d.Price
+     FROM InvoiceDetails d
+     INNER JOIN Invoices i ON d.InvoiceId = i.Id
+     INNER JOIN Products p ON p.Id = d.ProductId AND p.IsActive = 1
+     WHERE i.InvDate >= @Start AND i.InvDate <= @End
+       AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'
+     ORDER BY i.InvDate ASC, i.Id ASC, d.Id ASC`,
+    {
+      Start: { type: sql.Date, value: startStr },
+      End: { type: sql.Date, value: endStr },
+    }
+  );
+
+  return rows.map((r) => {
+    const qty = Number(r.Amount) || 0;
+    const price = Number(r.Price) || 0;
+    return {
+      InvoiceId: Number(r.InvoiceId),
+      InvDate: r.InvDate ? new Date(r.InvDate).toISOString().split('T')[0] : '',
+      InvoiceCode: r.InvoiceCode || '',
+      Type: r.Type === 'in' ? 'in' : 'out',
+      Partner: r.Partner || '',
+      Note: r.Note || '',
+      ProductId: Number(r.ProductId),
+      ProductCode: r.ProductCode || '',
+      ProductName: (r.ProductName || '').trim(),
+      Unit: r.Unit || r.ProductUnit || '',
+      Qty: qty,
+      Price: price,
+      Amount: qty * price,
+    };
+  });
 }

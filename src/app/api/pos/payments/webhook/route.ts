@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeQuery, executeNonQuery } from '@/lib/db';
+import { getOpenShiftId } from '@/lib/pos/shifts';
+import { deductFgForPosOrder } from '@/lib/pos/fgSale';
+import { autoIssueForPosOrder } from '@/lib/einvoice/store';
 
 export async function POST(req: NextRequest) {
   try {
@@ -84,8 +87,11 @@ export async function POST(req: NextRequest) {
 
     const orderId = targetOrder.Id;
 
-    // 1. Mark order as paid via qr_transfer
-    await executeNonQuery(`
+    // Đơn thuộc ca đang mở lúc tiền về (NULL nếu không có ca mở)
+    const openShiftId = await getOpenShiftId();
+
+    // 1. Mark order as paid via qr_transfer — chỉ khi còn 'unpaid' (tránh ghi 2 lần với nút thanh toán tay)
+    const affected = await executeNonQuery(`
       UPDATE PosOrders SET
         PaymentMethod = 'qr_transfer',
         CashReceived = ${amount},
@@ -93,10 +99,14 @@ export async function POST(req: NextRequest) {
         PaymentStatus = 'paid',
         OrderStatus = 'completed',
         TransactionRef = '${referenceCode.replace(/'/g, "''")}',
+        ShiftId = ${openShiftId ?? 'NULL'},
         PaidAt = GETDATE(),
         UpdatedAt = GETDATE()
-      WHERE Id = ${orderId}
+      WHERE Id = ${orderId} AND PaymentStatus = 'unpaid' AND OrderStatus <> 'cancelled'
     `);
+    if (!affected) {
+      return NextResponse.json({ success: true, message: 'Đơn hàng đã được thanh toán trước đó', orderCode: targetOrder.OrderCode });
+    }
 
     // 2. Free Table
     if (targetOrder.TableId) {
@@ -107,30 +117,15 @@ export async function POST(req: NextRequest) {
       `);
     }
 
-    // 3. Deduct stock from Products table
-    const details = await executeQuery<any>(
-      `SELECT ProductId, Quantity FROM PosOrderDetails WHERE OrderId = ${orderId}`
-    );
-    for (const d of details) {
-      if (d.ProductId && d.Quantity > 0) {
-        await executeNonQuery(`
-          UPDATE Products 
-          SET StockQty = StockQty - ${d.Quantity}, UpdatedAt = GETDATE() 
-          WHERE Id = ${d.ProductId}
-        `);
-      }
-    }
+    // POS tách khỏi kho nguyên liệu: không trừ tồn Products khi thanh toán QR
 
-    // 4. Update Shift
-    if (targetOrder.ShiftId) {
-      await executeNonQuery(`
-        UPDATE PosShifts 
-        SET TotalQRSales = TotalQRSales + ${targetOrder.FinalAmount} 
-        WHERE Id = ${targetOrder.ShiftId}
-      `);
-    }
+    // Trừ kho thành phẩm (bánh bán tại quầy) — lỗi không làm webhook trả lỗi
+    await deductFgForPosOrder(orderId, targetOrder.CreatedBy || 'Chuyển khoản tự động');
 
     console.log(`[POS Webhook] Đơn hàng #${targetOrder.OrderCode} đã thanh toán tự động thành công!`);
+
+    // Hóa đơn máy tính tiền bán lẻ: phát hành nền ngay (đơn có MST công ty → chờ duyệt tay, xem lib/einvoice/review.ts)
+    void autoIssueForPosOrder(orderId, targetOrder.CreatedBy || 'Chuyển khoản tự động');
 
     return NextResponse.json({
       success: true,

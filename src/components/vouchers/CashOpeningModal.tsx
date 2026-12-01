@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '@/contexts/AppContext';
 
+import { Icon } from '@/components/shared/ui';
 interface Props {
   isOpen: boolean;
   onClose: () => void;
@@ -72,27 +73,25 @@ export default function CashOpeningModal({ isOpen, onClose, onSaved }: Props) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in duration-150">
-        <div className="px-6 py-4 border-b border-slate-200 bg-gradient-to-r from-emerald-50/80 to-slate-50 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+      <div className="bg-white rounded-lg shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden">
+        <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-xl shadow-md shadow-emerald-600/20">
-              💵
-            </div>
             <div>
-              <h2 className="text-base font-bold text-slate-800">
+              <h2 className="text-sm font-semibold text-slate-900">
                 Khai Báo Tồn Quỹ Tiền Mặt Đầu Kỳ (TK 111)
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-[11px] text-slate-500">
                 Cài đặt số tiền mặt thực tế trong két khi bắt đầu ghi chép sổ quỹ
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-lg hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors text-lg"
+            title="Đóng"
+            className="h-7 w-7 shrink-0 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center"
           >
-            ✕
+            <Icon name="x" />
           </button>
         </div>
 
@@ -113,7 +112,7 @@ export default function CashOpeningModal({ isOpen, onClose, onSaved }: Props) {
                   required
                   value={openingDate}
                   onChange={(e) => setOpeningDate(e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-800 font-mono text-xs focus:outline-none focus:border-emerald-500 shadow-2xs"
+                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-mono text-xs focus:outline-none focus:border-[#c8773a]"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">
                   Các chứng từ thu chi trước ngày này sẽ không cộng dồn thêm vào số dư này.
@@ -131,7 +130,7 @@ export default function CashOpeningModal({ isOpen, onClose, onSaved }: Props) {
                     value={openingAmount === 0 ? '' : openingAmount.toLocaleString('vi-VN')}
                     onChange={(e) => handleAmountChange(e.target.value)}
                     placeholder="0"
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-900 font-mono font-bold text-sm text-right focus:outline-none focus:border-emerald-500 shadow-2xs pr-10"
+                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-mono font-bold text-sm text-right focus:outline-none focus:border-[#c8773a] pr-10"
                   />
                   <span className="absolute right-3 top-2.5 text-slate-400 font-semibold">₫</span>
                 </div>
@@ -146,12 +145,12 @@ export default function CashOpeningModal({ isOpen, onClose, onSaved }: Props) {
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="Ví dụ: Tồn tiền mặt trong két sắt chuyển sang từ năm 2025..."
-                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-500 shadow-2xs"
+                  className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#c8773a]"
                 />
               </div>
 
-              <div className="p-3 bg-emerald-50/80 border border-emerald-200/90 rounded-xl text-emerald-800 text-[11px] leading-relaxed">
-                💡 <strong>Công thức tính tồn quỹ:</strong> Tồn quỹ hiện tại = Tồn đầu kỳ đã khai báo + Tổng tiền phiếu thu (PT) - Tổng tiền phiếu chi (PC).
+              <div className="p-3 bg-emerald-50/80 border border-emerald-200/90 rounded-lg text-emerald-800 text-[11px] leading-relaxed">
+                <strong>Công thức tính tồn quỹ:</strong> Tồn quỹ hiện tại = Tồn đầu kỳ đã khai báo + Tổng tiền phiếu thu (PT) - Tổng tiền phiếu chi (PC).
               </div>
             </>
           )}
@@ -160,14 +159,14 @@ export default function CashOpeningModal({ isOpen, onClose, onSaved }: Props) {
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl font-semibold shadow-2xs transition-colors"
+              className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg font-semibold transition-colors"
             >
               Hủy
             </button>
             <button
               type="submit"
               disabled={saving || loading}
-              className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl font-semibold shadow-md shadow-emerald-600/25 transition-all flex items-center gap-1.5"
+              className="px-5 py-2 bg-[#c8773a] hover:bg-[#b0652d] disabled:opacity-50 text-white rounded-lg font-semibold transition-colors flex items-center gap-1.5"
             >
               {saving ? (
                 <>
@@ -176,7 +175,6 @@ export default function CashOpeningModal({ isOpen, onClose, onSaved }: Props) {
                 </>
               ) : (
                 <>
-                  <span>💾</span>
                   <span>Lưu Số Dư Tồn Quỹ</span>
                 </>
               )}

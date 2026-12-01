@@ -34,8 +34,51 @@ export const ROLE_LABELS: Record<string, string> = {
   manager: 'Quản lý',
   ketoan: 'Kế toán',
   thukho: 'Thủ kho',
-  staff: 'Nhân viên',
+  staff: 'Nhân viên bán hàng',
+  banhang: 'Nhân viên bán hàng',
+  trucpage: 'Nhân viên trực page',
+  thobanh: 'Thợ bánh (bếp)',
 };
+
+/** Vai trò chọn được khi tạo tài khoản / chỉnh ma trận quyền (thứ tự hiển thị). */
+export const APP_ROLES = ['admin', 'manager', 'ketoan', 'thukho', 'staff', 'trucpage', 'thobanh'] as const;
+
+/**
+ * Vai trò được SỬA ĐƠN POS ĐÃ THANH TOÁN và DUYỆT phát hành hóa đơn điện tử bán hàng: Quản lý, Kế toán, Thủ kho (+ admin).
+ * Kiểm tra theo VAI TRÒ (không theo ma trận phân quyền) — nhân viên bán hàng / trực page không bao giờ được.
+ */
+export const SALES_REVIEW_ROLES = ['admin', 'manager', 'ketoan', 'accountant', 'thukho'] as const;
+export function canReviewSales(role?: string | null): boolean {
+  return (SALES_REVIEW_ROLES as readonly string[]).includes((role || '').toLowerCase());
+}
+
+/** Vai trò DUYỆT (ký) phiếu chi bán hàng lập trên app: Kế toán, Quản lý (+ admin). Theo VAI TRÒ. */
+export const EXPENSE_APPROVER_ROLES = ['admin', 'manager', 'ketoan', 'accountant'] as const;
+export function canApproveExpense(role?: string | null): boolean {
+  return (EXPENSE_APPROVER_ROLES as readonly string[]).includes((role || '').toLowerCase());
+}
+
+/** Nhân viên bán hàng: chỉ phân hệ POS (+ Chat nếu được cấp quyền). */
+export function isPosOnlyRole(role?: string | null): boolean {
+  const r = (role || '').toLowerCase();
+  return r === 'staff' || r === 'banhang';
+}
+
+/** Nhân viên trực page: chỉ phân hệ Chat đa kênh. */
+export function isChatOnlyRole(role?: string | null): boolean {
+  return (role || '').toLowerCase() === 'trucpage';
+}
+
+/** Thợ bánh: dùng app điện thoại "Chum Chum Bếp" (công việc sản xuất), chưa có trang web riêng. */
+export function isProductionOnlyRole(role?: string | null): boolean {
+  return (role || '').toLowerCase() === 'thobanh';
+}
+
+export function roleLabel(role?: string | null): string {
+  const r = (role || '').toLowerCase();
+  if (r === 'accountant') return ROLE_LABELS.ketoan;
+  return ROLE_LABELS[r] || role || '';
+}
 
 export const ACTION_LABELS: Record<string, string> = {
   create: 'Tạo mới',
@@ -61,8 +104,10 @@ export const ASSIGNABLE_PAGES: {
   { id: 'recipes', label: 'Công thức bánh', icon: '🥖', section: 'Sản xuất & Định mức' },
   { id: 'calc', label: 'Tính định mức mẻ', icon: '⊞', section: 'Sản xuất & Định mức' },
   { id: 'pos-tables', label: 'Sơ đồ Bàn & POS', icon: '🏪', section: 'Bán hàng & POS' },
+  { id: 'pos-table-settings', label: 'Cài đặt Tầng & Bàn', icon: '🪑', section: 'Bán hàng & POS' },
   { id: 'pos-menu', label: 'Menu Bánh & Đồ uống', icon: '🥐', section: 'Bán hàng & POS' },
-  { id: 'pos-shifts', label: 'Chốt ca & Doanh thu', icon: '💰', section: 'Bán hàng & POS' },
+  { id: 'pos-shifts', label: 'Chốt ca & Quỹ tiền', icon: '💰', section: 'Bán hàng & POS' },
+  { id: 'pos-revenue-report', label: 'Báo cáo Doanh thu Bán hàng', icon: '📈', section: 'Bán hàng & POS' },
   { id: 'pos-receipt-template', label: 'Mẫu hóa đơn POS', icon: '🧾', section: 'Bán hàng & POS' },
   { id: 'pos-payment-settings', label: 'Cấu hình Ngân hàng QR', icon: '🏦', section: 'Bán hàng & POS' },
   { id: 'products', label: 'Kho hàng / SP', icon: '📦', section: 'Danh mục & Hệ thống' },
@@ -70,5 +115,6 @@ export const ASSIGNABLE_PAGES: {
   { id: 'company-info', label: 'Thông tin đơn vị', icon: '🏬', section: 'Danh mục & Hệ thống' },
   { id: 'users', label: 'Người dùng', icon: '👥', section: 'Danh mục & Hệ thống' },
   { id: 'permissions', label: 'Phân quyền', icon: '🔑', section: 'Danh mục & Hệ thống' },
+  { id: 'zalo-notification', label: 'Thông báo Zalo tồn kho', icon: '🔔', section: 'Danh mục & Hệ thống' },
   { id: 'audit-log', label: 'Nhật ký', icon: '📜', section: 'Danh mục & Hệ thống' },
 ];

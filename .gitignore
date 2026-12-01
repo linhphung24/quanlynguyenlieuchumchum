@@ -33,7 +33,14 @@ Setup_Package_ChumChumBakery/
 .DS_Store
 Thumbs.db
 desktop.ini
+nul
+NUL
 
 # Agent / Scratch folders
 .gemini/
 scratch/
+
+
+# Khoá service account Firebase (bí mật — chỉ để trên VPS: /var/www/chumchum-secrets/)
+*firebase-adminsdk*.json
+firebase-service-account*.json

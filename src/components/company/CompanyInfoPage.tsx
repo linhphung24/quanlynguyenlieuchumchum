@@ -47,12 +47,9 @@ export default function CompanyInfoPage() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-y-auto p-6 custom-scrollbar select-none">
-      <div className="max-w-2xl mx-auto w-full bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-y-auto p-6 custom-scrollbar">
+      <div className="max-w-2xl mx-auto w-full bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
         <div className="p-6 border-b border-slate-200 bg-slate-50/80 flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-amber-500 to-amber-400 flex items-center justify-center text-2xl shadow-sm text-white">
-            🏬
-          </div>
           <div>
             <h2 className="text-lg font-bold text-slate-800">Thông Tin Đơn Vị / Doanh Nghiệp</h2>
             <p className="text-xs text-slate-500">
@@ -72,7 +69,7 @@ export default function CompanyInfoPage() {
               value={info.Name}
               onChange={(e) => setInfo({ ...info, Name: e.target.value })}
               placeholder="VD: CÔNG TY TNHH BÁNH NGỌT CHUM CHUM"
-              className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+              className="w-full bg-white border border-slate-300 rounded-lg px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-[#c8773a]"
             />
           </div>
 
@@ -85,7 +82,7 @@ export default function CompanyInfoPage() {
               value={info.Address}
               onChange={(e) => setInfo({ ...info, Address: e.target.value })}
               placeholder="VD: Số 123 Đường Bánh Mì, Quận Đống Đa, Hà Nội"
-              className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+              className="w-full bg-white border border-slate-300 rounded-lg px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-[#c8773a]"
             />
           </div>
 
@@ -99,7 +96,7 @@ export default function CompanyInfoPage() {
                 value={info.TaxCode}
                 onChange={(e) => setInfo({ ...info, TaxCode: e.target.value })}
                 placeholder="VD: 0108xxxxxx"
-                className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                className="w-full bg-white border border-slate-300 rounded-lg px-4 py-2.5 text-sm font-mono text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
             </div>
             <div>
@@ -111,13 +108,13 @@ export default function CompanyInfoPage() {
                 value={info.Phone}
                 onChange={(e) => setInfo({ ...info, Phone: e.target.value })}
                 placeholder="VD: 0988xxxxxx"
-                className="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                className="w-full bg-white border border-slate-300 rounded-lg px-4 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-slate-700 space-y-1">
-            <p className="font-semibold text-amber-800">💡 Hướng dẫn in ấn chứng từ:</p>
+          <div className="p-4 rounded-lg bg-[#fdf6ec] border border-[#e8c9a8] text-xs text-slate-700 space-y-1">
+            <p className="font-semibold text-[#a35f2c]">Hướng dẫn in ấn chứng từ:</p>
             <p>
               • Tiêu đề này sẽ được điền tự động vào góc trên bên trái của Mẫu 01-VT, 02-VT (TT 99/2025/TT-BTC) và Mẫu 01-TT, 02-TT (TT 132/2018/TT-BTC).
             </p>
@@ -128,7 +125,7 @@ export default function CompanyInfoPage() {
             <button
               type="submit"
               disabled={saving}
-              className="px-6 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-xl shadow-sm transition-all disabled:opacity-50 flex items-center gap-2"
+              className="px-6 py-2.5 bg-[#c8773a] hover:bg-[#b0652d] text-white text-sm font-semibold rounded-lg shadow-sm transition-colors disabled:opacity-50 flex items-center gap-2"
             >
               {saving ? 'Đang lưu...' : 'Lưu thông tin doanh nghiệp'}
             </button>

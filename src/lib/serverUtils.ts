@@ -25,6 +25,8 @@ export function getCurrentUser(
   body?: { currentUser?: string } | null,
   fallback: string = 'system'
 ): string {
+  // Đã qua middleware xác thực → x-user lấy từ token, không cho body tự khai tên người thao tác
+  if (req.headers.get('x-user-id')) return getSafeHeaderUser(req, fallback);
   if (body?.currentUser && typeof body.currentUser === 'string' && body.currentUser.trim()) {
     return body.currentUser.trim();
   }

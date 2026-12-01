@@ -3,11 +3,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { CashVoucher, CashVoucherDetail, Supplier } from '@/types';
 import { toVietnameseWords } from '@/lib/amountInWords';
-import { safeHeaderValue } from '@/lib/utils';
+import { safeHeaderValue, toLocalDateStr } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
 import { ACCOUNT_LIST } from '@/lib/accounts';
 import { DecimalInput } from '@/components/shared/DecimalInput';
 
+import { Icon } from '@/components/shared/ui';
 interface CashVoucherModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -26,7 +27,7 @@ export default function CashVoucherModal({
   const { user } = useApp();
   const [type, setType] = useState<'thu' | 'chi'>(initialType);
   const [voucherDate, setVoucherDate] = useState<string>(
-    new Date().toISOString().split('T')[0]
+    toLocalDateStr(new Date())
   );
   const [code, setCode] = useState<string>('');
   const [partner, setPartner] = useState<string>('');
@@ -127,7 +128,7 @@ export default function CashVoucherModal({
         .catch((err) => console.error(err));
     } else {
       setType(initialType);
-      setVoucherDate(new Date().toISOString().split('T')[0]);
+      setVoucherDate(toLocalDateStr(new Date()));
       setPartner('');
       setSupplierId(null);
       setCurrentDebt(null);
@@ -264,14 +265,13 @@ export default function CashVoucherModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-      <div className="bg-white border border-slate-200 text-slate-800 w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+      <div className="bg-white border border-slate-200 text-slate-800 w-full max-w-4xl max-h-[92vh] flex flex-col rounded-lg shadow-xl overflow-hidden">
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+        <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="text-2xl">{type === 'thu' ? '💵' : '💸'}</span>
             <div>
-              <h2 className="text-base font-bold text-slate-800">
+              <h2 className="text-sm font-semibold text-slate-900">
                 {editingVoucher
                   ? `Sửa ${type === 'thu' ? 'Phiếu Thu' : 'Phiếu Chi'}`
                   : `Lập ${type === 'thu' ? 'Phiếu Thu' : 'Phiếu Chi'} Tiền Mặt`}
@@ -283,16 +283,17 @@ export default function CashVoucherModal({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-600 transition-colors"
+            title="Đóng"
+            className="h-7 w-7 shrink-0 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center"
           >
-            ✕
+            <Icon name="x" />
           </button>
         </div>
 
         {/* Modal Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
           {/* Top Form Section */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-slate-50/80 p-4 rounded-xl border border-slate-200">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-slate-50/80 p-4 rounded-lg border border-slate-200">
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
                 Loại phiếu
@@ -301,10 +302,10 @@ export default function CashVoucherModal({
                 disabled={Boolean(editingVoucher)}
                 value={type}
                 onChange={(e) => handleTypeChange(e.target.value as 'thu' | 'chi')}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               >
-                <option value="thu">💵 Phiếu thu tiền (PT)</option>
-                <option value="chi">💸 Phiếu chi tiền (PC)</option>
+                <option value="thu">Phiếu thu tiền (PT)</option>
+                <option value="chi">Phiếu chi tiền (PC)</option>
               </select>
             </div>
 
@@ -316,7 +317,7 @@ export default function CashVoucherModal({
                 type="text"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono font-bold text-amber-700 focus:outline-none focus:border-amber-500 shadow-xs"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono font-bold text-[#a35f2c] focus:outline-none focus:border-[#c8773a]"
               />
             </div>
 
@@ -328,7 +329,7 @@ export default function CashVoucherModal({
                 type="date"
                 value={voucherDate}
                 onChange={(e) => setVoucherDate(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
             </div>
 
@@ -339,7 +340,7 @@ export default function CashVoucherModal({
               <select
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               >
                 <option value="Tiền mặt">Tiền mặt</option>
                 <option value="Chuyển khoản">Chuyển khoản</option>
@@ -357,7 +358,7 @@ export default function CashVoucherModal({
                 value={partner}
                 onChange={(e) => setPartner(e.target.value)}
                 placeholder="Chọn hoặc nhập tên Nhà cung cấp / Khách hàng"
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
               <datalist id="voucher-suppliers-datalist">
                 {suppliers.map((s) => (
@@ -375,7 +376,7 @@ export default function CashVoucherModal({
                       currentDebt > 0
                         ? 'text-rose-600'
                         : currentDebt < 0
-                        ? 'text-blue-600'
+                        ? 'text-[#c8773a]'
                         : 'text-emerald-600'
                     }`}
                   >
@@ -392,7 +393,7 @@ export default function CashVoucherModal({
                           setDetails(next);
                         }
                       }}
-                      className="text-[10px] text-amber-700 underline font-semibold ml-2 hover:text-amber-800"
+                      className="text-[10px] text-[#a35f2c] underline font-semibold ml-2 hover:text-[#a35f2c]"
                     >
                       (Điền số nợ vào phiếu)
                     </button>
@@ -410,7 +411,7 @@ export default function CashVoucherModal({
                 value={receiver}
                 onChange={(e) => setReceiver(e.target.value)}
                 placeholder="Họ tên người giao dịch"
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
             </div>
 
@@ -423,7 +424,7 @@ export default function CashVoucherModal({
                 value={attachedDocs}
                 onChange={(e) => setAttachedDocs(e.target.value)}
                 placeholder="VD: HĐ số 0128"
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
             </div>
 
@@ -436,7 +437,7 @@ export default function CashVoucherModal({
                 value={partnerAddress}
                 onChange={(e) => setPartnerAddress(e.target.value)}
                 placeholder="Địa chỉ hoặc bộ phận"
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
             </div>
 
@@ -449,7 +450,7 @@ export default function CashVoucherModal({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder={type === 'thu' ? 'Thu tiền bán hàng, thu nợ...' : 'Chi trả tiền nguyên liệu, chi phí điện nước...'}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
             </div>
           </div>
@@ -463,14 +464,13 @@ export default function CashVoucherModal({
               <button
                 type="button"
                 onClick={addRow}
-                className="px-3 py-1 bg-white hover:bg-slate-50 text-amber-700 border border-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1 shadow-xs"
+                className="px-3 py-1 bg-white hover:bg-slate-50 text-[#a35f2c] border border-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1"
               >
-                <span>➕</span>
                 <span>Thêm dòng định khoản</span>
               </button>
             </div>
 
-            <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
+            <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="bg-slate-100 text-slate-600 border-b border-slate-200 font-semibold">
@@ -492,14 +492,14 @@ export default function CashVoucherModal({
                           value={d.Description}
                           onChange={(e) => handleDetailChange(index, 'Description', e.target.value)}
                           placeholder={reason || 'Diễn giải dòng'}
-                          className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                          className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
                         />
                       </td>
                       <td className="p-2">
                         <select
                           value={d.DebitAccount || ''}
                           onChange={(e) => handleDetailChange(index, 'DebitAccount', e.target.value)}
-                          className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-medium text-emerald-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                          className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-medium text-emerald-800 focus:outline-none focus:border-[#c8773a]"
                         >
                           <option value="">-- Chọn TK Nợ --</option>
                           {ACCOUNT_LIST.map((acc) => (
@@ -516,7 +516,7 @@ export default function CashVoucherModal({
                         <select
                           value={d.CreditAccount || ''}
                           onChange={(e) => handleDetailChange(index, 'CreditAccount', e.target.value)}
-                          className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-medium text-amber-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                          className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-medium text-[#a35f2c] focus:outline-none focus:border-[#c8773a]"
                         >
                           <option value="">-- Chọn TK Có --</option>
                           {ACCOUNT_LIST.map((acc) => (
@@ -536,7 +536,7 @@ export default function CashVoucherModal({
                           onChange={(val) =>
                             handleDetailChange(index, 'Amount', val)
                           }
-                          className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-right font-mono font-semibold text-slate-900 focus:outline-none focus:border-amber-500 shadow-xs"
+                          className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-right font-mono font-semibold text-slate-900 focus:outline-none focus:border-[#c8773a]"
                           placeholder="0"
                         />
                       </td>
@@ -544,9 +544,10 @@ export default function CashVoucherModal({
                         <button
                           type="button"
                           onClick={() => removeRow(index)}
-                          className="text-red-500 hover:text-red-700 p-1"
+                          title="Xoá dòng"
+                          className="p-1 rounded text-slate-400 hover:text-rose-700 hover:bg-rose-50"
                         >
-                          ✕
+                          <Icon name="trash" />
                         </button>
                       </td>
                     </tr>
@@ -557,7 +558,7 @@ export default function CashVoucherModal({
           </div>
 
           {/* Amount in Words & Total */}
-          <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl flex flex-col md:flex-row justify-between items-center gap-4">
+          <div className="bg-slate-50 border border-slate-200 p-4 rounded-lg flex flex-col md:flex-row justify-between items-center gap-4">
             <div>
               <span className="text-xs text-slate-500">Viết bằng chữ: </span>
               <span className="text-xs font-semibold text-slate-700 italic">
@@ -566,7 +567,7 @@ export default function CashVoucherModal({
             </div>
             <div className="flex items-center gap-3">
               <span className="text-xs text-slate-500 uppercase font-semibold">Tổng tiền:</span>
-              <span className="text-xl font-bold font-mono text-amber-700">
+              <span className="text-xl font-bold font-mono text-[#a35f2c]">
                 {totalAmount.toLocaleString('vi-VN')} ₫
               </span>
             </div>
@@ -578,7 +579,7 @@ export default function CashVoucherModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl text-xs font-medium transition-colors"
+            className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-medium transition-colors"
           >
             Hủy bỏ
           </button>
@@ -586,7 +587,7 @@ export default function CashVoucherModal({
             type="button"
             disabled={saving}
             onClick={handleSave}
-            className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-semibold shadow-lg shadow-amber-500/20 transition-all disabled:opacity-50 flex items-center gap-2"
+            className="px-5 py-2 bg-[#c8773a] hover:bg-[#b0652d] text-white rounded-lg text-xs font-semibold shadow-lg transition-colors disabled:opacity-50 flex items-center gap-2"
           >
             {saving ? (
               <>

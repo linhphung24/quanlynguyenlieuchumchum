@@ -4,7 +4,9 @@ import React, { useState } from 'react';
 import * as XLSX from 'xlsx';
 import { StockOpeningAdj, Product } from '@/types';
 import { parseDecimal } from '@/lib/utils';
+import { suggestProducts } from '@/lib/productMatch';
 
+import { Icon } from '@/components/shared/ui';
 interface StockOpeningImportModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -143,11 +145,22 @@ export default function StockOpeningImportModal({
           }
 
           // Kiểm tra xem có trong danh mục sản phẩm không
+          const nameTrim = name.toLowerCase().trim();
+          const codeTrim = code.toLowerCase().trim();
           const matchedProd = products.find(
             (p) =>
-              p.Name.toLowerCase() === name.toLowerCase() ||
-              (code && p.Code && p.Code.toLowerCase() === code.toLowerCase())
+              (p.Name && p.Name.trim().toLowerCase() === nameTrim) ||
+              (codeTrim && p.Code && p.Code.trim().toLowerCase() === codeTrim)
           );
+
+          // Chặn tên không có trong danh mục — nếu không sẽ tạo lô "lạc" không gắn sản phẩm
+          if (isValid && !matchedProd) {
+            isValid = false;
+            const hint = suggestProducts(name, products, 1)[0];
+            error = hint
+              ? `Không có trong danh mục — có phải "${hint.item.Name}"?`
+              : 'Không có trong danh mục — thêm ở Danh mục SP/NVL trước';
+          }
 
           const rawPrice = item['Đơn giá tồn'] || item['Đơn giá'] || item['Giá'] || item['CostPrice'] || 0;
           let parsedPrice = parseDecimal(rawPrice);
@@ -216,21 +229,21 @@ export default function StockOpeningImportModal({
   const invalidCount = rows.length - validCount;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-      <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+      <div className="bg-white rounded-lg shadow-xl border border-slate-200 w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header Modal */}
-        <div className="px-6 py-4 bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 text-white flex items-center justify-between">
+        <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="text-xl">📥</span>
-            <h2 className="text-base font-bold tracking-tight">
+            <h2 className="text-sm font-semibold text-slate-900">
               Nhập khẩu từ excel vật tư hàng hóa đầu kỳ
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors text-lg leading-none"
+            title="Đóng"
+            className="h-7 w-7 shrink-0 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center"
           >
-            ✕
+            <Icon name="x" />
           </button>
         </div>
 
@@ -238,9 +251,9 @@ export default function StockOpeningImportModal({
         <div className="p-6 space-y-4 overflow-y-auto flex-1 text-xs">
           {/* Bước 1 & 2 */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl space-y-2">
-              <div className="font-bold text-blue-900 flex items-center gap-1.5">
-                <span className="w-5 h-5 rounded-full bg-blue-600 text-white text-[11px] flex items-center justify-center">
+            <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
+              <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                <span className="w-5 h-5 rounded-full bg-[#c8773a] text-white text-[11px] flex items-center justify-center">
                   1
                 </span>
                 <span>Tải file Excel mẫu</span>
@@ -251,16 +264,15 @@ export default function StockOpeningImportModal({
               <button
                 type="button"
                 onClick={handleDownloadTemplate}
-                className="px-3.5 py-1.5 bg-white hover:bg-slate-50 text-blue-700 border border-blue-300 font-semibold rounded-lg shadow-2xs flex items-center gap-1.5 transition-colors"
+                className="px-3.5 py-1.5 bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 font-semibold rounded-lg flex items-center gap-1.5 transition-colors"
               >
-                <span>📄</span>
                 <span>Tải file mẫu Excel</span>
               </button>
             </div>
 
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
-              <div className="font-bold text-amber-900 flex items-center gap-1.5">
-                <span className="w-5 h-5 rounded-full bg-amber-600 text-white text-[11px] flex items-center justify-center">
+            <div className="p-4 bg-[#fdf6ec] border border-[#e8c9a8] rounded-lg space-y-2">
+              <div className="font-bold text-[#a35f2c] flex items-center gap-1.5">
+                <span className="w-5 h-5 rounded-full bg-[#c8773a] text-white text-[11px] flex items-center justify-center">
                   2
                 </span>
                 <span>Chọn file đã điền dữ liệu</span>
@@ -279,7 +291,7 @@ export default function StockOpeningImportModal({
 
           {errorMsg && (
             <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-xs">
-              ⚠️ {errorMsg}
+              {errorMsg}
             </div>
           )}
 
@@ -292,11 +304,11 @@ export default function StockOpeningImportModal({
                 </span>
                 <div className="flex items-center gap-3">
                   <span className="text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                    ✓ Hợp lệ: {validCount}
+                    Hợp lệ: {validCount}
                   </span>
                   {invalidCount > 0 && (
                     <span className="text-red-700 font-semibold bg-red-50 px-2 py-0.5 rounded border border-red-200">
-                      ✕ Không hợp lệ: {invalidCount}
+                      Không hợp lệ: {invalidCount}
                     </span>
                   )}
                 </div>
@@ -327,7 +339,7 @@ export default function StockOpeningImportModal({
                         <td className="p-2 font-medium text-slate-800">{r.productName}</td>
                         <td className="p-2 text-center text-slate-600">{r.unit}</td>
                         <td className="p-2 text-slate-600">{r.warehouse}</td>
-                        <td className="p-2 text-right font-mono font-bold text-blue-700">
+                        <td className="p-2 text-right font-mono font-bold text-slate-900">
                           {r.qty.toLocaleString('vi-VN')}
                         </td>
                         <td className="p-2 text-right font-mono text-slate-700">
@@ -373,7 +385,7 @@ export default function StockOpeningImportModal({
               type="button"
               disabled={loading || validCount === 0}
               onClick={handleExecuteImport}
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold text-xs shadow-sm transition-colors disabled:opacity-50 flex items-center gap-1.5"
+              className="px-5 py-2 bg-[#c8773a] hover:bg-[#b0652d] text-white rounded-lg font-semibold text-xs shadow-sm transition-colors disabled:opacity-50 flex items-center gap-1.5"
             >
               {loading && (
                 <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />

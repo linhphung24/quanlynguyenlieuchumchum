@@ -1,0 +1,289 @@
+/**
+ * Cửa hàng online (web cho khách): cấu hình dạng key/value trong bảng ShopSettings + cột PosMenuItems.ShopHidden.
+ * Mặt hàng bán online = món trong Menu bán (PosMenuItems), tồn = kho thành phẩm (FgMovements).
+ */
+import { executeQuery, executeNonQuery, sql } from '@/lib/db';
+import { WorkflowStep, ensureWorkflowSchema, listWorkflows, saveWorkflow, shippingStep } from '@/lib/production/workflows';
+
+export interface ShopSettings {
+  enabled: boolean;
+  name: string;
+  tagline: string;
+  notice: string;
+  phone: string;
+  address: string;
+  /** Giờ nhận hàng sớm nhất / muộn nhất trong ngày (giờ VN, "HH:mm") */
+  openTime: string;
+  closeTime: string;
+  /** Đặt trước tối thiểu bao nhiêu phút (thời gian soạn hàng) */
+  leadMinutes: number;
+  /** Cho đặt trước tối đa bao nhiêu ngày */
+  maxDays: number;
+  allowDelivery: boolean;
+  /** Phí ship cố định; 0 = báo phí sau khi xác nhận */
+  shippingFee: number;
+  /** Quy trình (loại Bánh đặt) gắn cho đơn web — bước có "giảm kho" sẽ trừ kho thành phẩm */
+  workflowId: number | null;
+  /** Số lượng tối đa 1 món / 1 đơn (chống đặt ảo ôm hết hàng) */
+  maxQtyPerItem: number;
+  /** Danh mục Menu bán hiện ở khu "Bánh gato" đầu trang web, chia tab theo mức giá (220k, 250k...) */
+  cakeCategory: string;
+  /** Đặt bánh theo mẫu (/dat-banh): bật/tắt riêng, vẫn cần `enabled` */
+  cakeEnabled: boolean;
+  /** Đặt trước tối thiểu (ngày) cho mẫu không khai báo riêng */
+  cakeLeadDays: number;
+  /** Đặt trước tối đa (ngày) cho bánh đặt theo mẫu */
+  cakeMaxDays: number;
+  /** Quy trình (loại Bánh đặt) cho đơn bánh theo mẫu — null = quy trình mặc định của Bánh đặt (bếp làm mới) */
+  cakeWorkflowId: number | null;
+}
+
+export const DEFAULT_SHOP_SETTINGS: ShopSettings = {
+  enabled: false,
+  name: 'Chum Chum Bakery',
+  tagline: 'Bánh làm mỗi ngày — đặt online, nhận tại tiệm hoặc giao tận nơi',
+  notice: '',
+  phone: '',
+  address: '',
+  openTime: '08:00',
+  closeTime: '21:00',
+  leadMinutes: 60,
+  maxDays: 7,
+  allowDelivery: true,
+  shippingFee: 0,
+  workflowId: null,
+  maxQtyPerItem: 20,
+  cakeCategory: 'Gato',
+  cakeEnabled: true,
+  cakeLeadDays: 2,
+  cakeMaxDays: 60,
+  cakeWorkflowId: null,
+};
+
+const KEYS = Object.keys(DEFAULT_SHOP_SETTINGS) as (keyof ShopSettings)[];
+
+let schemaReady: Promise<void> | null = null;
+export function ensureShopSchema(): Promise<void> {
+  if (!schemaReady) {
+    schemaReady = executeNonQuery(`
+      IF OBJECT_ID('ShopSettings') IS NULL
+        CREATE TABLE ShopSettings (
+          [Key] VARCHAR(50) NOT NULL PRIMARY KEY,
+          [Value] NVARCHAR(2000) NULL,
+          UpdatedBy NVARCHAR(100) NULL,
+          UpdatedAt DATETIME2 NOT NULL CONSTRAINT DF_ShopSettings_UpdatedAt DEFAULT SYSUTCDATETIME()
+        );
+      IF COL_LENGTH('PosMenuItems', 'ShopHidden') IS NULL
+        ALTER TABLE PosMenuItems ADD ShopHidden BIT NOT NULL CONSTRAINT DF_PosMenuItems_ShopHidden DEFAULT 0;`)
+      .then(() => undefined)
+      .catch((err) => {
+        schemaReady = null;
+        throw err;
+      });
+  }
+  return schemaReady;
+}
+
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const clampInt = (v: unknown, min: number, max: number, def: number) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
+};
+
+/** Chuẩn hoá cấu hình (cả khi đọc DB lẫn khi lưu) */
+export function normalizeShopSettings(raw: Partial<Record<keyof ShopSettings, unknown>>): ShopSettings {
+  const d = DEFAULT_SHOP_SETTINGS;
+  const str = (v: unknown, def: string, max: number) => (v == null ? def : String(v).trim().slice(0, max));
+  const bool = (v: unknown, def: boolean) => (v == null ? def : v === true || v === 'true' || v === '1' || v === 1);
+  const openTime = TIME_RE.test(String(raw.openTime)) ? String(raw.openTime) : d.openTime;
+  let closeTime = TIME_RE.test(String(raw.closeTime)) ? String(raw.closeTime) : d.closeTime;
+  if (closeTime <= openTime) closeTime = d.closeTime > openTime ? d.closeTime : '23:30';
+  return {
+    enabled: bool(raw.enabled, d.enabled),
+    name: str(raw.name, d.name, 100) || d.name,
+    tagline: str(raw.tagline, d.tagline, 200),
+    notice: str(raw.notice, d.notice, 500),
+    phone: str(raw.phone, d.phone, 30),
+    address: str(raw.address, d.address, 300),
+    openTime,
+    closeTime,
+    leadMinutes: clampInt(raw.leadMinutes, 0, 7 * 24 * 60, d.leadMinutes),
+    maxDays: clampInt(raw.maxDays, 0, 60, d.maxDays),
+    allowDelivery: bool(raw.allowDelivery, d.allowDelivery),
+    shippingFee: clampInt(raw.shippingFee, 0, 10_000_000, d.shippingFee),
+    workflowId: Number(raw.workflowId) > 0 ? Number(raw.workflowId) : null,
+    maxQtyPerItem: clampInt(raw.maxQtyPerItem, 1, 999, d.maxQtyPerItem),
+    cakeCategory: str(raw.cakeCategory, d.cakeCategory, 100),
+    cakeEnabled: bool(raw.cakeEnabled, d.cakeEnabled),
+    cakeLeadDays: clampInt(raw.cakeLeadDays, 0, 60, d.cakeLeadDays),
+    cakeMaxDays: Math.max(clampInt(raw.cakeMaxDays, 1, 365, d.cakeMaxDays), clampInt(raw.cakeLeadDays, 0, 60, d.cakeLeadDays)),
+    cakeWorkflowId: Number(raw.cakeWorkflowId) > 0 ? Number(raw.cakeWorkflowId) : null,
+  };
+}
+
+export async function getShopSettings(): Promise<ShopSettings> {
+  await ensureShopSchema();
+  const rows = await executeQuery<{ Key: string; Value: string | null }>('SELECT [Key], [Value] FROM ShopSettings');
+  const raw: Record<string, unknown> = {};
+  for (const r of rows) if (KEYS.includes(r.Key as keyof ShopSettings)) raw[r.Key] = r.Value;
+  return normalizeShopSettings(raw);
+}
+
+export async function saveShopSettings(input: Partial<Record<keyof ShopSettings, unknown>>, user: string) {
+  const current = await getShopSettings();
+  const next = normalizeShopSettings({ ...current, ...input });
+  if (next.workflowId) {
+    // Bắt buộc quy trình loại "Bánh đặt" đang dùng (đơn web đi qua đơn chat → việc bánh đặt)
+    const { resolveWorkflowForKind } = await import('@/lib/production/workflows');
+    await resolveWorkflowForKind('order', next.workflowId);
+  }
+  if (next.cakeWorkflowId) {
+    const { resolveWorkflowForKind } = await import('@/lib/production/workflows');
+    await resolveWorkflowForKind('order', next.cakeWorkflowId);
+  }
+  for (const k of KEYS) {
+    await executeNonQuery(
+      `MERGE ShopSettings AS t USING (SELECT @K AS [Key]) AS s ON t.[Key] = s.[Key]
+       WHEN MATCHED THEN UPDATE SET [Value] = @V, UpdatedBy = @U, UpdatedAt = SYSUTCDATETIME()
+       WHEN NOT MATCHED THEN INSERT ([Key], [Value], UpdatedBy) VALUES (@K, @V, @U);`,
+      {
+        K: { type: sql.VarChar(50), value: k },
+        V: { type: sql.NVarChar(2000), value: next[k] == null ? null : String(next[k]) },
+        U: { type: sql.NVarChar(100), value: user },
+      }
+    );
+  }
+  return next;
+}
+
+/**
+ * Quy trình đơn web (29/11 → 01/12/2026 làm lại):
+ *  1. Lấy bánh cất tủ cho khách (TRỪ KHO thành phẩm — bánh rời tủ bán, POS + web cùng thấy giảm)
+ *  2. Viết chữ & đóng hộp
+ *  3. Đi ship (CHỈ đơn ship — đơn lấy tại CH tự bỏ qua; ảnh tự gửi Zalo khách) → app/bảng việc chuyển sang tab "Giao hàng"
+ *  4. Đã giao khách
+ * Mọi bước do cửa hàng làm và gắn "Tổ bán hàng" → app (chế độ tab theo tổ) hiện đơn ở tab tổ bán hàng.
+ */
+export const WEB_WORKFLOW_NAME = 'Đơn web (cất tủ → viết chữ → giao)';
+/** Quy trình đơn web cũ tự tạo trước đây — gặp thì thay bằng quy trình mới (1 lần) và ngừng dùng bản cũ */
+const LEGACY_WEB_WORKFLOW_NAMES = ['Đơn web (lấy hàng có sẵn)'];
+export const SALES_GROUP_NAME = 'Tổ bán hàng';
+
+export function webWorkflowSteps(salesGroupId: number | null): WorkflowStep[] {
+  const g = salesGroupId ? { groupId: salesGroupId } : {};
+  const base = { requirePhoto: false, minPhotos: 0, requireChecklist: false, notifyCustomer: false, stock: 'none' as const, optional: false };
+  return [
+    {
+      ...base,
+      key: 'stored',
+      label: 'Lấy bánh cất tủ cho khách',
+      phase: 'doing',
+      actor: 'store',
+      stock: 'out',
+      hint: 'Lấy đúng bánh khách đặt ở tủ bán, cất sang tủ đơn khách (ghi mã đơn / tên khách) — bước này trừ kho thành phẩm',
+      ...g,
+    },
+    {
+      ...base,
+      key: 'packed',
+      label: 'Viết chữ & đóng hộp',
+      phase: 'done',
+      actor: 'store',
+      hint: 'Viết chữ theo "Chữ trên bánh" của đơn, đóng hộp kèm phụ kiện. Đơn ship sẽ chuyển sang tab Giao hàng',
+      ...g,
+    },
+    {
+      ...shippingStep(),
+      label: 'Đi ship',
+      hint: 'Chụp ảnh hàng khi giao cho shipper / đi giao — ảnh tự gửi Zalo cho khách',
+      ...g,
+    },
+    { ...base, key: 'delivered', label: 'Đã giao khách', phase: 'delivered', actor: 'store', ...g },
+  ];
+}
+
+/** Tổ bán hàng (nhóm nhân sự) — tìm theo tên có chữ "bán hàng", chưa có thì tạo (thành viên thêm ở Quản trị → App Bếp: tab & nhóm). */
+export async function ensureSalesGroupId(user: string): Promise<number | null> {
+  try {
+    const { listGroups, saveGroup } = await import('@/lib/production/groups');
+    const plain = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+    const found = (await listGroups()).find((g) => plain(g.Name).includes('ban hang'));
+    if (found) return found.Id;
+    const created = await saveGroup(null, { name: SALES_GROUP_NAME, description: 'Nhân viên quầy: xử lý đơn đặt trên web (cất tủ, viết chữ, đóng hộp, giao)' }, user);
+    return (created as { Id?: number } | null)?.Id ?? null;
+  } catch (e) {
+    console.error('[shop] không tạo được Tổ bán hàng', e);
+    return null;
+  }
+}
+
+/**
+ * Quy trình đang dùng cho đơn web. Chưa cấu hình / đang dùng quy trình đơn web CŨ → tạo (1 lần) quy trình mới
+ * loại Bánh đặt (không đặt làm mặc định — đơn chat thường vẫn dùng quy trình bánh đặt) và ngừng dùng bản cũ.
+ * Admin tự chọn quy trình khác ở Quản trị → Cửa hàng online thì giữ nguyên.
+ */
+export async function ensureWebWorkflowId(settings: ShopSettings, user = 'system'): Promise<number> {
+  await ensureWorkflowSchema();
+  const active = await listWorkflows({ kind: 'order', activeOnly: true });
+  const current = settings.workflowId ? active.find((w) => w.Id === settings.workflowId) : undefined;
+  if (current && !LEGACY_WEB_WORKFLOW_NAMES.includes(current.Name)) return current.Id;
+  let w = active.find((x) => x.Name === WEB_WORKFLOW_NAME);
+  if (!w) {
+    const created = await saveWorkflow(
+      {
+        name: WEB_WORKFLOW_NAME,
+        kind: 'order',
+        description:
+          'Đơn khách đặt trên web: bánh lấy từ kho thành phẩm (không làm mới). Trừ kho ở bước "Lấy bánh cất tủ cho khách". Bước "Đi ship" chỉ áp dụng cho đơn giao hàng.',
+        isDefault: false,
+        steps: webWorkflowSteps(await ensureSalesGroupId(user)),
+      },
+      user
+    );
+    if (!created) throw new Error('Không tạo được quy trình cho đơn web');
+    w = created;
+  }
+  await saveShopSettings({ workflowId: w.Id }, user);
+  // Ngừng dùng quy trình đơn web cũ (việc đang chạy giữ bản chụp bước cũ, không ảnh hưởng)
+  if (current && current.Id !== w.Id) {
+    await executeNonQuery(`UPDATE ProductionWorkflows SET IsActive = 0, UpdatedBy = @U, UpdatedAt = SYSUTCDATETIME() WHERE Id = @Id AND IsDefault = 0`, {
+      Id: { type: sql.Int, value: current.Id },
+      U: { type: sql.NVarChar(100), value: user },
+    }).catch(() => {});
+  }
+  return w.Id;
+}
+
+/** Thứ tự danh mục trên cửa hàng online (ShopSettings key `categoryOrder`, JSON mảng tên). Danh mục chưa có trong danh sách xếp sau. */
+export const CATEGORY_ORDER_KEY = 'categoryOrder';
+
+export async function getCategoryOrder(): Promise<string[]> {
+  await ensureShopSchema();
+  const r = await executeQuery<{ Value: string | null }>('SELECT [Value] FROM ShopSettings WHERE [Key] = @K', {
+    K: { type: sql.VarChar(50), value: CATEGORY_ORDER_KEY },
+  });
+  try {
+    const arr = JSON.parse(r[0]?.Value || '[]');
+    return Array.isArray(arr) ? arr.map((x) => String(x)) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCategoryOrder(order: string[], user: string): Promise<string[]> {
+  await ensureShopSchema();
+  let list = Array.from(new Set(order.map((s) => String(s).trim()).filter(Boolean))).slice(0, 200);
+  // Cột Value NVARCHAR(2000)
+  while (JSON.stringify(list).length > 2000) list = list.slice(0, -1);
+  await executeNonQuery(
+    `MERGE ShopSettings AS t USING (SELECT @K AS [Key]) AS s ON t.[Key] = s.[Key]
+     WHEN MATCHED THEN UPDATE SET [Value] = @V, UpdatedBy = @U, UpdatedAt = SYSUTCDATETIME()
+     WHEN NOT MATCHED THEN INSERT ([Key], [Value], UpdatedBy) VALUES (@K, @V, @U);`,
+    {
+      K: { type: sql.VarChar(50), value: CATEGORY_ORDER_KEY },
+      V: { type: sql.NVarChar(2000), value: JSON.stringify(list) },
+      U: { type: sql.NVarChar(100), value: user },
+    }
+  );
+  return list;
+}

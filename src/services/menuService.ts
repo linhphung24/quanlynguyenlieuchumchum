@@ -32,7 +32,7 @@ export async function getAllMenuItems(
   }
 
   if (search.trim()) {
-    queryText += ` AND (m.Name LIKE @Search OR m.Code LIKE @Search)`;
+    queryText += ` AND (m.Name LIKE @Search OR m.Code LIKE @Search OR m.Barcode LIKE @Search)`;
     params.Search = { type: sql.NVarChar(255), value: `%${search.trim()}%` };
   }
 
@@ -49,6 +49,7 @@ export async function getAllMenuItems(
     Price: Number(r.Price) || 0,
     CostPrice: Number(r.CalculatedCostPrice) > 0 ? Number(r.CalculatedCostPrice) : Number(r.CostPrice) || 0,
     ImageUrl: r.ImageUrl || null,
+    Barcode: r.Barcode || '',
     Description: r.Description || '',
     RecipeId: r.RecipeId ? Number(r.RecipeId) : null,
     IsActive: Boolean(r.IsActive),
@@ -104,6 +105,7 @@ export async function getMenuItemById(id: number): Promise<PosMenuItem | null> {
     Price: Number(m.Price) || 0,
     CostPrice: Number(m.CostPrice) || 0,
     ImageUrl: m.ImageUrl || null,
+    Barcode: m.Barcode || '',
     Description: m.Description || '',
     RecipeId: m.RecipeId ? Number(m.RecipeId) : null,
     IsActive: Boolean(m.IsActive),
@@ -147,12 +149,12 @@ export async function saveMenuItem(
 
     const insertSql = `
       INSERT INTO PosMenuItems (
-        Code, Name, Category, Unit, Price, CostPrice, ImageUrl, Description, RecipeId,
+        Code, Name, Category, Unit, Price, CostPrice, ImageUrl, Barcode, Description, RecipeId,
         IsActive, SortOrder, CreatedBy, CreatedAt
       )
       OUTPUT INSERTED.Id
       VALUES (
-        @Code, @Name, @Category, @Unit, @Price, @CostPrice, @ImageUrl, @Description, @RecipeId,
+        @Code, @Name, @Category, @Unit, @Price, @CostPrice, @ImageUrl, @Barcode, @Description, @RecipeId,
         @IsActive, @SortOrder, @CreatedBy, GETDATE()
       )
     `;
@@ -165,6 +167,7 @@ export async function saveMenuItem(
       Price: { type: sql.Decimal(18, 2), value: Number(item.Price) || 0 },
       CostPrice: { type: sql.Decimal(18, 2), value: calculatedCost },
       ImageUrl: { type: sql.NVarChar(500), value: item.ImageUrl || null },
+      Barcode: { type: sql.NVarChar(100), value: item.Barcode || null },
       Description: { type: sql.NVarChar(sql.MAX), value: item.Description || '' },
       RecipeId: { type: sql.Int, value: item.RecipeId || null },
       IsActive: { type: sql.Bit, value: item.IsActive !== false },
@@ -183,6 +186,7 @@ export async function saveMenuItem(
           Price = @Price,
           CostPrice = @CostPrice,
           ImageUrl = @ImageUrl,
+          Barcode = @Barcode,
           Description = @Description,
           RecipeId = @RecipeId,
           IsActive = @IsActive,
@@ -201,6 +205,7 @@ export async function saveMenuItem(
       Price: { type: sql.Decimal(18, 2), value: Number(item.Price) || 0 },
       CostPrice: { type: sql.Decimal(18, 2), value: calculatedCost },
       ImageUrl: { type: sql.NVarChar(500), value: item.ImageUrl || null },
+      Barcode: { type: sql.NVarChar(100), value: item.Barcode || null },
       Description: { type: sql.NVarChar(sql.MAX), value: item.Description || '' },
       RecipeId: { type: sql.Int, value: item.RecipeId || null },
       IsActive: { type: sql.Bit, value: item.IsActive !== false },
@@ -274,3 +279,153 @@ export async function getMenuCategories(): Promise<string[]> {
   `);
   return rows.map((r) => r.Category);
 }
+
+export async function clearAllMenuItems(currentUser: string = 'system'): Promise<number> {
+  const countRows = await executeQuery<{ count: number }>(`SELECT COUNT(*) as count FROM PosMenuItems`);
+  const count = countRows[0]?.count || 0;
+
+  await executeNonQuery(`DELETE FROM PosMenuItemRecipes`);
+  await executeNonQuery(`DELETE FROM PosMenuItems`);
+
+  await logAudit(currentUser, currentUser, 'DELETE', 'PosMenuItem', 'ALL', `Xóa toàn bộ ${count} món trong Menu bán hàng`);
+  return count;
+}
+
+export async function importMenuItems(
+  items: Array<Partial<PosMenuItem>>,
+  overwrite: boolean = false,
+  currentUser: string = 'system'
+): Promise<{ inserted: number; updated: number; total: number; errors: string[] }> {
+  let inserted = 0;
+  let updated = 0;
+  const errors: string[] = [];
+
+  if (overwrite) {
+    await clearAllMenuItems(currentUser);
+  }
+
+  // Fetch existing items to quickly check for updates/duplicates by code
+  const existingRows = await executeQuery<{ Id: number; Code: string }>(`SELECT Id, Code FROM PosMenuItems`);
+  const existingCodeMap = new Map<string, number>();
+  for (const row of existingRows) {
+    if (row.Code) {
+      existingCodeMap.set(row.Code.toLowerCase().trim(), Number(row.Id));
+    }
+  }
+
+  for (let idx = 0; idx < items.length; idx++) {
+    const it = items[idx];
+    const name = (it.Name || '').trim();
+    if (!name) {
+      errors.push(`Dòng ${idx + 1}: Bỏ qua vì thiếu tên món.`);
+      continue;
+    }
+
+    let code = (it.Code || '').trim();
+    if (!code) {
+      code = `MN-${1000 + idx + 1}`;
+      let counter = 1;
+      while (existingCodeMap.has(code.toLowerCase())) {
+        code = `MN-${1000 + idx + 1}-${counter}`;
+        counter++;
+      }
+    }
+
+    const category = (it.Category || 'Khác').trim();
+    const unit = (it.Unit || 'cái').trim();
+    const price = Math.max(0, Number(it.Price) || 0);
+    const costPrice = Math.max(0, Number(it.CostPrice) || 0);
+    const barcode = (it.Barcode || '').trim();
+    const description = (it.Description || '').trim();
+    const isActive = it.IsActive !== undefined ? Boolean(it.IsActive) : true;
+    const sortOrder = Number(it.SortOrder) || (idx + 1);
+
+    const existingId = existingCodeMap.get(code.toLowerCase());
+
+    try {
+      if (existingId && !overwrite) {
+        // Update existing item
+        await executeNonQuery(
+          `UPDATE PosMenuItems 
+           SET Name = @Name,
+               Category = @Category,
+               Unit = @Unit,
+               Price = @Price,
+               CostPrice = @CostPrice,
+               Barcode = @Barcode,
+               Description = @Description,
+               IsActive = @IsActive,
+               SortOrder = @SortOrder,
+               UpdatedBy = @UpdatedBy,
+               UpdatedAt = GETDATE()
+           WHERE Id = @Id`,
+          {
+            Id: { type: sql.Int, value: existingId },
+            Name: { type: sql.NVarChar(255), value: name },
+            Category: { type: sql.NVarChar(100), value: category },
+            Unit: { type: sql.NVarChar(50), value: unit },
+            Price: { type: sql.Decimal(18, 2), value: price },
+            CostPrice: { type: sql.Decimal(18, 2), value: costPrice },
+            Barcode: { type: sql.NVarChar(100), value: barcode || null },
+            Description: { type: sql.NVarChar(sql.MAX), value: description || null },
+            IsActive: { type: sql.Bit, value: isActive },
+            SortOrder: { type: sql.Int, value: sortOrder },
+            UpdatedBy: { type: sql.NVarChar(100), value: currentUser },
+          }
+        );
+        updated++;
+      } else {
+        // Insert new item
+        const insertSql = `
+          INSERT INTO PosMenuItems (
+            Code, Name, Category, Unit, Price, CostPrice, Barcode, Description,
+            IsActive, SortOrder, CreatedBy, CreatedAt
+          )
+          OUTPUT INSERTED.Id
+          VALUES (
+            @Code, @Name, @Category, @Unit, @Price, @CostPrice, @Barcode, @Description,
+            @IsActive, @SortOrder, @CreatedBy, GETDATE()
+          )
+        `;
+        const newId = await executeScalar<number>(insertSql, {
+          Code: { type: sql.NVarChar(50), value: code },
+          Name: { type: sql.NVarChar(255), value: name },
+          Category: { type: sql.NVarChar(100), value: category },
+          Unit: { type: sql.NVarChar(50), value: unit },
+          Price: { type: sql.Decimal(18, 2), value: price },
+          CostPrice: { type: sql.Decimal(18, 2), value: costPrice },
+          Barcode: { type: sql.NVarChar(100), value: barcode || null },
+          Description: { type: sql.NVarChar(sql.MAX), value: description || null },
+          IsActive: { type: sql.Bit, value: isActive },
+          SortOrder: { type: sql.Int, value: sortOrder },
+          CreatedBy: { type: sql.NVarChar(100), value: currentUser },
+        });
+
+        if (newId) {
+          existingCodeMap.set(code.toLowerCase(), newId);
+        }
+        inserted++;
+      }
+    } catch (err: any) {
+      console.error(`Lỗi import món "${name}" (${code}):`, err);
+      errors.push(`Món "${name}" (${code}): ${err.message}`);
+    }
+  }
+
+  await logAudit(
+    currentUser,
+    currentUser,
+    'IMPORT',
+    'PosMenuItem',
+    'BATCH',
+    `Nhập menu bán hàng: thêm ${inserted} món mới, cập nhật ${updated} món. ${errors.length > 0 ? `Có ${errors.length} lỗi.` : ''}`
+  );
+
+  return {
+    inserted,
+    updated,
+    total: items.length,
+    errors,
+  };
+}
+

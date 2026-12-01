@@ -3,6 +3,7 @@
 import React from 'react';
 import { useApp } from '@/contexts/AppContext';
 
+import { Icon, IconName } from '@/components/shared/ui';
 const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   'accounting-dashboard': {
     title: 'Tổng quan Tài chính & Kế toán',
@@ -35,6 +36,26 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   reports: {
     title: 'Báo cáo Tổng hợp Nhập - Xuất - Tồn',
     subtitle: 'Bảng tổng hợp tồn kho, biến động nhập xuất và giá trị tồn theo kỳ',
+  },
+  'report-stock-group': {
+    title: 'Báo cáo Tổng hợp Tồn kho theo Nhóm',
+    subtitle: 'Số lượng và giá trị tồn cuối kỳ gom theo danh mục, đơn vị tính hoặc nhà cung cấp',
+  },
+  'report-stock-expiry': {
+    title: 'Báo cáo Tồn kho theo Lô & Hạn sử dụng',
+    subtitle: 'Theo dõi lô đã hết hạn, sắp hết hạn để xuất trước (FEFO) và hạn chế hàng hủy',
+  },
+  'report-stock-aging': {
+    title: 'Báo cáo Tuổi Tồn kho',
+    subtitle: 'Phân tích hàng tồn lâu theo khoảng thời gian kể từ ngày nhập lô',
+  },
+  'report-min-stock': {
+    title: 'Báo cáo Tồn dưới Định mức',
+    subtitle: 'Danh sách hàng hết / dưới định mức tối thiểu và dự toán tiền nhập bổ sung',
+  },
+  'report-stock-reconcile': {
+    title: 'Đối chiếu Tồn kho',
+    subtitle: 'So sánh tồn theo lô FIFO, theo phiếu Nhập - Xuất và theo danh mục sản phẩm để tìm số liệu sai',
   },
   products: {
     title: 'Danh mục Sản phẩm & Nguyên vật liệu',
@@ -74,7 +95,7 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   },
   'pos-menu': {
     title: 'Menu Bánh & Đồ Uống',
-    subtitle: 'Quản lý danh mục món bánh, đồ uống tại quầy và cấu hình định mức trừ kho nguyên vật liệu',
+    subtitle: 'Quản lý danh mục món bánh, đồ uống tại quầy và định mức nguyên liệu để tính giá vốn món',
   },
   'pos-receipt-template': {
     title: 'Thiết Kế Mẫu In Hóa Đơn (K80 / K57)',
@@ -88,101 +109,140 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
     title: 'Quản Lý Ca & Báo Cáo Chốt Ca',
     subtitle: 'Mở ca, kiểm đếm két tiền thực tế, đối soát thừa thiếu và in báo cáo bàn giao Z-Report',
   },
+  'pos-revenue-report': {
+    title: 'Báo Cáo Doanh Thu Bán Hàng (POS)',
+    subtitle: 'Thống kê doanh thu độc lập, cơ cấu tiền mặt vs VietQR, top món bán chạy và chi tiết đơn hàng',
+  },
+  'chat-inbox': {
+    title: 'Hộp thư Chat đa kênh',
+    subtitle: 'Trả lời Messenger, Zalo OA, Zalo cá nhân tại một nơi — xem hồ sơ khách và tạo đơn ngay trong hội thoại',
+  },
+  'chat-orders': {
+    title: 'Đơn hàng từ Chat',
+    subtitle: 'Theo dõi đơn đặt bánh qua tin nhắn và trạng thái xử lý',
+  },
+  'chat-tasks': {
+    title: 'Công việc bếp',
+    subtitle: 'Bảng việc bánh đặt, đơn sỉ, bánh lẻ — kéo thả giữa các cột, bình luận, checklist, ảnh mẫu (đồng bộ app Chum Chum Bếp)',
+  },
+  'chat-customers': {
+    title: 'Khách hàng & Phân loại (CRM)',
+    subtitle: 'Hồ sơ khách, lịch sử mua hàng, phân nhóm, gắn thẻ và tích điểm thành viên',
+  },
+  'fg-stock': {
+    title: 'Kho thành phẩm',
+    subtitle: 'Tồn bánh đã làm theo món — tự tăng/giảm theo bước quy trình, kiểm kê và huỷ hàng',
+  },
+  einvoices: {
+    title: 'Hóa đơn điện tử',
+    subtitle: 'Hóa đơn bán hàng phát hành qua MISA meInvoice — đơn POS phát hành sau khi duyệt, xuất cho đơn chat / đơn sỉ, hóa đơn thay thế',
+  },
+  'expense-review': {
+    title: 'Duyệt phiếu chi bán hàng',
+    subtitle: 'Phiếu chi thu ngân lập trên app (ảnh hàng hóa + biên nhận), đã tính vào chi két lúc chốt ca — duyệt để ghi phiếu chi vào sổ quỹ',
+  },
+  'sales-review': {
+    title: 'Duyệt đơn bán & Hóa đơn điện tử',
+    subtitle: 'Hóa đơn bán lẻ tự xuất khi thanh toán — duyệt hóa đơn công ty khách yêu cầu và đơn phát hành lỗi (Quản lý / Kế toán / Thủ kho)',
+  },
+  'admin-shop': {
+    title: 'Cửa hàng online',
+    subtitle: 'Web đặt bánh cho khách — món lấy từ Menu bán, số lượng theo kho thành phẩm, đơn chạy theo quy trình',
+  },
+  'admin-kitchen-app': {
+    title: 'App Bếp: tab & nhóm',
+    subtitle: 'Sắp xếp các tab trên điện thoại (lọc theo trạng thái, hạn, hình thức nhận, loại việc) và nhóm nhân sự để giao việc theo nhóm',
+  },
+  'admin-workflows': {
+    title: 'Quy trình sản xuất',
+    subtitle: 'Các bước cho bánh đặt, bánh lẻ, đơn sỉ, bánh bán sẵn — ảnh bắt buộc, người xác nhận, tăng/giảm kho thành phẩm',
+  },
+  'chat-settings': {
+    title: 'Kết nối kênh Chat',
+    subtitle: 'Đăng nhập Facebook, Zalo OA, quét QR Zalo cá nhân, đồng bộ danh bạ và tin nhắn cũ',
+  },
+};
+
+const MODULE_META: Record<string, { label: string; short: string; icon: IconName; active: string; badge: string }> = {
+  pos: { label: 'Phân hệ Bán hàng (POS)', short: 'Bán hàng (POS)', icon: 'coffee', active: 'bg-slate-900 text-white shadow-xs', badge: 'bg-slate-50 border-slate-200 text-slate-800' },
+  warehouse: { label: 'Phân hệ Quản lý Kho', short: 'Phân hệ Kho', icon: 'box', active: 'bg-slate-900 text-white shadow-xs', badge: 'bg-slate-50 border-slate-200 text-slate-800' },
+  accounting: { label: 'Phân hệ Kế toán - Tài chính', short: 'Phân hệ Kế toán', icon: 'chart', active: 'bg-slate-900 text-white shadow-xs', badge: 'bg-slate-50 border-slate-200 text-slate-800' },
+  chat: { label: 'Phân hệ Chat đa kênh & CRM', short: 'Chat & CRM', icon: 'chat', active: 'bg-slate-900 text-white shadow-xs', badge: 'bg-slate-50 border-slate-200 text-slate-800' },
+  admin: { label: 'Phân hệ Quản trị', short: 'Quản trị', icon: 'settings', active: 'bg-slate-900 text-white shadow-xs', badge: 'bg-slate-50 border-slate-200 text-slate-800' },
 };
 
 export default function Header() {
-  const { activePage, user, logout, loading, currentModule, setCurrentModule, canSwitchModule } = useApp();
+  const { activePage, user, logout, loading, currentModule, setCurrentModule, canSwitchModule, availableModules, setNavOpen } = useApp();
   const pageInfo = PAGE_TITLES[activePage] || {
     title: 'Quản lý Chum Chum Bakery',
-    subtitle: 'Hệ thống quản lý tiệm bánh',
+    subtitle: 'Hệ thống quản lý tiệm bánh Chum Chum',
   };
 
   return (
-    <header className="h-16 bg-white border-b border-slate-200/90 px-6 flex items-center justify-between select-none shadow-sm print:hidden no-print">
-      <div className="flex items-center gap-4">
-        <div>
-          <h1 className="text-base font-bold text-slate-800 leading-none flex items-center gap-2">
-            <span>{pageInfo.title}</span>
+    <header className="h-14 md:h-16 shrink-0 bg-white border-b border-slate-200/70 px-2 md:px-6 flex items-center justify-between gap-2 select-none shadow-2xs print:hidden no-print pt-[env(safe-area-inset-top)] box-content md:box-border">
+      <div className="flex items-center gap-1 md:gap-4 min-w-0">
+        <button onClick={() => setNavOpen(true)} className="md:hidden p-2 text-slate-600 shrink-0" aria-label="Mở menu">
+          <Icon name="list" size={20} />
+        </button>
+        <div className="min-w-0">
+          <h1 className="text-sm font-bold text-slate-900 leading-none flex items-center gap-2 min-w-0">
+            <span className="truncate">{pageInfo.title}</span>
             {loading && (
-              <span className="w-3.5 h-3.5 border-2 border-amber-500/30 border-t-amber-600 rounded-full animate-spin" />
+              <span className="w-3.5 h-3.5 border-2 border-slate-300 border-t-slate-700 rounded-full animate-spin" />
             )}
           </h1>
-          <p className="text-xs text-slate-500 mt-1">{pageInfo.subtitle}</p>
+          <p className="hidden md:block text-xs text-slate-400 mt-1 truncate">{pageInfo.subtitle}</p>
         </div>
       </div>
 
       {/* Center: Module Switcher */}
-      <div className="flex items-center">
+      <div className="flex items-center shrink-0">
         {canSwitchModule ? (
-          <div className="flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200/90 shadow-inner gap-0.5">
-            <button
-              onClick={() => setCurrentModule('pos')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                currentModule === 'pos'
-                  ? 'bg-rose-600 text-white shadow-md shadow-rose-600/25'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-              }`}
-            >
-              <span>☕</span>
-              <span>Bán hàng (POS)</span>
-            </button>
-            <button
-              onClick={() => setCurrentModule('warehouse')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                currentModule === 'warehouse'
-                  ? 'bg-amber-500 text-white shadow-md shadow-amber-500/25'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-              }`}
-            >
-              <span>📦</span>
-              <span>Phân hệ Kho</span>
-            </button>
-            <button
-              onClick={() => setCurrentModule('accounting')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                currentModule === 'accounting'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-              }`}
-            >
-              <span>💼</span>
-              <span>Phân hệ Kế toán</span>
-            </button>
+          <div className="flex items-center p-1 bg-slate-100/80 rounded-xl border border-slate-200/70 shadow-2xs gap-0.5">
+            {availableModules.map((mod) => {
+              const meta = MODULE_META[mod];
+              const isActive = currentModule === mod;
+              return (
+                <button
+                  key={mod}
+                  onClick={() => setCurrentModule(mod)}
+                  title={meta.label}
+                  className={`flex items-center gap-1.5 px-2 md:px-3 py-1.5 rounded-lg text-xs transition-all ${
+                    isActive 
+                      ? 'bg-slate-900 text-white font-semibold shadow-xs' 
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/70 font-medium'
+                  }`}
+                >
+                  <Icon name={meta.icon} size={13} />
+                  <span className="hidden lg:inline">{meta.short}</span>
+                </button>
+              );
+            })}
           </div>
         ) : (
           <div
-            className={`px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 border shadow-xs ${
-              currentModule === 'pos'
-                ? 'bg-rose-50 border-rose-200 text-rose-800'
-                : currentModule === 'warehouse'
-                ? 'bg-amber-50 border-amber-200 text-amber-800'
-                : 'bg-indigo-50 border-indigo-200 text-indigo-800'
+            className={`hidden sm:flex px-3 py-1 rounded-lg text-xs font-semibold items-center gap-1.5 border shadow-2xs ${
+              (MODULE_META[currentModule] || MODULE_META.warehouse).badge
             }`}
           >
-            <span>{currentModule === 'pos' ? '☕' : currentModule === 'warehouse' ? '📦' : '💼'}</span>
-            <span>
-              {currentModule === 'pos'
-                ? 'Phân hệ Bán hàng (POS)'
-                : currentModule === 'warehouse'
-                ? 'Phân hệ Quản lý Kho'
-                : 'Phân hệ Kế toán - Tài chính'}
-            </span>
+            <Icon name={(MODULE_META[currentModule] || MODULE_META.warehouse).icon} size={13} />
+            <span>{(MODULE_META[currentModule] || MODULE_META.warehouse).label}</span>
           </div>
         )}
       </div>
 
-      <div className="flex items-center gap-3">
-        <div className="px-3 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2 font-medium">
+      <div className="flex items-center gap-1 md:gap-3 shrink-0">
+        <div className="hidden lg:flex px-3 py-1 rounded-full bg-emerald-50/80 border border-emerald-200/60 text-xs text-emerald-800 items-center gap-2 font-medium">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="font-mono">VPS: 103.163.214.101</span>
+          <span className="font-mono text-[11px]">103.163.214.101</span>
         </div>
 
         <button
           onClick={logout}
           title="Đăng xuất"
-          className="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-red-50 text-slate-600 hover:text-red-700 border border-slate-200 hover:border-red-200 text-xs transition-colors flex items-center gap-1.5 font-medium"
+          className="px-2.5 md:px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200/80 text-xs transition-colors flex items-center gap-1.5 font-medium shadow-2xs"
         >
-          <span>🚪</span>
+          <Icon name="logout" size={13} />
           <span className="hidden sm:inline">Đăng xuất</span>
         </button>
       </div>

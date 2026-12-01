@@ -1,8 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { PosOrder, PosReceiptTemplate } from '@/types';
 import { fmtPrice, fmtDate } from '@/lib/utils';
+import { Icon } from '@/components/shared/ui';
+import { tBtnPrimary, tIconBtn } from './posUi';
 
 interface Props {
   order: PosOrder | null;
@@ -11,12 +13,33 @@ interface Props {
   onClose: () => void;
 }
 
+/** QR cho khách tự xuất hóa đơn công ty — chỉ với đơn đã thanh toán và khi bật hóa đơn điện tử */
+function useEInvoiceQr(orderId: number | undefined, paid: boolean, isOpen: boolean) {
+  const [qr, setQr] = useState<{ svg: string; hours: number } | null>(null);
+  useEffect(() => {
+    setQr(null);
+    if (!isOpen || !paid || !orderId) return;
+    let alive = true;
+    fetch(`/api/einvoices/request-link?orderId=${orderId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (alive && d?.enabled && d.svg) setQr({ svg: d.svg, hours: d.hours || 3 });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [orderId, paid, isOpen]);
+  return qr;
+}
+
 export default function PosPrintReceiptModal({
   order,
   template,
   isOpen,
   onClose,
 }: Props) {
+  const einvoiceQr = useEInvoiceQr(order?.Id, order?.PaymentStatus === 'paid', isOpen);
   if (!isOpen || !order) return null;
 
   const tpl = template || {
@@ -48,33 +71,29 @@ export default function PosPrintReceiptModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 print:p-0 print:bg-white print:fixed print:inset-0">
-      <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh] print:max-h-none print:shadow-none print:border-none print:w-full print:rounded-none">
-        {/* Modal Top Bar (hidden on print) */}
-        <div className="p-4 bg-slate-800 text-white flex items-center justify-between print:hidden">
-          <div className="flex items-center gap-2">
-            <span className="text-lg">🖨️</span>
-            <span className="font-semibold text-sm">Xem trước & In Hóa đơn ({tpl.PaperSize.toUpperCase()})</span>
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 print:p-0 print:bg-white print:fixed print:inset-0">
+      <div className="bg-white rounded-xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] print:max-h-none print:shadow-none print:border-none print:w-full print:rounded-none">
+        {/* Thanh trên (ẩn khi in) */}
+        <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3 print:hidden">
+          <div className="flex items-center gap-2 min-w-0 text-slate-800">
+            <span className="text-[#c8773a]">
+              <Icon name="print" size={18} />
+            </span>
+            <span className="font-semibold text-sm truncate">Xem trước & in hóa đơn ({tpl.PaperSize.toUpperCase()})</span>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              onClick={handlePrint}
-              className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-md transition-colors flex items-center gap-1.5"
-            >
-              <span>🖨️</span>
-              <span>In Hóa Đơn</span>
+            <button type="button" onClick={handlePrint} className={tBtnPrimary}>
+              <Icon name="print" size={16} />
+              <span>In hóa đơn</span>
             </button>
-            <button
-              onClick={onClose}
-              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"
-            >
-              ✕
+            <button type="button" onClick={onClose} title="Đóng" className={`${tIconBtn} text-slate-500 hover:bg-slate-100`}>
+              <Icon name="x" size={18} />
             </button>
           </div>
         </div>
 
         {/* Receipt Container */}
-        <div className="flex-1 overflow-y-auto p-6 bg-slate-100/70 flex justify-center print:bg-white print:p-0">
+        <div className="flex-1 overflow-y-auto p-6 bg-slate-100 flex justify-center print:bg-white print:p-0">
           <div
             id="receipt-print-area"
             className={`bg-white shadow-md print:shadow-none p-4 rounded-xl border border-slate-200 print:border-none text-slate-900 font-mono text-[12px] leading-tight ${widthClass}`}
@@ -82,7 +101,9 @@ export default function PosPrintReceiptModal({
             {/* Header */}
             <div className="text-center pb-3 border-b border-dashed border-slate-400 space-y-1">
               {tpl.ShowLogo && (
-                <div className="text-2xl mb-1">🥖</div>
+                <div className="flex justify-center mb-1">
+                  <Icon name="store" size={26} />
+                </div>
               )}
               <h2 className="font-bold text-base tracking-wide uppercase">{tpl.ShopName}</h2>
               {tpl.ShopAddress && <p className="text-[11px] text-slate-600">{tpl.ShopAddress}</p>}
@@ -113,13 +134,34 @@ export default function PosPrintReceiptModal({
                   <span className="font-bold">{order.TableName || 'Mang về (Takeaway)'}</span>
                 </div>
               )}
-              {tpl.ShowCustomer && order.CustomerName && (
+              {order.CustomerName && (
                 <div className="flex justify-between">
                   <span>Khách hàng:</span>
-                  <span>{order.CustomerName}</span>
+                  <span className="font-bold">
+                    {order.CustomerName} {order.CustomerPhone ? `(${order.CustomerPhone})` : ''}
+                  </span>
+                </div>
+              )}
+              {((order.PointsEarned && order.PointsEarned > 0) || (order.PointsUsed && order.PointsUsed > 0)) && (
+                <div className="flex justify-between text-amber-700 font-semibold">
+                  <span>Tích điểm:</span>
+                  <span>
+                    {order.PointsEarned && order.PointsEarned > 0 ? `+${order.PointsEarned} điểm ` : ''}
+                    {order.PointsUsed && order.PointsUsed > 0 ? `(Dùng -${order.PointsUsed}đ)` : ''}
+                  </span>
                 </div>
               )}
             </div>
+
+            {/* Order Multiline Note */}
+            {order.Note && (
+              <div className="py-2 border-b border-dashed border-slate-400 text-[11px] text-slate-800">
+                <div className="font-bold text-slate-700">Ghi chú đơn hàng:</div>
+                <div className="whitespace-pre-wrap pl-2 italic text-slate-600 mt-0.5 leading-snug">
+                  {order.Note}
+                </div>
+              </div>
+            )}
 
             {/* Items Table */}
             <div className="py-2.5 border-b border-dashed border-slate-400">
@@ -140,6 +182,11 @@ export default function PosPrintReceiptModal({
                         {tpl.ShowItemNote && it.Note && (
                           <div className="text-[10px] text-slate-500 italic">↳ {it.Note}</div>
                         )}
+                        {(Number(it.Discount) || 0) > 0 && (
+                          <div className="text-[10px] text-slate-600">
+                            CK{it.DiscountPercent ? ` ${Number(it.DiscountPercent)}%` : ''}: -{fmtPrice(it.Discount)}
+                          </div>
+                        )}
                       </td>
                       <td className="py-1 text-center font-bold text-slate-800">{it.Quantity}</td>
                       <td className="py-1 text-right text-slate-600">{fmtPrice(it.Price)}</td>
@@ -152,6 +199,12 @@ export default function PosPrintReceiptModal({
 
             {/* Totals */}
             <div className="py-2.5 border-b border-dashed border-slate-400 space-y-1.5 text-[11px]">
+              {(order.Details || []).some((it) => (Number(it.Discount) || 0) > 0) && (
+                <div className="flex justify-between text-slate-600">
+                  <span>Chiết khấu món:</span>
+                  <span>-{fmtPrice((order.Details || []).reduce((a, it) => a + (Number(it.Discount) || 0), 0))} đ</span>
+                </div>
+              )}
               <div className="flex justify-between text-slate-600">
                 <span>Tạm tính:</span>
                 <span>{fmtPrice(order.Subtotal)} đ</span>
@@ -204,7 +257,23 @@ export default function PosPrintReceiptModal({
             {/* Footer */}
             <div className="text-center pt-3 space-y-2">
               <p className="font-semibold text-[11px] italic text-slate-800">{tpl.FooterMessage}</p>
-              
+
+              {einvoiceQr && (
+                <div className="flex flex-col items-center pt-1 pb-1 border-t border-dashed border-slate-400">
+                  <span className="text-[11px] font-bold uppercase pt-2">Xuất hóa đơn công ty</span>
+                  <div
+                    className="w-28 h-28 p-1 bg-white [&>svg]:w-full [&>svg]:h-full"
+                    // SVG sinh tại máy chủ bằng thư viện qrcode (không chứa dữ liệu người dùng)
+                    dangerouslySetInnerHTML={{ __html: einvoiceQr.svg }}
+                  />
+                  <span className="text-[10px] text-slate-600 leading-snug">
+                    Quét mã, nhập MST để nhận hóa đơn qua email
+                    <br />
+                    trong vòng {einvoiceQr.hours} giờ sau thanh toán
+                  </span>
+                </div>
+              )}
+
               {tpl.ShowQrCode && (
                 <div className="flex flex-col items-center pt-1">
                   <div className="w-20 h-20 border border-slate-300 rounded-lg p-1 bg-white">

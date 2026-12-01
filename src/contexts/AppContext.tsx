@@ -10,6 +10,7 @@ import React, {
   useRef,
 } from 'react';
 import { User, RolePermission, PageName, Toast, AppModule } from '@/types';
+import { canApproveExpense, canReviewSales, isChatOnlyRole, isPosOnlyRole, isProductionOnlyRole } from '@/lib/constants';
 
 interface PermissionEntry {
   canView: boolean;
@@ -31,6 +32,7 @@ interface AppContextValue {
   currentModule: AppModule;
   setCurrentModule: (mod: AppModule) => void;
   canSwitchModule: boolean;
+  availableModules: AppModule[];
   toasts: Toast[];
   toast: (message: string, type?: 'success' | 'error' | 'info') => void;
   loading: boolean;
@@ -39,6 +41,9 @@ interface AppContextValue {
   login: (username: string, pass: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   initialized: boolean;
+  /** Menu trái dạng ngăn kéo trên màn hình nhỏ (< md) */
+  navOpen: boolean;
+  setNavOpen: (open: boolean) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -52,6 +57,11 @@ const PAGE_FEATURE_MAP: Record<PageName, string> = {
   debts: 'Menu_Vouchers_Chi',
   'stock-opening': 'Menu_StockOpening',
   reports: 'Menu_SummaryReport',
+  'report-stock-group': 'Menu_SummaryReport',
+  'report-stock-expiry': 'Menu_SummaryReport',
+  'report-stock-aging': 'Menu_SummaryReport',
+  'report-min-stock': 'Menu_SummaryReport',
+  'report-stock-reconcile': 'Menu_SummaryReport',
   products: 'Menu_Products',
   recipes: 'Menu_Recipes',
   calc: 'Menu_Recipes',
@@ -60,48 +70,292 @@ const PAGE_FEATURE_MAP: Record<PageName, string> = {
   users: 'Menu_Users',
   permissions: 'Menu_RolePermissions',
   'audit-log': 'Menu_Users',
-  'pos-tables': 'Menu_Products',
-  'pos-menu': 'Menu_Products',
-  'pos-receipt-template': 'Menu_Products',
-  'pos-payment-settings': 'Menu_Products',
-  'pos-shifts': 'Menu_Products',
+  'pos-tables': 'Menu_POSTables',
+  'pos-table-settings': 'Menu_POSTableSettings',
+  'pos-menu': 'Menu_POSMenu',
+  'pos-receipt-template': 'Menu_POSReceiptTemplate',
+  'pos-payment-settings': 'Menu_POSPaymentSettings',
+  'pos-shifts': 'Menu_POSShifts',
+  'pos-revenue-report': 'Menu_POSShifts',
+  'pos-customers': 'Menu_POSTables',
+  // Đơn đặt trên web: bấm bước quy trình = quyền Xem Công việc sản xuất (bước của cửa hàng)
+  'pos-web-orders': 'Menu_ProductionTasks',
+  'zalo-notification': 'Menu_ZaloNotification',
+  'chat-inbox': 'Menu_ChatInbox',
+  'chat-customers': 'Menu_ChatInbox',
+  'chat-orders': 'Menu_ChatOrders',
+  'chat-tasks': 'Menu_ProductionTasks',
+  'chat-settings': 'Menu_ChatSettings',
+  'fg-stock': 'Menu_FinishedGoods',
+  'admin-workflows': 'Menu_Workflows',
+  'admin-kitchen-app': 'Menu_Workflows',
+  'admin-shop': 'Menu_OnlineShop',
+  einvoices: 'Menu_EInvoices',
+  // Quyền thật theo VAI TRÒ (canReviewSales) — xem canAccess
+  'sales-review': 'Menu_EInvoices',
+  // Quyền thật theo VAI TRÒ (canApproveExpense) — xem canAccess
+  'expense-review': 'Menu_Vouchers_Chi',
 };
+
+const VALID_PAGES: PageName[] = [
+  'accounting-dashboard',
+  'invoices',
+  'batches',
+  'vouchers',
+  'cash-report',
+  'debts',
+  'stock-opening',
+  'reports',
+  'report-stock-group',
+  'report-stock-expiry',
+  'report-stock-aging',
+  'report-min-stock',
+  'report-stock-reconcile',
+  'products',
+  'recipes',
+  'calc',
+  'suppliers',
+  'company-info',
+  'users',
+  'permissions',
+  'audit-log',
+  'pos-tables',
+  'pos-table-settings',
+  'pos-menu',
+  'pos-receipt-template',
+  'pos-payment-settings',
+  'pos-shifts',
+  'pos-revenue-report',
+  'pos-customers',
+  'pos-web-orders',
+  'zalo-notification',
+  'chat-inbox',
+  'chat-orders',
+  'chat-tasks',
+  'chat-customers',
+  'chat-settings',
+  'fg-stock',
+  'admin-workflows',
+  'admin-kitchen-app',
+  'admin-shop',
+  'einvoices',
+  'sales-review',
+  'expense-review',
+];
+
+function getInitialTabFromUrl(): PageName | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab') as PageName | null;
+    if (tabParam && VALID_PAGES.includes(tabParam)) {
+      return tabParam;
+    }
+    const hash = window.location.hash.replace('#', '') as PageName;
+    if (hash && VALID_PAGES.includes(hash)) {
+      return hash;
+    }
+  } catch {}
+  return null;
+}
+
+function getInitialTabFromStorage(): PageName | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const saved = localStorage.getItem('chumchum_active_page') as PageName | null;
+    if (saved && VALID_PAGES.includes(saved)) {
+      return saved;
+    }
+  } catch {}
+  return null;
+}
+
+/** Trang của phân hệ Quản trị (hệ thống, phân quyền, quy trình). */
+const ADMIN_PAGES: PageName[] = ['users', 'permissions', 'audit-log', 'admin-workflows', 'admin-kitchen-app', 'admin-shop'];
+
+function getModuleForPage(page: PageName, preferredModule?: AppModule): AppModule {
+  if (ADMIN_PAGES.includes(page)) return 'admin';
+  if (page === 'zalo-notification') return preferredModule === 'admin' ? 'admin' : 'warehouse';
+  if (page === 'fg-stock') return preferredModule === 'chat' ? 'chat' : 'warehouse';
+  // Hóa đơn điện tử: ở cả POS (thu ngân xuất lại cho công ty) và Kế toán
+  if (page === 'einvoices') return preferredModule === 'pos' ? 'pos' : 'accounting';
+  // Duyệt đơn bán & HĐĐT: Kế toán (kế toán, quản lý) + Kho (thủ kho)
+  if (page === 'sales-review') return preferredModule === 'warehouse' ? 'warehouse' : 'accounting';
+  if (page.startsWith('chat-')) return 'chat';
+  if (page.startsWith('report-')) return preferredModule === 'warehouse' ? 'warehouse' : 'accounting';
+  if (page.startsWith('pos-')) {
+    if (page === 'pos-menu' && preferredModule === 'warehouse') return 'warehouse';
+    return 'pos';
+  }
+  if (['accounting-dashboard', 'vouchers', 'cash-report', 'debts', 'expense-review'].includes(page)) {
+    return 'accounting';
+  }
+  if (['batches', 'recipes', 'calc'].includes(page)) {
+    return 'warehouse';
+  }
+  if (preferredModule === 'accounting') return 'accounting';
+  if (preferredModule === 'chat' || preferredModule === 'admin') return 'warehouse';
+  if (preferredModule === 'pos' && ['products', 'company-info'].includes(page)) return 'pos';
+  return preferredModule || 'warehouse';
+}
+
+function getDefaultPageForRole(role?: string): PageName {
+  const r = (role || '').toLowerCase();
+  if (isPosOnlyRole(r)) return 'pos-tables';
+  if (isChatOnlyRole(r)) return 'chat-inbox';
+  if (isProductionOnlyRole(r)) return 'chat-tasks';
+  if (r === 'ketoan' || r === 'accountant') return 'accounting-dashboard';
+  if (r === 'thukho') return 'invoices';
+  return 'invoices';
+}
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [permissions, setPermissions] = useState<Record<string, PermissionEntry>>({});
-  const [activePage, setActivePage] = useState<PageName>('invoices');
-  const [currentModule, setCurrentModuleState] = useState<AppModule>('warehouse');
+  const [activePage, setActivePageState] = useState<PageName>(() => {
+    if (typeof window !== 'undefined') {
+      const fromUrl = getInitialTabFromUrl();
+      if (fromUrl) return fromUrl;
+      const fromStorage = getInitialTabFromStorage();
+      if (fromStorage) return fromStorage;
+    }
+    return 'invoices';
+  });
+  const [currentModule, setCurrentModuleState] = useState<AppModule>(() => {
+    if (typeof window !== 'undefined') {
+      const tab = getInitialTabFromUrl() || getInitialTabFromStorage();
+      const savedMod = localStorage.getItem('chumchum_module') as AppModule | null;
+      if (tab) {
+        return getModuleForPage(tab, savedMod || undefined);
+      }
+      if (savedMod === 'accounting' || savedMod === 'pos' || savedMod === 'warehouse' || savedMod === 'chat' || savedMod === 'admin') {
+        return savedMod;
+      }
+    }
+    return 'warehouse';
+  });
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [loadingCount, setLoadingCount] = useState(0);
   const [initialized, setInitialized] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
 
-  const canSwitchModule = useMemo(() => {
-    if (!user) return false;
-    return user.Role === 'admin' || user.Role === 'manager' || user.Role === 'staff';
-  }, [user]);
+  const availableModules = useMemo<AppModule[]>(() => {
+    if (!user) return [];
+    const role = (user.Role || '').toLowerCase();
+    const chatAllowed =
+      role === 'admin' ||
+      !!permissions['Menu_ChatInbox']?.canView ||
+      !!permissions['Menu_ChatOrders']?.canView ||
+      !!permissions['Menu_ProductionTasks']?.canView;
+    // Phân hệ Quản trị: ai có quyền xem 1 trong các trang hệ thống / phân quyền / quy trình
+    const adminAllowed =
+      role === 'admin' ||
+      !!permissions['Menu_Users']?.canView ||
+      !!permissions['Menu_RolePermissions']?.canView ||
+      !!permissions['Menu_Workflows']?.canView ||
+      !!permissions['Menu_OnlineShop']?.canView;
+    if (role === 'admin' || role === 'manager') return ['pos', 'warehouse', 'accounting', 'chat', ...(adminAllowed ? (['admin'] as AppModule[]) : [])];
+    if (isChatOnlyRole(role) || isProductionOnlyRole(role)) return ['chat'];
+    const base: AppModule[] =
+      isPosOnlyRole(role)
+        ? ['pos']
+        : role === 'ketoan' || role === 'accountant'
+        ? ['accounting']
+        : ['warehouse'];
+    if (chatAllowed) base.push('chat');
+    if (adminAllowed) base.push('admin');
+    return base;
+  }, [user, permissions]);
 
-  const setCurrentModule = useCallback((mod: AppModule) => {
-    setCurrentModuleState(mod);
-    try {
-      localStorage.setItem('chumchum_module', mod);
-    } catch {}
-    if (mod === 'warehouse') {
-      setActivePage((prev) =>
-        prev.startsWith('pos-') || prev === 'vouchers' || prev === 'debts' || prev === 'accounting-dashboard'
-          ? 'invoices'
-          : prev
-      );
-    } else if (mod === 'accounting') {
-      setActivePage((prev) =>
-        prev.startsWith('pos-') || prev === 'calc' || prev === 'batches' || prev === 'invoices'
-          ? 'accounting-dashboard'
-          : prev
-      );
-    } else if (mod === 'pos') {
-      setActivePage('pos-tables');
-    }
-  }, []);
+  const canSwitchModule = availableModules.length > 1;
+
+  const setActivePage = useCallback(
+    (pageOrFn: PageName | ((prev: PageName) => PageName)) => {
+      setActivePageState((prev) => {
+        const next = typeof pageOrFn === 'function' ? pageOrFn(prev) : pageOrFn;
+        if (!VALID_PAGES.includes(next)) return prev;
+
+        const nextMod = getModuleForPage(next, currentModule);
+        if (nextMod !== currentModule) {
+          setCurrentModuleState(nextMod);
+          try {
+            localStorage.setItem('chumchum_module', nextMod);
+          } catch {}
+        }
+
+        try {
+          localStorage.setItem('chumchum_active_page', next);
+          if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            if (url.searchParams.get('tab') !== next) {
+              url.searchParams.set('tab', next);
+              window.history.pushState({ tab: next }, '', url.toString());
+            }
+          }
+        } catch {}
+        return next;
+      });
+    },
+    [currentModule]
+  );
+
+  const setCurrentModule = useCallback(
+    (mod: AppModule) => {
+      if (user && availableModules.length && !availableModules.includes(mod)) {
+        return;
+      }
+      setCurrentModuleState(mod);
+      try {
+        localStorage.setItem('chumchum_module', mod);
+      } catch {}
+
+      setActivePageState((prev) => {
+        let next = prev;
+        if (mod === 'chat') {
+          if (!prev.startsWith('chat-') && prev !== 'fg-stock') {
+            next = 'chat-inbox';
+          }
+        } else if (mod === 'admin') {
+          if (!ADMIN_PAGES.includes(prev) && prev !== 'zalo-notification') {
+            const canView = (k: string) => user?.Role === 'admin' || !!permissions[k]?.canView;
+            next = canView('Menu_Workflows')
+              ? 'admin-workflows'
+              : canView('Menu_OnlineShop')
+              ? 'admin-shop'
+              : canView('Menu_Users')
+              ? 'users'
+              : 'permissions';
+          }
+        } else if (mod === 'warehouse') {
+          if (prev.startsWith('pos-') || prev.startsWith('chat-') || ADMIN_PAGES.includes(prev) || ['vouchers', 'debts', 'accounting-dashboard'].includes(prev)) {
+            next = 'invoices';
+          }
+        } else if (mod === 'accounting') {
+          if (prev.startsWith('pos-') || prev.startsWith('chat-') || ADMIN_PAGES.includes(prev) || ['calc', 'batches', 'fg-stock', 'zalo-notification'].includes(prev)) {
+            next = 'accounting-dashboard';
+          }
+        } else if (mod === 'pos') {
+          if (!prev.startsWith('pos-')) {
+            next = 'pos-tables';
+          }
+        }
+
+        try {
+          localStorage.setItem('chumchum_active_page', next);
+          if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            if (url.searchParams.get('tab') !== next) {
+              url.searchParams.set('tab', next);
+              window.history.pushState({ tab: next }, '', url.toString());
+            }
+          }
+        } catch {}
+
+        return next;
+      });
+    },
+    [user, availableModules, permissions]
+  );
 
   const toast = useCallback(
     (message: string, type: 'success' | 'error' | 'info' = 'success') => {
@@ -129,27 +383,69 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const initModuleForUser = useCallback((userRole: string) => {
-    let mod: AppModule = 'warehouse';
-    if (userRole === 'thukho') {
-      mod = 'warehouse';
-    } else if (userRole === 'ketoan' || userRole === 'accountant') {
-      mod = 'accounting';
-      setActivePage('accounting-dashboard');
-    } else if (userRole === 'staff') {
-      mod = 'pos';
-      setActivePage('pos-tables');
-    } else {
+  const initModuleAndPageForUser = useCallback(
+    (userRole: string, permissionsMap?: Record<string, PermissionEntry>) => {
+      let targetPage: PageName | null = getInitialTabFromUrl() || getInitialTabFromStorage();
+      const posOnly = isPosOnlyRole(userRole);
+      const chatOnly = isChatOnlyRole(userRole);
+
+      if (posOnly) {
+        if (!targetPage || !(targetPage.startsWith('pos-') || targetPage.startsWith('chat-'))) {
+          targetPage = 'pos-tables';
+        }
+      }
+      if (chatOnly) {
+        if (!targetPage || !targetPage.startsWith('chat-')) {
+          targetPage = 'chat-inbox';
+        }
+      }
+      if (isProductionOnlyRole(userRole) && targetPage !== 'chat-tasks') {
+        targetPage = 'chat-tasks';
+      }
+
+      if (targetPage && userRole !== 'admin') {
+        const fKey = PAGE_FEATURE_MAP[targetPage];
+        if (fKey && permissionsMap && permissionsMap[fKey] && !permissionsMap[fKey].canView) {
+          targetPage = getDefaultPageForRole(userRole);
+        }
+      }
+
+      if (!targetPage) {
+        targetPage = getDefaultPageForRole(userRole);
+      }
+
+      let savedMod: AppModule | null = null;
       try {
-        const savedMod = localStorage.getItem('chumchum_module');
-        if (savedMod === 'accounting' || savedMod === 'warehouse' || savedMod === 'pos') {
-          mod = savedMod;
-          if (savedMod === 'pos') setActivePage('pos-tables');
+        savedMod = localStorage.getItem('chumchum_module') as AppModule | null;
+      } catch {}
+
+      let targetMod: AppModule = 'warehouse';
+      if (chatOnly) {
+        targetMod = 'chat';
+      } else if (posOnly) {
+        targetMod = targetPage.startsWith('chat-') ? 'chat' : 'pos';
+      } else {
+        targetMod = getModuleForPage(targetPage, savedMod || undefined);
+      }
+
+      setCurrentModuleState(targetMod);
+      setActivePageState(targetPage);
+
+      try {
+        localStorage.setItem('chumchum_active_page', targetPage);
+        localStorage.setItem('chumchum_module', targetMod);
+        // Chỉ ở app nội bộ (/) — trang khác (/shop, /customer-display) giữ nguyên URL
+        if (typeof window !== 'undefined' && window.location.pathname === '/') {
+          const url = new URL(window.location.href);
+          if (url.searchParams.get('tab') !== targetPage) {
+            url.searchParams.set('tab', targetPage);
+            window.history.replaceState(null, '', url.toString());
+          }
         }
       } catch {}
-    }
-    setCurrentModuleState(mod);
-  }, []);
+    },
+    []
+  );
 
   // Initialize session from localStorage
   useEffect(() => {
@@ -159,7 +455,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.user) {
           setUser(parsed.user);
-          initModuleForUser(parsed.user.Role);
+          const perms = parsed.permissions || {};
+          initModuleAndPageForUser(parsed.user.Role, perms);
           if (parsed.permissions) {
             setPermissions(parsed.permissions);
           } else {
@@ -169,7 +466,61 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {}
     setInitialized(true);
-  }, [loadPermissions, initModuleForUser]);
+  }, [loadPermissions, initModuleAndPageForUser]);
+
+  // Phiên web nằm trong cookie httpOnly (server cấp khi đăng nhập). Kiểm tra lại khi mở trang, gia hạn định kỳ
+  // và khi quay lại tab; server trả vai trò/quyền mới nhất. Cookie hết hạn / tài khoản bị xoá → về màn đăng nhập.
+  const userId = user?.Id;
+  useEffect(() => {
+    if (!userId) return;
+    let last = 0;
+    const check = async () => {
+      last = Date.now();
+      try {
+        const res = await fetch('/api/auth/session', { cache: 'no-store' });
+        if (res.status === 401) {
+          setUser(null);
+          setPermissions({});
+          localStorage.removeItem('chumchum_session');
+          toast('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.', 'info');
+          return;
+        }
+        if (!res.ok) return; // lỗi mạng / server tạm thời: giữ nguyên, lần sau thử lại
+        const data = await res.json();
+        setUser(data.user);
+        setPermissions(data.permissions || {});
+        localStorage.setItem('chumchum_session', JSON.stringify({ user: data.user, permissions: data.permissions }));
+      } catch {}
+    };
+    check();
+    const iv = setInterval(check, 30 * 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - last > 5 * 60 * 1000) check();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(iv);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [userId, toast]);
+
+  // Sync state with browser back/forward buttons
+  useEffect(() => {
+    const handlePopState = () => {
+      const tabFromUrl = getInitialTabFromUrl();
+      if (tabFromUrl && VALID_PAGES.includes(tabFromUrl)) {
+        setActivePageState(tabFromUrl);
+        const mod = getModuleForPage(tabFromUrl, currentModule);
+        setCurrentModuleState(mod);
+        try {
+          localStorage.setItem('chumchum_active_page', tabFromUrl);
+          localStorage.setItem('chumchum_module', mod);
+        } catch {}
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [currentModule]);
 
   const login = useCallback(
     async (username: string, pass: string) => {
@@ -187,7 +538,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
 
         setUser(data.user);
-        initModuleForUser(data.user.Role);
+        initModuleAndPageForUser(data.user.Role, data.permissions || {});
         setPermissions(data.permissions || {});
         localStorage.setItem(
           'chumchum_session',
@@ -201,13 +552,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         stopLoading();
       }
     },
-    [startLoading, stopLoading, toast, initModuleForUser]
+    [startLoading, stopLoading, toast, initModuleAndPageForUser]
   );
 
   const logout = useCallback(() => {
+    // Xoá cookie phiên httpOnly phía server (JS không tự xoá được)
+    fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     setUser(null);
     setPermissions({});
     localStorage.removeItem('chumchum_session');
+    localStorage.removeItem('chumchum_active_page');
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('tab');
+      url.searchParams.delete('subtab');
+      window.history.replaceState(null, '', url.toString());
+    }
     toast('Đã đăng xuất.', 'info');
   }, [toast]);
 
@@ -239,6 +599,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (page: PageName): boolean => {
       if (!user) return false;
       if (user.Role === 'admin') return true;
+      // Theo VAI TRÒ, không theo ma trận quyền: chỉ Quản lý / Kế toán / Thủ kho
+      if (page === 'sales-review') return canReviewSales(user.Role);
+      if (page === 'expense-review') return canApproveExpense(user.Role);
       const fKey = PAGE_FEATURE_MAP[page];
       if (!fKey) return true;
       return hasPermission(fKey, 'view');
@@ -258,6 +621,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         currentModule,
         setCurrentModule,
         canSwitchModule,
+        availableModules,
         toasts,
         toast,
         loading: loadingCount > 0,
@@ -266,6 +630,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         login,
         logout,
         initialized,
+        navOpen,
+        setNavOpen,
       }}
     >
       {children}

@@ -2,7 +2,30 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { User } from '@/types';
+import { APP_ROLES, roleLabel } from '@/lib/constants';
 import { useApp } from '@/contexts/AppContext';
+
+import { Icon } from '@/components/shared/ui';
+
+interface ChatAccountOpt {
+  Id: number;
+  Channel: string;
+  Name: string;
+}
+
+const CHANNEL_NAMES: Record<string, string> = {
+  facebook: 'Facebook',
+  zalo_oa: 'Zalo OA',
+  zalo_personal: 'Zalo cá nhân',
+};
+
+
+type MobileTile = 'chat' | 'tasks' | 'sales';
+const MOBILE_TILE_OPTIONS: { id: MobileTile; label: string; hint: string }[] = [
+  { id: 'chat', label: 'Chat khách hàng', hint: 'quyền Chat' },
+  { id: 'tasks', label: 'Giao việc (Công việc bếp)', hint: 'quyền Công việc' },
+  { id: 'sales', label: 'Bán hàng (ca, duyệt HĐĐT)', hint: 'quyền Ca bán hàng / QL·KT·thủ kho' },
+];
 
 export default function UsersPage() {
   const { hasPermission, toast, user: currentUser } = useApp();
@@ -14,7 +37,13 @@ export default function UsersPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState<'admin' | 'manager' | 'ketoan' | 'thukho' | 'staff'>('staff');
+  const [position, setPosition] = useState('');
+  const [role, setRole] = useState<User['Role']>('staff');
+  // Phân quyền tài khoản chat: null = tất cả
+  const [chatAccess, setChatAccess] = useState<number[] | null>(null);
+  /** Ô Dashboard app điện thoại: null = theo quyền vai trò */
+  const [mobileTiles, setMobileTiles] = useState<MobileTile[] | null>(null);
+  const [chatAccounts, setChatAccounts] = useState<ChatAccountOpt[]>([]);
 
   const loadUsers = useCallback(async () => {
     try {
@@ -28,16 +57,39 @@ export default function UsersPage() {
     }
   }, []);
 
+  const loadChatAccounts = useCallback(async () => {
+    try {
+      const res = await fetch('/api/chat/accounts?all=1');
+      const data = await res.json();
+      if (Array.isArray(data.accounts)) setChatAccounts(data.accounts);
+    } catch (err) {
+      console.error(err);
+    }
+  }, []);
+
   useEffect(() => {
     loadUsers();
-  }, [loadUsers]);
+    loadChatAccounts();
+  }, [loadUsers, loadChatAccounts]);
+
+  const accountName = (id: number) => chatAccounts.find((a) => a.Id === id)?.Name || `#${id}`;
+
+  const toggleChatAccount = (id: number) => {
+    setChatAccess((prev) => {
+      const cur = prev ?? [];
+      return cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+    });
+  };
 
   const handleOpenAdd = () => {
     setEditingUser(null);
     setUsername('');
     setPassword('123456');
     setFullName('');
+    setPosition('');
     setRole('staff');
+    setChatAccess(null);
+    setMobileTiles(null);
     setModalOpen(true);
   };
 
@@ -46,7 +98,10 @@ export default function UsersPage() {
     setUsername(u.Username);
     setPassword('');
     setFullName(u.FullName);
+    setPosition(u.Position || '');
     setRole(u.Role);
+    setChatAccess(u.ChatAccountIds ?? null);
+    setMobileTiles(u.MobileModules ?? null);
     setModalOpen(true);
   };
 
@@ -54,6 +109,11 @@ export default function UsersPage() {
     e.preventDefault();
     if (!username.trim() || !fullName.trim()) {
       alert('Vui lòng điền đầy đủ tên đăng nhập và họ tên.');
+      return;
+    }
+    // Tạo mới bắt buộc có mật khẩu; sửa thì để trống = giữ mật khẩu cũ
+    if ((!editingUser || password) && password.length < 6) {
+      alert('Mật khẩu phải có ít nhất 6 ký tự.');
       return;
     }
 
@@ -66,7 +126,12 @@ export default function UsersPage() {
             Id: editingUser?.Id || 0,
             Username: username,
             FullName: fullName,
+            Position: position,
             Role: role,
+            // Chỉ gửi những Id còn tồn tại (tài khoản đã ngắt sẽ tự rơi khỏi danh sách)
+            ChatAccountIds:
+              chatAccess === null ? null : chatAccess.filter((id) => chatAccounts.some((a) => a.Id === id)),
+            MobileModules: mobileTiles,
           },
           password,
         }),
@@ -105,23 +170,21 @@ export default function UsersPage() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden select-none">
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden">
       {/* Toolbar */}
-      <div className="p-3 bg-white border-b border-slate-200 flex items-center justify-between shadow-xs">
+      <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
             onClick={handleOpenAdd}
-            className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg shadow-sm flex items-center gap-1.5 transition-all"
+            className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
           >
-            <span>➕</span>
             <span>Thêm tài khoản</span>
           </button>
 
           <button
             onClick={loadUsers}
-            className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-lg transition-colors flex items-center gap-1 shadow-xs"
+            className="h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
           >
-            <span>🔄</span>
             <span>Nạp lại</span>
           </button>
         </div>
@@ -132,73 +195,87 @@ export default function UsersPage() {
       </div>
 
       {/* Table */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar bg-slate-50 p-4">
-        <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
+      <div className="flex-1 overflow-y-auto custom-scrollbar bg-white">
+        <div>
           <table className="w-full text-left text-xs border-collapse">
-            <thead className="sticky top-0 bg-slate-100 text-slate-600 border-b border-slate-200 z-10 font-semibold shadow-xs">
+            <thead className="sticky top-0 bg-slate-50 text-slate-500 border-b border-slate-200 z-10 text-[11px] uppercase tracking-wide">
               <tr>
-                <th className="p-2.5 w-12 text-center">STT</th>
-                <th className="p-2.5 w-40">Tên đăng nhập</th>
-                <th className="p-2.5 w-52">Họ và tên</th>
-                <th className="p-2.5 w-36 text-center">Vai trò</th>
-                <th className="p-2.5 w-36">Ngày tạo</th>
-                <th className="p-2.5 w-36">Người tạo</th>
-                <th className="p-2.5 w-24 text-center">Thao tác</th>
+                <th className="px-3 py-2 font-medium w-12 text-center">#</th>
+                <th className="px-3 py-2 font-medium w-40">Tên đăng nhập</th>
+                <th className="px-3 py-2 font-medium w-52">Họ và tên</th>
+                <th className="px-3 py-2 font-medium w-36 text-center">Vai trò</th>
+                <th className="px-3 py-2 font-medium">Tài khoản chat</th>
+                <th className="px-3 py-2 font-medium w-36">Ngày tạo</th>
+                <th className="px-3 py-2 font-medium w-36">Người tạo</th>
+                <th className="px-3 py-2 font-medium w-24 text-center">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {users.map((u, idx) => {
-                const roleDisplay =
-                  u.Role === 'admin'
-                    ? 'Quản trị viên'
-                    : u.Role === 'manager'
-                    ? 'Quản lý'
-                    : u.Role === 'ketoan'
-                    ? 'Kế toán'
-                    : u.Role === 'thukho'
-                    ? 'Thủ kho'
-                    : 'Nhân viên';
+                const roleDisplay = roleLabel(u.Role) || 'Nhân viên bán hàng';
 
                 const roleBadgeColor =
                   u.Role === 'admin'
                     ? 'bg-rose-100 text-rose-800 border-rose-200'
                     : u.Role === 'manager'
-                    ? 'bg-purple-100 text-purple-800 border-purple-200'
+                    ? 'bg-slate-100 text-slate-800 border-slate-200'
                     : u.Role === 'ketoan'
-                    ? 'bg-blue-100 text-blue-800 border-blue-200'
+                    ? 'bg-slate-100 text-slate-900 border-slate-200'
+                    : u.Role === 'thukho'
+                    ? 'bg-[#f7e9d7] text-[#a35f2c] border-[#e8c9a8]'
+                    : u.Role === 'trucpage'
+                    ? 'bg-teal-50 text-teal-800 border-teal-200'
                     : 'bg-emerald-100 text-emerald-800 border-emerald-200';
 
                 return (
                   <tr key={u.Id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="p-2.5 text-center text-slate-400">{idx + 1}</td>
-                    <td className="p-2.5 font-mono font-semibold text-slate-900">{u.Username}</td>
-                    <td className="p-2.5 font-medium text-slate-800">{u.FullName}</td>
-                    <td className="p-2.5 text-center">
+                    <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
+                    <td className="px-3 py-2 font-mono font-semibold text-slate-900">{u.Username}</td>
+                    <td className="px-3 py-2 font-medium text-slate-800">
+                      {u.FullName}
+                      {(u.Position || u.Phone) && (
+                        <div className="text-[11px] font-normal text-slate-500">
+                          {[u.Position, u.Phone].filter(Boolean).join(' · ')}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-center">
                       <span
                         className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${roleBadgeColor}`}
                       >
                         {roleDisplay}
                       </span>
                     </td>
-                    <td className="p-2.5 text-slate-500">
+                    <td className="px-3 py-2 text-slate-600">
+                      {u.Role === 'admin' || u.ChatAccountIds == null ? (
+                        <span className="text-slate-400">Tất cả</span>
+                      ) : u.ChatAccountIds.length === 0 ? (
+                        <span className="text-rose-700">Không có</span>
+                      ) : (
+                        <span title={u.ChatAccountIds.map(accountName).join(', ')}>
+                          {u.ChatAccountIds.map(accountName).join(', ')}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-slate-500">
                       {u.CreatedAt ? u.CreatedAt.split('T')[0] : '—'}
                     </td>
-                    <td className="p-2.5 text-slate-500">{u.CreatedBy || '—'}</td>
-                    <td className="p-2.5 text-center">
+                    <td className="px-3 py-2 text-slate-500">{u.CreatedBy || '—'}</td>
+                    <td className="px-3 py-2 text-center">
                       <div className="flex items-center justify-center gap-1.5">
                         <button
                           onClick={() => handleOpenEdit(u)}
-                          className="p-1 rounded hover:bg-slate-100 text-slate-600 transition-colors"
+                          className="p-1 rounded text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
                           title="Sửa"
                         >
-                          ✏️
+                          <Icon name="edit" />
                         </button>
                         <button
                           onClick={() => handleDelete(u)}
-                          className="p-1 rounded hover:bg-rose-50 text-rose-600 transition-colors"
+                          className="p-1 rounded text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition-colors"
                           title="Xóa"
                         >
-                          🗑️
+                          <Icon name="trash" />
                         </button>
                       </div>
                     </td>
@@ -212,17 +289,17 @@ export default function UsersPage() {
 
       {/* User Add / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-          <div className="bg-white border border-slate-200 text-slate-800 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-in fade-in duration-150">
-            <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="bg-white border border-slate-200 text-slate-800 w-full max-w-md rounded-lg shadow-xl overflow-hidden">
+            <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold text-slate-900">
                 {editingUser ? 'Sửa Tài Khoản' : 'Thêm Tài Khoản Mới'}
               </h2>
               <button
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-lg bg-slate-200/60 hover:bg-slate-200 text-slate-600 transition-colors"
+                className="h-7 w-7 shrink-0 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center" title="Đóng"
               >
-                ✕
+                <Icon name="x" />
               </button>
             </div>
 
@@ -238,7 +315,7 @@ export default function UsersPage() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="VD: ketoan01"
-                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 disabled:opacity-50 disabled:bg-slate-100"
+                  className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs font-mono text-slate-800 focus:outline-none focus:border-[#c8773a] disabled:opacity-50 disabled:bg-slate-100"
                 />
               </div>
 
@@ -252,8 +329,23 @@ export default function UsersPage() {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="VD: Nguyễn Văn A"
-                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                  className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
                 />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
+                  Chức vụ
+                </label>
+                <input
+                  type="text"
+                  maxLength={100}
+                  value={position}
+                  onChange={(e) => setPosition(e.target.value)}
+                  placeholder="Để trống = theo vai trò (VD: Tổ trưởng bếp)"
+                  className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">Hiện ở góc app điện thoại cạnh tên nhân viên.</p>
               </div>
 
               <div>
@@ -263,14 +355,106 @@ export default function UsersPage() {
                 <select
                   value={role}
                   onChange={(e) => setRole(e.target.value as any)}
-                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                  className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
                 >
-                  <option value="admin">Quản trị viên (admin)</option>
-                  <option value="manager">Quản lý (manager)</option>
-                  <option value="ketoan">Kế toán (ketoan)</option>
-                  <option value="thukho">Thủ kho (thukho)</option>
-                  <option value="staff">Nhân viên (staff)</option>
+                  {APP_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {roleLabel(r)} ({r})
+                    </option>
+                  ))}
                 </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
+                  Tài khoản chat được truy cập
+                </label>
+                {role === 'admin' ? (
+                  <p className="text-xs text-slate-500">Quản trị viên luôn xem được mọi tài khoản chat.</p>
+                ) : (
+                  <div className="border border-slate-200 rounded-md">
+                    <label className="flex items-center gap-2 px-2.5 py-1.5 text-xs border-b border-slate-100 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={chatAccess === null}
+                        onChange={(e) => setChatAccess(e.target.checked ? null : [])}
+                        className="accent-[#c8773a]"
+                      />
+                      <span className="font-medium">Tất cả tài khoản (kể cả tài khoản kết nối sau này)</span>
+                    </label>
+                    <div className="max-h-40 overflow-y-auto custom-scrollbar">
+                      {chatAccounts.length === 0 && (
+                        <p className="px-2.5 py-2 text-xs text-slate-400">Chưa kết nối tài khoản chat nào.</p>
+                      )}
+                      {chatAccounts.map((a) => (
+                        <label
+                          key={a.Id}
+                          className={`flex items-center gap-2 px-2.5 py-1.5 text-xs cursor-pointer ${
+                            chatAccess === null ? 'opacity-50' : 'hover:bg-slate-50'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            disabled={chatAccess === null}
+                            checked={chatAccess === null || chatAccess.includes(a.Id)}
+                            onChange={() => toggleChatAccount(a.Id)}
+                            className="accent-[#c8773a]"
+                          />
+                          <span className="flex-1 truncate">{a.Name}</span>
+                          <span className="text-[11px] text-slate-400">{CHANNEL_NAMES[a.Channel] || a.Channel}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {role !== 'admin' && chatAccess !== null && chatAccess.length === 0 && (
+                  <p className="mt-1 text-[11px] text-rose-700">Không chọn tài khoản nào → không xem được hội thoại chat.</p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
+                  Ô trên Dashboard app điện thoại
+                </label>
+                <div className="border border-slate-200 rounded-md">
+                  <label className="flex items-center gap-2 px-2.5 py-1.5 text-xs border-b border-slate-100 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={mobileTiles === null}
+                      onChange={(e) => setMobileTiles(e.target.checked ? null : MOBILE_TILE_OPTIONS.map((t) => t.id))}
+                      className="accent-[#c8773a]"
+                    />
+                    <span className="font-medium">Theo quyền của vai trò (mặc định)</span>
+                  </label>
+                  {MOBILE_TILE_OPTIONS.map((t) => (
+                    <label
+                      key={t.id}
+                      className={`flex items-center gap-2 px-2.5 py-1.5 text-xs cursor-pointer ${
+                        mobileTiles === null ? 'opacity-50' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        disabled={mobileTiles === null}
+                        checked={mobileTiles === null || mobileTiles.includes(t.id)}
+                        onChange={() =>
+                          setMobileTiles((prev) =>
+                            prev === null ? prev : prev.includes(t.id) ? prev.filter((x) => x !== t.id) : [...prev, t.id]
+                          )
+                        }
+                        className="accent-[#c8773a]"
+                      />
+                      <span className="flex-1">{t.label}</span>
+                      <span className="text-[11px] text-slate-400">{t.hint}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Chỉ ẩn bớt ô, không cấp thêm quyền: ô vẫn cần quyền tương ứng của vai trò (Ma trận phân quyền).
+                </p>
+                {mobileTiles !== null && mobileTiles.length === 0 && (
+                  <p className="mt-1 text-[11px] text-rose-700">Không chọn ô nào → không đăng nhập được app điện thoại.</p>
+                )}
               </div>
 
               <div>
@@ -282,7 +466,7 @@ export default function UsersPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={editingUser ? '••••••••' : 'Nhập mật khẩu'}
-                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                  className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
                 />
               </div>
 
@@ -290,13 +474,13 @@ export default function UsersPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-medium transition-colors"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium transition-colors"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
+                  className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
                 >
                   Lưu tài khoản
                 </button>

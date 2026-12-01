@@ -1,132 +1,355 @@
-import { executeQuery, executeNonQuery, executeScalar, sql } from '@/lib/db';
+import { executeQuery, getDbPool, sql } from '@/lib/db';
 import { Batch } from '@/types';
 
-export async function deductBatchesFifo(
-  exportInvoiceId: number,
-  exportInvCode: string,
-  exportInvDate: Date | string,
-  items: Array<{ productName: string; qty: number; unit: string }>
-): Promise<void> {
-  const invDate = exportInvDate instanceof Date ? exportInvDate : new Date(exportInvDate);
+// ─── Tính lại toàn bộ lô FIFO ─────────────────────────────────────────────────
+//
+// Lô + phân bổ xuất (BatchDeductions) là dữ liệu DẪN XUẤT từ: khai báo tồn đầu kỳ + phiếu nhập
+// + phiếu xuất đã duyệt. Mọi thao tác thay đổi chứng từ đều gọi rebuildAllFifoBatches().
+//
+// Bản cũ chạy hàng nghìn câu lệnh tuần tự (vài phút) và KHÔNG có khoá → 2 lần rebuild chạy chồng
+// nhau trừ lô 2 lần (đã gặp: 344 dòng xuất bị trừ gấp đôi). Bản này:
+//   1. Giữ khoá sp_getapplock trong 1 transaction + hàng đợi trong process → không bao giờ chạy song song
+//   2. Đọc dữ liệu nguồn, mô phỏng FIFO trong bộ nhớ, ghi lại bằng vài câu lệnh gộp
+//   3. Khớp với báo cáo NXT: kỳ khai báo tồn đầu kỳ gần nhất (≤ hôm nay) là điểm "chốt" —
+//      bỏ qua phiếu và tồn đầu kỳ trước điểm đó, giống summaryReportService
+//   4. Gom theo ProductId, không theo tên — dòng thiếu ProductId bị bỏ qua (xem Đối chiếu tồn kho)
 
-  for (const item of items) {
-    const pName = item.productName.trim();
-    let remainingToDeduct = Number(item.qty);
+const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 
-    const dtBatches = await executeQuery<any>(
-      `SELECT Id, InvoiceCode, InvoiceDate, Quantity, RemainingQty, Price, Unit 
-       FROM Batches 
-       WHERE LOWER(LTRIM(RTRIM(ProductName))) = LOWER(LTRIM(RTRIM(@ProductName))) AND RemainingQty > 0 
-       ORDER BY InvoiceDate ASC, Id ASC`,
-      {
-        ProductName: { type: sql.NVarChar(255), value: pName },
-      }
-    );
+interface PlanBatch {
+  key: string;
+  ProductId: number | null;
+  ProductName: string;
+  InvoiceId: number;
+  InvoiceCode: string;
+  InvoiceDate: Date;
+  Quantity: number;
+  Remaining: number;
+  Price: number;
+  Unit: string;
+  MfgDate: Date | null;
+  ExpDate: Date | null;
+}
 
-    for (const r of dtBatches) {
-      if (remainingToDeduct <= 0) break;
+interface PlanDeduction {
+  batchIdx: number;
+  InvoiceId: number;
+  QtyUsed: number;
+}
 
-      const batchId = Number(r.Id);
-      const bRemaining = Number(r.RemainingQty);
-      const bCode = r.InvoiceCode || '';
-      const bDate = r.InvoiceDate ? new Date(r.InvoiceDate) : new Date();
-      const bPrice = Number(r.Price) || 0;
-      const bUnit = r.Unit || 'kg';
+export interface FifoRebuildPlan {
+  batches: PlanBatch[];
+  deductions: PlanDeduction[];
+  priceUpdates: { DetailId: number; Price: number; Subtotal: number }[];
+  shortages: { InvoiceCode: string; ProductName: string; Missing: number }[];
+}
 
-      const take = Math.min(remainingToDeduct, bRemaining);
-      const newRemaining = bRemaining - take;
+type Query = <T = any>(text: string) => Promise<T[]>;
 
-      await executeNonQuery(
-        `UPDATE Batches SET RemainingQty = @NewRemaining WHERE Id = @BatchId`,
-        {
-          NewRemaining: { type: sql.Decimal(18, 4), value: newRemaining },
-          BatchId: { type: sql.Int, value: batchId },
-        }
-      );
+async function computeFifoPlan(query: Query): Promise<FifoRebuildPlan> {
+  // Chạy tuần tự: các request cùng 1 transaction không chạy song song được
+  const products = await query<any>('SELECT Id, Name, Unit, CostPrice, IsActive FROM Products');
+  const adjRows = await query<any>('SELECT ProductId, ProductName, Year, Month, AdjQty, CostPrice FROM StockOpeningAdj');
+  const inLines = await query<any>(
+    `SELECT d.Id AS DetailId, d.ProductId, d.ProductName, d.Amount, d.Price, d.Unit, d.MfgDate, d.ExpDate,
+            i.Id AS InvoiceId, i.Code, i.InvDate
+     FROM InvoiceDetails d INNER JOIN Invoices i ON d.InvoiceId = i.Id
+     WHERE i.Type = 'in' AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'
+     ORDER BY i.InvDate ASC, i.Id ASC, d.Id ASC`
+  );
+  const outLines = await query<any>(
+    `SELECT d.Id AS DetailId, d.ProductId, d.ProductName, d.Amount, d.Price, d.Subtotal,
+            i.Id AS InvoiceId, i.Code, i.InvDate
+     FROM InvoiceDetails d INNER JOIN Invoices i ON d.InvoiceId = i.Id
+     WHERE i.Type = 'out' AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'
+     ORDER BY i.InvDate ASC, i.Id ASC, d.Id ASC`
+  );
 
-      await executeNonQuery(
-        `INSERT INTO BatchDeductions (BatchId, InvoiceId, QtyUsed, BatchInvCode, BatchInvDate, BatchPrice, BatchUnit)
-         VALUES (@BatchId, @InvoiceId, @QtyUsed, @BatchInvCode, @BatchInvDate, @BatchPrice, @BatchUnit)`,
-        {
-          BatchId: { type: sql.Int, value: batchId },
-          InvoiceId: { type: sql.Int, value: exportInvoiceId },
-          QtyUsed: { type: sql.Decimal(18, 4), value: take },
-          BatchInvCode: { type: sql.NVarChar(50), value: bCode },
-          BatchInvDate: { type: sql.DateTime, value: bDate },
-          BatchPrice: { type: sql.Decimal(18, 2), value: bPrice },
-          BatchUnit: { type: sql.NVarChar(50), value: bUnit },
-        }
-      );
+  // Khoá sản phẩm = ProductId. KHÔNG khớp theo tên: dòng không có ProductId (tên ngoài danh mục)
+  // không tạo lô — phải gán lại sản phẩm ở báo cáo Đối chiếu tồn kho trước
+  const byId = new Map<number, any>();
+  for (const p of products) byId.set(Number(p.Id), p);
+  const productOf = (pid: any) => (pid ? byId.get(Number(pid)) || null : null);
+  const keyOf = (pid: any) => {
+    const p = productOf(pid);
+    return p ? `id:${p.Id}` : null;
+  };
 
-      remainingToDeduct -= take;
-    }
+  // Điểm chốt tồn đầu kỳ: kỳ khai báo gần nhất có ngày ≤ hôm nay (kể cả AdjQty = 0, như báo cáo NXT)
+  const now = new Date();
+  const cutoff = new Map<string, { date: Date; row: any }>();
+  for (const a of adjRows) {
+    const date = new Date(Date.UTC(a.Year, a.Month - 1, 1));
+    if (date > now) continue;
+    const k = keyOf(a.ProductId);
+    if (!k) continue;
+    const cur = cutoff.get(k);
+    if (!cur || date > cur.date) cutoff.set(k, { date, row: a });
+  }
+  const afterCutoff = (k: string, d: Date) => {
+    const c = cutoff.get(k);
+    return !c || d >= c.date;
+  };
+
+  const batches: PlanBatch[] = [];
+  for (const [k, { date, row: a }] of Array.from(cutoff.entries())) {
+    const qty = round2(a.AdjQty);
+    if (qty <= 0) continue;
+    const p = productOf(a.ProductId);
+    const adjPrice = Number(a.CostPrice) || 0;
+    batches.push({
+      key: k,
+      ProductId: Number(p.Id),
+      ProductName: (p.Name || '').trim(),
+      InvoiceId: 0,
+      InvoiceCode: `TONDAU-${String(a.Month).padStart(2, '0')}/${a.Year}`,
+      InvoiceDate: date,
+      Quantity: qty,
+      Remaining: qty,
+      Price: adjPrice > 0 ? adjPrice : Number(p?.CostPrice) || 0,
+      Unit: (p?.Unit || 'kg').slice(0, 20),
+      MfgDate: null,
+      ExpDate: null,
+    });
+  }
+  for (const d of inLines) {
+    const k = keyOf(d.ProductId);
+    if (!k) continue;
+    const date = new Date(d.InvDate);
+    if (!afterCutoff(k, date)) continue;
+    const qty = round2(d.Amount);
+    if (qty <= 0) continue;
+    const p = productOf(d.ProductId);
+    batches.push({
+      key: k,
+      ProductId: Number(p.Id),
+      ProductName: (p.Name || '').trim(),
+      InvoiceId: Number(d.InvoiceId),
+      InvoiceCode: d.Code || '',
+      InvoiceDate: date,
+      Quantity: qty,
+      Remaining: qty,
+      Price: Number(d.Price) || 0,
+      Unit: (d.Unit || 'kg').slice(0, 20),
+      MfgDate: d.MfgDate ? new Date(d.MfgDate) : null,
+      ExpDate: d.ExpDate ? new Date(d.ExpDate) : null,
+    });
   }
 
-  // Cập nhật lại đơn giá và thành tiền của dòng chi tiết xuất kho theo đúng giá FIFO thực tế từ các lô đã trừ
-  for (const item of items) {
-    const pName = item.productName.trim();
-    const stats = await executeQuery<any>(
-      `SELECT 
-         ISNULL(SUM(d.QtyUsed * d.BatchPrice), 0) AS TotalCost,
-         ISNULL(SUM(d.QtyUsed), 0) AS TotalQty
-       FROM BatchDeductions d
-       INNER JOIN Batches b ON d.BatchId = b.Id
-       WHERE d.InvoiceId = @InvoiceId 
-         AND LOWER(LTRIM(RTRIM(b.ProductName))) = LOWER(LTRIM(RTRIM(@ProductName)))`,
-      {
-        InvoiceId: { type: sql.Int, value: exportInvoiceId },
-        ProductName: { type: sql.NVarChar(255), value: pName },
-      }
-    );
+  // Lô của từng SP theo thứ tự FIFO: ngày nhập, rồi thứ tự tạo (tồn đầu kỳ trước, rồi theo phiếu)
+  const lots = new Map<string, number[]>();
+  batches.forEach((b, idx) => {
+    if (!lots.has(b.key)) lots.set(b.key, []);
+    lots.get(b.key)!.push(idx);
+  });
+  lots.forEach((list) =>
+    list.sort((x, y) => batches[x].InvoiceDate.getTime() - batches[y].InvoiceDate.getTime() || x - y)
+  );
 
-    if (stats && stats.length > 0 && Number(stats[0].TotalQty) > 0) {
-      const totalCost = Number(stats[0].TotalCost);
-      const totalQty = Number(stats[0].TotalQty);
-      const fifoUnitPrice = totalCost / totalQty;
+  const deductions: PlanDeduction[] = [];
+  const shortages: FifoRebuildPlan['shortages'] = [];
+  // (InvoiceId|SP) → giá vốn FIFO để cập nhật đơn giá dòng xuất
+  const cost = new Map<string, { qty: number; cost: number; detailIds: number[] }>();
 
-      await executeNonQuery(
-        `UPDATE InvoiceDetails 
-         SET Price = @Price, Subtotal = @Subtotal 
-         WHERE InvoiceId = @InvoiceId 
-           AND LOWER(LTRIM(RTRIM(ProductName))) = LOWER(LTRIM(RTRIM(@ProductName)))`,
-        {
-          Price: { type: sql.Decimal(18, 2), value: fifoUnitPrice },
-          Subtotal: { type: sql.Decimal(18, 2), value: totalCost },
-          InvoiceId: { type: sql.Int, value: exportInvoiceId },
-          ProductName: { type: sql.NVarChar(255), value: pName },
-        }
-      );
+  for (const d of outLines) {
+    const k = keyOf(d.ProductId);
+    if (!k || !afterCutoff(k, new Date(d.InvDate))) continue;
+    const ck = `${d.InvoiceId}|${k}`;
+    if (!cost.has(ck)) cost.set(ck, { qty: 0, cost: 0, detailIds: [] });
+    const c = cost.get(ck)!;
+    c.detailIds.push(Number(d.DetailId));
+
+    let need = round2(d.Amount);
+    for (const idx of lots.get(k) || []) {
+      if (need <= 0) break;
+      const b = batches[idx];
+      if (b.Remaining <= 0) continue;
+      const take = round2(Math.min(need, b.Remaining));
+      if (take <= 0) continue;
+      b.Remaining = round2(b.Remaining - take);
+      need = round2(need - take);
+      deductions.push({ batchIdx: idx, InvoiceId: Number(d.InvoiceId), QtyUsed: take });
+      c.qty += take;
+      c.cost += take * b.Price;
     }
+    if (need > 0) shortages.push({ InvoiceCode: d.Code || '', ProductName: (d.ProductName || '').trim(), Missing: need });
+  }
+
+  // Đơn giá dòng xuất = bình quân giá các lô đã trừ (giữ hành vi cũ); chỉ ghi các dòng thay đổi
+  const current = new Map<number, { Price: number; Subtotal: number }>();
+  for (const d of outLines) current.set(Number(d.DetailId), { Price: Number(d.Price) || 0, Subtotal: Number(d.Subtotal) || 0 });
+  const priceUpdates: FifoRebuildPlan['priceUpdates'] = [];
+  cost.forEach((c) => {
+    if (c.qty <= 0) return;
+    const price = round2(c.cost / c.qty);
+    const subtotal = round2(c.cost);
+    for (const id of c.detailIds) {
+      const cur = current.get(id)!;
+      if (Math.abs(cur.Price - price) >= 0.01 || Math.abs(cur.Subtotal - subtotal) >= 0.01) {
+        priceUpdates.push({ DetailId: id, Price: price, Subtotal: subtotal });
+      }
+    }
+  });
+
+  return { batches, deductions, priceUpdates, shortages };
+}
+
+// Gộp nhiều dòng VALUES vào 1 câu lệnh, không vượt giới hạn 2100 tham số của SQL Server
+async function runChunked<T>(
+  newRequest: () => sql.Request,
+  rows: T[],
+  perRow: number,
+  bind: (req: sql.Request, row: T, i: number) => string,
+  statement: (values: string) => string,
+  onResult?: (recordset: any[]) => void
+) {
+  const size = Math.floor(2000 / perRow);
+  for (let s = 0; s < rows.length; s += size) {
+    const req = newRequest();
+    const values = rows
+      .slice(s, s + size)
+      .map((r, i) => bind(req, r, s + i))
+      .join(',');
+    const res = await req.query(statement(values));
+    onResult?.(res.recordset || []);
   }
 }
 
-export async function restoreBatchDeductions(exportInvoiceId: number): Promise<void> {
-  const dtDeductions = await executeQuery<any>(
-    `SELECT BatchId, QtyUsed FROM BatchDeductions WHERE InvoiceId = @InvoiceId`,
-    {
-      InvoiceId: { type: sql.Int, value: exportInvoiceId },
-    }
+async function writePlan(tx: sql.Transaction, plan: FifoRebuildPlan) {
+  const req = () => new sql.Request(tx);
+
+  await req().query(`
+    IF NOT EXISTS (SELECT 1 FROM Invoices WHERE Id = 0)
+    BEGIN
+      SET IDENTITY_INSERT Invoices ON;
+      INSERT INTO Invoices (Id, Type, InvDate, Code, Partner, CreatedBy, ApprovalStatus)
+      VALUES (0, 'in', '2000-01-01', 'TONDAU_DUMMY', 'System', 'System', 'approved');
+      SET IDENTITY_INSERT Invoices OFF;
+    END;
+    DELETE FROM BatchDeductions;
+    DELETE FROM Batches;`);
+
+  // MERGE ... OUTPUT lấy được cột nguồn (Idx) → biết Id mới của từng lô để ghi phần phân bổ
+  const batchIds: number[] = new Array(plan.batches.length);
+  await runChunked(
+    req,
+    plan.batches,
+    12,
+    (r, b, i) => {
+      r.input(`x${i}`, sql.Int, i)
+        .input(`pid${i}`, sql.Int, b.ProductId)
+        .input(`pn${i}`, sql.NVarChar(255), b.ProductName)
+        .input(`iid${i}`, sql.Int, b.InvoiceId)
+        .input(`ic${i}`, sql.NVarChar(50), b.InvoiceCode)
+        .input(`id${i}`, sql.Date, b.InvoiceDate)
+        .input(`q${i}`, sql.Decimal(18, 2), b.Quantity)
+        .input(`rq${i}`, sql.Decimal(18, 2), b.Remaining)
+        .input(`p${i}`, sql.Decimal(18, 2), b.Price)
+        .input(`u${i}`, sql.NVarChar(20), b.Unit)
+        .input(`mf${i}`, sql.Date, b.MfgDate)
+        .input(`ex${i}`, sql.Date, b.ExpDate);
+      return `(@x${i},@pid${i},@pn${i},@iid${i},@ic${i},@id${i},@q${i},@rq${i},@p${i},@u${i},@mf${i},@ex${i})`;
+    },
+    (values) => `
+      MERGE INTO Batches AS t
+      USING (VALUES ${values}) AS s(Idx, ProductId, ProductName, InvoiceId, InvoiceCode, InvoiceDate, Quantity, RemainingQty, Price, Unit, MfgDate, ExpDate)
+      ON 1 = 0
+      WHEN NOT MATCHED THEN
+        INSERT (ProductId, ProductName, InvoiceId, InvoiceCode, InvoiceDate, Quantity, RemainingQty, Price, Unit, MfgDate, ExpDate)
+        VALUES (s.ProductId, s.ProductName, s.InvoiceId, s.InvoiceCode, s.InvoiceDate, s.Quantity, s.RemainingQty, s.Price, s.Unit, s.MfgDate, s.ExpDate)
+      OUTPUT s.Idx, inserted.Id;`,
+    (rs) => rs.forEach((r) => (batchIds[r.Idx] = r.Id))
   );
 
-  for (const r of dtDeductions) {
-    const batchId = Number(r.BatchId);
-    const qtyUsed = Number(r.QtyUsed);
+  await runChunked(
+    req,
+    plan.deductions,
+    7,
+    (r, d, i) => {
+      const b = plan.batches[d.batchIdx];
+      r.input(`b${i}`, sql.Int, batchIds[d.batchIdx])
+        .input(`i${i}`, sql.Int, d.InvoiceId)
+        .input(`q${i}`, sql.Decimal(18, 2), d.QtyUsed)
+        .input(`c${i}`, sql.NVarChar(50), b.InvoiceCode)
+        .input(`d${i}`, sql.Date, b.InvoiceDate)
+        .input(`p${i}`, sql.Decimal(18, 2), b.Price)
+        .input(`u${i}`, sql.NVarChar(20), b.Unit);
+      return `(@b${i},@i${i},@q${i},@c${i},@d${i},@p${i},@u${i})`;
+    },
+    (values) =>
+      `INSERT INTO BatchDeductions (BatchId, InvoiceId, QtyUsed, BatchInvCode, BatchInvDate, BatchPrice, BatchUnit) VALUES ${values}`
+  );
 
-    await executeNonQuery(
-      `UPDATE Batches SET RemainingQty = RemainingQty + @QtyUsed WHERE Id = @BatchId`,
-      {
-        QtyUsed: { type: sql.Decimal(18, 4), value: qtyUsed },
-        BatchId: { type: sql.Int, value: batchId },
-      }
+  await runChunked(
+    req,
+    plan.priceUpdates,
+    3,
+    (r, u, i) => {
+      r.input(`d${i}`, sql.Int, u.DetailId)
+        .input(`p${i}`, sql.Decimal(18, 2), u.Price)
+        .input(`s${i}`, sql.Decimal(18, 2), u.Subtotal);
+      return `(@d${i},@p${i},@s${i})`;
+    },
+    (values) => `
+      UPDATE d SET Price = v.Price, Subtotal = v.Subtotal
+      FROM InvoiceDetails d INNER JOIN (VALUES ${values}) AS v(Id, Price, Subtotal) ON d.Id = v.Id`
+  );
+}
+
+async function runRebuild(dryRun: boolean): Promise<FifoRebuildPlan> {
+  const pool = await getDbPool();
+  const tx = new sql.Transaction(pool);
+  await tx.begin();
+  try {
+    // Khoá theo DB: chặn cả rebuild từ process khác; tự nhả khi commit/rollback
+    const lock = await new sql.Request(tx).query(
+      `DECLARE @r INT;
+       EXEC @r = sp_getapplock @Resource = 'fifo_rebuild', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 120000;
+       SELECT @r AS r;`
     );
-  }
+    if (lock.recordset[0].r < 0) throw new Error('Đang có tiến trình tính lại lô FIFO khác — thử lại sau');
 
-  await executeNonQuery(
-    `DELETE FROM BatchDeductions WHERE InvoiceId = @InvoiceId`,
-    {
-      InvoiceId: { type: sql.Int, value: exportInvoiceId },
+    const plan = await computeFifoPlan(async (text) => (await new sql.Request(tx).query(text)).recordset);
+    if (dryRun) {
+      await tx.rollback();
+      return plan;
     }
-  );
+    await writePlan(tx, plan);
+    await tx.commit();
+    return plan;
+  } catch (err) {
+    try {
+      await tx.rollback();
+    } catch {}
+    throw err;
+  }
+}
+
+// Hàng đợi trong process: đang chạy mà có yêu cầu mới → gộp thành ĐÚNG 1 lần chạy tiếp theo
+let running: Promise<FifoRebuildPlan> | null = null;
+let queued: Promise<FifoRebuildPlan> | null = null;
+
+export function rebuildAllFifoBatches(): Promise<FifoRebuildPlan> {
+  if (!running) {
+    running = runRebuild(false).finally(() => {
+      running = null;
+    });
+    return running;
+  }
+  if (!queued) {
+    queued = running
+      .catch(() => undefined)
+      .then(() => {
+        queued = null;
+        return rebuildAllFifoBatches();
+      });
+  }
+  return queued;
+}
+
+// Chỉ tính, không ghi — để xem trước kết quả trước khi chạy thật
+export function previewFifoRebuild(): Promise<FifoRebuildPlan> {
+  return runRebuild(true);
 }
 
 export async function getAllBatches(
@@ -134,9 +357,9 @@ export async function getAllBatches(
   statusFilter: string = 'active'
 ): Promise<Batch[]> {
   let queryText = `
-    SELECT b.*, p.Code as ProductCode 
+    SELECT b.*, p.Code as ProductCode
     FROM Batches b
-    LEFT JOIN Products p ON b.ProductName = p.Name
+    LEFT JOIN Products p ON b.ProductId = p.Id
     WHERE (b.ProductName LIKE @Search OR b.InvoiceCode LIKE @Search OR p.Code LIKE @Search)
   `;
 
@@ -187,12 +410,16 @@ export async function getFifoPriceForProduct(
   qty: number = 0,
   fallbackPrice: number = 0
 ): Promise<FifoPriceResult> {
+  // Tên chỉ dùng để tìm ra sản phẩm; lô lấy theo ProductId
   const pName = productName.trim();
   const batches = await executeQuery<any>(
-    `SELECT Id, InvoiceCode, InvoiceDate, RemainingQty, Price, Unit 
-     FROM Batches 
-     WHERE LOWER(LTRIM(RTRIM(ProductName))) = LOWER(LTRIM(RTRIM(@ProductName))) AND RemainingQty > 0 
-     ORDER BY InvoiceDate ASC, Id ASC`,
+    `SELECT b.Id, b.InvoiceCode, b.InvoiceDate, b.RemainingQty, b.Price, b.Unit
+     FROM Batches b
+     WHERE b.ProductId = (SELECT TOP 1 Id FROM Products
+                          WHERE LOWER(LTRIM(RTRIM(Name))) = LOWER(LTRIM(RTRIM(@ProductName)))
+                          ORDER BY IsActive DESC, Id DESC)
+       AND b.RemainingQty > 0
+     ORDER BY b.InvoiceDate ASC, b.Id ASC`,
     {
       ProductName: { type: sql.NVarChar(255), value: pName },
     }
@@ -261,88 +488,4 @@ export async function getOldestBatchPrice(
 ): Promise<number> {
   const res = await getFifoPriceForProduct(productName, 0, fallbackPrice);
   return res.price;
-}
-
-export async function addBatchesFromInvoice(invoiceId: number): Promise<void> {
-  const sqlInsert = `
-    INSERT INTO Batches (ProductName, InvoiceId, InvoiceCode, InvoiceDate, Quantity, RemainingQty, Price, Unit, MfgDate, ExpDate)
-    SELECT d.ProductName, i.Id, i.Code, i.InvDate, d.Amount, d.Amount, d.Price, d.Unit, d.MfgDate, d.ExpDate
-    FROM InvoiceDetails d
-    INNER JOIN Invoices i ON d.InvoiceId = i.Id
-    WHERE i.Id = @InvoiceId AND i.Type = 'in' AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'
-  `;
-
-  await executeNonQuery(sqlInsert, {
-    InvoiceId: { type: sql.Int, value: invoiceId },
-  });
-}
-
-export async function rebuildAllFifoBatches(): Promise<void> {
-  await executeNonQuery('DELETE FROM BatchDeductions; DELETE FROM Batches;');
-
-  // Ensure dummy invoice 0 exists for StockOpeningAdj
-  await executeNonQuery(`
-    IF NOT EXISTS (SELECT 1 FROM Invoices WHERE Id = 0)
-    BEGIN
-        SET IDENTITY_INSERT Invoices ON;
-        INSERT INTO Invoices (Id, Type, InvDate, Code, Partner, CreatedBy, ApprovalStatus) VALUES (0, 'in', '2000-01-01', 'TONDAU_DUMMY', 'System', 'System', 'approved');
-        SET IDENTITY_INSERT Invoices OFF;
-    END
-  `);
-
-  // 1. Tải các Lô Tồn Đầu Kỳ từ Khai Báo Tồn Đầu Kỳ (vào ngày mùng 1 của tháng)
-  await executeNonQuery(`
-    INSERT INTO Batches (ProductName, InvoiceId, InvoiceCode, InvoiceDate, Quantity, RemainingQty, Price, Unit)
-    SELECT 
-        s.ProductName, 
-        0 AS InvoiceId, 
-        'TONDAU-' + RIGHT('0' + CAST(s.Month AS VARCHAR), 2) + '/' + CAST(s.Year AS VARCHAR) AS InvoiceCode, 
-        CAST(CAST(s.Year AS VARCHAR) + '-' + RIGHT('0' + CAST(s.Month AS VARCHAR), 2) + '-01' AS DATETIME) AS InvoiceDate, 
-        s.AdjQty AS Quantity, 
-        s.AdjQty AS RemainingQty, 
-        ISNULL(NULLIF(s.CostPrice, 0), ISNULL(p.CostPrice, 0)) AS Price, 
-        ISNULL(p.Unit, 'kg') AS Unit
-    FROM StockOpeningAdj s
-    LEFT JOIN Products p ON s.ProductName = p.Name
-    WHERE s.AdjQty > 0;
-  `);
-
-  // 2. Tải lại toàn bộ Lô từ các Hóa đơn Nhập kho ĐÃ ĐƯỢC DUYỆT (Type = 'in')
-  await executeNonQuery(`
-    INSERT INTO Batches (ProductName, InvoiceId, InvoiceCode, InvoiceDate, Quantity, RemainingQty, Price, Unit, MfgDate, ExpDate)
-    SELECT d.ProductName, i.Id, i.Code, i.InvDate, d.Amount, d.Amount, d.Price, d.Unit, d.MfgDate, d.ExpDate
-    FROM InvoiceDetails d
-    INNER JOIN Invoices i ON d.InvoiceId = i.Id
-    WHERE i.Type = 'in' AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'
-    ORDER BY i.InvDate ASC, i.Id ASC;
-  `);
-
-  // 3. Duyệt qua tất cả Hóa đơn Xuất kho ĐÃ DUYỆT (Type = 'out') theo thời gian để trừ FIFO
-  const dtOutInvoices = await executeQuery<any>(`
-    SELECT i.Id, i.Code, i.InvDate
-    FROM Invoices i
-    WHERE i.Type = 'out' AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'
-    ORDER BY i.InvDate ASC, i.Id ASC;
-  `);
-
-  for (const r of dtOutInvoices) {
-    const invId = Number(r.Id);
-    const code = r.Code || '';
-    const date = r.InvDate ? new Date(r.InvDate) : new Date();
-
-    const dtDetails = await executeQuery<any>(
-      `SELECT ProductName, Amount, Unit FROM InvoiceDetails WHERE InvoiceId = @InvoiceId`,
-      {
-        InvoiceId: { type: sql.Int, value: invId },
-      }
-    );
-
-    const items = dtDetails.map((dr) => ({
-      productName: dr.ProductName || '',
-      qty: Number(dr.Amount) || 0,
-      unit: dr.Unit || 'kg',
-    }));
-
-    await deductBatchesFifo(invId, code, date, items);
-  }
 }

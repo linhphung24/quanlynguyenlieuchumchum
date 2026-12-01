@@ -1,0 +1,40 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { requirePermission } from '@/lib/serverAuth';
+import { publicOrigin } from '@/lib/chat/common';
+import { advanceTask } from '@/lib/production/tasks';
+import { readPhotoForm } from '@/lib/production/upload';
+import { actorChecker, TASK_FEATURE } from '@/lib/production/actorRights';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+/**
+ * Chuyển việc sang bước tiếp theo của quy trình.
+ * multipart/form-data (có ảnh: field `photos`) hoặc JSON: { stepKey?, note?, partial? }.
+ * partial=1 ở bước chụp từng chiếc: ảnh ít hơn số bánh → bàn giao trước, phần còn lại tách thành việc mới.
+ * Quyền theo nhóm người làm của bước: bếp = SỬA, cửa hàng = XEM, quản lý = THÊM (Menu_ProductionTasks).
+ * Response: { task, notifyError, stockWarnings, split: { id, code, units } | null }
+ */
+export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+  const a = await requirePermission(req, TASK_FEATURE, 'view');
+  if (a instanceof NextResponse) return a;
+  try {
+    const { canActor } = await actorChecker(req);
+    const { photos, fields } = await readPhotoForm(req, false);
+    const r = await advanceTask(
+      parseInt(params.id, 10),
+      {
+        stepKey: fields.stepKey ? String(fields.stepKey) : undefined,
+        note: fields.note ? String(fields.note) : undefined,
+        partial: fields.partial === '1' || fields.partial === 'true' || fields.partial === true,
+        photos,
+        canActor,
+      },
+      a.user,
+      publicOrigin(req)
+    );
+    return NextResponse.json({ success: true, ...r });
+  } catch (e: any) {
+    return NextResponse.json({ error: e.message }, { status: 400 });
+  }
+}

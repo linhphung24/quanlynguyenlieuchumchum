@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Supplier } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 
+import { Icon } from '@/components/shared/ui';
 export default function SuppliersPage() {
   const { hasPermission, toast } = useApp();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -94,15 +95,14 @@ export default function SuppliersPage() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden select-none">
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden">
       {/* Toolbar */}
-      <div className="p-3 bg-white border-b border-slate-200 flex items-center justify-between shadow-xs">
+      <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
             onClick={handleOpenAdd}
-            className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg shadow-sm flex items-center gap-1.5 transition-all"
+            className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
           >
-            <span>➕</span>
             <span>Thêm nhà cung cấp</span>
           </button>
 
@@ -111,14 +111,13 @@ export default function SuppliersPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Tìm theo tên hoặc số điện thoại..."
-            className="bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 w-64 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 shadow-xs"
+            className="bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 placeholder-slate-400 w-64 focus:outline-none focus:border-[#c8773a]"
           />
 
           <button
             onClick={loadSuppliers}
-            className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-lg transition-colors flex items-center gap-1 shadow-xs"
+            className="h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
           >
-            <span>🔄</span>
             <span>Nạp lại</span>
           </button>
         </div>
@@ -129,17 +128,17 @@ export default function SuppliersPage() {
       </div>
 
       {/* Table */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar bg-slate-50 p-4">
-        <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
+      <div className="flex-1 overflow-y-auto custom-scrollbar bg-white">
+        <div>
           <table className="w-full text-left text-xs border-collapse">
-            <thead className="sticky top-0 bg-slate-100 text-slate-600 border-b border-slate-200 z-10 font-semibold shadow-xs">
+            <thead className="sticky top-0 bg-slate-50 text-slate-500 border-b border-slate-200 z-10 text-[11px] uppercase tracking-wide">
               <tr>
-                <th className="p-2.5 w-12 text-center">STT</th>
-                <th className="p-2.5 w-64">Tên nhà cung cấp</th>
-                <th className="p-2.5 w-36">Điện thoại</th>
-                <th className="p-2.5">Địa chỉ</th>
-                <th className="p-2.5 w-64">Ghi chú</th>
-                <th className="p-2.5 w-24 text-center">Thao tác</th>
+                <th className="px-3 py-2 font-medium w-12 text-center">#</th>
+                <th className="px-3 py-2 font-medium w-64">Tên nhà cung cấp</th>
+                <th className="px-3 py-2 font-medium w-36">Điện thoại</th>
+                <th className="px-3 py-2 font-medium">Địa chỉ</th>
+                <th className="px-3 py-2 font-medium w-64">Ghi chú</th>
+                <th className="px-3 py-2 font-medium w-24 text-center">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -152,26 +151,26 @@ export default function SuppliersPage() {
               ) : (
                 suppliers.map((s, idx) => (
                   <tr key={s.Id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="p-2.5 text-center text-slate-400">{idx + 1}</td>
-                    <td className="p-2.5 font-medium text-slate-800">{s.Name}</td>
-                    <td className="p-2.5 font-mono text-amber-700 font-medium">{s.Phone || '—'}</td>
-                    <td className="p-2.5 text-slate-600">{s.Address || '—'}</td>
-                    <td className="p-2.5 text-slate-500 truncate max-w-xs">{s.Note || '—'}</td>
-                    <td className="p-2.5 text-center">
+                    <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
+                    <td className="px-3 py-2 font-medium text-slate-800">{s.Name}</td>
+                    <td className="px-3 py-2 font-mono text-[#a35f2c] font-medium">{s.Phone || '—'}</td>
+                    <td className="px-3 py-2 text-slate-600">{s.Address || '—'}</td>
+                    <td className="px-3 py-2 text-slate-500 truncate max-w-xs">{s.Note || '—'}</td>
+                    <td className="px-3 py-2 text-center">
                       <div className="flex items-center justify-center gap-1.5">
                         <button
                           onClick={() => handleOpenEdit(s)}
-                          className="p-1 rounded hover:bg-slate-100 text-slate-600 transition-colors"
+                          className="p-1 rounded text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
                           title="Sửa"
                         >
-                          ✏️
+                          <Icon name="edit" />
                         </button>
                         <button
                           onClick={() => handleDelete(s)}
-                          className="p-1 rounded hover:bg-rose-50 text-rose-600 transition-colors"
+                          className="p-1 rounded text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition-colors"
                           title="Xóa"
                         >
-                          🗑️
+                          <Icon name="trash" />
                         </button>
                       </div>
                     </td>
@@ -185,17 +184,17 @@ export default function SuppliersPage() {
 
       {/* Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-          <div className="bg-white border border-slate-200 text-slate-800 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-in fade-in duration-150">
-            <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="bg-white border border-slate-200 text-slate-800 w-full max-w-md rounded-lg shadow-xl overflow-hidden">
+            <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold text-slate-900">
                 {editingSupplier ? 'Sửa Nhà Cung Cấp' : 'Thêm Nhà Cung Cấp'}
               </h2>
               <button
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-lg bg-slate-200/60 hover:bg-slate-200 text-slate-600 transition-colors"
+                className="h-7 w-7 shrink-0 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center" title="Đóng"
               >
-                ✕
+                <Icon name="x" />
               </button>
             </div>
 
@@ -210,7 +209,7 @@ export default function SuppliersPage() {
                   value={formData.Name || ''}
                   onChange={(e) => setFormData({ ...formData, Name: e.target.value })}
                   placeholder="VD: Công ty TNHH Nhất Hương"
-                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                  className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
                 />
               </div>
 
@@ -223,7 +222,7 @@ export default function SuppliersPage() {
                   value={formData.Phone || ''}
                   onChange={(e) => setFormData({ ...formData, Phone: e.target.value })}
                   placeholder="VD: 0988xxxxxx"
-                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                  className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
                 />
               </div>
 
@@ -236,7 +235,7 @@ export default function SuppliersPage() {
                   value={formData.Address || ''}
                   onChange={(e) => setFormData({ ...formData, Address: e.target.value })}
                   placeholder="VD: Hà Nội"
-                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                  className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
                 />
               </div>
 
@@ -249,7 +248,7 @@ export default function SuppliersPage() {
                   value={formData.Note || ''}
                   onChange={(e) => setFormData({ ...formData, Note: e.target.value })}
                   placeholder="Ghi chú thêm..."
-                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                  className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
                 />
               </div>
 
@@ -257,13 +256,13 @@ export default function SuppliersPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-medium transition-colors"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium transition-colors"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
+                  className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
                 >
                   Lưu nhà cung cấp
                 </button>

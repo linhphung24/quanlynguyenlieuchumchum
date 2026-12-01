@@ -1,9 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PosOrder } from '@/types';
 import { fmtPrice } from '@/lib/utils';
 import { playPaymentSuccessSound } from './sound';
+import { Icon } from '@/components/shared/ui';
+import { tBtnPrimary, tBtnSecondary, tChip, tIconBtn, tInput } from './posUi';
+import { broadcastCashPayment, broadcastPaymentSuccess } from '@/lib/customerDisplaySync';
 
 interface Props {
   order: PosOrder | null;
@@ -20,6 +23,17 @@ export default function PosCashPaymentModal({
 }: Props) {
   const [cashReceived, setCashReceived] = useState<number>(order ? order.FinalAmount : 0);
   const [loading, setLoading] = useState(false);
+
+  // Mở popup cho đơn mới → mặc định khách đưa đúng số tiền cần trả (trước đây giữ số của lần mở đầu tiên)
+  useEffect(() => {
+    if (isOpen && order) setCashReceived(order.FinalAmount);
+  }, [isOpen, order?.Id, order?.FinalAmount]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Màn hình phụ: cần trả / khách đưa / tiền thừa — cập nhật theo số thu ngân nhập
+  useEffect(() => {
+    if (!isOpen || !order) return;
+    broadcastCashPayment(order, cashReceived, Math.max(0, cashReceived - order.FinalAmount));
+  }, [isOpen, order, cashReceived]);
 
   if (!isOpen || !order) return null;
 
@@ -52,15 +66,17 @@ export default function PosCashPaymentModal({
       });
 
       if (res.ok) {
-        playPaymentSuccessSound();
-        onPaymentSuccess({
+        const completedOrder: PosOrder = {
           ...order,
           PaymentStatus: 'paid',
           OrderStatus: 'completed',
           PaymentMethod: 'cash',
           CashReceived: cashReceived,
           CashChange: cashChange,
-        });
+        };
+        playPaymentSuccessSound();
+        broadcastPaymentSuccess(completedOrder);
+        onPaymentSuccess(completedOrder);
       } else {
         const data = await res.json();
         alert(data.error || 'Lỗi xử lý thanh toán');
@@ -73,111 +89,90 @@ export default function PosCashPaymentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
         {/* Header */}
-        <div className="bg-gradient-to-r from-emerald-600 to-teal-600 p-5 text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center text-xl shadow-inner">
-              💵
-            </div>
-            <div>
-              <h3 className="font-bold text-base leading-tight">Thanh Toán Tiền Mặt</h3>
-              <p className="text-xs text-emerald-100 mt-0.5">
-                {order.TableName ? `Bàn: ${order.TableName}` : 'Đơn mang về'} • #{order.OrderCode}
+        <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-lg bg-[#fdf6ec] text-[#c8773a] flex items-center justify-center shrink-0">
+              <Icon name="cash" size={20} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-semibold text-base text-slate-900 leading-tight">Thanh toán tiền mặt</h3>
+              <p className="text-xs text-slate-500 mt-0.5 truncate">
+                {order.TableName ? `Bàn: ${order.TableName}` : 'Đơn mang về'} · #{order.OrderCode}
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
-          >
-            ✕
+          <button type="button" onClick={onClose} title="Đóng" className={`${tIconBtn} text-slate-500 hover:bg-slate-100`}>
+            <Icon name="x" size={20} />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-5">
-          {/* Total Amount Due */}
-          <div className="bg-emerald-50/80 border border-emerald-100 rounded-2xl p-4 text-center">
-            <span className="text-xs font-semibold text-emerald-700 uppercase tracking-wider block mb-0.5">
-              Khách Cần Thanh Toán
-            </span>
-            <span className="text-3xl font-extrabold text-emerald-700">
-              {fmtPrice(finalAmount)}{' '}
-              <span className="text-lg font-bold text-emerald-600">đ</span>
+        <div className="p-5 space-y-4">
+          {/* Số cần thanh toán */}
+          <div className="bg-[#fdf6ec] border border-[#f0dcc6] rounded-xl p-4 text-center">
+            <span className="text-xs text-slate-500 block mb-0.5">Khách cần thanh toán</span>
+            <span className="text-3xl font-bold font-mono text-slate-900">
+              {fmtPrice(finalAmount)} <span className="text-lg font-semibold text-slate-500">đ</span>
             </span>
           </div>
 
-          {/* Cash Received Input */}
+          {/* Tiền khách đưa */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Tiền Khách Đưa (VNĐ):
-            </label>
+            <label className="block text-xs text-slate-500 mb-1.5">Tiền khách đưa (VNĐ)</label>
             <div className="relative">
               <input
                 type="number"
+                inputMode="numeric"
                 step="1000"
                 value={cashReceived || ''}
                 onChange={(e) => setCashReceived(Number(e.target.value) || 0)}
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 font-mono text-xl font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 pr-12"
+                className={`${tInput} w-full h-14 font-mono text-xl font-bold pr-12`}
                 placeholder="Nhập số tiền..."
               />
-              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">
-                đ
-              </span>
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">đ</span>
             </div>
           </div>
 
-          {/* Quick denomination chips */}
-          <div className="flex flex-wrap gap-2">
+          {/* Mệnh giá nhanh */}
+          <div className="grid grid-cols-3 gap-2">
             {quickAmounts.map((amt, idx) => (
               <button
                 key={idx}
                 type="button"
                 onClick={() => setCashReceived(amt)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
-                  cashReceived === amt
-                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                    : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                }`}
+                className={`${tChip(cashReceived === amt)} min-h-12 px-2 text-base`}
               >
                 {amt === finalAmount ? 'Đúng số tiền' : `${fmtPrice(amt)} đ`}
               </button>
             ))}
           </div>
 
-          {/* Change to return */}
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-600">Tiền thối lại cho khách:</span>
-            <span
-              className={`text-xl font-bold font-mono ${
-                cashChange > 0 ? 'text-amber-600' : 'text-slate-800'
-              }`}
-            >
+          {/* Tiền thừa */}
+          <div className="px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+            <span className="text-sm text-slate-600">Tiền thối lại cho khách</span>
+            <span className={`text-xl font-bold font-mono ${cashChange > 0 ? 'text-[#a35f2c]' : 'text-slate-800'}`}>
               {fmtPrice(cashChange)} đ
             </span>
           </div>
 
-          {/* Action buttons */}
-          <div className="grid grid-cols-2 gap-2.5 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-3 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold transition-colors"
-            >
-              Hủy bỏ
+          {/* Nút */}
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <button type="button" onClick={onClose} className={`${tBtnSecondary} min-h-14 text-base`}>
+              Huỷ bỏ
             </button>
             <button
               type="button"
               onClick={handleConfirm}
               disabled={loading || cashReceived < finalAmount}
-              className="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/25 flex items-center justify-center gap-1.5 transition-all disabled:opacity-50"
+              className={`${tBtnPrimary} min-h-14 text-base`}
             >
               {loading ? (
                 <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               ) : (
-                <span>✓</span>
+                <Icon name="check" size={18} />
               )}
               <span>Hoàn tất & In hóa đơn</span>
             </button>

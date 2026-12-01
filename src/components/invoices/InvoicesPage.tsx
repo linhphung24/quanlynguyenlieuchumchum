@@ -2,13 +2,13 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Invoice, InvoiceDetail, Product, Recipe, CompanyInfo } from '@/types';
-import { safeHeaderValue } from '@/lib/utils';
+import { safeHeaderValue, toLocalDateStr, fmtDate } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
 import InvoiceVoucherModal from './InvoiceVoucherModal';
 import InvoicePrintModal from './InvoicePrintModal';
 
 export default function InvoicesPage() {
-  const { user, hasPermission, toast, currentModule } = useApp();
+  const { user, hasPermission, toast } = useApp();
   const canApprove = ['admin', 'manager', 'ketoan', 'accountant'].includes((user?.Role || '').toLowerCase());
 
   // Data states
@@ -43,22 +43,22 @@ export default function InvoicesPage() {
     const m = now.getMonth();
 
     if (period === 'today') {
-      const today = now.toISOString().split('T')[0];
+      const today = toLocalDateStr(now);
       setFromDate(today);
       setToDate(today);
     } else if (period === 'this_month') {
-      const start = new Date(y, m, 1).toISOString().split('T')[0];
-      const end = new Date(y, m + 1, 0).toISOString().split('T')[0];
+      const start = toLocalDateStr(new Date(y, m, 1));
+      const end = toLocalDateStr(new Date(y, m + 1, 0));
       setFromDate(start);
       setToDate(end);
     } else if (period === 'last_month') {
-      const start = new Date(y, m - 1, 1).toISOString().split('T')[0];
-      const end = new Date(y, m, 0).toISOString().split('T')[0];
+      const start = toLocalDateStr(new Date(y, m - 1, 1));
+      const end = toLocalDateStr(new Date(y, m, 0));
       setFromDate(start);
       setToDate(end);
     } else if (period === 'this_year') {
-      const start = new Date(y, 0, 1).toISOString().split('T')[0];
-      const end = new Date(y, 11, 31).toISOString().split('T')[0];
+      const start = toLocalDateStr(new Date(y, 0, 1));
+      const end = toLocalDateStr(new Date(y, 11, 31));
       setFromDate(start);
       setToDate(end);
     }
@@ -232,185 +232,112 @@ export default function InvoicesPage() {
     }
   };
 
+  const fmt = (n: number) => Number(n || 0).toLocaleString('vi-VN');
+
+  const openNew = (type: 'in' | 'out') => {
+    setEditingInvoice(null);
+    setModalType(type);
+    setModalOpen(true);
+  };
+
+  const openEdit = (inv: Invoice) => {
+    setEditingInvoice(inv);
+    setModalType(inv.Type);
+    setModalOpen(true);
+  };
+
+  const reloadAll = () => {
+    loadInvoices();
+    fetch('/api/products')
+      .then((res) => res.json())
+      .then((d) => setProducts(d.products || []));
+    if (selectedInvoice) loadSelectedDetails(selectedInvoice.Id);
+  };
+
+  const approvedNote = (inv: Invoice) =>
+    `${inv.ApprovedBy || 'Kế toán'}${inv.ApprovedAt ? ` · ${new Date(inv.ApprovedAt).toLocaleDateString('vi-VN')}` : ''}`;
+
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden select-none print:h-auto print:overflow-visible print:bg-white print:p-0 print:m-0 print:block">
-      {/* On-screen Page Content (Hidden when printing modal) */}
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden print:h-auto print:overflow-visible print:bg-white print:p-0 print:m-0 print:block">
       <div className="print:hidden no-print flex flex-col flex-1 min-h-0 overflow-hidden">
-        {/* Top Toolbar */}
-        <div className="p-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-2">
-            {/* Add Dropdown */}
-            <div className="relative group">
-              <button
-                className={`px-3.5 py-1.5 text-white text-xs font-semibold rounded-lg shadow-sm flex items-center gap-1.5 transition-all ${
-                  currentModule === 'warehouse'
-                    ? 'bg-amber-500 hover:bg-amber-600 shadow-amber-500/20'
-                    : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20'
-                }`}
-              >
-                <span>➕</span>
-                <span>
-                  {currentModule === 'warehouse' ? 'Lập phiếu kho' : 'Lập chứng từ kho'}
-                </span>
-                <span className="text-[10px]">▼</span>
-              </button>
-              <div className="absolute left-0 top-full mt-1 w-44 bg-white border border-slate-200 rounded-xl shadow-xl py-1 hidden group-hover:block z-30">
-                <button
-                  onClick={() => {
-                    setEditingInvoice(null);
-                    setModalType('in');
-                    setModalOpen(true);
-                  }}
-                  className="w-full text-left px-3 py-2 text-xs text-slate-700 hover:bg-amber-50 hover:text-amber-800 flex items-center gap-2"
-                >
-                  <span>📥</span>
-                  <span>Phiếu Nhập kho</span>
-                </button>
-                <button
-                  onClick={() => {
-                    setEditingInvoice(null);
-                    setModalType('out');
-                    setModalOpen(true);
-                  }}
-                  className="w-full text-left px-3 py-2 text-xs text-slate-700 hover:bg-amber-50 hover:text-amber-800 flex items-center gap-2"
-                >
-                  <span>📤</span>
-                  <span>Phiếu Xuất kho</span>
-                </button>
-              </div>
-            </div>
-
-            {pendingCount > 0 && (
-              <button
-                onClick={() => setFilterStatus(filterStatus === 'pending' ? '' : 'pending')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs ${
-                  filterStatus === 'pending'
-                    ? 'bg-amber-500 text-white shadow-amber-500/25 ring-2 ring-amber-300'
-                    : 'bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300'
-                }`}
-                title="Bấm để lọc danh sách chứng từ đang chờ duyệt"
-              >
-                <span>⏳</span>
-                <span>{pendingCount} chờ duyệt</span>
-              </button>
-            )}
-
-            <button
-              disabled={!selectedInvoice}
-              onClick={() => {
-                setEditingInvoice(selectedInvoice);
-                setModalType(selectedInvoice?.Type || 'in');
-                setModalOpen(true);
-              }}
-              className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-lg disabled:opacity-40 transition-colors flex items-center gap-1.5 shadow-xs"
-            >
-              <span>✏️</span>
-              <span>Sửa</span>
+        {/* Toolbar */}
+        <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => openNew('in')} className={btnPrimary}>
+              <Icon name="import" />
+              Phiếu nhập
             </button>
-
+            <button onClick={() => openNew('out')} className={btnPrimary}>
+              <Icon name="export" />
+              Phiếu xuất
+            </button>
+            <button disabled={!selectedInvoice} onClick={() => selectedInvoice && openEdit(selectedInvoice)} className={btnSecondary}>
+              <Icon name="edit" />
+              Sửa
+            </button>
             <button
               disabled={!selectedInvoice}
               onClick={handleDelete}
-              className="px-3 py-1.5 bg-white hover:bg-red-50 text-slate-700 hover:text-red-700 border border-slate-300 hover:border-red-300 text-xs font-medium rounded-lg disabled:opacity-40 transition-colors flex items-center gap-1.5 shadow-xs"
+              className={`${btnSecondary} hover:text-rose-700 hover:border-rose-300`}
             >
-              <span>🗑️</span>
-              <span>Xóa</span>
+              <Icon name="trash" />
+              Xoá
             </button>
 
-            <div className="h-5 w-[1px] bg-slate-200 mx-1" />
+            <div className="h-5 w-px bg-slate-200 mx-1" />
 
-            {/* Approval buttons for accountant / manager / admin */}
-            {selectedInvoice?.ApprovalStatus === 'pending' ? (
-              canApprove ? (
-                <>
-                  <button
-                    onClick={() => handleApproval('approved')}
-                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm flex items-center gap-1.5 transition-all"
-                    title="Kế toán duyệt chứng từ để ghi sổ kho và phân bổ lô FIFO"
-                  >
-                    <span>✅</span>
-                    <span>{selectedInvoice.Type === 'in' ? 'Duyệt nhập kho' : 'Duyệt xuất kho'}</span>
-                  </button>
-                  <button
-                    onClick={() => handleApproval('rejected')}
-                    className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg shadow-sm flex items-center gap-1.5 transition-all"
-                    title="Kế toán từ chối chứng từ"
-                  >
-                    <span>❌</span>
-                    <span>Từ chối</span>
-                  </button>
-                  <div className="h-5 w-[1px] bg-slate-200 mx-1" />
-                </>
-              ) : (
-                <>
-                  <div className="px-2.5 py-1.5 bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium rounded-lg flex items-center gap-1.5 shadow-xs">
-                    <span className="text-[10px]">⏳</span>
-                    <span>Chờ kế toán duyệt</span>
-                  </div>
-                  <div className="h-5 w-[1px] bg-slate-200 mx-1" />
-                </>
-              )
-            ) : selectedInvoice?.ApprovalStatus === 'approved' ? (
-              canApprove && (
-                <>
-                  <button
-                    onClick={() => handleApproval('pending')}
-                    className="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 text-xs font-medium rounded-lg transition-colors flex items-center gap-1 shadow-xs"
-                    title="Bỏ duyệt, chuyển chứng từ về trạng thái Chờ duyệt"
-                  >
-                    <span>↩️</span>
-                    <span>Bỏ duyệt</span>
-                  </button>
-                  <div className="h-5 w-[1px] bg-slate-200 mx-1" />
-                </>
-              )
-            ) : selectedInvoice?.ApprovalStatus === 'rejected' ? (
-              canApprove && (
-                <>
-                  <button
-                    onClick={() => handleApproval('approved')}
-                    className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 shadow-xs"
-                    title="Duyệt lại chứng từ"
-                  >
-                    <span>✅</span>
-                    <span>Duyệt lại</span>
-                  </button>
-                  <div className="h-5 w-[1px] bg-slate-200 mx-1" />
-                </>
-              )
-            ) : null}
+            {/* Duyệt chứng từ (kế toán / quản lý / admin) */}
+            {canApprove && selectedInvoice?.ApprovalStatus === 'pending' && (
+              <>
+                <button
+                  onClick={() => handleApproval('approved')}
+                  title="Duyệt để ghi sổ kho và phân bổ lô FIFO"
+                  className={`${btnSecondary} text-emerald-700 hover:border-emerald-400`}
+                >
+                  <Icon name="check" />
+                  {selectedInvoice.Type === 'in' ? 'Duyệt nhập' : 'Duyệt xuất'}
+                </button>
+                <button
+                  onClick={() => handleApproval('rejected')}
+                  className={`${btnSecondary} hover:text-rose-700 hover:border-rose-300`}
+                >
+                  <Icon name="x" />
+                  Từ chối
+                </button>
+              </>
+            )}
+            {canApprove && selectedInvoice?.ApprovalStatus === 'approved' && (
+              <button
+                onClick={() => handleApproval('pending')}
+                title="Bỏ duyệt, chuyển chứng từ về Chờ duyệt"
+                className={btnSecondary}
+              >
+                <Icon name="undo" />
+                Bỏ duyệt
+              </button>
+            )}
+            {canApprove && selectedInvoice?.ApprovalStatus === 'rejected' && (
+              <button
+                onClick={() => handleApproval('approved')}
+                className={`${btnSecondary} text-emerald-700 hover:border-emerald-400`}
+              >
+                <Icon name="check" />
+                Duyệt lại
+              </button>
+            )}
 
-            <button
-              disabled={!selectedInvoice}
-              onClick={() => setPrintModalOpen(true)}
-              className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-lg disabled:opacity-40 transition-colors flex items-center gap-1.5 shadow-xs"
-            >
-              <span>🖨️</span>
-              <span>In chứng từ</span>
+            <button disabled={!selectedInvoice} onClick={() => setPrintModalOpen(true)} className={btnSecondary}>
+              <Icon name="print" />
+              In chứng từ
             </button>
-
-            <button
-              onClick={() => {
-                loadInvoices();
-                fetch('/api/products')
-                  .then((res) => res.json())
-                  .then((d) => setProducts(d.products || []));
-                if (selectedInvoice) loadSelectedDetails(selectedInvoice.Id);
-              }}
-              className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 shadow-xs"
-            >
-              <span>🔄</span>
-              <span>Nạp lại</span>
+            <button onClick={reloadAll} title="Nạp lại" className={btnIcon}>
+              <Icon name="refresh" />
             </button>
           </div>
 
-          {/* Filters */}
+          {/* Bộ lọc */}
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <select
-              value={period}
-              onChange={(e) => setPeriod(e.target.value)}
-              className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:border-amber-500 shadow-xs"
-            >
+            <select value={period} onChange={(e) => setPeriod(e.target.value)} className={inputCls}>
               <option value="today">Hôm nay</option>
               <option value="this_month">Tháng này</option>
               <option value="last_month">Tháng trước</option>
@@ -420,70 +347,92 @@ export default function InvoicesPage() {
 
             {period === 'custom' && (
               <div className="flex items-center gap-1">
-                <input
-                  type="date"
-                  value={fromDate}
-                  onChange={(e) => setFromDate(e.target.value)}
-                  className="bg-white border border-slate-300 rounded-lg px-2 py-1 text-slate-700"
-                />
-                <span className="text-slate-400">-</span>
-                <input
-                  type="date"
-                  value={toDate}
-                  onChange={(e) => setToDate(e.target.value)}
-                  className="bg-white border border-slate-300 rounded-lg px-2 py-1 text-slate-700"
-                />
+                <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={inputCls} />
+                <span className="text-slate-400">–</span>
+                <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className={inputCls} />
               </div>
             )}
 
-            <select
-              value={filterType}
-              onChange={(e) => setFilterType(e.target.value)}
-              className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:border-amber-500 shadow-xs"
-            >
+            <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className={inputCls}>
               <option value="">Tất cả loại</option>
-              <option value="in">📥 Nhập kho</option>
-              <option value="out">📤 Xuất kho</option>
+              <option value="in">Nhập kho</option>
+              <option value="out">Xuất kho</option>
             </select>
 
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-              className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:border-amber-500 shadow-xs"
-            >
+            <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className={inputCls}>
               <option value="">Tất cả trạng thái</option>
               <option value="approved">Đã duyệt</option>
               <option value="pending">Chờ duyệt</option>
               <option value="rejected">Từ chối</option>
             </select>
 
-            <input
-              type="text"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && loadInvoices()}
-              placeholder="Tìm số HĐ, đối tác, tên SP..."
-              className="bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-700 placeholder-slate-400 w-48 focus:outline-none focus:border-amber-500 shadow-xs"
-            />
+            <div className="relative">
+              <span className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400">
+                <Icon name="search" />
+              </span>
+              <input
+                type="text"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && loadInvoices()}
+                placeholder="Tìm số HĐ, đối tác, tên SP..."
+                className={`${inputCls} pl-7 w-52`}
+              />
+            </div>
           </div>
         </div>
 
-        {/* Main Workspace: Split Master (Top 55%) & Detail (Bottom 45%) */}
+        {/* KPI */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-slate-200 border-b border-slate-200">
+          <Kpi
+            label="Kỳ đang xem"
+            value={fromDate && toDate ? `${fmtDate(fromDate)} – ${fmtDate(toDate)}` : '—'}
+            hint={`${totals.count} chứng từ`}
+            tone="text-slate-900 !text-sm py-0.5"
+          />
+          <Kpi
+            label="Tổng nhập"
+            value={`${fmt(totals.totalIn)} ₫`}
+            hint={filterStatus ? 'Theo trạng thái đang lọc' : 'Phiếu nhập đã duyệt'}
+            tone="text-slate-900"
+          />
+          <Kpi
+            label="Tổng xuất"
+            value={`${fmt(totals.totalOut)} ₫`}
+            hint={filterStatus ? 'Theo trạng thái đang lọc' : 'Phiếu xuất đã duyệt'}
+            tone="text-slate-900"
+          />
+          <button
+            type="button"
+            onClick={() => setFilterStatus(filterStatus === 'pending' ? '' : 'pending')}
+            title="Bấm để lọc chứng từ chờ duyệt"
+            className={`text-left transition-colors ${filterStatus === 'pending' ? 'bg-[#fdf6ec]' : 'bg-white hover:bg-slate-50'}`}
+          >
+            <Kpi
+              label="Chờ kế toán duyệt"
+              value={pendingCount}
+              hint={filterStatus === 'pending' ? 'Đang lọc · bấm để bỏ lọc' : 'Bấm để lọc'}
+              tone={pendingCount > 0 ? 'text-[#c8773a]' : 'text-slate-400'}
+              transparent
+            />
+          </button>
+        </div>
+
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          {/* Master Table Grid */}
+          {/* Danh sách chứng từ */}
           <div className="flex-[55] overflow-y-auto border-b border-slate-200 custom-scrollbar bg-white">
             <table className="w-full text-left text-xs border-collapse">
-              <thead className="sticky top-0 bg-slate-100 text-slate-600 border-b border-slate-200 z-10 font-semibold shadow-xs">
+              <thead className="sticky top-0 bg-slate-50 text-slate-500 border-b border-slate-200 z-10 text-[11px] uppercase tracking-wide">
                 <tr>
-                  <th className="p-2.5 w-12 text-center">STT</th>
-                  <th className="p-2.5 w-28">Số chứng từ</th>
-                  <th className="p-2.5 w-24">Ngày lập</th>
-                  <th className="p-2.5 w-24">Loại</th>
-                  <th className="p-2.5 w-48">Đối tượng / NCC</th>
-                  <th className="p-2.5">Diễn giải</th>
-                  <th className="p-2.5 w-32 text-right">Tổng tiền (₫)</th>
-                  <th className="p-2.5 w-28 text-center">Trạng thái</th>
-                  <th className="p-2.5 w-28">Người lập</th>
+                  <th className="px-3 py-2 w-10 text-center font-medium">#</th>
+                  <th className="px-3 py-2 w-24 font-medium">Ngày lập</th>
+                  <th className="px-3 py-2 w-32 font-medium">Số chứng từ</th>
+                  <th className="px-3 py-2 w-20 font-medium">Loại</th>
+                  <th className="px-3 py-2 font-medium">Đối tượng / NCC</th>
+                  <th className="px-3 py-2 font-medium">Diễn giải</th>
+                  <th className="px-3 py-2 w-32 text-right font-medium">Tổng tiền</th>
+                  <th className="px-3 py-2 w-24 text-center font-medium">Trạng thái</th>
+                  <th className="px-3 py-2 w-28 font-medium">Người lập</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -496,113 +445,80 @@ export default function InvoicesPage() {
                 ) : (
                   filteredInvoices.map((inv, idx) => {
                     const isSelected = selectedInvoice?.Id === inv.Id;
-                    const isImport = inv.Type === 'in';
                     return (
                       <tr
                         key={inv.Id}
                         onClick={() => setSelectedInvoice(inv)}
-                        onDoubleClick={() => {
-                          setEditingInvoice(inv);
-                          setModalType(inv.Type);
-                          setModalOpen(true);
-                        }}
+                        onDoubleClick={() => openEdit(inv)}
                         className={`cursor-pointer transition-colors ${
-                          isSelected
-                            ? 'bg-amber-100/70 text-slate-900 font-medium'
-                            : 'hover:bg-amber-50/50 text-slate-700'
+                          isSelected ? 'bg-[#fdf6ec] shadow-[inset_3px_0_0_#c8773a]' : 'hover:bg-slate-50'
                         }`}
                       >
-                        <td className="p-2 text-center text-slate-400">{idx + 1}</td>
-                        <td className="p-2 font-mono font-semibold text-slate-800">{inv.Code}</td>
-                        <td className="p-2 text-slate-600">{inv.InvDate}</td>
-                        <td className="p-2">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold border ${
-                              isImport
-                                ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                : 'bg-amber-50 text-amber-800 border-amber-200'
-                            }`}
-                          >
-                            {isImport ? 'Nhập kho' : 'Xuất kho'}
-                          </span>
+                        <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
+                        <td className="px-3 py-2 text-slate-600">{inv.InvDate ? fmtDate(inv.InvDate) : ''}</td>
+                        <td className="px-3 py-2 font-mono font-medium text-slate-800">{inv.Code}</td>
+                        <td className="px-3 py-2 text-slate-600">{inv.Type === 'in' ? 'Nhập' : 'Xuất'}</td>
+                        <td className="px-3 py-2 font-medium text-slate-800 truncate max-w-xs">{inv.Partner || '—'}</td>
+                        <td className="px-3 py-2 text-slate-600 truncate max-w-sm">{inv.Note || '—'}</td>
+                        <td className="px-3 py-2 text-right font-mono text-slate-900">{fmt(inv.TotalAmount)}</td>
+                        <td className="px-3 py-2 text-center">
+                          <StatusBadge
+                            status={inv.ApprovalStatus}
+                            title={inv.ApprovalStatus === 'approved' ? `Duyệt bởi ${approvedNote(inv)}` : undefined}
+                          />
                         </td>
-                        <td className="p-2 truncate font-medium text-slate-800">
-                          {inv.Partner || '—'}
-                        </td>
-                        <td className="p-2 truncate max-w-xs text-slate-600">{inv.Note || '—'}</td>
-                        <td className="p-2 text-right font-mono font-semibold text-slate-800">
-                          {inv.TotalAmount.toLocaleString('vi-VN')}
-                        </td>
-                        <td className="p-2 text-center">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                              inv.ApprovalStatus === 'approved'
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : inv.ApprovalStatus === 'rejected'
-                                ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                : 'bg-amber-50 text-amber-800 border-amber-300'
-                            }`}
-                            title={
-                              inv.ApprovalStatus === 'approved'
-                                ? `Đã duyệt bởi: ${inv.ApprovedBy || 'Kế toán'} ${
-                                    inv.ApprovedAt
-                                      ? `(${new Date(inv.ApprovedAt).toLocaleDateString('vi-VN')})`
-                                      : ''
-                                  }`
-                                : inv.ApprovalStatus === 'rejected'
-                                ? 'Chứng từ bị từ chối'
-                                : 'Chứng từ chờ Kế toán kiểm tra & phê duyệt'
-                            }
-                          >
-                            {inv.ApprovalStatus === 'approved'
-                              ? '✓ Đã duyệt'
-                              : inv.ApprovalStatus === 'rejected'
-                              ? '✕ Từ chối'
-                              : '⏳ Chờ duyệt'}
-                          </span>
-                        </td>
-                        <td className="p-2 truncate text-slate-600">{inv.CreatedBy || '—'}</td>
+                        <td className="px-3 py-2 truncate text-slate-500">{inv.CreatedBy || '—'}</td>
                       </tr>
                     );
                   })
                 )}
               </tbody>
+              {filteredInvoices.length > 0 && (
+                <tfoot className="sticky bottom-0 bg-slate-50 border-t border-slate-200">
+                  <tr>
+                    <td colSpan={6} className="px-3 py-2 text-right text-[11px] uppercase tracking-wide text-slate-500">
+                      Cộng {totals.count} chứng từ · nhập {fmt(totals.totalIn)} · xuất {fmt(totals.totalOut)}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900">
+                      {fmt(filteredInvoices.reduce((s, i) => s + (i.TotalAmount || 0), 0))}
+                    </td>
+                    <td colSpan={2} />
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
 
-          {/* Detail Panel */}
-          <div className="flex-[45] flex flex-col bg-white border-t border-slate-200 overflow-hidden">
-            {/* Detail Tab Navigation */}
-            <div className="flex items-center justify-between px-4 pt-2 bg-slate-50 border-b border-slate-200">
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => setDetailTab('items')}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-t-lg transition-all border-t border-x ${
-                    detailTab === 'items'
-                      ? 'bg-white text-amber-700 border-slate-200 border-t-2 border-t-amber-500'
-                      : 'text-slate-500 border-transparent hover:text-slate-700'
-                  }`}
-                >
-                  Chi tiết hàng hóa ({selectedDetails.length})
-                </button>
-                {selectedInvoice?.ImageUrl && (
-                  <button
-                    onClick={() => setDetailTab('image')}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-t-lg transition-all border-t border-x ${
-                      detailTab === 'image'
-                        ? 'bg-white text-amber-700 border-slate-200 border-t-2 border-t-amber-500'
-                        : 'text-slate-500 border-transparent hover:text-slate-700'
-                    }`}
-                  >
-                    Ảnh chứng từ gốc 📎
-                  </button>
-                )}
+          {/* Chi tiết chứng từ đang chọn */}
+          <div className="flex-[45] flex flex-col bg-white overflow-hidden">
+            <div className="flex items-center justify-between gap-3 px-4 border-b border-slate-200">
+              <div className="flex items-center gap-4 min-w-0">
+                <div className="flex items-center gap-3 text-xs">
+                  <TabButton active={detailTab === 'items'} onClick={() => setDetailTab('items')}>
+                    Hàng hoá ({selectedDetails.length})
+                  </TabButton>
+                  {selectedInvoice?.ImageUrl && (
+                    <TabButton active={detailTab === 'image'} onClick={() => setDetailTab('image')}>
+                      Ảnh chứng từ gốc
+                    </TabButton>
+                  )}
+                </div>
+                <span className="text-sm font-semibold text-slate-900 truncate">
+                  {selectedInvoice ? `${selectedInvoice.Code} · ${selectedInvoice.Partner || '—'}` : 'Chưa chọn chứng từ'}
+                </span>
               </div>
 
               {selectedInvoice && (
-                <div className="flex items-center gap-2 pb-1">
-                  <span className="text-[11px] text-slate-500 font-mono">
-                    Chứng từ đang chọn: <strong className="text-slate-800">{selectedInvoice.Code}</strong>
+                <div className="flex items-center gap-3 py-2 text-xs text-slate-500 whitespace-nowrap">
+                  <span>
+                    <StatusBadge status={selectedInvoice.ApprovalStatus} />
+                    <span className="ml-1.5">
+                      {selectedInvoice.ApprovalStatus === 'approved'
+                        ? approvedNote(selectedInvoice)
+                        : selectedInvoice.ApprovalStatus === 'rejected'
+                        ? 'Không ghi sổ kho'
+                        : 'Chưa ghi sổ kho, chờ kế toán'}
+                    </span>
                   </span>
                   <button
                     type="button"
@@ -613,115 +529,54 @@ export default function InvoicesPage() {
                         .then((d) => setProducts(d.products || []));
                       toast('Đã làm mới dữ liệu chi tiết chứng từ', 'info');
                     }}
-                    className="px-2 py-0.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded text-[11px] font-medium flex items-center gap-1 transition-colors shadow-xs"
-                    title="Tải lại chi tiết và đơn vị tính mới nhất cho chứng từ này"
+                    title="Tải lại chi tiết và đơn vị tính mới nhất"
+                    className="h-6 w-6 rounded border border-slate-300 bg-white text-slate-500 hover:text-slate-700 flex items-center justify-center"
                   >
-                    <span>🔄</span>
-                    <span>Làm mới chi tiết</span>
+                    <Icon name="refresh" />
                   </button>
                 </div>
               )}
             </div>
 
-            {/* Detail Tab Content */}
-            <div className="flex-1 overflow-y-auto p-3 custom-scrollbar bg-slate-50/50">
-              {/* Approval status banner for selected invoice */}
-              {selectedInvoice && (
-                <div
-                  className={`mb-3 p-2.5 rounded-lg border text-xs flex items-center justify-between ${
-                    selectedInvoice.ApprovalStatus === 'approved'
-                      ? 'bg-emerald-50/80 border-emerald-200 text-emerald-800'
-                      : selectedInvoice.ApprovalStatus === 'rejected'
-                      ? 'bg-rose-50/80 border-rose-200 text-rose-800'
-                      : 'bg-amber-50/80 border-amber-300 text-amber-900'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm">
-                      {selectedInvoice.ApprovalStatus === 'approved'
-                        ? '✅'
-                        : selectedInvoice.ApprovalStatus === 'rejected'
-                        ? '❌'
-                        : '⏳'}
-                    </span>
-                    <div>
-                      <strong>
-                        {selectedInvoice.ApprovalStatus === 'approved'
-                          ? 'Chứng từ đã được Kế toán duyệt'
-                          : selectedInvoice.ApprovalStatus === 'rejected'
-                          ? 'Chứng từ đã bị từ chối'
-                          : 'Chứng từ đang chờ Kế toán duyệt'}
-                      </strong>
-                      <span className="ml-2 text-[11px] opacity-80">
-                        {selectedInvoice.ApprovalStatus === 'approved'
-                          ? `(Bởi ${selectedInvoice.ApprovedBy || 'Kế toán'}${
-                              selectedInvoice.ApprovedAt
-                                ? ` - ${new Date(selectedInvoice.ApprovedAt).toLocaleDateString('vi-VN')}`
-                                : ''
-                            }) • Đã hạch toán và tính tồn kho FIFO.`
-                          : selectedInvoice.ApprovalStatus === 'rejected'
-                          ? '• Không ghi nhận vào tồn kho và không phát sinh công nợ.'
-                          : '• Chỉ khi Kế toán duyệt thì số liệu mới được ghi sổ và cập nhật lô hàng FIFO.'}
-                      </span>
-                    </div>
-                  </div>
-                  {canApprove && selectedInvoice.ApprovalStatus === 'pending' && (
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        onClick={() => handleApproval('approved')}
-                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-medium text-[11px] transition-colors shadow-xs"
-                      >
-                        ✓ Duyệt ngay
-                      </button>
-                      <button
-                        onClick={() => handleApproval('rejected')}
-                        className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded font-medium text-[11px] transition-colors shadow-xs"
-                      >
-                        ✕ Từ chối
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-
+            <div className="flex-1 overflow-y-auto custom-scrollbar">
               {detailTab === 'items' ? (
-                <table className="w-full text-left text-xs border-collapse bg-white border border-slate-200 rounded-lg shadow-xs overflow-hidden">
-                  <thead>
-                    <tr className="bg-slate-100 text-slate-600 border-b border-slate-200 font-semibold">
-                      <th className="p-2 w-10 text-center">#</th>
-                      <th className="p-2 w-28">Mã SP</th>
-                      <th className="p-2">Tên sản phẩm / Nguyên liệu</th>
-                      <th className="p-2 w-20 text-center">ĐVT</th>
-                      <th className="p-2 w-28 text-right">Số lượng</th>
-                      <th className="p-2 w-32 text-right">Đơn giá (₫)</th>
-                      <th className="p-2 w-36 text-right">Thành tiền (₫)</th>
-                      <th className="p-2 w-28">Hạn dùng</th>
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="sticky top-0 bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] uppercase tracking-wide">
+                    <tr>
+                      <th className="px-3 py-2 w-8 text-center font-medium">#</th>
+                      <th className="px-3 py-2 w-24 font-medium">Mã SP</th>
+                      <th className="px-3 py-2 font-medium">Tên hàng</th>
+                      <th className="px-3 py-2 w-16 text-center font-medium">ĐVT</th>
+                      <th className="px-3 py-2 w-24 text-right font-medium">Số lượng</th>
+                      <th className="px-3 py-2 w-28 text-right font-medium">Đơn giá</th>
+                      <th className="px-3 py-2 w-32 text-right font-medium">Thành tiền</th>
+                      <th className="px-3 py-2 w-24 font-medium">Hạn dùng</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {selectedDetails.length === 0 ? (
                       <tr>
                         <td colSpan={8} className="p-6 text-center text-slate-400">
-                          Chưa chọn chứng từ hoặc chứng từ không có dòng chi tiết.
+                          {selectedInvoice ? 'Chứng từ không có dòng chi tiết.' : 'Chọn một chứng từ ở bảng trên để xem chi tiết.'}
                         </td>
                       </tr>
                     ) : (
                       selectedDetails.map((d, i) => (
                         <tr key={i} className="hover:bg-slate-50">
-                          <td className="p-2 text-center text-slate-400">{i + 1}</td>
-                          <td className="p-2 font-mono text-slate-600">{d.ProductCode || '—'}</td>
-                          <td className="p-2 font-medium text-slate-800">{d.ProductName}</td>
-                          <td className="p-2 text-center text-slate-600">{d.Unit}</td>
-                          <td className="p-2 text-right font-medium text-slate-800">
+                          <td className="px-3 py-2 text-center text-slate-400">{i + 1}</td>
+                          <td className="px-3 py-2 font-mono text-slate-500">{d.ProductCode || '—'}</td>
+                          <td className="px-3 py-2 font-medium text-slate-800">{d.ProductName}</td>
+                          <td className="px-3 py-2 text-center text-slate-600">{d.Unit}</td>
+                          <td className="px-3 py-2 text-right font-mono text-slate-800">
                             {Number(d.Amount).toLocaleString('vi-VN', { maximumFractionDigits: 4 })}
                           </td>
-                          <td className="p-2 text-right text-slate-600">
-                            {Number(d.Price).toLocaleString('vi-VN')}
+                          <td className="px-3 py-2 text-right font-mono text-slate-600">{fmt(Number(d.Price))}</td>
+                          <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900">
+                            {fmt(Number(d.Amount) * Number(d.Price))}
                           </td>
-                          <td className="p-2 text-right font-mono font-semibold text-slate-900">
-                            {(Number(d.Amount) * Number(d.Price)).toLocaleString('vi-VN')}
+                          <td className="px-3 py-2 text-slate-500">
+                            {d.ExpDate ? fmtDate(String(d.ExpDate).slice(0, 10)) : <span className="text-slate-300">—</span>}
                           </td>
-                          <td className="p-2 text-slate-500">{d.ExpDate || '—'}</td>
                         </tr>
                       ))
                     )}
@@ -734,39 +589,12 @@ export default function InvoicesPage() {
                     <img
                       src={selectedInvoice.ImageUrl}
                       alt="Chứng từ gốc"
-                      className="max-h-72 max-w-full rounded-xl border border-slate-200 shadow-md object-contain bg-white p-2"
+                      className="max-h-72 max-w-full rounded-md border border-slate-200 object-contain bg-white p-2"
                     />
                   ) : null}
                 </div>
               )}
             </div>
-          </div>
-        </div>
-
-        {/* Footer Summary Bar */}
-        <div className="h-10 bg-slate-100 border-t border-slate-200 px-6 flex items-center justify-between text-xs text-slate-600 print:hidden no-print">
-          <div className="flex items-center gap-6">
-            <span>
-              Số chứng từ: <strong className="text-slate-800 font-mono">{totals.count}</strong>
-            </span>
-            <span>
-              Tổng nhập: <strong className="text-blue-700 font-mono">{totals.totalIn.toLocaleString('vi-VN')} ₫</strong>
-            </span>
-            <span>
-              Tổng xuất: <strong className="text-amber-800 font-mono">{totals.totalOut.toLocaleString('vi-VN')} ₫</strong>
-            </span>
-            <span>
-              Chênh lệch: <strong className="text-emerald-700 font-mono">{totals.diff.toLocaleString('vi-VN')} ₫</strong>
-            </span>
-            {pendingCount > 0 && (
-              <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold border border-amber-300 flex items-center gap-1">
-                <span>⏳</span>
-                <span>{pendingCount} chứng từ chờ kế toán duyệt</span>
-              </span>
-            )}
-          </div>
-          <div className="text-[11px] text-slate-500">
-            Quy tắc: Hóa đơn Nhập và Xuất kho đều cần Kế toán duyệt trước khi ghi sổ tồn kho FIFO
           </div>
         </div>
       </div>
@@ -798,5 +626,98 @@ export default function InvoicesPage() {
         />
       )}
     </div>
+  );
+}
+
+const inputCls =
+  'h-8 bg-white border border-slate-300 rounded-md px-2.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-[#c8773a]';
+const btnPrimary =
+  'h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center gap-1.5 transition-colors';
+const btnSecondary =
+  'h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-md flex items-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
+const btnIcon =
+  'h-8 w-8 bg-white hover:bg-slate-50 text-slate-600 border border-slate-300 rounded-md flex items-center justify-center transition-colors';
+
+function Kpi({
+  label,
+  value,
+  hint,
+  tone,
+  transparent,
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint: string;
+  tone: string;
+  transparent?: boolean;
+}) {
+  return (
+    <div className={`${transparent ? '' : 'bg-white'} px-4 py-2.5`}>
+      <p className="text-[11px] text-slate-500">{label}</p>
+      <p className={`text-lg font-semibold font-mono leading-tight ${tone}`}>{value}</p>
+      <p className="text-[10px] text-slate-400">{hint}</p>
+    </div>
+  );
+}
+
+function StatusBadge({ status, title }: { status: Invoice['ApprovalStatus']; title?: string }) {
+  const map = {
+    approved: { label: 'Đã duyệt', cls: 'text-emerald-700 bg-emerald-50' },
+    rejected: { label: 'Từ chối', cls: 'text-rose-700 bg-rose-50' },
+    pending: { label: 'Chờ duyệt', cls: 'text-[#a35f2c] bg-[#fdf6ec]' },
+  } as const;
+  const { label, cls } = map[status as keyof typeof map] || map.pending;
+  return (
+    <span title={title} className={`inline-block px-2 py-0.5 rounded text-[10px] font-medium ${cls}`}>
+      {label}
+    </span>
+  );
+}
+
+function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`py-2 border-b-2 -mb-px text-[11px] uppercase tracking-wide transition-colors ${
+        active ? 'border-[#c8773a] text-slate-900 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+// Icon đơn sắc (stroke = currentColor), không dùng thư viện ngoài
+const ICON_PATHS = {
+  import: ['M12 3v12', 'M7 10l5 5 5-5', 'M4 19h16'],
+  export: ['M12 15V3', 'M7 8l5-5 5 5', 'M4 19h16'],
+  edit: ['M4 20h4L19 9l-4-4L4 16z', 'M13 7l4 4'],
+  trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13'],
+  check: ['M5 12l5 5L20 7'],
+  x: ['M6 6l12 12', 'M18 6L6 18'],
+  undo: ['M9 14L4 9l5-5', 'M4 9h11a5 5 0 0 1 0 10h-3'],
+  print: ['M7 9V3h10v6', 'M7 17H4v-7h16v7h-3', 'M7 14h10v7H7z'],
+  refresh: ['M20 11a8 8 0 1 0-2.3 5.7', 'M20 4v7h-7'],
+  search: ['M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', 'M20 20l-4-4'],
+};
+
+function Icon({ name }: { name: keyof typeof ICON_PATHS }) {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {ICON_PATHS[name].map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
   );
 }

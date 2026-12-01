@@ -5,6 +5,7 @@ import { Recipe, RecipeIngredient, Product } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import { DecimalInput } from '@/components/shared/DecimalInput';
 
+import { Icon } from '@/components/shared/ui';
 export default function RecipesPage() {
   const { hasPermission, toast } = useApp();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -181,15 +182,14 @@ export default function RecipesPage() {
   }, [ingredients]);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden select-none">
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden">
       {/* Toolbar */}
-      <div className="p-3 bg-white border-b border-slate-200 flex items-center justify-between shadow-xs">
+      <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <button
             onClick={handleOpenAdd}
-            className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg shadow-sm flex items-center gap-1.5 transition-all"
+            className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
           >
-            <span>➕</span>
             <span>Thêm công thức</span>
           </button>
 
@@ -197,16 +197,14 @@ export default function RecipesPage() {
             <>
               <button
                 onClick={() => handleOpenEdit(selectedRecipe)}
-                className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-lg transition-colors flex items-center gap-1 shadow-xs"
+                className="h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
               >
-                <span>✏️</span>
                 <span>Sửa</span>
               </button>
               <button
                 onClick={() => handleDelete(selectedRecipe)}
-                className="px-3 py-1.5 bg-white hover:bg-rose-50 text-rose-600 hover:text-rose-700 border border-rose-200 text-xs font-medium rounded-lg transition-colors flex items-center gap-1 shadow-xs"
+                className="h-8 px-3 bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-300 hover:border-rose-300 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
               >
-                <span>🗑️</span>
                 <span>Xóa</span>
               </button>
             </>
@@ -214,9 +212,8 @@ export default function RecipesPage() {
 
           <button
             onClick={loadRecipes}
-            className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-lg transition-colors flex items-center gap-1 shadow-xs"
+            className="h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
           >
-            <span>🔄</span>
             <span>Nạp lại</span>
           </button>
         </div>
@@ -240,12 +237,12 @@ export default function RecipesPage() {
                   key={r.Id}
                   onClick={() => setSelectedRecipe(r)}
                   className={`p-3.5 cursor-pointer transition-colors ${
-                    isSelected ? 'bg-amber-50/80 text-amber-950 border-l-4 border-amber-500 pl-3' : 'hover:bg-slate-50 text-slate-700'
+                    isSelected ? 'bg-[#fdf6ec] text-[#a35f2c] border-l-4 border-amber-500 pl-3' : 'hover:bg-slate-50 text-slate-700'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
                     <span className="font-semibold text-sm text-slate-800">{r.Name}</span>
-                    <span className="text-[11px] px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-mono font-medium">
+                    <span className="text-[11px] px-2 py-0.5 rounded bg-[#f7e9d7] text-[#a35f2c] font-mono font-medium">
                       Cơ sở: {r.BaseYield} mẻ
                     </span>
                   </div>
@@ -260,8 +257,8 @@ export default function RecipesPage() {
 
         {/* Right Ingredients Table */}
         <div className="w-3/5 flex flex-col bg-slate-50 overflow-hidden">
-          <div className="p-3 bg-white border-b border-slate-200 flex items-center justify-between shadow-xs">
-            <span className="text-xs font-bold text-amber-800">
+          <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs font-bold text-[#a35f2c]">
               Định mức Nguyên vật liệu (BOM) — {selectedRecipe?.Name || 'Chưa chọn công thức'}
             </span>
             {selectedRecipe && (
@@ -272,16 +269,16 @@ export default function RecipesPage() {
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
-            <div className="border border-slate-200 rounded-xl overflow-hidden shadow-xs bg-white">
+            <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="bg-slate-100 text-slate-600 border-b border-slate-200 font-semibold">
-                    <th className="p-2.5 w-12 text-center">#</th>
-                    <th className="p-2.5">Tên nguyên liệu</th>
-                    <th className="p-2.5 w-28 text-right">Định mức</th>
-                    <th className="p-2.5 w-20 text-center">ĐVT</th>
-                    <th className="p-2.5 w-32 text-right">Đơn giá vốn (₫)</th>
-                    <th className="p-2.5 w-36 text-right">Thành tiền (₫)</th>
+                  <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] uppercase tracking-wide">
+                    <th className="px-3 py-2 font-medium w-12 text-center">#</th>
+                    <th className="px-3 py-2 font-medium">Tên nguyên liệu</th>
+                    <th className="px-3 py-2 font-medium w-28 text-right">Định mức</th>
+                    <th className="px-3 py-2 font-medium w-20 text-center">ĐVT</th>
+                    <th className="px-3 py-2 font-medium w-32 text-right">Đơn giá vốn (₫)</th>
+                    <th className="px-3 py-2 font-medium w-36 text-right">Thành tiền (₫)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -294,16 +291,16 @@ export default function RecipesPage() {
                   ) : (
                     ingredients.map((ing, i) => (
                       <tr key={i} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="p-2.5 text-center text-slate-400">{i + 1}</td>
-                        <td className="p-2.5 font-medium text-slate-800">{ing.ProductName}</td>
-                        <td className="p-2.5 text-right font-mono font-semibold text-amber-700">
+                        <td className="px-3 py-2 text-center text-slate-400">{i + 1}</td>
+                        <td className="px-3 py-2 font-medium text-slate-800">{ing.ProductName}</td>
+                        <td className="px-3 py-2 text-right font-mono font-semibold text-[#a35f2c]">
                           {Number(ing.Amount).toLocaleString('vi-VN', { maximumFractionDigits: 4 })}
                         </td>
-                        <td className="p-2.5 text-center text-slate-600">{ing.Unit}</td>
-                        <td className="p-2.5 text-right font-mono text-slate-600">
+                        <td className="px-3 py-2 text-center text-slate-600">{ing.Unit}</td>
+                        <td className="px-3 py-2 text-right font-mono text-slate-600">
                           {Number(ing.Price).toLocaleString('vi-VN')}
                         </td>
-                        <td className="p-2.5 text-right font-mono font-semibold text-slate-900">
+                        <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900">
                           {(Number(ing.Amount) * Number(ing.Price)).toLocaleString('vi-VN')}
                         </td>
                       </tr>
@@ -318,17 +315,17 @@ export default function RecipesPage() {
 
       {/* Recipe Add / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-          <div className="bg-white border border-slate-200 text-slate-800 w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden animate-in fade-in duration-150">
-            <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="bg-white border border-slate-200 text-slate-800 w-full max-w-3xl max-h-[92vh] flex flex-col rounded-lg shadow-xl overflow-hidden">
+            <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold text-slate-900">
                 {selectedRecipe ? 'Sửa Công Thức Bánh' : 'Thêm Công Thức Mới'}
               </h2>
               <button
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-lg bg-slate-200/60 hover:bg-slate-200 text-slate-600 transition-colors"
+                className="h-7 w-7 shrink-0 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center" title="Đóng"
               >
-                ✕
+                <Icon name="x" />
               </button>
             </div>
 
@@ -344,7 +341,7 @@ export default function RecipesPage() {
                     value={recipeName}
                     onChange={(e) => setRecipeName(e.target.value)}
                     placeholder="VD: Bánh mì hoa cúc 500g"
-                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                    className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
                   />
                 </div>
                 <div>
@@ -356,7 +353,7 @@ export default function RecipesPage() {
                     step={1}
                     value={baseYield}
                     onChange={(val) => setBaseYield(val || 1)}
-                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-center text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                    className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-center text-slate-800 focus:outline-none focus:border-[#c8773a]"
                     placeholder="1"
                   />
                 </div>
@@ -370,17 +367,16 @@ export default function RecipesPage() {
                   <button
                     type="button"
                     onClick={handleAddIngredientRow}
-                    className="px-3 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
+                    className="px-3 py-1 bg-[#fdf6ec] hover:bg-[#f7e9d7] text-[#a35f2c] border border-[#e8c9a8] rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
                   >
-                    <span>➕</span>
                     <span>Thêm nguyên liệu</span>
                   </button>
                 </div>
 
-                <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
+                <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="bg-slate-100 text-slate-600 border-b border-slate-200 font-semibold">
+                      <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] uppercase tracking-wide">
                         <th className="p-2 text-center w-10">#</th>
                         <th className="p-2">Nguyên liệu</th>
                         <th className="p-2 w-28 text-right">Định mức</th>
@@ -394,18 +390,18 @@ export default function RecipesPage() {
                     <tbody className="divide-y divide-slate-100">
                       {formIngredients.map((ing, idx) => (
                         <tr key={idx} className="hover:bg-slate-50">
-                          <td className="p-2 text-center text-slate-400">{idx + 1}</td>
-                          <td className="p-2">
+                          <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
+                          <td className="px-3 py-2">
                             <input
                               type="text"
                               list="prodRecipeList"
                               value={ing.ProductName}
                               onChange={(e) => handleProductSelect(idx, e.target.value)}
                               placeholder="Tên nguyên liệu"
-                              className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                              className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
                             />
                           </td>
-                          <td className="p-2 text-right">
+                          <td className="px-3 py-2 text-right">
                             <DecimalInput
                               min={0}
                               value={ing.Amount}
@@ -414,21 +410,21 @@ export default function RecipesPage() {
                                 next[idx].Amount = val;
                                 setFormIngredients(next);
                               }}
-                              className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-right text-slate-800 font-semibold focus:outline-none focus:border-amber-500"
+                              className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-right text-slate-800 font-semibold focus:outline-none focus:border-[#c8773a]"
                               placeholder="0"
                             />
                           </td>
-                          <td className="p-2 text-center">
+                          <td className="px-3 py-2 text-center">
                             <input
                               type="text"
                               readOnly
                               tabIndex={-1}
                               value={ing.Unit || '—'}
                               title="Đơn vị tính mặc định theo danh mục (không thể sửa)"
-                              className="w-full bg-slate-100 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center text-slate-700 font-semibold cursor-not-allowed select-none focus:outline-none shadow-xs"
+                              className="w-full bg-slate-100 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center text-slate-700 font-semibold cursor-not-allowed select-none focus:outline-none"
                             />
                           </td>
-                          <td className="p-2 text-right">
+                          <td className="px-3 py-2 text-right">
                             <DecimalInput
                               min={0}
                               value={ing.Price}
@@ -437,17 +433,17 @@ export default function RecipesPage() {
                                 next[idx].Price = val;
                                 setFormIngredients(next);
                               }}
-                              className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-right text-slate-800 focus:outline-none focus:border-amber-500"
+                              className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-right text-slate-800 focus:outline-none focus:border-[#c8773a]"
                               placeholder="0"
                             />
                           </td>
-                          <td className="p-2 text-center">
+                          <td className="px-3 py-2 text-center">
                             <button
                               type="button"
                               onClick={() => handleRemoveIngredientRow(idx)}
-                              className="text-rose-500 hover:text-rose-700 p-1 font-bold"
+                              className="p-1 rounded text-slate-400 hover:text-rose-700 hover:bg-rose-50" title="Xoá dòng"
                             >
-                              ✕
+                              <Icon name="x" />
                             </button>
                           </td>
                         </tr>
@@ -468,14 +464,14 @@ export default function RecipesPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-medium transition-colors"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium transition-colors"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-semibold shadow-sm transition-all disabled:opacity-50"
+                  className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
                 >
                   {saving ? 'Đang lưu...' : 'Lưu công thức'}
                 </button>

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMenuItemById, saveMenuItem, deleteMenuItem, toggleMenuItemActive } from '@/services/menuService';
-import { getCurrentUser } from '@/lib/serverUtils';
+import { getCurrentUser, getSafeHeaderRole } from '@/lib/serverUtils';
 
 export async function GET(
   req: NextRequest,
@@ -24,6 +24,14 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
+    const userRole = getSafeHeaderRole(req, '');
+    if (userRole === 'staff' || userRole === 'banhang') {
+      return NextResponse.json(
+        { error: 'Nhân viên bán hàng chỉ có quyền xem menu hiện tại, không được chỉnh sửa món.' },
+        { status: 403 }
+      );
+    }
+
     const id = parseInt(params.id, 10);
     if (!id) return NextResponse.json({ error: 'ID không hợp lệ' }, { status: 400 });
 
@@ -54,6 +62,14 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ) {
   try {
+    const userRole = getSafeHeaderRole(req, '');
+    if (userRole === 'staff' || userRole === 'banhang') {
+      return NextResponse.json(
+        { error: 'Nhân viên bán hàng chỉ có quyền xem menu hiện tại, không được xóa món.' },
+        { status: 403 }
+      );
+    }
+
     const id = parseInt(params.id, 10);
     if (!id) return NextResponse.json({ error: 'ID không hợp lệ' }, { status: 400 });
 

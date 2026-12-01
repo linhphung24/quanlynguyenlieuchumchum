@@ -1,12 +1,9 @@
 import { executeQuery, executeNonQuery, executeScalar, sql } from '@/lib/db';
 import { Invoice, InvoiceDetail } from '@/types';
 import { logAudit } from '@/lib/audit';
-import {
-  addBatchesFromInvoice,
-  deductBatchesFifo,
-  rebuildAllFifoBatches,
-} from './fifoBatchService';
+import { rebuildAllFifoBatches } from './fifoBatchService';
 import { isDateLocked } from './periodLockService';
+import { findUnknownProducts, unknownProductsError } from './productService';
 
 function normalizeName(name?: string | null): string {
   return (name || '').trim().toLowerCase();
@@ -278,6 +275,8 @@ export async function saveInvoice(
       `Kỳ kế toán tháng ${d.getMonth() + 1}/${d.getFullYear()} đã được khóa sổ. Không thể tạo chứng từ trong kỳ này!`
     );
   }
+  const unknown = await findUnknownProducts(details);
+  if (unknown.length) throw unknownProductsError(unknown);
 
   const status =
     invoice.ApprovalStatus || (isApprover ? 'approved' : 'pending');
@@ -329,12 +328,13 @@ export async function saveInvoice(
     const matched = (d.ProductId ? prodMapById.get(d.ProductId) : undefined) ||
                     prodMapByName.get(trimmedName);
     const resolvedProdId = matched ? matched.Id : (d.ProductId || null);
+    const resolvedProdName = matched ? matched.Name : (d.ProductName || '').trim();
     const resolvedUnit = matched?.Unit ? matched.Unit : (d.Unit || 'kg');
 
     await executeNonQuery(insertDetailSql, {
       InvoiceId: { type: sql.Int, value: newId },
       ProductId: { type: sql.Int, value: resolvedProdId },
-      ProductName: { type: sql.NVarChar(255), value: d.ProductName },
+      ProductName: { type: sql.NVarChar(255), value: resolvedProdName },
       Unit: { type: sql.NVarChar(50), value: resolvedUnit },
       Amount: { type: sql.Decimal(18, 4), value: d.Amount },
       Price: { type: sql.Decimal(18, 2), value: d.Price },
@@ -353,20 +353,13 @@ export async function saveInvoice(
     `Tạo hóa đơn ${invoice.Code}${status === 'pending' ? ' (chờ duyệt)' : ''}`
   );
 
+  // Lô FIFO là dữ liệu dẫn xuất → tính lại toàn bộ (có khoá + hàng đợi), không cộng/trừ lô lẻ
+  // vì cộng/trừ lẻ chạy chồng với một lần rebuild khác sẽ trừ lô 2 lần
   if (status === 'approved') {
     try {
-      if (invoice.Type === 'in') {
-        await addBatchesFromInvoice(newId!);
-      } else {
-        const items = details.map((d) => ({
-          productName: d.ProductName,
-          qty: d.Amount,
-          unit: d.Unit || 'kg',
-        }));
-        await deductBatchesFifo(newId!, invoice.Code!, invoice.InvDate!, items);
-      }
+      await rebuildAllFifoBatches();
     } catch (err) {
-      console.error('FIFO processing error after save:', err);
+      console.error('FIFO rebuild error after save:', err);
     }
   }
 
@@ -385,6 +378,8 @@ export async function updateInvoice(
       `Kỳ kế toán tháng ${d.getMonth() + 1}/${d.getFullYear()} đã được khóa sổ. Không thể sửa chứng từ trong kỳ này!`
     );
   }
+  const unknown = await findUnknownProducts(details);
+  if (unknown.length) throw unknownProductsError(unknown);
 
   await logAudit(
     currentUser,
@@ -445,12 +440,13 @@ export async function updateInvoice(
     const matched = (d.ProductId ? prodMapById.get(d.ProductId) : undefined) ||
                     prodMapByName.get(trimmedName);
     const resolvedProdId = matched ? matched.Id : (d.ProductId || null);
+    const resolvedProdName = matched ? matched.Name : (d.ProductName || '').trim();
     const resolvedUnit = matched?.Unit ? matched.Unit : (d.Unit || 'kg');
 
     await executeNonQuery(insertDetailSql, {
       InvoiceId: { type: sql.Int, value: invoiceId },
       ProductId: { type: sql.Int, value: resolvedProdId },
-      ProductName: { type: sql.NVarChar(255), value: d.ProductName },
+      ProductName: { type: sql.NVarChar(255), value: resolvedProdName },
       Unit: { type: sql.NVarChar(50), value: resolvedUnit },
       Amount: { type: sql.Decimal(18, 4), value: d.Amount },
       Price: { type: sql.Decimal(18, 2), value: d.Price },

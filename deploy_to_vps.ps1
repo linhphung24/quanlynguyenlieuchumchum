@@ -12,22 +12,28 @@ Write-Host "  TRIỂN KHAI BẢN MỚI CHUM CHUM BAKERY KHO LÊN VPS $VpsIp" -Fo
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 if (-not $SkipBuild) {
+    Write-Host "[+] Dọn sạch thư mục cache .next cũ..." -ForegroundColor Yellow
+    Remove-Item -Path ".next" -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host "[+] Đang build bản Next.js Standalone mới nhất..." -ForegroundColor Yellow
     npm run build
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[-] Build thất bại! Vui lòng kiểm tra lỗi code." -ForegroundColor Red
         exit 1
     }
-    Write-Host "[+] Sao chép static files & file cấu hình..." -ForegroundColor Yellow
-    Copy-Item -Path ".next\static" -Destination ".next\standalone\.next\static" -Recurse -Force
-    if (Test-Path ".env.local") {
-        Copy-Item -Path ".env.local" -Destination ".next\standalone\.env.production" -Force
-    }
-    if (Test-Path "ecosystem.config.js") {
-        Copy-Item -Path "ecosystem.config.js" -Destination ".next\standalone\ecosystem.config.js" -Force
-    }
-    tar.exe -czf chumchum_web_deploy.tar.gz -C .next\standalone .
 }
+
+Write-Host "[+] Sao chép static files & file cấu hình..." -ForegroundColor Yellow
+Copy-Item -Path ".next\static" -Destination ".next\standalone\.next\static" -Recurse -Force
+if (Test-Path ".env.local") {
+    Copy-Item -Path ".env.local" -Destination ".next\standalone\.env.production" -Force
+}
+if (Test-Path "ecosystem.config.js") {
+    Copy-Item -Path "ecosystem.config.js" -Destination ".next\standalone\ecosystem.config.js" -Force
+}
+if (Test-Path "scripts") {
+    Copy-Item -Path "scripts" -Destination ".next\standalone\scripts" -Recurse -Force
+}
+tar.exe -czf chumchum_web_deploy.tar.gz -C .next\standalone .
 
 Write-Host "[+] 1. Đang upload gói cài đặt mới lên VPS ($VpsUser@$VpsIp)..." -ForegroundColor Green
 scp chumchum_web_deploy.tar.gz ${VpsUser}@${VpsIp}:/tmp/

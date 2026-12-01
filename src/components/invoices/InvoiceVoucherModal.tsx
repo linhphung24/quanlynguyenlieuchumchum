@@ -3,10 +3,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Invoice, InvoiceDetail, Product, Recipe, RecipeIngredient, Supplier } from '@/types';
 import { toVietnameseWords } from '@/lib/amountInWords';
-import { safeHeaderValue } from '@/lib/utils';
+import { safeHeaderValue, toLocalDateStr } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
 import { DecimalInput } from '@/components/shared/DecimalInput';
 
+import { Icon } from '@/components/shared/ui';
 interface InvoiceVoucherModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -30,7 +31,7 @@ export default function InvoiceVoucherModal({
 }: InvoiceVoucherModalProps) {
   const { user, currentModule } = useApp();
   const [type, setType] = useState<'in' | 'out'>(initialType);
-  const [invDate, setInvDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [invDate, setInvDate] = useState<string>(toLocalDateStr(new Date()));
   const [code, setCode] = useState<string>('');
   const [partner, setPartner] = useState<string>('');
   const [supplierId, setSupplierId] = useState<number | null>(null);
@@ -146,7 +147,7 @@ export default function InvoiceVoucherModal({
       });
     } else {
       setType(initialType);
-      const today = new Date().toISOString().split('T')[0];
+      const today = toLocalDateStr(new Date());
       setInvDate(today);
       const prefix = initialType === 'in' ? 'NK-' : 'XK-';
       const rand = Math.floor(1000 + Math.random() * 9000);
@@ -278,7 +279,7 @@ export default function InvoiceVoucherModal({
         };
         setDetails(next);
         const msg = oldUnit !== prod.Unit
-          ? `Đã đổi ĐVT dòng #${index + 1} (${prod.Name}): ${oldUnit} ➜ ${prod.Unit}`
+          ? `Đã đổi ĐVT dòng #${index + 1} (${prod.Name}): ${oldUnit} ${prod.Unit}`
           : `ĐVT dòng #${index + 1} (${prod.Name}) đã là "${prod.Unit}" chuẩn`;
         setUnitReloadNotice(msg);
         setTimeout(() => setUnitReloadNotice(null), 3500);
@@ -573,14 +574,13 @@ export default function InvoiceVoucherModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-      <div className="bg-white border border-slate-200 text-slate-800 w-full max-w-5xl max-h-[92vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+      <div className="bg-white border border-slate-200 text-slate-800 w-full max-w-5xl max-h-[92vh] flex flex-col rounded-lg shadow-xl overflow-hidden">
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+        <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="text-2xl">{type === 'in' ? '📥' : '📤'}</span>
             <div>
-              <h2 className="text-base font-bold text-slate-800">
+              <h2 className="text-sm font-semibold text-slate-900">
                 {editingInvoice ? 'Sửa Chứng từ Kho' : 'Lập Chứng từ Kho Mới'}
               </h2>
               <p className="text-xs text-slate-500">
@@ -590,15 +590,15 @@ export default function InvoiceVoucherModal({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-600 transition-colors"
+            title="Đóng"
+            className="h-7 w-7 shrink-0 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center"
           >
-            ✕
+            <Icon name="x" />
           </button>
         </div>
 
         {/* Accounting approval notice */}
-        <div className="px-6 py-2 bg-amber-50/80 border-b border-amber-200/60 text-amber-800 text-[11px] flex items-center gap-2">
-          <span>ℹ️</span>
+        <div className="px-6 py-2 bg-[#fdf6ec] border-b border-[#e8c9a8] text-[#a35f2c] text-[11px] flex items-center gap-2">
           <span>
             Quy trình kho: Tất cả phiếu nhập/xuất kho lập từ bộ phận Kho đều ở trạng thái <strong>Chờ kế toán duyệt</strong> trước khi chính thức ghi nhận vào sổ kho và phân bổ lô FIFO.
           </span>
@@ -608,9 +608,8 @@ export default function InvoiceVoucherModal({
         <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
           {/* Violations Warning Alert */}
           {violations.length > 0 && (
-            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs space-y-1">
+            <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs space-y-1">
               <div className="font-bold flex items-center gap-1.5 text-red-800">
-                <span>⚠️</span>
                 <span>Cảnh báo vi phạm dòng thời gian FIFO:</span>
               </div>
               {violations.map((v, i) => (
@@ -622,7 +621,7 @@ export default function InvoiceVoucherModal({
           )}
 
           {/* Master Form Section */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-slate-50/80 p-4 rounded-xl border border-slate-200">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-slate-50/80 p-4 rounded-lg border border-slate-200">
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
                 Loại chứng từ
@@ -631,10 +630,10 @@ export default function InvoiceVoucherModal({
                 disabled={Boolean(editingInvoice)}
                 value={type}
                 onChange={(e) => setType(e.target.value as 'in' | 'out')}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               >
-                <option value="in">📥 Nhập kho</option>
-                <option value="out">📤 Xuất kho</option>
+                <option value="in">Nhập kho</option>
+                <option value="out">Xuất kho</option>
               </select>
             </div>
 
@@ -646,7 +645,7 @@ export default function InvoiceVoucherModal({
                 type="text"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
             </div>
 
@@ -658,7 +657,7 @@ export default function InvoiceVoucherModal({
                 type="date"
                 value={invDate}
                 onChange={(e) => setInvDate(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
             </div>
 
@@ -672,7 +671,7 @@ export default function InvoiceVoucherModal({
                 value={partner}
                 onChange={(e) => setPartner(e.target.value)}
                 placeholder={type === 'in' ? 'Chọn hoặc nhập tên NCC' : 'Bếp bánh / Phân xưởng'}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
               <datalist id="invoice-suppliers-datalist">
                 {suppliers.map((s) => (
@@ -690,7 +689,7 @@ export default function InvoiceVoucherModal({
                       currentDebt > 0
                         ? 'text-rose-600'
                         : currentDebt < 0
-                        ? 'text-blue-600'
+                        ? 'text-[#c8773a]'
                         : 'text-emerald-600'
                     }`}
                   >
@@ -712,7 +711,7 @@ export default function InvoiceVoucherModal({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Nhập ghi chú hoặc lý do nhập/xuất"
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
             </div>
 
@@ -725,19 +724,19 @@ export default function InvoiceVoucherModal({
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
                 placeholder="https://..."
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
             </div>
           </div>
 
           {/* Quick BOM loading for Export */}
           {type === 'out' && (
-            <div className="bg-amber-50/80 border border-amber-200 p-3 rounded-xl flex items-center gap-3 text-xs text-slate-800">
-              <span className="font-semibold text-amber-800">🥖 Xuất theo công thức bánh (BOM):</span>
+            <div className="bg-[#fdf6ec] border border-[#e8c9a8] p-3 rounded-lg flex items-center gap-3 text-xs text-slate-800">
+              <span className="font-semibold text-[#a35f2c]">Xuất theo công thức bánh (BOM):</span>
               <select
                 value={selectedRecipeId}
                 onChange={(e) => setSelectedRecipeId(Number(e.target.value))}
-                className="bg-white border border-amber-300 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                className="bg-white border border-[#e8c9a8] rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               >
                 <option value={0}>-- Chọn công thức bánh --</option>
                 {recipes.map((r) => (
@@ -753,15 +752,15 @@ export default function InvoiceVoucherModal({
                   step={0.5}
                   value={recipeYield}
                   onChange={(val) => setRecipeYield(val || 1)}
-                  className="w-16 bg-white border border-amber-300 rounded-lg px-2 py-1.5 text-center text-xs text-slate-800 shadow-xs"
+                  className="w-16 bg-white border border-[#e8c9a8] rounded-lg px-2 py-1.5 text-center text-xs text-slate-800"
                 />
               </div>
               <button
                 type="button"
                 onClick={handleApplyRecipe}
-                className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-medium transition-colors shadow-xs"
+                className="px-3 py-1.5 bg-[#c8773a] hover:bg-[#b0652d] text-white rounded-lg font-medium transition-colors"
               >
-                ⚡ Áp dụng định mức
+                Áp dụng định mức
               </button>
             </div>
           )}
@@ -774,8 +773,7 @@ export default function InvoiceVoucherModal({
                   Chi tiết Hàng hóa & Nguyên vật liệu
                 </h3>
                 {unitReloadNotice && (
-                  <span className="text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-300 px-2.5 py-0.5 rounded-full font-medium flex items-center gap-1 shadow-xs animate-fade-in">
-                    <span>✅</span>
+                  <span className="text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-300 px-2.5 py-0.5 rounded-full font-medium flex items-center gap-1 animate-fade-in">
                     <span>{unitReloadNotice}</span>
                   </span>
                 )}
@@ -785,10 +783,12 @@ export default function InvoiceVoucherModal({
                   type="button"
                   disabled={reloadingUnits}
                   onClick={handleReloadUnits}
-                  className="px-3 py-1 bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors disabled:opacity-50"
+                  className="h-7 px-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-50"
                   title="Tải lại đơn vị tính mặc định mới nhất từ danh mục sản phẩm cho tất cả các dòng mà không cần xóa đi"
                 >
-                  <span className={reloadingUnits ? 'inline-block animate-spin' : ''}>🔄</span>
+                  <span className={reloadingUnits ? 'inline-block animate-spin' : ''}>
+                    <Icon name="refresh" size={12} />
+                  </span>
                   <span>{reloadingUnits ? 'Đang nạp ĐVT...' : 'Reload ĐVT từ danh mục'}</span>
                 </button>
                 {type === 'out' && (
@@ -796,31 +796,29 @@ export default function InvoiceVoucherModal({
                     type="button"
                     disabled={fetchingFifo}
                     onClick={handleRefreshFifoPrices}
-                    className="px-3 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-lg text-xs font-semibold flex items-center gap-1 shadow-xs transition-colors disabled:opacity-50"
+                    className="px-3 py-1 bg-[#fdf6ec] hover:bg-[#f7e9d7] text-[#a35f2c] border border-[#e8c9a8] rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors disabled:opacity-50"
                     title="Truy vấn đơn giá của các lô cũ nhất còn tồn theo nguyên tắc FIFO cho tất cả các dòng"
                   >
-                    <span>⚡</span>
                     <span>{fetchingFifo ? 'Đang lấy giá...' : 'Lấy giá xuất theo lô FIFO'}</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={addRow}
-                  className="px-3 py-1 bg-white hover:bg-slate-50 text-amber-700 border border-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1 shadow-xs"
+                  className="px-3 py-1 bg-white hover:bg-slate-50 text-[#a35f2c] border border-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1"
                 >
-                  <span>➕</span>
                   <span>Thêm dòng</span>
                 </button>
               </div>
             </div>
 
-            <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
+            <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="bg-slate-100 text-slate-600 border-b border-slate-200 font-semibold">
                     <th className="p-2.5 w-10 text-center">#</th>
                     <th className="p-2.5">Tên sản phẩm / Nguyên liệu</th>
-                    <th className="p-2.5 w-32 text-center" title="Đơn vị tính mặc định theo danh mục sản phẩm (nhấn 🔄 để tải lại)">
+                    <th className="p-2.5 w-32 text-center" title="Đơn vị tính mặc định theo danh mục sản phẩm (nhấn để tải lại)">
                       <div className="flex items-center justify-center gap-1">
                         <span>ĐVT mặc định</span>
                         <button
@@ -828,9 +826,11 @@ export default function InvoiceVoucherModal({
                           disabled={reloadingUnits}
                           onClick={handleReloadUnits}
                           title="Tải lại ĐVT từ danh mục sản phẩm cho các dòng"
-                          className="text-slate-400 hover:text-amber-600 active:scale-95 transition-all text-xs p-0.5 rounded hover:bg-slate-200"
+                          className="text-slate-400 hover:text-[#c8773a] active:scale-95 transition-colors text-xs p-0.5 rounded hover:bg-slate-200"
                         >
-                          <span className={reloadingUnits ? 'inline-block animate-spin' : ''}>🔄</span>
+                          <span className={reloadingUnits ? 'inline-block animate-spin' : ''}>
+                    <Icon name="refresh" size={12} />
+                  </span>
                         </button>
                       </div>
                     </th>
@@ -856,11 +856,10 @@ export default function InvoiceVoucherModal({
                             onChange={(e) => handleProductChange(index, e.target.value)}
                             onBlur={() => handleProductBlur(index)}
                             placeholder="Gõ hoặc chọn tên sản phẩm"
-                            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-amber-500 shadow-xs"
+                            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
                           />
                           {type === 'out' && d.BatchInfo && (
-                            <div className="mt-1 flex items-center gap-1 text-[11px] text-amber-900 bg-amber-50/90 px-2 py-0.5 rounded border border-amber-200 w-fit">
-                              <span>🏷️</span>
+                            <div className="mt-1 flex items-center gap-1 text-[11px] text-[#a35f2c] bg-[#fdf6ec] px-2 py-0.5 rounded border border-[#e8c9a8] w-fit">
                               <span className="font-mono font-medium">{d.BatchInfo}</span>
                             </div>
                           )}
@@ -873,16 +872,16 @@ export default function InvoiceVoucherModal({
                               tabIndex={-1}
                               value={d.Unit || '—'}
                               title={`Đơn vị tính mặc định: ${d.Unit || '—'} (Cố định theo danh mục sản phẩm)`}
-                              className="w-full bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5 pr-7 text-xs text-center text-slate-700 font-semibold cursor-not-allowed select-none focus:outline-none shadow-xs"
+                              className="w-full bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5 pr-7 text-xs text-center text-slate-700 font-semibold cursor-not-allowed select-none focus:outline-none"
                             />
                             <button
                               type="button"
                               disabled={reloadingUnits || !d.ProductName}
                               onClick={() => handleReloadRowUnit(index)}
-                              className="absolute right-1 text-slate-400 hover:text-amber-600 hover:scale-110 active:scale-95 transition-all p-1 text-[11px] rounded disabled:opacity-25 disabled:hover:scale-100"
+                              className="absolute right-1 text-slate-400 hover:text-[#c8773a] transition-colors p-1 rounded disabled:opacity-25"
                               title="Tải lại ĐVT dòng này từ danh mục sản phẩm"
                             >
-                              🔄
+                              <Icon name="refresh" size={12} />
                             </button>
                           </div>
                         </td>
@@ -893,7 +892,7 @@ export default function InvoiceVoucherModal({
                             onChange={(val) =>
                               handleDetailChange(index, 'Amount', val)
                             }
-                            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-right text-slate-800 font-medium shadow-xs"
+                            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-right text-slate-800 font-medium"
                             placeholder="0"
                           />
                         </td>
@@ -904,7 +903,7 @@ export default function InvoiceVoucherModal({
                             onChange={(val) =>
                               handleDetailChange(index, 'Price', val)
                             }
-                            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-right text-slate-800 shadow-xs"
+                            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-right text-slate-800"
                             placeholder="0"
                           />
                         </td>
@@ -919,7 +918,7 @@ export default function InvoiceVoucherModal({
                               onChange={(e) =>
                                 handleDetailChange(index, 'ExpDate', e.target.value || null)
                               }
-                              className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs text-slate-800 shadow-xs"
+                              className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs text-slate-800"
                             />
                           </td>
                         )}
@@ -927,9 +926,10 @@ export default function InvoiceVoucherModal({
                           <button
                             type="button"
                             onClick={() => removeRow(index)}
-                            className="text-red-500 hover:text-red-700 p-1"
+                            title="Xoá dòng"
+                            className="p-1 rounded text-slate-400 hover:text-rose-700 hover:bg-rose-50"
                           >
-                            ✕
+                            <Icon name="trash" />
                           </button>
                         </td>
                       </tr>
@@ -949,7 +949,7 @@ export default function InvoiceVoucherModal({
           </div>
 
           {/* Summary Row */}
-          <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl flex flex-col md:flex-row justify-between items-center gap-4">
+          <div className="bg-slate-50 border border-slate-200 p-4 rounded-lg flex flex-col md:flex-row justify-between items-center gap-4">
             <div>
               <span className="text-xs text-slate-500">Bằng chữ: </span>
               <span className="text-xs font-semibold text-slate-700 italic">
@@ -958,7 +958,7 @@ export default function InvoiceVoucherModal({
             </div>
             <div className="flex items-center gap-3">
               <span className="text-xs text-slate-500 uppercase font-semibold">Tổng cộng:</span>
-              <span className="text-xl font-bold font-mono text-amber-600">
+              <span className="text-xl font-bold font-mono text-[#c8773a]">
                 {totalAmount.toLocaleString('vi-VN')} ₫
               </span>
             </div>
@@ -970,7 +970,7 @@ export default function InvoiceVoucherModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl text-xs font-medium transition-colors"
+            className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-medium transition-colors"
           >
             Hủy bỏ
           </button>
@@ -978,7 +978,7 @@ export default function InvoiceVoucherModal({
             type="button"
             disabled={saving}
             onClick={handleSave}
-            className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-semibold shadow-lg shadow-amber-500/20 transition-all disabled:opacity-50 flex items-center gap-2"
+            className="px-5 py-2 bg-[#c8773a] hover:bg-[#b0652d] text-white rounded-lg text-xs font-semibold shadow-lg transition-colors disabled:opacity-50 flex items-center gap-2"
           >
             {saving ? (
               <>

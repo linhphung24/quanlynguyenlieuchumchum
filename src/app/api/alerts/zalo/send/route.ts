@@ -1,0 +1,75 @@
+import { NextRequest, NextResponse } from 'next/server';
+import {
+  triggerZaloLowStockAlert,
+  runScheduledZaloAlert,
+  sendTestZaloMessage,
+  getLatestChatIdFromBot,
+} from '@/services/zaloAlertService';
+import { runScheduledFgExpiryAlert } from '@/lib/production/fgExpiryAlert';
+import { runScheduledWasteScan } from '@/lib/production/wasteTasks';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: NextRequest) {
+  try {
+    const url = new URL(req.url);
+    const isCron = url.searchParams.get('cron') === '1';
+
+    // ?cron=1: gửi theo lịch (chỉ gửi khi tới giờ + chưa gửi mốc đó); không có cron=1 = gửi ngay
+    const result = isCron ? await runScheduledZaloAlert('cron') : await triggerZaloLowStockAlert(true, 'system');
+    // Crontab dự phòng cũng đi qua lịch báo hạn dùng bánh thành phẩm (tự chống gửi trùng)
+    const fgExpiry = isCron ? await runScheduledFgExpiryAlert('cron').catch((e) => ({ skipped: true, message: e.message })) : undefined;
+    const fgWaste = isCron ? await runScheduledWasteScan('cron').catch((e) => ({ skipped: true, message: e.message })) : undefined;
+    return NextResponse.json({ ...result, fgExpiry, fgWaste });
+  } catch (error: any) {
+    console.error('GET /api/alerts/zalo/send error:', error);
+    return NextResponse.json(
+      { success: false, error: error.message || 'Lỗi xử lý gửi thông báo Zalo' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    let body: any = {};
+    try {
+      body = await req.json();
+    } catch {
+      // Body có thể rỗng nếu gọi từ webhook hoặc curl
+    }
+
+    const { isTest, isGetChatId, action, botToken, customConfig, currentUser, isManual = true } = body;
+
+    // Tự động tìm Chat ID từ Bot Token
+    if (isGetChatId || action === 'get_chat_id') {
+      const token = botToken || customConfig?.BotToken;
+      const detectResult = await getLatestChatIdFromBot(token);
+      return NextResponse.json(detectResult);
+    }
+
+    // Trường hợp gửi tin nhắn thử nghiệm kiểm tra kết nối
+    if (isTest) {
+      const testResult = await sendTestZaloMessage(customConfig);
+      return NextResponse.json(testResult);
+    }
+
+    // Crontab gửi isManual=false → đi qua lịch hẹn giờ (chống gửi trùng với bộ hẹn giờ trong server)
+    if (isManual === false) {
+      const result = await runScheduledZaloAlert(currentUser || 'crontab');
+      const fgExpiry = await runScheduledFgExpiryAlert('crontab').catch((e) => ({ skipped: true, message: e.message }));
+      const fgWaste = await runScheduledWasteScan('crontab').catch((e) => ({ skipped: true, message: e.message }));
+      return NextResponse.json({ ...result, fgExpiry, fgWaste });
+    }
+
+    // Gửi ngay theo yêu cầu người dùng
+    const result = await triggerZaloLowStockAlert(true, currentUser || 'admin');
+    return NextResponse.json(result);
+  } catch (error: any) {
+    console.error('POST /api/alerts/zalo/send error:', error);
+    return NextResponse.json(
+      { success: false, error: error.message || 'Lỗi gửi thông báo Zalo' },
+      { status: 500 }
+    );
+  }
+}

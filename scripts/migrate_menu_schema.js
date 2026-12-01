@@ -2,7 +2,7 @@ const sql = require('mssql');
 
 const config = {
   user: process.env.MSSQL_USER || 'chumchum_app',
-  password: process.env.MSSQL_PASSWORD || 'Chumchum123@',
+  password: process.env.MSSQL_PASSWORD,
   server: process.env.MSSQL_SERVER || '103.163.214.101',
   database: process.env.MSSQL_DATABASE || 'ChumChumDB',
   options: {
@@ -97,10 +97,12 @@ async function migrate() {
     }
   }
 
-  // 6. Seed initial Menu items if empty
+  // 6. Initial Menu items (Disabled auto-seeding to keep menu clean for Excel import)
+  /*
   const countRes = await pool.request().query('SELECT COUNT(*) as cnt FROM PosMenuItems');
   if (countRes.recordset[0].cnt === 0) {
     console.log('Seeding initial Menu Bánh & Đồ uống...');
+  */
     
     // Initial menu items
     const menuItems = [
@@ -176,6 +178,7 @@ async function migrate() {
     }
     console.log('Seeded ' + menuItems.length + ' menu items successfully!');
   }
+  */
 
   console.log('Menu migration completed successfully!');
   await pool.close();

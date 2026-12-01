@@ -1,8 +1,22 @@
 import { PosOrder } from '@/types';
 
+/**
+ * Màn hình phụ (khách nhìn):
+ *  idle  — không mở bàn nào → hình nền
+ *  order — thu ngân đang mở bàn / đơn → danh sách món + tổng tiền (KHÔNG hiện QR)
+ *  cash  — đang thu tiền mặt → cần trả / khách đưa / tiền thừa
+ *  qr    — khách chọn chuyển khoản → mã VietQR
+ *  paid  — thanh toán xong → cảm ơn (giữ vài giây rồi về hình nền)
+ */
+export type CustomerDisplayMode = 'idle' | 'order' | 'cash' | 'qr' | 'paid';
+
 export interface CustomerDisplayPayload {
+  mode?: CustomerDisplayMode;
+  /** Tiền mặt khách đưa / tiền thừa (mode cash, paid) */
+  cash?: { received: number; change: number };
   order: PosOrder | null;
   showQr: boolean;
+  paymentMethod?: 'cash' | 'qr_transfer' | 'none';
   qrInfo?: {
     vietQrUrl: string;
     bankName: string;
@@ -17,6 +31,10 @@ export interface CustomerDisplayPayload {
 
 const STORAGE_KEY = 'ccb_pos_customer_display_payload';
 const CHANNEL_NAME = 'ccb_pos_customer_display_channel';
+export const SECONDARY_DISPLAY_ENABLED_KEY = 'ccb_pos_secondary_display_enabled';
+
+// Singleton reference to the secondary window instance
+let customerDisplayWindowRef: Window | null = null;
 
 // Get a safe BroadcastChannel instance if supported in browser
 function getChannel(): BroadcastChannel | null {
@@ -31,31 +49,81 @@ function getChannel(): BroadcastChannel | null {
 }
 
 /**
+ * Check if secondary display option is enabled for this machine
+ */
+export function isSecondaryDisplayEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem(SECONDARY_DISPLAY_ENABLED_KEY) === 'true';
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * Toggle or set secondary display option
+ */
+export function setSecondaryDisplayEnabled(enabled: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(SECONDARY_DISPLAY_ENABLED_KEY, enabled ? 'true' : 'false');
+    window.dispatchEvent(new CustomEvent('secondary_display_toggle', { detail: { enabled } }));
+  } catch (e) {}
+}
+
+/**
  * Broadcast current active order and optional QR info to customer display
  */
 export function broadcastCustomerOrder(
   order: PosOrder | null,
   showQr: boolean = false,
-  qrInfo?: CustomerDisplayPayload['qrInfo']
+  qrInfo?: CustomerDisplayPayload['qrInfo'],
+  paymentMethod: 'cash' | 'qr_transfer' | 'none' = 'none'
 ) {
   if (typeof window === 'undefined') return;
 
+  const mode: CustomerDisplayMode = !order
+    ? 'idle'
+    : paymentMethod === 'qr_transfer' && showQr
+    ? 'qr'
+    : paymentMethod === 'cash'
+    ? 'cash'
+    : 'order';
   const payload: CustomerDisplayPayload = {
+    mode,
     order,
-    showQr,
+    showQr: mode === 'qr',
+    paymentMethod,
     qrInfo,
     isPaidSuccess: false,
     timestamp: Date.now(),
   };
+  if (mode === 'cash' && order) payload.cash = { received: 0, change: 0 };
+  post('SYNC_ORDER', payload);
+}
 
+/** Đang thu tiền mặt: cần trả / khách đưa / tiền thừa (gọi lại mỗi khi thu ngân đổi số tiền khách đưa) */
+export function broadcastCashPayment(order: PosOrder, received: number, change: number) {
+  if (typeof window === 'undefined') return;
+  post('SYNC_ORDER', {
+    mode: 'cash',
+    cash: { received: Math.max(0, received || 0), change: Math.max(0, change || 0) },
+    order,
+    showQr: false,
+    paymentMethod: 'cash',
+    isPaidSuccess: false,
+    timestamp: Date.now(),
+  });
+}
+
+function post(type: string, payload: CustomerDisplayPayload) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch (e) {}
-
   const channel = getChannel();
   if (channel) {
     try {
-      channel.postMessage({ type: 'SYNC_ORDER', payload });
+      channel.postMessage({ type, payload });
       channel.close();
     } catch (e) {}
   }
@@ -67,24 +135,19 @@ export function broadcastCustomerOrder(
 export function broadcastPaymentSuccess(order: PosOrder) {
   if (typeof window === 'undefined') return;
 
+  const method = order.PaymentMethod === 'qr_transfer' ? 'qr_transfer' : 'cash';
   const payload: CustomerDisplayPayload = {
+    mode: 'paid',
     order,
     showQr: false,
+    paymentMethod: method,
+    cash: method === 'cash' && Number(order.CashReceived) > 0
+      ? { received: Number(order.CashReceived) || 0, change: Number(order.CashChange) || 0 }
+      : undefined,
     isPaidSuccess: true,
     timestamp: Date.now(),
   };
-
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  } catch (e) {}
-
-  const channel = getChannel();
-  if (channel) {
-    try {
-      channel.postMessage({ type: 'PAYMENT_SUCCESS', payload });
-      channel.close();
-    } catch (e) {}
-  }
+  post('PAYMENT_SUCCESS', payload);
 }
 
 /**
@@ -93,23 +156,104 @@ export function broadcastPaymentSuccess(order: PosOrder) {
 export function broadcastClearCustomerDisplay() {
   if (typeof window === 'undefined') return;
 
-  const payload: CustomerDisplayPayload = {
+  post('CLEAR_ORDER', {
+    mode: 'idle',
     order: null,
     showQr: false,
+    paymentMethod: 'none',
     isPaidSuccess: false,
     timestamp: Date.now(),
-  };
+  });
+}
 
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  } catch (e) {}
-
+/**
+ * Broadcast request to enter fullscreen on customer display
+ */
+export function broadcastRequestFullscreen() {
+  if (typeof window === 'undefined') return;
   const channel = getChannel();
   if (channel) {
     try {
-      channel.postMessage({ type: 'CLEAR_ORDER', payload });
+      channel.postMessage({ type: 'REQUEST_FULLSCREEN', timestamp: Date.now() });
       channel.close();
     } catch (e) {}
+  }
+}
+
+/**
+ * Open or focus secondary customer display window positioned on second monitor in fullscreen
+ */
+export async function openCustomerDisplayWindow(orderId?: number): Promise<Window | null> {
+  if (typeof window === 'undefined') return null;
+
+  const targetUrl = orderId && orderId > 0
+    ? `/customer-display?orderId=${orderId}&autoFullscreen=1`
+    : `/customer-display?autoFullscreen=1`;
+
+  // If already open and not closed, reuse and focus
+  if (customerDisplayWindowRef && !customerDisplayWindowRef.closed) {
+    try {
+      customerDisplayWindowRef.location.href = targetUrl;
+      customerDisplayWindowRef.focus();
+      broadcastRequestFullscreen();
+      return customerDisplayWindowRef;
+    } catch (e) {
+      // If inaccessible, will recreate below
+    }
+  }
+
+  // Calculate coordinates for secondary display
+  let left = window.screen.availWidth || 1920;
+  let top = 0;
+  let width = window.screen.availWidth || 1920;
+  let height = window.screen.availHeight || 1080;
+
+  // Window Management API (Chrome/Edge multi-screen API)
+  if ('getScreenDetails' in window) {
+    try {
+      const screenDetails = await (window as any).getScreenDetails();
+      const secondaryScreen = screenDetails.screens.find(
+        (s: any) => s !== screenDetails.currentScreen
+      );
+      if (secondaryScreen) {
+        left = secondaryScreen.availLeft;
+        top = secondaryScreen.availTop;
+        width = secondaryScreen.availWidth;
+        height = secondaryScreen.availHeight;
+      }
+    } catch (err) {
+      // Permission prompt was not accepted or not available, use fallback dual-screen placement
+    }
+  }
+
+  const features = `left=${left},top=${top},width=${width},height=${height},menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=no`;
+
+  try {
+    customerDisplayWindowRef = window.open(targetUrl, 'CustomerDisplayWindow', features);
+    if (customerDisplayWindowRef) {
+      customerDisplayWindowRef.focus();
+    }
+  } catch (err) {
+    console.error('Failed to open customer display window:', err);
+  }
+
+  // Give the new window a moment to initialize then signal fullscreen
+  setTimeout(() => {
+    broadcastRequestFullscreen();
+  }, 500);
+
+  return customerDisplayWindowRef;
+}
+
+/**
+ * Close secondary window if open
+ */
+export function closeCustomerDisplayWindow(): void {
+  if (customerDisplayWindowRef && !customerDisplayWindowRef.closed) {
+    try {
+      customerDisplayWindowRef.close();
+    } catch (e) {}
+    customerDisplayWindowRef = null;
   }
 }
 
@@ -132,7 +276,8 @@ export function getActiveOrderFromStorage(): CustomerDisplayPayload | null {
  */
 export function subscribeCustomerDisplay(
   onUpdate: (payload: CustomerDisplayPayload) => void,
-  onRequestSync?: () => void
+  onRequestSync?: () => void,
+  onRequestFullscreen?: () => void
 ): () => void {
   if (typeof window === 'undefined') return () => {};
 
@@ -144,6 +289,8 @@ export function subscribeCustomerDisplay(
       onUpdate(event.data.payload);
     } else if (event.data.type === 'REQUEST_LATEST_ORDER' && onRequestSync) {
       onRequestSync();
+    } else if (event.data.type === 'REQUEST_FULLSCREEN' && onRequestFullscreen) {
+      onRequestFullscreen();
     }
   };
 

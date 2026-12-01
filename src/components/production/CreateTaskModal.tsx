@@ -1,0 +1,421 @@
+'use client';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useApp } from '@/contexts/AppContext';
+import { useChatApi } from '@/components/chat/chatClient';
+import { DEFAULT_ACCESSORIES } from '@/lib/chat/orderText';
+import { Icon, Modal, btnPrimary, btnSecondary, fieldCls, labelCls, rowIconBtnDanger, textareaCls } from '@/components/shared/ui';
+import { KIND_LABELS, PRIORITY_LABELS, TASK_KINDS, Task, TaskKind, UNIT_SUGGESTIONS, Workflow, WorkerGroup, priorityCls, toLocalInput } from './taskTypes';
+
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+interface Row {
+  name: string;
+  qty: string;
+  unit: string;
+  price: string;
+}
+const emptyRow = (): Row => ({ name: '', qty: '1', unit: '', price: '' });
+
+function at(daysFromToday: number, hour: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + daysFromToday);
+  d.setHours(hour, 0, 0, 0);
+  return toLocalInput(d);
+}
+const QUICK_DUE = [
+  { label: 'Hôm nay 17h', v: () => at(0, 17) },
+  { label: 'Mai 8h', v: () => at(1, 8) },
+  { label: 'Mai 10h', v: () => at(1, 10) },
+  { label: 'Mai 14h', v: () => at(1, 14) },
+];
+
+/** Lên việc mới: bánh đặt (tạo đơn DHO), bánh lẻ, đơn sỉ, bánh bán sẵn. BẮT BUỘC gắn quy trình. Có thể kèm ảnh mẫu. */
+export default function CreateTaskModal({
+  workers,
+  groups = [],
+  onClose,
+  onCreated,
+}: {
+  workers: string[];
+  /** Tổ (nhóm nhân sự) — chọn tổ thì việc hiện ở tab của tổ đó trên app */
+  groups?: WorkerGroup[];
+  onClose: () => void;
+  onCreated: (t: Task | null) => void;
+}) {
+  const { toast } = useApp();
+  const api = useChatApi();
+  const [kind, setKind] = useState<TaskKind>('order');
+  const [priority, setPriority] = useState(1);
+  const [title, setTitle] = useState('');
+  const [customer, setCustomer] = useState('');
+  const [phone, setPhone] = useState('');
+  const [ship, setShip] = useState(false);
+  const [address, setAddress] = useState('');
+  const [rows, setRows] = useState<Row[]>([emptyRow()]);
+  const [cakeMessage, setCakeMessage] = useState('');
+  const [shippingFee, setShippingFee] = useState('');
+  const [deposit, setDeposit] = useState('');
+  const [accessories, setAccessories] = useState(DEFAULT_ACCESSORIES);
+  const [due, setDue] = useState('');
+  const [assignee, setAssignee] = useState('');
+  const [groupId, setGroupId] = useState(0);
+  const [detail, setDetail] = useState('');
+  const [refFiles, setRefFiles] = useState<File[]>([]);
+  const [saving, setSaving] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [workflows, setWorkflows] = useState<Workflow[]>([]);
+  const [workflowId, setWorkflowId] = useState<number | ''>('');
+  const [menuNames, setMenuNames] = useState<string[]>([]);
+
+  useEffect(() => {
+    api<{ workflows: Workflow[] }>('/api/production/workflows?active=1')
+      .then((d) => setWorkflows(d.workflows))
+      .catch((e) => toast('Không tải được quy trình: ' + (e as Error).message, 'error'));
+    api<{ items: { Name: string }[] }>('/api/pos/menu?onlyActive=true')
+      .then((d) => setMenuNames((d.items || []).map((m) => m.Name)))
+      .catch(() => {});
+  }, [api, toast]);
+
+  // Đổi loại việc → chọn sẵn quy trình mặc định của loại đó
+  const kindWorkflows = useMemo(() => workflows.filter((w) => w.Kind === kind), [workflows, kind]);
+  useEffect(() => {
+    const def = kindWorkflows.find((w) => w.IsDefault) || kindWorkflows[0];
+    setWorkflowId(def ? def.Id : '');
+  }, [kindWorkflows]);
+  const workflow = kindWorkflows.find((w) => w.Id === workflowId) || null;
+  const menuSet = useMemo(() => new Set(menuNames.map(norm)), [menuNames]);
+  const tracksStock = !!workflow?.Steps.some((s) => s.stock !== 'none');
+  const previews = useMemo(() => refFiles.map((f) => URL.createObjectURL(f)), [refFiles]);
+  useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
+
+  const isOrder = kind === 'order';
+  const isSimple = kind === 'retail' || kind === 'ready' || kind === 'waste';
+  const setRow = (i: number, k: keyof Row, v: string) => setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const itemsTotal = rows.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.price) || 0), 0);
+  const money = (n: number) => n.toLocaleString('vi-VN') + 'đ';
+
+  const submit = async () => {
+    const items = rows
+      .map((r) => ({ name: r.name.trim(), qty: Number(r.qty) || 0, unit: r.unit.trim() || undefined, price: Number(r.price) || 0 }))
+      .filter((r) => r.name && r.qty > 0);
+    if (!workflow) return toast(`Chọn quy trình cho ${KIND_LABELS[kind]} (Quản trị → Quy trình sản xuất)`, 'error');
+    if (!isSimple && !customer.trim()) return toast(isOrder ? 'Nhập tên khách' : 'Nhập tên khách / đơn vị đặt', 'error');
+    if (!isSimple && !items.length) return toast('Nhập ít nhất 1 món kèm số lượng', 'error');
+    if (!isSimple && !due) return toast(isOrder ? 'Chọn ngày giờ nhận' : 'Chọn giờ trả hàng', 'error');
+    if (!isSimple && ship && !address.trim()) return toast('Đi ship cần địa chỉ', 'error');
+    if (isSimple && !title.trim() && !items.length) return toast('Nhập tên việc hoặc ít nhất 1 món', 'error');
+    if (kind === 'waste' && !items.length) return toast('Chọn món cần hủy kèm số lượng', 'error');
+    if (kind === 'waste' && !detail.trim()) return toast('Ghi lý do hủy (vd: bánh móp, rơi vỡ...)', 'error');
+    setSaving(true);
+    try {
+      const d = await api<{ task: Task | null }>('/api/production/tasks', {
+        method: 'POST',
+        body: {
+          kind,
+          workflowId: workflow.Id,
+          priority,
+          title: title.trim(),
+          customerName: customer.trim(),
+          phone: phone.trim(),
+          deliveryMethod: ship ? 'delivery' : 'pickup',
+          address: ship ? address.trim() : '',
+          items,
+          dueAt: due ? new Date(due).toISOString() : null,
+          assignedTo: assignee,
+          assignedGroupId: groupId || null,
+          detail: detail.trim(),
+          ...(isOrder
+            ? { cakeMessage: cakeMessage.trim(), shippingFee: Number(shippingFee) || 0, deposit: Number(deposit) || 0, accessories }
+            : {}),
+        },
+      });
+      if (d.task && refFiles.length) {
+        try {
+          const fd = new FormData();
+          refFiles.forEach((f) => fd.append('photos', f, f.name || 'mau.jpg'));
+          await api(`/api/production/tasks/${d.task.Id}/ref-photos`, { method: 'POST', body: fd });
+        } catch (e) {
+          toast('Đã lên việc nhưng chưa tải được ảnh mẫu: ' + (e as Error).message, 'error');
+        }
+      }
+      toast(isOrder ? `Đã lên đơn ${d.task?.OrderCode || ''}` : 'Đã lên việc', 'success');
+      onCreated(d.task);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      title="Lên việc mới"
+      width="max-w-3xl"
+      onClose={() => !saving && onClose()}
+      footer={
+        <>
+          <button className={btnSecondary} onClick={onClose} disabled={saving}>
+            Huỷ
+          </button>
+          <button className={btnPrimary} onClick={submit} disabled={saving}>
+            <Icon name="save" /> {saving ? 'Đang lưu...' : isOrder ? 'Lên đơn bánh đặt' : 'Lên việc'}
+          </button>
+        </>
+      }
+    >
+      <div className="p-5 space-y-4 text-xs">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-md border border-slate-300 overflow-hidden">
+            {TASK_KINDS.map((k: TaskKind) => (
+              <button
+                key={k}
+                onClick={() => setKind(k)}
+                className={`px-3 h-8 ${kind === k ? 'bg-[#c8773a] text-white font-semibold' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+              >
+                {KIND_LABELS[k]}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-500 mr-1">Ưu tiên</span>
+            {PRIORITY_LABELS.map((l, p) => (
+              <button
+                key={l}
+                onClick={() => setPriority(p)}
+                className={`px-2 h-7 rounded border text-[11px] ${priority === p ? priorityCls(p) + ' font-semibold ring-1 ring-current' : 'border-slate-200 text-slate-500'}`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-slate-600 font-semibold shrink-0">Quy trình *</label>
+            <select
+              className={`${fieldCls} !w-auto min-w-[220px] ${!workflow ? '!border-rose-400' : ''}`}
+              value={workflowId}
+              onChange={(e) => setWorkflowId(e.target.value ? Number(e.target.value) : '')}
+            >
+              {!kindWorkflows.length && <option value="">— Chưa có quy trình cho {KIND_LABELS[kind]} —</option>}
+              {kindWorkflows.map((w) => (
+                <option key={w.Id} value={w.Id}>
+                  {w.Name}
+                  {w.IsDefault ? ' (mặc định)' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+          {workflow && (
+            <div className="flex items-center gap-1 flex-wrap mt-2 text-[11px]">
+              {workflow.Steps.map((s, i) => (
+                <React.Fragment key={s.key}>
+                  {i > 0 && <Icon name="arrowRight" size={10} />}
+                  <span className={`px-2 py-0.5 rounded-full border bg-white ${s.optional ? 'border-dashed border-slate-300 text-slate-500' : 'border-slate-300 text-slate-700'}`}>
+                    {s.label}
+                    {s.requirePhoto ? ' · ảnh' : ''}
+                    {s.stock === 'in' ? ' · +kho' : s.stock === 'out' ? ' · −kho' : ''}
+                  </span>
+                </React.Fragment>
+              ))}
+            </div>
+          )}
+          {workflow?.Description && <p className="text-[11px] text-slate-500 mt-1.5">{workflow.Description}</p>}
+        </div>
+
+        {isSimple ? (
+          <div>
+            <label className={labelCls}>Tên việc</label>
+            <input className={fieldCls} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="VD: Làm 20 bánh su kem bán sáng" />
+          </div>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            <div>
+              <label className={labelCls}>{isOrder ? 'Tên khách *' : 'Khách / đơn vị đặt *'}</label>
+              <input className={fieldCls} value={customer} onChange={(e) => setCustomer(e.target.value)} />
+            </div>
+            <div>
+              <label className={labelCls}>Số điện thoại</label>
+              <input className={fieldCls} value={phone} onChange={(e) => setPhone(e.target.value)} />
+            </div>
+            <div className="md:col-span-2 flex items-center gap-4">
+              <label className="flex items-center gap-1.5">
+                <input type="radio" checked={!ship} onChange={() => setShip(false)} /> Lấy tại cửa hàng
+              </label>
+              <label className="flex items-center gap-1.5">
+                <input type="radio" checked={ship} onChange={() => setShip(true)} /> Đi ship
+              </label>
+              {ship && <input className={fieldCls} placeholder="Địa chỉ giao *" value={address} onChange={(e) => setAddress(e.target.value)} />}
+            </div>
+          </div>
+        )}
+
+        <div>
+          <label className={labelCls}>{isOrder ? 'Bánh (giá theo đồng)' : 'Món / số lượng'}</label>
+          <div className="space-y-1.5">
+            {rows.map((r, i) => (
+              <div key={i} className="flex gap-1.5">
+                <div className="flex-1 min-w-0">
+                  <input
+                    className={fieldCls}
+                    list="menu-suggestions"
+                    placeholder={isOrder ? 'Tên bánh / size' : 'Tên món (chọn từ Menu bán)'}
+                    value={r.name}
+                    onChange={(e) => setRow(i, 'name', e.target.value)}
+                  />
+                  {tracksStock && r.name.trim() && menuNames.length > 0 && !menuSet.has(norm(r.name)) && (
+                    <p className="text-[10px] text-amber-700 mt-0.5">Không có trong Menu bán — món này sẽ không tính kho thành phẩm</p>
+                  )}
+                </div>
+                <input className={`${fieldCls} !w-20 text-right`} type="number" min={0} placeholder="SL" value={r.qty} onChange={(e) => setRow(i, 'qty', e.target.value)} />
+                {isOrder ? (
+                  <input className={`${fieldCls} !w-32 text-right`} type="number" min={0} step={1000} placeholder="Giá" value={r.price} onChange={(e) => setRow(i, 'price', e.target.value)} />
+                ) : (
+                  <input className={`${fieldCls} !w-24`} list="unit-suggestions" placeholder="ĐVT" value={r.unit} onChange={(e) => setRow(i, 'unit', e.target.value)} />
+                )}
+                <button className={rowIconBtnDanger} onClick={() => setRows((x) => (x.length > 1 ? x.filter((_, j) => j !== i) : [emptyRow()]))} title="Bỏ dòng">
+                  <Icon name="trash" />
+                </button>
+              </div>
+            ))}
+          </div>
+          <datalist id="menu-suggestions">
+            {menuNames.map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
+          <datalist id="unit-suggestions">
+            {UNIT_SUGGESTIONS.map((u) => (
+              <option key={u} value={u} />
+            ))}
+          </datalist>
+          <button className="mt-1.5 text-[#c8773a] hover:underline inline-flex items-center gap-1" onClick={() => setRows((x) => [...x, emptyRow()])}>
+            <Icon name="plus" size={12} /> Thêm dòng
+          </button>
+          {isOrder && itemsTotal > 0 && <span className="ml-3 text-slate-500">Tiền bánh: {money(itemsTotal)}</span>}
+        </div>
+
+        {isOrder && (
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="md:col-span-3">
+              <label className={labelCls}>Chữ trên bánh</label>
+              <input className={fieldCls} value={cakeMessage} onChange={(e) => setCakeMessage(e.target.value)} />
+            </div>
+            <div>
+              <label className={labelCls}>Phí ship (đ)</label>
+              <input className={fieldCls} type="number" min={0} step={1000} value={shippingFee} onChange={(e) => setShippingFee(e.target.value)} />
+            </div>
+            <div>
+              <label className={labelCls}>Đã cọc (đ)</label>
+              <input className={fieldCls} type="number" min={0} step={1000} value={deposit} onChange={(e) => setDeposit(e.target.value)} />
+            </div>
+            <div className="md:col-span-3">
+              <div className="flex items-center justify-between">
+                <label className={labelCls}>Phụ kiện tặng kèm (mỗi dòng 1 món)</label>
+                <button className="text-[11px] text-slate-500 hover:underline" onClick={() => setAccessories(accessories ? '' : DEFAULT_ACCESSORIES)}>
+                  {accessories ? 'Không tặng' : 'Dùng mẫu mặc định'}
+                </button>
+              </div>
+              <textarea className={textareaCls} rows={3} value={accessories} onChange={(e) => setAccessories(e.target.value)} />
+            </div>
+          </div>
+        )}
+
+        <div className="grid gap-3 md:grid-cols-2">
+          <div>
+            <label className={labelCls}>{isOrder ? 'Ngày giờ nhận *' : kind === 'wholesale' ? 'Giờ trả hàng *' : 'Hạn làm xong'}</label>
+            <input className={fieldCls} type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
+            <div className="flex gap-1 mt-1 flex-wrap">
+              {QUICK_DUE.map((q) => (
+                <button key={q.label} className="px-2 h-6 rounded border border-slate-200 text-[11px] text-slate-600 hover:border-[#c8773a]" onClick={() => setDue(q.v())}>
+                  {q.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {groups.length > 0 && (
+            <div>
+              <label className={labelCls}>Giao cho tổ</label>
+              <select className={fieldCls} value={groupId} onChange={(e) => setGroupId(Number(e.target.value) || 0)}>
+                <option value={0}>— Theo quy trình / chưa giao tổ —</option>
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div>
+            <label className={labelCls}>Giao cho</label>
+            <select className={fieldCls} value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+              <option value="">— Chưa giao (ai cũng nhận được) —</option>
+              {workers.map((w) => (
+                <option key={w} value={w}>
+                  {w}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label className={labelCls}>{isOrder ? 'Ghi chú nội bộ (không gửi khách)' : kind === 'waste' ? 'Lý do hủy *' : 'Ghi chú'}</label>
+          <textarea className={textareaCls} rows={2} value={detail} onChange={(e) => setDetail(e.target.value)} />
+        </div>
+
+        <div>
+          <label className={labelCls}>Ảnh mẫu (ảnh khách gửi để bếp làm theo)</label>
+          <div className="flex gap-2 flex-wrap">
+            {previews.map((u, i) => (
+              <div key={u} className="relative w-20 h-20">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={u} alt="" className="w-full h-full object-cover rounded border border-slate-200" />
+                <button
+                  className="absolute top-0.5 right-0.5 h-5 w-5 rounded bg-white/90 text-slate-600 flex items-center justify-center"
+                  onClick={() => setRefFiles((f) => f.filter((_, j) => j !== i))}
+                >
+                  <Icon name="x" size={10} />
+                </button>
+              </div>
+            ))}
+            {refFiles.length < 10 && (
+              <button
+                className="w-20 h-20 rounded border-2 border-dashed border-slate-300 text-slate-400 hover:border-[#c8773a] hover:text-[#c8773a] flex items-center justify-center"
+                onClick={() => fileInput.current?.click()}
+              >
+                <Icon name="image" size={18} />
+              </button>
+            )}
+          </div>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              const imgs = Array.from(e.target.files || []).filter((f) => f.type.startsWith('image/'));
+              setRefFiles((f) => [...f, ...imgs].slice(0, 10));
+              e.target.value = '';
+            }}
+          />
+        </div>
+        {isOrder && (
+          <p className="text-[11px] text-slate-500">
+            Bánh đặt tạo đơn mã DHO (xem ở Đơn hàng từ Chat), không nhắn tin cho khách vì đơn không gắn hội thoại.
+          </p>
+        )}
+      </div>
+    </Modal>
+  );
+}

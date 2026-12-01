@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { PosReceiptTemplate } from '@/types';
 import { fmtPrice } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
+import { Icon, btnPrimary, btnSecondary, fieldCls, labelCls, pageCls, toolbarCls } from '@/components/shared/ui';
 
 export default function PosReceiptTemplatePage() {
   const { toast } = useApp();
@@ -89,43 +90,24 @@ export default function PosReceiptTemplatePage() {
   const demoFinal = demoSubtotal - demoDiscount;
 
   return (
-    <div className="flex flex-col h-full bg-slate-100 select-none overflow-hidden">
-      {/* Top Banner */}
-      <div className="bg-white border-b border-slate-200/90 px-6 py-4 flex items-center justify-between shadow-xs print:hidden">
-        <div>
-          <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-            <span>Thiết Kế Mẫu Hóa Đơn In Nhiệt (K80 / K57)</span>
-            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 font-semibold border border-rose-200">
-              Trực quan WYSIWYG
-            </span>
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Tùy chỉnh thông tin cửa hàng, bật/tắt các trường dữ liệu và xem trước ngay lập tức
+    <div className={pageCls}>
+      {/* Toolbar */}
+      <div className={`${toolbarCls} print:hidden`}>
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold text-slate-900">Thiết kế mẫu hóa đơn in nhiệt (K80 / K57)</h2>
+          <p className="text-[11px] text-slate-500">
+            Tuỳ chỉnh thông tin cửa hàng, bật/tắt các trường dữ liệu và xem trước ngay lập tức
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handlePrintTest}
-            className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-          >
-            <span>🖨️</span>
-            <span>In thử kiểm tra</span>
+          <button type="button" onClick={handlePrintTest} className={btnSecondary}>
+            <Icon name="print" />
+            In thử
           </button>
-
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-600/25 flex items-center gap-1.5 transition-all disabled:opacity-50"
-          >
-            {saving ? (
-              <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-            ) : (
-              <span>💾</span>
-            )}
-            <span>Lưu mẫu thiết kế</span>
+          <button type="button" onClick={handleSave} disabled={saving} className={btnPrimary}>
+            <Icon name="save" />
+            {saving ? 'Đang lưu...' : 'Lưu mẫu'}
           </button>
         </div>
       </div>
@@ -133,19 +115,19 @@ export default function PosReceiptTemplatePage() {
       {/* Main 2-Column Area */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
         {/* ================= LEFT COLUMN: SETTINGS FORM ================= */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar print:hidden">
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar print:hidden">
           {/* Card 1: Khổ giấy */}
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs space-y-3">
-            <h3 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center gap-2">
-              <span>📏</span>
-              <span>1. Định dạng Khổ giấy máy in</span>
+          <div className="bg-white rounded-lg p-4 border border-slate-200 space-y-3">
+            <h3 className="text-xs font-semibold text-slate-700 flex items-center gap-2">
+              <Icon name="print" />
+              Định dạng Khổ giấy máy in
             </h3>
 
             <div className="grid grid-cols-2 gap-3">
               <label
-                className={`p-3.5 rounded-xl border-2 flex items-center gap-3 cursor-pointer transition-all ${
+                className={`p-3 rounded-md border flex items-center gap-3 cursor-pointer transition-all ${
                   template.PaperSize === 'k80'
-                    ? 'border-rose-500 bg-rose-50/50 text-rose-900 font-semibold'
+                    ? 'border-[#c8773a] bg-[#fdf6ec] text-slate-900 font-semibold'
                     : 'border-slate-200 hover:bg-slate-50 text-slate-700'
                 }`}
               >
@@ -154,7 +136,7 @@ export default function PosReceiptTemplatePage() {
                   name="paperSize"
                   checked={template.PaperSize === 'k80'}
                   onChange={() => setTemplate({ ...template, PaperSize: 'k80' })}
-                  className="accent-rose-600"
+                  className="accent-[#c8773a]"
                 />
                 <div>
                   <div className="text-xs font-bold">Khổ 80mm (K80)</div>
@@ -163,9 +145,9 @@ export default function PosReceiptTemplatePage() {
               </label>
 
               <label
-                className={`p-3.5 rounded-xl border-2 flex items-center gap-3 cursor-pointer transition-all ${
+                className={`p-3 rounded-md border flex items-center gap-3 cursor-pointer transition-all ${
                   template.PaperSize === 'k57'
-                    ? 'border-rose-500 bg-rose-50/50 text-rose-900 font-semibold'
+                    ? 'border-[#c8773a] bg-[#fdf6ec] text-slate-900 font-semibold'
                     : 'border-slate-200 hover:bg-slate-50 text-slate-700'
                 }`}
               >
@@ -174,7 +156,7 @@ export default function PosReceiptTemplatePage() {
                   name="paperSize"
                   checked={template.PaperSize === 'k57'}
                   onChange={() => setTemplate({ ...template, PaperSize: 'k57' })}
-                  className="accent-rose-600"
+                  className="accent-[#c8773a]"
                 />
                 <div>
                   <div className="text-xs font-bold">Khổ 58mm (K57)</div>
@@ -185,71 +167,71 @@ export default function PosReceiptTemplatePage() {
           </div>
 
           {/* Card 2: Thông tin cửa hàng */}
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs space-y-4">
-            <h3 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center gap-2">
-              <span>🏬</span>
-              <span>2. Thông tin Đầu trang (Header)</span>
+          <div className="bg-white rounded-lg p-4 border border-slate-200 space-y-4">
+            <h3 className="text-xs font-semibold text-slate-700 flex items-center gap-2">
+              <Icon name="store" />
+              Thông tin Đầu trang (Header)
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Tên Tiệm Bánh:
+                <label className={labelCls}>
+                  Tên tiệm bánh
                 </label>
                 <input
                   type="text"
                   value={template.ShopName}
                   onChange={(e) => setTemplate({ ...template, ShopName: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  className={fieldCls}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Số Hotline / Điện thoại:
+                <label className={labelCls}>
+                  Hotline / điện thoại
                 </label>
                 <input
                   type="text"
                   value={template.ShopPhone}
                   onChange={(e) => setTemplate({ ...template, ShopPhone: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  className={fieldCls}
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Địa Chỉ Cửa Hàng:
+                <label className={labelCls}>
+                  Địa chỉ cửa hàng
                 </label>
                 <input
                   type="text"
                   value={template.ShopAddress}
                   onChange={(e) => setTemplate({ ...template, ShopAddress: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  className={fieldCls}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Thông Tin WiFi Quán:
+                <label className={labelCls}>
+                  Thông tin WiFi
                 </label>
                 <input
                   type="text"
                   value={template.WifiInfo}
                   onChange={(e) => setTemplate({ ...template, WifiInfo: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  className={fieldCls}
                   placeholder="WiFi: TenWifi / Pass: MatKhau"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Tiêu Đề Phiếu:
+                <label className={labelCls}>
+                  Tiêu đề phiếu
                 </label>
                 <input
                   type="text"
                   value={template.HeaderTitle}
                   onChange={(e) => setTemplate({ ...template, HeaderTitle: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  className={fieldCls}
                   placeholder="HÓA ĐƠN BÁN HÀNG / PHIẾU THANH TOÁN"
                 />
               </div>
@@ -257,105 +239,105 @@ export default function PosReceiptTemplatePage() {
           </div>
 
           {/* Card 3: Bật / Tắt các trường dữ liệu */}
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs space-y-3">
-            <h3 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center gap-2">
-              <span>🔘</span>
-              <span>3. Bật / Tắt Khối Nội Dung Hiển Thị</span>
+          <div className="bg-white rounded-lg p-4 border border-slate-200 space-y-3">
+            <h3 className="text-xs font-semibold text-slate-700 flex items-center gap-2">
+              <Icon name="check" />
+              Bật / Tắt Khối Nội Dung Hiển Thị
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200/80 hover:bg-slate-50 cursor-pointer">
+              <label className="flex items-center justify-between px-3 py-2 rounded-md border border-slate-200 hover:bg-slate-50 cursor-pointer">
                 <span>In Logo thương hiệu</span>
                 <input
                   type="checkbox"
                   checked={template.ShowLogo}
                   onChange={(e) => setTemplate({ ...template, ShowLogo: e.target.checked })}
-                  className="w-4 h-4 rounded text-rose-600 focus:ring-rose-500"
+                  className="w-4 h-4 rounded accent-[#c8773a]"
                 />
               </label>
 
-              <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200/80 hover:bg-slate-50 cursor-pointer">
+              <label className="flex items-center justify-between px-3 py-2 rounded-md border border-slate-200 hover:bg-slate-50 cursor-pointer">
                 <span>In Tên Thu ngân</span>
                 <input
                   type="checkbox"
                   checked={template.ShowCashier}
                   onChange={(e) => setTemplate({ ...template, ShowCashier: e.target.checked })}
-                  className="w-4 h-4 rounded text-rose-600 focus:ring-rose-500"
+                  className="w-4 h-4 rounded accent-[#c8773a]"
                 />
               </label>
 
-              <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200/80 hover:bg-slate-50 cursor-pointer">
+              <label className="flex items-center justify-between px-3 py-2 rounded-md border border-slate-200 hover:bg-slate-50 cursor-pointer">
                 <span>In Tên Bàn / Khu vực</span>
                 <input
                   type="checkbox"
                   checked={template.ShowTable}
                   onChange={(e) => setTemplate({ ...template, ShowTable: e.target.checked })}
-                  className="w-4 h-4 rounded text-rose-600 focus:ring-rose-500"
+                  className="w-4 h-4 rounded accent-[#c8773a]"
                 />
               </label>
 
-              <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200/80 hover:bg-slate-50 cursor-pointer">
+              <label className="flex items-center justify-between px-3 py-2 rounded-md border border-slate-200 hover:bg-slate-50 cursor-pointer">
                 <span>In Tên Khách hàng</span>
                 <input
                   type="checkbox"
                   checked={template.ShowCustomer}
                   onChange={(e) => setTemplate({ ...template, ShowCustomer: e.target.checked })}
-                  className="w-4 h-4 rounded text-rose-600 focus:ring-rose-500"
+                  className="w-4 h-4 rounded accent-[#c8773a]"
                 />
               </label>
 
-              <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200/80 hover:bg-slate-50 cursor-pointer">
+              <label className="flex items-center justify-between px-3 py-2 rounded-md border border-slate-200 hover:bg-slate-50 cursor-pointer">
                 <span>In Ghi chú món (ít ngọt, hâm nóng...)</span>
                 <input
                   type="checkbox"
                   checked={template.ShowItemNote}
                   onChange={(e) => setTemplate({ ...template, ShowItemNote: e.target.checked })}
-                  className="w-4 h-4 rounded text-rose-600 focus:ring-rose-500"
+                  className="w-4 h-4 rounded accent-[#c8773a]"
                 />
               </label>
 
-              <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200/80 hover:bg-slate-50 cursor-pointer">
+              <label className="flex items-center justify-between px-3 py-2 rounded-md border border-slate-200 hover:bg-slate-50 cursor-pointer">
                 <span>In Mã QR chân trang (Fanpage/Zalo)</span>
                 <input
                   type="checkbox"
                   checked={template.ShowQrCode}
                   onChange={(e) => setTemplate({ ...template, ShowQrCode: e.target.checked })}
-                  className="w-4 h-4 rounded text-rose-600 focus:ring-rose-500"
+                  className="w-4 h-4 rounded accent-[#c8773a]"
                 />
               </label>
             </div>
           </div>
 
           {/* Card 4: Chân trang (Footer) */}
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs space-y-3">
-            <h3 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center gap-2">
-              <span>✍️</span>
-              <span>4. Lời Cảm Ơn & QR Chân Trang</span>
+          <div className="bg-white rounded-lg p-4 border border-slate-200 space-y-3">
+            <h3 className="text-xs font-semibold text-slate-700 flex items-center gap-2">
+              <Icon name="note" />
+              Lời Cảm Ơn & QR Chân Trang
             </h3>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Lời cảm ơn chân trang:
+              <label className={labelCls}>
+                Lời cảm ơn chân trang
               </label>
               <input
                 type="text"
                 value={template.FooterMessage}
                 onChange={(e) => setTemplate({ ...template, FooterMessage: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
+                className={fieldCls}
                 placeholder="Cảm ơn Quý khách & Hẹn gặp lại!"
               />
             </div>
 
             {template.ShowQrCode && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Đường dẫn (Link) mã QR chân trang:
+                <label className={labelCls}>
+                  Đường dẫn mã QR chân trang
                 </label>
                 <input
                   type="text"
                   value={template.CustomQrUrl || ''}
                   onChange={(e) => setTemplate({ ...template, CustomQrUrl: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  className={fieldCls}
                   placeholder="https://facebook.com/chumchumbakery hoặc Zalo OA"
                 />
               </div>
@@ -364,10 +346,10 @@ export default function PosReceiptTemplatePage() {
         </div>
 
         {/* ================= RIGHT COLUMN: LIVE PREVIEW ================= */}
-        <div className="w-full lg:w-[480px] bg-slate-200/60 p-6 flex flex-col items-center justify-start overflow-y-auto custom-scrollbar border-t lg:border-t-0 lg:border-l border-slate-200">
+        <div className="w-full lg:w-[480px] bg-slate-100 p-6 flex flex-col items-center justify-start overflow-y-auto custom-scrollbar border-t lg:border-t-0 lg:border-l border-slate-200">
           <div className="text-center mb-3">
-            <span className="text-xs font-bold text-slate-600 uppercase tracking-wider block">
-              Bản Xem Trước Trực Tiếp ({template.PaperSize.toUpperCase()})
+            <span className="text-xs font-semibold text-slate-600 block">
+              Xem trước ({template.PaperSize.toUpperCase()})
             </span>
             <span className="text-[11px] text-slate-500">Mô phỏng cuộn giấy in bill thực tế</span>
           </div>
@@ -375,11 +357,15 @@ export default function PosReceiptTemplatePage() {
           {/* Thermal Receipt Paper */}
           <div
             id="receipt-print-area"
-            className={`bg-white shadow-xl rounded-xl p-4 border border-slate-300 text-slate-900 font-mono text-[12px] leading-tight ${widthClass} transition-all duration-200`}
+            className={`bg-white shadow-md rounded-md p-4 border border-slate-300 text-slate-900 font-mono text-[12px] leading-tight ${widthClass} transition-all duration-200`}
           >
             {/* Header */}
             <div className="text-center pb-3 border-b border-dashed border-slate-400 space-y-1">
-              {template.ShowLogo && <div className="text-3xl mb-1">🥖</div>}
+              {template.ShowLogo && (
+                <div className="flex justify-center mb-1">
+                  <Icon name="store" size={28} />
+                </div>
+              )}
               <h2 className="font-bold text-base tracking-wide uppercase">{template.ShopName}</h2>
               {template.ShopAddress && (
                 <p className="text-[11px] text-slate-600">{template.ShopAddress}</p>

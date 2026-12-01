@@ -1,14 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeQuery, executeNonQuery, executeScalar, sql } from '@/lib/db';
+import { calcLine } from '@/lib/pos/orderLines';
+import { ensurePosOrderSchema } from '@/lib/pos/orderSchema';
 
 export async function POST(req: NextRequest) {
   try {
+    await ensurePosOrderSchema();
     const body = await req.json();
     const {
       tableId,
       orderType = 'dine_in',
+      customerId = null,
+      customerCode = null,
       customerName = '',
       customerPhone = '',
+      note = '',
+      pointsEarned = 0,
+      pointsUsed = 0,
+      pointsDiscount = 0,
       items = [],
       discountAmount = 0,
       vatAmount = 0,
@@ -21,6 +30,54 @@ export async function POST(req: NextRequest) {
     );
     const shiftId = openShift[0]?.Id || null;
 
+    // If table order has 0 items: free the table and cancel current order
+    if (tableId && (!items || items.length === 0)) {
+      const parsedTableId = Number(tableId);
+      const tableRows = await executeQuery<any>(
+        `SELECT CurrentOrderId FROM PosTables WHERE Id = @TableId`,
+        { TableId: { type: sql.Int, value: parsedTableId } }
+      );
+      const currOrderId = tableRows[0]?.CurrentOrderId;
+      if (currOrderId) {
+        await executeNonQuery(
+          `UPDATE PosOrders 
+           SET OrderStatus = 'cancelled', PaymentStatus = 'cancelled', UpdatedAt = GETDATE()
+           WHERE Id = @OrderId AND PaymentStatus <> 'paid'`,
+          { OrderId: { type: sql.Int, value: Number(currOrderId) } }
+        );
+        await executeNonQuery(
+          `DELETE FROM PosOrderDetails WHERE OrderId = @OrderId
+             AND EXISTS (SELECT 1 FROM PosOrders WHERE Id = @OrderId AND PaymentStatus <> 'paid')`,
+          { OrderId: { type: sql.Int, value: Number(currOrderId) } }
+        );
+      }
+
+      await executeNonQuery(
+        `UPDATE PosOrders 
+         SET OrderStatus = 'cancelled', PaymentStatus = 'cancelled', UpdatedAt = GETDATE() 
+         WHERE TableId = @TableId AND OrderStatus = 'serving' AND PaymentStatus <> 'paid'`,
+        { TableId: { type: sql.Int, value: parsedTableId } }
+      );
+
+      await executeNonQuery(
+        `UPDATE PosTables 
+         SET Status = 'available', CurrentOrderId = NULL 
+         WHERE Id = @TableId`,
+        { TableId: { type: sql.Int, value: parsedTableId } }
+      );
+
+      return NextResponse.json({
+        success: true,
+        cleared: true,
+        order: null,
+        message: 'Đã xóa toàn bộ món và trả bàn về trạng thái trống',
+      });
+    }
+
+    if (!items || items.length === 0) {
+      return NextResponse.json({ error: 'Vui lòng chọn ít nhất 1 món!' }, { status: 400 });
+    }
+
     let orderId: number | null = null;
     let tableName: string | null = null;
 
@@ -32,7 +89,13 @@ export async function POST(req: NextRequest) {
       if (tableRows.length > 0) {
         tableName = tableRows[0].Name;
         if (tableRows[0].CurrentOrderId) {
-          orderId = tableRows[0].CurrentOrderId;
+          // Chỉ ghi tiếp vào đơn CHƯA thanh toán — đơn đã thanh toán chỉ sửa qua "Sửa đơn đã thanh toán" (có lịch sử)
+          const cur = await executeQuery<any>(`SELECT PaymentStatus, OrderStatus FROM PosOrders WHERE Id = @Id`, {
+            Id: { type: sql.Int, value: Number(tableRows[0].CurrentOrderId) },
+          });
+          if (cur[0] && cur[0].PaymentStatus === 'unpaid' && cur[0].OrderStatus !== 'cancelled') {
+            orderId = tableRows[0].CurrentOrderId;
+          }
         }
       }
     }
@@ -40,10 +103,12 @@ export async function POST(req: NextRequest) {
     // Compute subtotal from items - safely handle both camelCase and PascalCase
     let subtotal = 0;
     const normalizedItems = (items || []).map((it: any) => {
-      const qty = Number(it.Quantity ?? it.quantity ?? 1) || 1;
-      const price = Number(it.Price ?? it.price ?? 0) || 0;
-      const discount = Number(it.Discount ?? it.discount ?? 0) || 0;
-      const lineSubtotal = Math.max(0, qty * price - discount);
+      // Chiết khấu % từng món (lib/pos/orderLines.ts) — dòng cũ chỉ có Discount tiền thì giữ nguyên
+      const line = calcLine({ ...it, Quantity: Number(it.Quantity ?? it.quantity ?? 1) || 1 });
+      const qty = line.qty;
+      const price = line.price;
+      const discount = line.discount;
+      const lineSubtotal = line.subtotal;
       subtotal += lineSubtotal;
 
       const menuItemId = it.MenuItemId ?? it.menuItemId ?? it.ProductId ?? it.productId ?? null;
@@ -62,6 +127,7 @@ export async function POST(req: NextRequest) {
         quantity: qty,
         price,
         discount,
+        discountPercent: line.percent,
         subtotal: lineSubtotal,
         note: note ? String(note).trim() : null,
       };
@@ -89,13 +155,17 @@ export async function POST(req: NextRequest) {
       // Insert new Order with strict parameterized values
       const insertResult = await executeQuery<any>(
         `INSERT INTO PosOrders (
-          OrderCode, ShiftId, TableId, TableName, OrderType, CustomerName, CustomerPhone,
+          OrderCode, ShiftId, TableId, TableName, OrderType,
+          CustomerId, CustomerCode, CustomerName, CustomerPhone,
+          PointsEarned, PointsUsed, PointsDiscount, Note,
           Subtotal, DiscountAmount, VatAmount, FinalAmount, PaymentStatus, OrderStatus,
           CreatedBy, CreatedAt
         )
         OUTPUT INSERTED.Id
         VALUES (
-          @OrderCode, @ShiftId, @TableId, @TableName, @OrderType, @CustomerName, @CustomerPhone,
+          @OrderCode, @ShiftId, @TableId, @TableName, @OrderType,
+          @CustomerId, @CustomerCode, @CustomerName, @CustomerPhone,
+          @PointsEarned, @PointsUsed, @PointsDiscount, @Note,
           @Subtotal, @DiscountAmount, @VatAmount, @FinalAmount, 'unpaid', 'serving',
           @CreatedBy, GETDATE()
         )`,
@@ -105,8 +175,14 @@ export async function POST(req: NextRequest) {
           TableId: { type: sql.Int, value: tableId ? Number(tableId) : null },
           TableName: { type: sql.NVarChar(100), value: tableName },
           OrderType: { type: sql.NVarChar(20), value: orderType },
+          CustomerId: { type: sql.Int, value: customerId ? Number(customerId) : null },
+          CustomerCode: { type: sql.NVarChar(50), value: customerCode || null },
           CustomerName: { type: sql.NVarChar(100), value: customerName },
           CustomerPhone: { type: sql.NVarChar(20), value: customerPhone },
+          PointsEarned: { type: sql.Int, value: Number(pointsEarned) || 0 },
+          PointsUsed: { type: sql.Int, value: Number(pointsUsed) || 0 },
+          PointsDiscount: { type: sql.Decimal(18, 2), value: Number(pointsDiscount) || 0 },
+          Note: { type: sql.NVarChar(sql.MAX), value: note || null },
           Subtotal: { type: sql.Decimal(18, 2), value: subtotal },
           DiscountAmount: { type: sql.Decimal(18, 2), value: parsedDiscount },
           VatAmount: { type: sql.Decimal(18, 2), value: parsedVat },
@@ -137,8 +213,14 @@ export async function POST(req: NextRequest) {
           DiscountAmount = @DiscountAmount,
           VatAmount = @VatAmount,
           FinalAmount = @FinalAmount,
+          CustomerId = @CustomerId,
+          CustomerCode = @CustomerCode,
           CustomerName = @CustomerName,
           CustomerPhone = @CustomerPhone,
+          PointsEarned = @PointsEarned,
+          PointsUsed = @PointsUsed,
+          PointsDiscount = @PointsDiscount,
+          Note = @Note,
           UpdatedAt = GETDATE()
         WHERE Id = @OrderId`,
         {
@@ -146,8 +228,14 @@ export async function POST(req: NextRequest) {
           DiscountAmount: { type: sql.Decimal(18, 2), value: parsedDiscount },
           VatAmount: { type: sql.Decimal(18, 2), value: parsedVat },
           FinalAmount: { type: sql.Decimal(18, 2), value: finalAmount },
+          CustomerId: { type: sql.Int, value: customerId ? Number(customerId) : null },
+          CustomerCode: { type: sql.NVarChar(50), value: customerCode || null },
           CustomerName: { type: sql.NVarChar(100), value: customerName },
           CustomerPhone: { type: sql.NVarChar(20), value: customerPhone },
+          PointsEarned: { type: sql.Int, value: Number(pointsEarned) || 0 },
+          PointsUsed: { type: sql.Int, value: Number(pointsUsed) || 0 },
+          PointsDiscount: { type: sql.Decimal(18, 2), value: Number(pointsDiscount) || 0 },
+          Note: { type: sql.NVarChar(sql.MAX), value: note || null },
           OrderId: { type: sql.Int, value: orderId },
         }
       );
@@ -176,11 +264,11 @@ export async function POST(req: NextRequest) {
     const insertDetailSql = `
       INSERT INTO PosOrderDetails (
         OrderId, MenuItemId, ProductId, ProductCode, ProductName, Unit,
-        Quantity, Price, Discount, Subtotal, Note, Status
+        Quantity, Price, Discount, DiscountPercent, Subtotal, Note, Status
       )
       VALUES (
         @OrderId, @MenuItemId, @ProductId, @ProductCode, @ProductName, @Unit,
-        @Quantity, @Price, @Discount, @Subtotal, @Note, 'served'
+        @Quantity, @Price, @Discount, @DiscountPercent, @Subtotal, @Note, 'served'
       )
     `;
 
@@ -195,6 +283,7 @@ export async function POST(req: NextRequest) {
         Quantity: { type: sql.Decimal(18, 2), value: it.quantity },
         Price: { type: sql.Decimal(18, 2), value: it.price },
         Discount: { type: sql.Decimal(18, 2), value: it.discount },
+        DiscountPercent: { type: sql.Decimal(5, 2), value: it.discountPercent },
         Subtotal: { type: sql.Decimal(18, 2), value: it.subtotal },
         Note: { type: sql.NVarChar(255), value: it.note },
       });

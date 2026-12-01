@@ -2,6 +2,7 @@ import { executeQuery, sql } from '@/lib/db';
 import { getSupplierDebtSummary } from './debtService';
 import { getPeriodStatus } from './periodLockService';
 import { getCashOpeningBalance } from './cashVoucherService';
+import { getMinStockReport } from './inventoryReportService';
 
 export interface CashFlowDataPoint {
   date: string;
@@ -164,15 +165,10 @@ export async function getAccountingDashboard(
   );
   const totalStockValue = Math.round(Number(stockValRows[0]?.TotalStockVal) || 0);
 
-  const prodCountRows = await executeQuery<any>(
-    `SELECT 
-        COUNT(*) AS TotalCount,
-        ISNULL(SUM(CASE WHEN StockQty < MinStock AND MinStock > 0 THEN 1 ELSE 0 END), 0) AS LowStockCount
-     FROM Products
-     WHERE IsActive = 1`
-  );
-  const totalItems = Number(prodCountRows[0]?.TotalCount) || 0;
-  const lowStockCount = Number(prodCountRows[0]?.LowStockCount) || 0;
+  // Đếm theo tồn của phiếu NXT (giống báo cáo Tồn dưới định mức), không dùng Products.StockQty
+  const minStockRows = await getMinStockReport();
+  const totalItems = minStockRows.length;
+  const lowStockCount = minStockRows.filter((r) => r.Status === 'out' || r.Status === 'low').length;
 
   // 4. Nhập / Xuất kho trong kỳ (Giá trị tiền)
   const invPeriodRows = await executeQuery<any>(

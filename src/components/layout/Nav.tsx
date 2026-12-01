@@ -3,44 +3,52 @@
 import React from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { PageName } from '@/types';
+import { roleLabel } from '@/lib/constants';
+import { Icon, IconName } from '@/components/shared/ui';
 
 interface NavSection {
   title: string;
   items: {
     id: PageName;
     label: string;
-    icon: string;
+    icon: IconName;
     badge?: string;
   }[];
 }
 
 export default function Nav() {
-  const { activePage, setActivePage, canAccess, user, currentModule } = useApp();
+  const { activePage, setActivePage, canAccess, user, currentModule, navOpen, setNavOpen } = useApp();
 
   const warehouseSections: NavSection[] = [
     {
       title: 'Nghiệp vụ Kho',
       items: [
-        { id: 'invoices', label: 'Phiếu Nhập / Xuất kho', icon: '📥' },
-        { id: 'batches', label: 'Lô hàng FIFO & HSD', icon: '🏷️' },
-        { id: 'stock-opening', label: 'Kiểm kê & Tồn đầu kỳ', icon: '📝' },
-        { id: 'reports', label: 'Báo cáo Thẻ kho & Tồn', icon: '📊' },
+        { id: 'invoices', label: 'Phiếu Nhập / Xuất kho', icon: 'receipt' },
+        { id: 'batches', label: 'Lô hàng FIFO & HSD', icon: 'tag' },
+        { id: 'stock-opening', label: 'Kiểm kê & Tồn đầu kỳ', icon: 'clipboard' },
+        { id: 'reports', label: 'Báo cáo Thẻ kho & Tồn', icon: 'chart' },
       ],
+    },
+    {
+      title: 'Bán hàng tại quầy',
+      items: [{ id: 'sales-review', label: 'Duyệt đơn bán & HĐĐT', icon: 'check' }],
     },
     {
       title: 'Sản xuất & Bếp',
       items: [
-        { id: 'recipes', label: 'Công thức bánh', icon: '🥖' },
-        { id: 'calc', label: 'Tính định mức mẻ', icon: '⊞' },
-        { id: 'pos-menu', label: 'Menu Bán & Định mức', icon: '📋' },
+        { id: 'recipes', label: 'Công thức bánh', icon: 'wheat' },
+        { id: 'calc', label: 'Tính định mức mẻ', icon: 'calc' },
+        { id: 'pos-menu', label: 'Menu Bán & Định mức', icon: 'list' },
+        { id: 'fg-stock', label: 'Kho thành phẩm', icon: 'store' },
       ],
     },
     {
       title: 'Danh mục Kho',
       items: [
-        { id: 'products', label: 'Danh mục SP / NVL', icon: '📦' },
-        { id: 'suppliers', label: 'Nhà cung cấp', icon: '🏢' },
-        { id: 'company-info', label: 'Thông tin đơn vị', icon: '🏬' },
+        { id: 'products', label: 'Danh mục SP / NVL', icon: 'box' },
+        { id: 'suppliers', label: 'Nhà cung cấp', icon: 'truck' },
+        { id: 'company-info', label: 'Thông tin đơn vị', icon: 'building' },
+        { id: 'zalo-notification', label: 'Thông báo Zalo tồn kho', icon: 'bell' },
       ],
     },
   ];
@@ -49,39 +57,78 @@ export default function Nav() {
     {
       title: 'Bảng điều khiển',
       items: [
-        { id: 'accounting-dashboard', label: 'Tổng quan Tài chính', icon: '📊' },
+        { id: 'accounting-dashboard', label: 'Tổng quan Tài chính', icon: 'dashboard' },
       ],
     },
     {
       title: 'Kế toán Mua hàng & Kho',
       items: [
-        { id: 'invoices', label: 'Hóa đơn Mua hàng / Kho', icon: '🧾' },
-        { id: 'reports', label: 'Tổng hợp NXT (Số lượng + Tiền)', icon: '📈' },
-        { id: 'stock-opening', label: 'Khai báo Tồn đầu kỳ', icon: '📝' },
+        { id: 'invoices', label: 'Hóa đơn Mua hàng / Kho', icon: 'receipt' },
+        { id: 'stock-opening', label: 'Khai báo Tồn đầu kỳ', icon: 'clipboard' },
+      ],
+    },
+    {
+      title: 'Kế toán Bán hàng',
+      items: [
+        { id: 'sales-review', label: 'Duyệt đơn bán & HĐĐT', icon: 'check' },
+        { id: 'einvoices', label: 'Hóa đơn điện tử', icon: 'einvoice' },
       ],
     },
     {
       title: 'Kế toán Tiền mặt & Công nợ',
       items: [
-        { id: 'vouchers', label: 'Thu chi tiền mặt (PT/PC)', icon: '💵' },
-        { id: 'cash-report', label: 'Báo cáo Sổ quỹ tiền mặt', icon: '📋' },
-        { id: 'debts', label: 'Sổ công nợ NCC đầu vào (TK 331)', icon: '💳' },
+        { id: 'vouchers', label: 'Thu chi tiền mặt (PT/PC)', icon: 'cash' },
+        { id: 'expense-review', label: 'Duyệt phiếu chi bán hàng', icon: 'check' },
+        { id: 'debts', label: 'Sổ công nợ NCC đầu vào (TK 331)', icon: 'card' },
+      ],
+    },
+    {
+      title: 'Báo cáo Kho',
+      items: [
+        { id: 'reports', label: 'Nhập - Xuất - Tồn chi tiết', icon: 'chart' },
+        { id: 'report-stock-group', label: 'Tổng hợp tồn theo nhóm', icon: 'folder' },
+        { id: 'report-stock-expiry', label: 'Tồn theo lô & HSD', icon: 'clock' },
+        { id: 'report-stock-aging', label: 'Tuổi tồn kho', icon: 'calendar' },
+        { id: 'report-min-stock', label: 'Tồn dưới định mức', icon: 'alert' },
+        { id: 'report-stock-reconcile', label: 'Đối chiếu tồn kho', icon: 'search' },
+      ],
+    },
+    {
+      title: 'Báo cáo Tài chính',
+      items: [
+        { id: 'cash-report', label: 'Sổ quỹ tiền mặt', icon: 'book' },
       ],
     },
     {
       title: 'Danh mục & Đối tác',
       items: [
-        { id: 'suppliers', label: 'Nhà cung cấp', icon: '🏢' },
-        { id: 'products', label: 'Kho hàng & Giá vốn', icon: '📦' },
-        { id: 'company-info', label: 'Thông tin doanh nghiệp', icon: '🏬' },
+        { id: 'suppliers', label: 'Nhà cung cấp', icon: 'truck' },
+        { id: 'products', label: 'Kho hàng & Giá vốn', icon: 'box' },
+        { id: 'company-info', label: 'Thông tin doanh nghiệp', icon: 'building' },
       ],
+    },
+  ];
+
+  // Phân hệ Quản trị: hệ thống & phân quyền (chuyển từ phân hệ Kế toán) + quy trình sản xuất
+  const adminSections: NavSection[] = [
+    {
+      title: 'Sản xuất',
+      items: [
+        { id: 'admin-workflows', label: 'Quy trình sản xuất', icon: 'flow' },
+        { id: 'admin-kitchen-app', label: 'App Bếp: tab & nhóm', icon: 'users' },
+      ],
+    },
+    {
+      title: 'Bán hàng online',
+      items: [{ id: 'admin-shop', label: 'Cửa hàng online', icon: 'store' }],
     },
     {
       title: 'Hệ thống & Phân quyền',
       items: [
-        { id: 'users', label: 'Người dùng', icon: '👥' },
-        { id: 'permissions', label: 'Phân quyền', icon: '🔑' },
-        { id: 'audit-log', label: 'Nhật ký', icon: '📜' },
+        { id: 'users', label: 'Người dùng', icon: 'users' },
+        { id: 'permissions', label: 'Phân quyền', icon: 'key' },
+        { id: 'zalo-notification', label: 'Thông báo Zalo tồn kho', icon: 'bell' },
+        { id: 'audit-log', label: 'Nhật ký', icon: 'history' },
       ],
     },
   ];
@@ -90,80 +137,146 @@ export default function Nav() {
     {
       title: 'Bán hàng & Quầy Thu ngân',
       items: [
-        { id: 'pos-tables', label: 'Sơ đồ Bàn & Bán hàng', icon: '🏪' },
+        { id: 'pos-tables', label: 'Sơ đồ Bàn & Bán hàng', icon: 'store' },
+        { id: 'pos-web-orders', label: 'Đơn đặt hàng web', icon: 'bag' },
+        { id: 'pos-customers', label: 'Khách hàng & Tích điểm', icon: 'star' },
       ],
     },
     {
       title: 'Thiết kế & Cấu hình',
       items: [
-        { id: 'pos-payment-settings', label: 'Cấu hình Ngân hàng QR', icon: '🏦' },
-        { id: 'pos-receipt-template', label: 'Thiết kế Mẫu Hóa đơn', icon: '🧾' },
+        { id: 'pos-table-settings', label: 'Cài đặt Tầng & Bàn', icon: 'chair' },
+        { id: 'pos-payment-settings', label: 'Cấu hình Ngân hàng QR', icon: 'bank' },
+        { id: 'pos-receipt-template', label: 'Thiết kế Mẫu Hóa đơn', icon: 'receipt' },
       ],
     },
     {
       title: 'Vận hành Ca & Báo cáo',
       items: [
-        { id: 'pos-shifts', label: 'Chốt ca & Doanh thu', icon: '💰' },
+        { id: 'pos-revenue-report', label: 'Báo cáo Doanh thu', icon: 'trend' },
+        { id: 'einvoices', label: 'Hóa đơn điện tử', icon: 'einvoice' },
+        { id: 'pos-shifts', label: 'Chốt ca & Quỹ tiền', icon: 'wallet' },
       ],
     },
     {
       title: 'Thực đơn & Menu',
       items: [
-        { id: 'pos-menu', label: 'Menu Bánh & Đồ uống', icon: '🥐' },
+        { id: 'pos-menu', label: 'Menu Bánh & Đồ uống', icon: 'list' },
       ],
     },
   ];
 
+  const chatSections: NavSection[] = [
+    {
+      title: 'Hội thoại & Bán hàng online',
+      items: [
+        { id: 'chat-inbox', label: 'Hộp thư đa kênh', icon: 'chat' },
+        { id: 'chat-orders', label: 'Đơn hàng từ Chat', icon: 'receipt' },
+      ],
+    },
+    {
+      title: 'Sản xuất',
+      items: [
+        { id: 'chat-tasks', label: 'Công việc bếp', icon: 'clipboard' },
+        { id: 'fg-stock', label: 'Kho thành phẩm', icon: 'store' },
+      ],
+    },
+    {
+      title: 'Khách hàng',
+      items: [{ id: 'chat-customers', label: 'Khách hàng & Phân loại', icon: 'users' }],
+    },
+    {
+      title: 'Cài đặt',
+      items: [{ id: 'chat-settings', label: 'Kết nối kênh', icon: 'plug' }],
+    },
+  ];
+
   const sections =
-    currentModule === 'pos'
+    currentModule === 'admin'
+      ? adminSections
+      : currentModule === 'chat'
+      ? chatSections
+      : currentModule === 'pos'
       ? posSections
       : currentModule === 'warehouse'
       ? warehouseSections
       : accountingSections;
 
+  const THEMES = {
+    pos: {
+      header: 'bg-white',
+      logo: 'bg-[#c8773a]',
+      icon: 'coffee',
+      label: 'Bán hàng (POS)',
+      labelText: 'text-slate-500',
+      active: 'bg-slate-900 text-white font-semibold',
+      idle: 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900',
+      avatar: 'bg-slate-100 border-slate-200 text-slate-800',
+    },
+    warehouse: {
+      header: 'bg-white',
+      logo: 'bg-[#c8773a]',
+      icon: 'box',
+      label: 'Phân hệ Kho',
+      labelText: 'text-slate-500',
+      active: 'bg-slate-900 text-white font-semibold',
+      idle: 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900',
+      avatar: 'bg-slate-100 border-slate-200 text-slate-800',
+    },
+    accounting: {
+      header: 'bg-white',
+      logo: 'bg-[#c8773a]',
+      icon: 'chart',
+      label: 'Phân hệ Kế toán',
+      labelText: 'text-slate-500',
+      active: 'bg-slate-900 text-white font-semibold',
+      idle: 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900',
+      avatar: 'bg-slate-100 border-slate-200 text-slate-800',
+    },
+    admin: {
+      header: 'bg-white',
+      logo: 'bg-[#c8773a]',
+      icon: 'settings',
+      label: 'Phân hệ Quản trị',
+      labelText: 'text-slate-500',
+      active: 'bg-slate-900 text-white font-semibold',
+      idle: 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900',
+      avatar: 'bg-slate-100 border-slate-200 text-slate-800',
+    },
+    chat: {
+      header: 'bg-white',
+      logo: 'bg-[#c8773a]',
+      icon: 'chat',
+      label: 'Chat đa kênh & CRM',
+      labelText: 'text-slate-500',
+      active: 'bg-slate-900 text-white font-semibold',
+      idle: 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900',
+      avatar: 'bg-slate-100 border-slate-200 text-slate-800',
+    },
+  } as const;
+  const theme = THEMES[currentModule] || THEMES.warehouse;
+
   return (
-    <aside className="w-64 bg-white border-r border-slate-200/90 flex flex-col h-screen select-none shadow-sm print:hidden no-print">
+    <>
+    {/* Nền mờ khi mở menu trên điện thoại */}
+    {navOpen && <div className="md:hidden fixed inset-0 z-40 bg-slate-900/40 print:hidden" onClick={() => setNavOpen(false)} aria-hidden />}
+    <aside
+      className={`w-64 bg-white border-r border-slate-200/70 flex flex-col h-full select-none print:hidden no-print
+        fixed inset-y-0 left-0 z-50 transition-transform duration-200 md:static md:translate-x-0 md:z-auto
+        ${navOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'}`}
+    >
       {/* Brand Header */}
-      <div
-        className={`p-4 border-b border-slate-100 flex items-center gap-3 ${
-          currentModule === 'pos'
-            ? 'bg-gradient-to-r from-rose-50/70 to-pink-50/50'
-            : currentModule === 'warehouse'
-            ? 'bg-gradient-to-r from-amber-50/60 to-orange-50/40'
-            : 'bg-gradient-to-r from-indigo-50/60 to-slate-100/50'
-        }`}
-      >
-        <div
-          className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl shadow-md text-white ${
-            currentModule === 'pos'
-              ? 'bg-gradient-to-tr from-rose-500 to-rose-600 shadow-rose-500/25'
-              : currentModule === 'warehouse'
-              ? 'bg-gradient-to-tr from-amber-500 to-amber-600 shadow-amber-500/20'
-              : 'bg-gradient-to-tr from-indigo-600 to-slate-800 shadow-indigo-600/20'
-          }`}
-        >
-          {currentModule === 'pos' ? '☕' : currentModule === 'warehouse' ? '🥖' : '💼'}
+      <div className={`p-4 border-b border-slate-100 flex items-center gap-3 ${theme.header}`}>
+        <div className={`w-9 h-9 rounded-lg flex items-center justify-center text-white ${theme.logo}`}>
+          <Icon name={theme.icon} size={18} />
         </div>
         <div>
-          <h2 className="font-bold text-slate-800 text-sm tracking-wide leading-tight">
-            CHUM CHUM
-          </h2>
-          <span
-            className={`text-[10px] font-bold uppercase tracking-wider block ${
-              currentModule === 'pos'
-                ? 'text-rose-700'
-                : currentModule === 'warehouse'
-                ? 'text-amber-700'
-                : 'text-indigo-700'
-            }`}
-          >
-            {currentModule === 'pos'
-              ? 'Bán hàng (POS)'
-              : currentModule === 'warehouse'
-              ? 'Phân hệ Kho'
-              : 'Phân hệ Kế toán'}
-          </span>
+          <h2 className="font-extrabold text-slate-900 text-sm tracking-wider leading-tight">CHUM CHUM</h2>
+          <span className={`text-[10px] font-medium tracking-wide block ${theme.labelText}`}>Tiệm Bánh &amp; Quản Lý</span>
         </div>
+        <button onClick={() => setNavOpen(false)} className="md:hidden ml-auto p-2 text-slate-500" aria-label="Đóng menu">
+          <Icon name="x" size={18} />
+        </button>
       </div>
 
       {/* Nav Menu */}
@@ -183,22 +296,17 @@ export default function Nav() {
                   return (
                     <button
                       key={item.id}
-                      onClick={() => setActivePage(item.id)}
-                      className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
-                        isActive
-                          ? currentModule === 'pos'
-                            ? 'bg-rose-600 text-white shadow-md shadow-rose-600/25 font-semibold'
-                            : currentModule === 'warehouse'
-                            ? 'bg-amber-500 text-white shadow-md shadow-amber-500/25 font-semibold'
-                            : 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25 font-semibold'
-                          : currentModule === 'pos'
-                          ? 'text-slate-600 hover:bg-rose-50/70 hover:text-rose-900'
-                          : currentModule === 'warehouse'
-                          ? 'text-slate-600 hover:bg-amber-50/60 hover:text-amber-900'
-                          : 'text-slate-600 hover:bg-indigo-50/60 hover:text-indigo-900'
+                      onClick={() => {
+                        setActivePage(item.id);
+                        setNavOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors ${
+                        isActive ? theme.active : theme.idle
                       }`}
                     >
-                      <span className="text-base leading-none">{item.icon}</span>
+                      <span className={`shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`}>
+                        <Icon name={item.icon} size={15} />
+                      </span>
                       <span className="truncate">{item.label}</span>
                       {item.badge && (
                         <span className="ml-auto text-[9px] px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold">
@@ -217,13 +325,7 @@ export default function Nav() {
       {/* User Footer */}
       <div className="p-3 border-t border-slate-100 bg-slate-50/80">
         <div className="flex items-center gap-2.5">
-          <div
-            className={`w-8 h-8 rounded-lg border flex items-center justify-center text-xs font-bold ${
-              currentModule === 'warehouse'
-                ? 'bg-amber-100 border-amber-200 text-amber-800'
-                : 'bg-indigo-100 border-indigo-200 text-indigo-800'
-            }`}
-          >
+          <div className={`w-8 h-8 rounded-lg border flex items-center justify-center text-xs font-bold ${theme.avatar}`}>
             {user?.FullName ? user.FullName.charAt(0).toUpperCase() : 'U'}
           </div>
           <div className="flex-1 min-w-0">
@@ -231,17 +333,12 @@ export default function Nav() {
               {user?.FullName || user?.Username}
             </p>
             <p className="text-[10px] text-slate-500 uppercase truncate font-medium">
-              {user?.Role === 'admin'
-                ? 'Quản trị viên'
-                : user?.Role === 'manager'
-                ? 'Quản lý'
-                : user?.Role === 'ketoan' || user?.Role === 'accountant'
-                ? 'Kế toán'
-                : 'Thủ kho'}
+              {roleLabel(user?.Role) || 'Nhân viên bán hàng'}
             </p>
           </div>
         </div>
       </div>
     </aside>
+    </>
   );
 }

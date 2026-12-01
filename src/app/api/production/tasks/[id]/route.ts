@@ -1,0 +1,113 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { requirePermission } from '@/lib/serverAuth';
+import { publicOrigin } from '@/lib/chat/common';
+import {
+  advanceTask,
+  cancelTask,
+  deliverTask,
+  editTask,
+  getTask,
+  receiveTask,
+  resendCustomerPhotos,
+  startTask,
+  undoTaskStep,
+  updateChecklist,
+  updateTask,
+} from '@/lib/production/tasks';
+import { actorChecker, TASK_FEATURE } from '@/lib/production/actorRights';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+const FEATURE = TASK_FEATURE;
+
+export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+  const a = await requirePermission(req, FEATURE, 'view');
+  if (a instanceof NextResponse) return a;
+  const task = await getTask(parseInt(params.id, 10)).catch(() => null);
+  if (!task) return NextResponse.json({ error: 'Không tìm thấy công việc' }, { status: 404 });
+  return NextResponse.json({ task });
+}
+
+/**
+ * PATCH { action }
+ *  - advance { stepKey?, note? } : qua bước tiếp theo của quy trình (bước không cần ảnh). Có ảnh → POST /advance
+ *  - start / receive / deliver   : (API cũ) bước kế tiếp có trạng thái Đang làm / CH đã nhận / Đã giao khách
+ *    → quyền theo nhóm người làm của bước: bếp = sửa, cửa hàng = xem, quản lý = thêm
+ *  - update { assignedTo?, dueAt?, title?, detail?, priority? }  — cần quyền giao việc (create)
+ *  - edit { workflowId?, items?, customerName?, phone?, address?, deliveryMethod?, dueAt?, title?, detail?, priority?, assignedTo?,
+ *          bánh đặt: cakeMessage?, accessories?, shippingFee?, deposit?, items[].price } — quản lý sửa toàn bộ thông tin
+ *          (bánh đặt sửa vào đơn chat), ghi nhật ký "cũ → mới" — quyền create
+ *  - cancel                 : huỷ (bánh đặt huỷ theo đơn) — quyền create
+ *  - resend                 : gửi lại ảnh bánh cho khách khi lần trước lỗi — quyền sửa
+ *  - undo                   : quản lý lùi 1 bước (hoàn kho thành phẩm của bước đó) — quyền create
+ *  - checklist { op: add|toggle|rename|remove, text?, itemId?, done? } — quyền sửa
+ */
+export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+  try {
+    const id = parseInt(params.id, 10);
+    const body = await req.json().catch(() => ({}));
+    const a = await requirePermission(req, FEATURE, 'view');
+    if (a instanceof NextResponse) return a;
+    const { rights, canActor } = await actorChecker(req);
+    const need = (ok: boolean) => (ok ? null : NextResponse.json({ error: 'Tài khoản không có quyền thực hiện thao tác này' }, { status: 403 }));
+    let task;
+    switch (body.action) {
+      case 'advance':
+        task = (await advanceTask(id, { stepKey: body.stepKey, note: body.note, canActor }, a.user, publicOrigin(req))).task;
+        break;
+      case 'start':
+        task = await startTask(id, a.user, canActor);
+        break;
+      case 'receive':
+        task = await receiveTask(id, a.user, canActor);
+        break;
+      case 'deliver':
+        task = await deliverTask(id, a.user, canActor);
+        break;
+      case 'undo': {
+        const d = need(rights.create);
+        if (d) return d;
+        task = await undoTaskStep(id, a.user);
+        break;
+      }
+      case 'checklist': {
+        const d = need(rights.edit);
+        if (d) return d;
+        task = await updateChecklist(id, body, a.user);
+        break;
+      }
+      case 'update': {
+        // Đổi ưu tiên / người làm / hạn = việc của người giao việc, không phải thợ
+        const d = need(rights.create);
+        if (d) return d;
+        task = await updateTask(id, body, a.user);
+        break;
+      }
+      case 'edit': {
+        // Sửa thông tin việc / đơn = việc của quản lý (quyền giao việc)
+        const d = need(rights.create);
+        if (d) return d;
+        task = await editTask(id, body, a.user);
+        break;
+      }
+      case 'cancel': {
+        const d = need(rights.create);
+        if (d) return d;
+        task = await cancelTask(id, a.user);
+        break;
+      }
+      case 'resend': {
+        const d = need(rights.edit);
+        if (d) return d;
+        task = await resendCustomerPhotos(id, a.user, publicOrigin(req));
+        break;
+      }
+      default:
+        return NextResponse.json({ error: 'Thao tác không hợp lệ' }, { status: 400 });
+    }
+    return NextResponse.json({ success: true, task });
+  } catch (e: any) {
+    return NextResponse.json({ error: e.message }, { status: 400 });
+  }
+}

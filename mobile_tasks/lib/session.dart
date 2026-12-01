@@ -1,0 +1,159 @@
+import 'package:flutter/material.dart';
+
+import 'api.dart';
+import 'features/chat/chat_services.dart';
+import 'models.dart';
+import 'push.dart';
+
+/// Phân hệ của app "Chum Chum" (server trả trong `user.modules`).
+class AppModule {
+  static const chat = 'chat';
+  static const tasks = 'tasks';
+  static const sales = 'sales';
+
+  /// Duyệt hóa đơn điện tử + sửa đơn đã thanh toán (Quản lý / Kế toán / Thủ kho).
+  static const salesReview = 'sales_review';
+}
+
+/// Trạng thái đăng nhập dùng chung toàn app.
+class Session extends ChangeNotifier {
+  Session() {
+    api.onSessionExpired = () {
+      if (isLoggedIn) _signOutLocal(message: 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
+    };
+  }
+
+  final AuthStore store = AuthStore();
+  late final ApiClient api = ApiClient(store);
+  late final PushService push = PushService(api);
+  late final ChatServices chat = ChatServices(this);
+
+  /// Tăng mỗi khi có thông báo việc bếp lúc app đang mở → màn Công việc / Dashboard tự tải lại.
+  final taskPushTick = ValueNotifier<int>(0);
+
+  final navigatorKey = GlobalKey<NavigatorState>();
+  final messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+  /// Thông báo hiện ở màn đăng nhập (vd phiên hết hạn).
+  String? notice;
+
+  bool get isLoggedIn => store.refreshToken != null && store.user != null;
+  Map<String, dynamic> get user => store.user ?? const {};
+  String get displayName => '${user['DisplayName'] ?? user['FullName'] ?? user['Username'] ?? ''}';
+  String get role => '${user['Role'] ?? ''}'.toLowerCase();
+  String get baseUrl => store.baseUrl;
+
+  /// Chức vụ hiện ở góc app: chức vụ quản trị đặt, không có thì theo vai trò.
+  String get positionLabel {
+    final p = '${user['Position'] ?? ''}'.trim();
+    if (p.isNotEmpty) return p;
+    final l = '${user['RoleLabel'] ?? ''}'.trim();
+    return l.isNotEmpty ? l : roleLabelOf(role);
+  }
+
+  /// Ảnh đại diện (URL đầy đủ) — null = chưa có.
+  String? get avatarUrl => absoluteUrl('${user['AvatarUrl'] ?? ''}');
+
+  String? absoluteUrl(String u) {
+    if (u.isEmpty) return null;
+    return u.startsWith('http') ? u : '$baseUrl$u';
+  }
+
+  /// Hồ sơ mới từ server (dashboard `me`, màn Tài khoản) → lưu + vẽ lại góc app.
+  Future<void> updateMe(Map<String, dynamic> me) async {
+    const keys = ['FullName', 'DisplayName', 'Role', 'RoleLabel', 'Position', 'AvatarUrl'];
+    final fields = {
+      for (final k in keys)
+        if (me.containsKey(k)) k: me[k],
+    };
+    if (fields.entries.every((e) => '${user[e.key] ?? ''}' == '${e.value ?? ''}')) return;
+    await store.saveUserFields(fields);
+    notifyListeners();
+  }
+
+  /// Phân hệ được dùng. Server cũ (chưa có `modules`) → coi như chỉ có Công việc (app Bếp trước đây).
+  List<String> get modules {
+    final m = user['modules'];
+    if (m is List) return [for (final e in m) '$e'];
+    return const [AppModule.tasks];
+  }
+
+  bool has(String module) => modules.contains(module);
+
+  /// Dashboard trả `modules` mới nhất (admin vừa bật/tắt ô) → áp dụng ngay.
+  Future<void> updateModules(List<String> m) async {
+    final cur = modules;
+    if (m.length == cur.length && m.every(cur.contains)) return;
+    await store.saveModules(m);
+    notifyListeners();
+  }
+
+  /// Có ô Bán hàng: xem ca hoặc duyệt đơn bán.
+  bool get hasSales => has(AppModule.sales) || has(AppModule.salesReview);
+
+  /// Các ô trên dashboard (Bán hàng tính 1 dù có cả xem ca lẫn duyệt).
+  List<String> get tiles => [
+    if (has(AppModule.chat)) AppModule.chat,
+    if (has(AppModule.tasks)) AppModule.tasks,
+    if (hasSales) AppModule.sales,
+  ];
+
+  /// Quyền Công việc sản xuất — cập nhật mỗi lần tải danh sách việc (server trả `rights`).
+  TaskRights? rights;
+
+  /// Quản lý được giao việc / hoàn tác (server vẫn kiểm tra quyền `Menu_ProductionTasks` create).
+  bool get canAssign => rights?.create ?? (role == 'admin' || role == 'manager');
+
+  TaskRights get effectiveRights =>
+      rights ?? TaskRights(view: true, create: canAssign, edit: canAssign || role == 'thobanh');
+
+  Future<void> init() => store.load();
+
+  Future<void> login(String baseUrl, String username, String password) async {
+    final url = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final tokens = await api.login(url, username.trim(), password);
+    store.baseUrl = url;
+    await store.save(tokens);
+    notice = null;
+    notifyListeners();
+  }
+
+  Future<void> logout() async {
+    chat.realtime.stop();
+    await push.stop();
+    try {
+      await api.post('/api/auth/logout', data: {'refreshToken': store.refreshToken});
+    } catch (_) {
+      // Mất mạng vẫn cho đăng xuất trên máy
+    }
+    await _signOutLocal();
+  }
+
+  Future<void> _signOutLocal({String? message}) async {
+    notice = message;
+    await store.clear();
+    notifyListeners();
+  }
+}
+
+/// Tên vai trò khi server cũ chưa trả `RoleLabel` (giống ROLE_LABELS ở src/lib/constants.ts).
+String roleLabelOf(String role) => switch (role) {
+  'admin' => 'Quản trị viên',
+  'manager' => 'Quản lý',
+  'ketoan' || 'accountant' => 'Kế toán',
+  'thukho' => 'Thủ kho',
+  'staff' || 'banhang' => 'Nhân viên bán hàng',
+  'trucpage' => 'Nhân viên trực page',
+  'thobanh' => 'Thợ bánh (bếp)',
+  _ => role,
+};
+
+class AppScope extends InheritedWidget {
+  const AppScope({super.key, required this.session, required super.child});
+  final Session session;
+
+  static Session of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>()!.session;
+
+  @override
+  bool updateShouldNotify(AppScope oldWidget) => session != oldWidget.session;
+}

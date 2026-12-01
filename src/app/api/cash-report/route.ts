@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCashReport } from '@/services/cashVoucherService';
+import { toLocalDateStr } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,8 +11,8 @@ export async function GET(req: NextRequest) {
     const now = new Date();
     const y = now.getFullYear();
     const m = now.getMonth();
-    const defaultFrom = new Date(y, m, 1).toISOString().split('T')[0];
-    const defaultTo = new Date(y, m + 1, 0).toISOString().split('T')[0];
+    const defaultFrom = toLocalDateStr(new Date(y, m, 1));
+    const defaultTo = toLocalDateStr(new Date(y, m + 1, 0));
 
     const fromDate = searchParams.get('fromDate') || defaultFrom;
     const toDate = searchParams.get('toDate') || defaultTo;

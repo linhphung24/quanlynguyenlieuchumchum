@@ -1,0 +1,37 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { requirePermission } from '@/lib/serverAuth';
+import { executeQuery } from '@/lib/db';
+import { getPermissionsByRole } from '@/services/permissionService';
+import { listGroups } from '@/lib/production/groups';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+/**
+ * Danh sách người nhận việc được (vai trò có quyền SỬA Công việc sản xuất — thợ bánh, quản lý).
+ * Tên trả về = FullName || Username, đúng với tên ghi vào AssignedTo khi người đó đăng nhập.
+ * Kèm `groups` (nhóm nhân sự đang dùng) để giao việc theo nhóm.
+ */
+export async function GET(req: NextRequest) {
+  const a = await requirePermission(req, 'Menu_ProductionTasks', 'view');
+  if (a instanceof NextResponse) return a;
+  try {
+    const users = await executeQuery<any>('SELECT Username, FullName, Role FROM Users ORDER BY FullName, Username');
+    const roleOk = new Map<string, boolean>();
+    const out: { name: string; role: string }[] = [];
+    for (const u of users) {
+      const role = String(u.Role || '');
+      if (!roleOk.has(role)) {
+        const perms = role === 'admin' ? null : await getPermissionsByRole(role);
+        roleOk.set(role, role === 'admin' || !!perms?.['Menu_ProductionTasks']?.canEdit);
+      }
+      if (!roleOk.get(role)) continue;
+      const name = String(u.FullName || u.Username || '').trim();
+      if (name && !out.some((x) => x.name === name)) out.push({ name, role });
+    }
+    const groups = (await listGroups()).map((g) => ({ id: g.Id, name: g.Name, members: g.Members.map((m) => m.name) }));
+    return NextResponse.json({ workers: out, groups });
+  } catch (e: any) {
+    return NextResponse.json({ error: e.message }, { status: 400 });
+  }
+}

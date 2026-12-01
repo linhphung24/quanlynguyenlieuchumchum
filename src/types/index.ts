@@ -9,8 +9,10 @@ export interface Product {
   StockQty: number;
   MinStock: number;
   Supplier?: string;
+  Barcode?: string | null;
   Description?: string;
   IsActive: boolean;
+  IsAlertEnabled?: boolean;
   CreatedBy?: string;
   UpdatedBy?: string;
   CreatedAt?: string;
@@ -177,7 +179,17 @@ export interface User {
   Id: number;
   Username: string;
   FullName: string;
-  Role: 'admin' | 'manager' | 'ketoan' | 'thukho' | 'staff';
+  Role: 'admin' | 'manager' | 'ketoan' | 'thukho' | 'staff' | 'banhang' | 'trucpage' | 'thobanh';
+  /** Tài khoản chat (ChatAccounts.Id) được xem/trả lời. null/undefined = tất cả */
+  ChatAccountIds?: number[] | null;
+  /** Ô hiện trên Dashboard app điện thoại (chat/tasks/sales). null/undefined = theo quyền vai trò */
+  MobileModules?: ('chat' | 'tasks' | 'sales')[] | null;
+  /** Chức vụ hiển thị (vd "Tổ trưởng bếp"). Trống = theo vai trò */
+  Position?: string;
+  /** Hồ sơ người dùng tự cập nhật trên app (chỉ đọc ở trang Người dùng) */
+  Phone?: string;
+  Email?: string;
+  AvatarUrl?: string;
   CreatedBy?: string;
   UpdatedBy?: string;
   CreatedAt?: string;
@@ -208,6 +220,7 @@ export interface AuditLogItem {
 
 export interface TongHopRow {
   STT: number;
+  ProductId?: number;
   Code: string;
   Name: string;
   Category: string;
@@ -248,6 +261,8 @@ export interface SupplierDebtSummary {
   Status: 'in_debt' | 'settled' | 'overpaid';
   InitialOpeningDebt?: number;
   InitialOpeningDate?: string;
+  LastImportDate?: string;
+  LastPaymentDate?: string;
 }
 
 export interface SupplierDebtTransaction {
@@ -315,7 +330,7 @@ export interface CashReportData {
   items: CashReportItem[];
 }
 
-export type AppModule = 'warehouse' | 'accounting' | 'pos';
+export type AppModule = 'warehouse' | 'accounting' | 'pos' | 'chat' | 'admin';
 
 export type PageName =
   | 'accounting-dashboard'
@@ -326,6 +341,11 @@ export type PageName =
   | 'debts'
   | 'stock-opening'
   | 'reports'
+  | 'report-stock-group'
+  | 'report-stock-expiry'
+  | 'report-stock-aging'
+  | 'report-min-stock'
+  | 'report-stock-reconcile'
   | 'products'
   | 'recipes'
   | 'calc'
@@ -335,21 +355,41 @@ export type PageName =
   | 'permissions'
   | 'audit-log'
   | 'pos-tables'
+  | 'pos-table-settings'
   | 'pos-menu'
   | 'pos-receipt-template'
   | 'pos-payment-settings'
-  | 'pos-shifts';
+  | 'pos-shifts'
+  | 'pos-revenue-report'
+  | 'pos-customers'
+  | 'pos-web-orders'
+  | 'zalo-notification'
+  | 'chat-inbox'
+  | 'chat-orders'
+  | 'chat-tasks'
+  | 'chat-customers'
+  | 'chat-settings'
+  | 'fg-stock'
+  | 'admin-workflows'
+  | 'admin-kitchen-app'
+  | 'admin-shop'
+  | 'einvoices'
+  | 'sales-review'
+  | 'expense-review';
 
 export interface PosFloor {
   Id: number;
   Name: string;
   SortOrder: number;
   IsActive: boolean;
+  CreatedAt?: string;
+  TableCount?: number;
 }
 
 export interface PosTable {
   Id: number;
   FloorId: number;
+  FloorName?: string;
   Code: string;
   Name: string;
   Capacity: number;
@@ -357,6 +397,7 @@ export interface PosTable {
   CurrentOrderId?: number | null;
   SortOrder: number;
   IsActive: boolean;
+  CreatedAt?: string;
   CurrentOrder?: PosOrder | null;
 }
 
@@ -400,6 +441,7 @@ export interface PosMenuItem {
   Price: number;
   CostPrice: number;
   ImageUrl?: string | null;
+  Barcode?: string | null;
   Description?: string | null;
   RecipeId?: number | null;
   IsActive: boolean;
@@ -412,6 +454,37 @@ export interface PosMenuItem {
   RecipeCount?: number;
 }
 
+export interface Customer {
+  Id: number;
+  CustomerCode: string;
+  Name: string;
+  Phone: string;
+  Email?: string | null;
+  Address?: string | null;
+  Birthday?: string | null;
+  Rank: 'regular' | 'member' | 'vip' | 'diamond';
+  Points: number;
+  TotalSpent: number;
+  Notes?: string | null;
+  IsActive: boolean;
+  CreatedBy?: string;
+  UpdatedBy?: string;
+  CreatedAt?: string;
+  UpdatedAt?: string | null;
+  OrderCount?: number;
+}
+
+export interface CustomerPointsLog {
+  Id: number;
+  CustomerId: number;
+  OrderId?: number | null;
+  PointDelta: number;
+  CurrentPoints: number;
+  Reason: string;
+  CreatedBy?: string | null;
+  CreatedAt: string;
+}
+
 export interface PosOrder {
   Id: number;
   OrderCode: string;
@@ -419,8 +492,16 @@ export interface PosOrder {
   TableId?: number | null;
   TableName?: string | null;
   OrderType: 'dine_in' | 'takeaway' | 'delivery';
+  CustomerId?: number | null;
+  CustomerCode?: string | null;
   CustomerName?: string | null;
   CustomerPhone?: string | null;
+  CustomerRank?: string | null;
+  CustomerCurrentPoints?: number | null;
+  PointsEarned?: number;
+  PointsUsed?: number;
+  PointsDiscount?: number;
+  Note?: string | null;
   Subtotal: number;
   DiscountAmount: number;
   VatAmount: number;
@@ -445,11 +526,15 @@ export interface PosOrderDetail {
   ProductId?: number;
   MenuItemId?: number | null;
   ProductCode?: string | null;
+  Barcode?: string | null;
   ProductName: string;
   Unit: string;
   Quantity: number;
   Price: number;
+  /** Tiền chiết khấu của dòng (tính từ DiscountPercent — lib/pos/orderLines.ts) */
   Discount: number;
+  /** Chiết khấu % của món (null = không / dòng cũ chỉ có tiền) */
+  DiscountPercent?: number | null;
   Subtotal: number;
   Note?: string | null;
   Status: 'ordered' | 'served' | 'cancelled';
@@ -492,4 +577,47 @@ export interface Toast {
   message: string;
   type: 'success' | 'error' | 'info';
 }
+
+export interface ZaloNotificationConfig {
+  Id: number;
+  IsEnabled: boolean;
+  /** Giờ gửi đầu tiên — giữ cho bản cũ; dùng SendTimes */
+  SendTime: string;
+  /** Các giờ gửi trong ngày, dạng "08:00,14:00,20:00" (giờ VN) */
+  SendTimes?: string;
+  /** Mốc lịch đã gửi gần nhất "YYYY-MM-DD HH:mm" — chống gửi trùng */
+  LastScheduledSlot?: string | null;
+  Method: 'bot' | 'oa' | 'webhook';
+  BotToken?: string | null;
+  ChatId?: string | null;
+  OaAccessToken?: string | null;
+  OaUserId?: string | null;
+  WebhookUrl?: string | null;
+  MinStockOnly: boolean;
+  IncludeZeroMinStock: boolean;
+  AlertScope?: 'all' | 'selected';
+  SelectedProductIds?: string | null;
+  LastSentAt?: string | null;
+  LastStatus?: string | null;
+  LastProductCount?: number;
+  UpdatedBy?: string | null;
+  UpdatedAt?: string;
+}
+
+export interface LowStockProductItem {
+  Id: number;
+  Code: string;
+  Name: string;
+  Category: string;
+  Unit: string;
+  StockQty: number;
+  MinStock: number;
+  DeficitQty: number;
+  CostPrice: number;
+  SellPrice: number;
+  Supplier?: string;
+  IsAlertSelected?: boolean;
+  IsAlertEnabled?: boolean;
+}
+
 

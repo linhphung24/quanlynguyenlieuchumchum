@@ -1,622 +1,1228 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
-import { fmtPrice } from '@/lib/utils';
+import { toLocalDateStr } from '@/lib/utils';
+import { Badge, Icon, Kpi, KpiGrid, Spinner, fmtMoney, pageCls, theadCls } from '@/components/shared/ui';
+import EditPaidOrderModal from './EditPaidOrderModal';
+import { tBtnPrimary, tBtnSecondary, tChip, tIconBtn, tInput } from './posUi';
+import { canReviewSales } from '@/lib/constants';
+
+// Mệnh giá — giữ khớp DENOMINATIONS ở src/lib/pos/shifts.ts
+const DENOMINATIONS = [500000, 200000, 100000, 50000, 20000, 10000, 5000, 2000, 1000];
+const emptyDenoms = () => Object.fromEntries(DENOMINATIONS.map((d) => [d, 0])) as Record<number, number>;
+
+const fmtDateTime = (v?: string | null) => (v ? new Date(v).toLocaleString('vi-VN') : '—');
+const fmtTime = (v?: string | null) => (v ? new Date(v).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—');
+const signed = (n: number) => (n > 0 ? `+${fmtMoney(n)}` : fmtMoney(n));
+const METHOD_LABEL: Record<string, string> = { cash: 'Tiền mặt', qr_transfer: 'Chuyển khoản', card: 'Thẻ' };
+
+const thT = 'px-3 py-2.5 font-medium';
+const tdT = 'px-3 py-3';
+
+interface ShiftOrder {
+  Id: number;
+  OrderCode: string;
+  TableName: string | null;
+  CustomerName: string | null;
+  PaymentMethod: string;
+  FinalAmount: number;
+  CashReceived: number;
+  TransactionRef: string | null;
+  PaidAt: string;
+  EditCount: number;
+  LastEditedBy: string | null;
+  ManualTransfer: number;
+}
+
+interface ShiftReport {
+  shift: any;
+  summary: {
+    openingCash: number;
+    totalOrders: number;
+    cancelledOrders: number;
+    cancelledAmount: number;
+    discountTotal: number;
+    cashSales: number;
+    qrSales: number;
+    otherSales: number;
+    totalSales: number;
+    paidIn: number;
+    paidOut: number;
+    expectedCash: number;
+    closingCashActual: number | null;
+    cashDifference: number | null;
+    qrOrders: number;
+    manualQrOrders: number;
+    manualQrAmount: number;
+    transferActual: number | null;
+    transferDifference: number | null;
+    editedOrders: number;
+  };
+  denominations: Record<string, number> | null;
+  itemStats: { ProductName: string; Unit: string; TotalQty: number; TotalAmount: number }[];
+  movements: {
+    Id: number;
+    Type: 'in' | 'out';
+    Amount: number;
+    Reason: string;
+    CreatedBy: string;
+    CreatedAt: string;
+    /** 'cash' = thu/chi két cũ (web), 'expense' = phiếu chi bán hàng lập trên app */
+    Source?: 'cash' | 'expense';
+    Code?: string | null;
+    Status?: string | null;
+  }[];
+  orders: ShiftOrder[];
+}
+
+function DiffBadge({ diff }: { diff: number | null | undefined }) {
+  if (diff === null || diff === undefined) return <span className="text-slate-400">—</span>;
+  if (diff === 0) return <Badge tone="green">Khớp</Badge>;
+  return diff > 0 ? <Badge tone="amber">Thừa {fmtMoney(diff)}</Badge> : <Badge tone="red">Thiếu {fmtMoney(-diff)}</Badge>;
+}
 
 export default function PosShiftsPage() {
-  const { user, toast } = useApp();
-  const [shiftData, setShiftData] = useState<any>(null);
+  const { user, toast, setActivePage, hasPermission } = useApp();
+  const canOperate = hasPermission('Menu_POSShifts', 'create');
+  // Sửa đơn đã thanh toán: chỉ Quản lý / Kế toán / Thủ kho (theo vai trò)
+  const canEditOrders = canReviewSales(user?.Role);
+  const [tab, setTab] = useState<'current' | 'history'>('current');
+  const [section, setSection] = useState<'orders' | 'items' | 'cash'>('orders');
+
+  // Ca hiện tại
   const [loading, setLoading] = useState(true);
+  const [shift, setShift] = useState<any>(null);
+  const [movements, setMovements] = useState<ShiftReport['movements']>([]);
+  const [pendingOrders, setPendingOrders] = useState<any[]>([]);
+  const [itemStats, setItemStats] = useState<ShiftReport['itemStats']>([]);
+  const [orders, setOrders] = useState<ShiftOrder[]>([]);
+  const [lastClosingCash, setLastClosingCash] = useState<number | null>(null);
+  const [paidOutside, setPaidOutside] = useState<{ count: number; amount: number }>({ count: 0, amount: 0 });
 
-  // Open Shift Form
-  const [openingCash, setOpeningCash] = useState<number>(1000000);
+  // Mở ca
+  const [openingCash, setOpeningCash] = useState<number>(0);
   const [openingNotes, setOpeningNotes] = useState('');
-  const [openingLoading, setOpeningLoading] = useState(false);
+  const [opening, setOpening] = useState(false);
 
-  // Close Shift Modal
-  const [showCloseModal, setShowCloseModal] = useState(false);
-  const [closeNotes, setCloseNotes] = useState('');
-  const [closingLoading, setClosingLoading] = useState(false);
+  // Hộp thoại
+  const [showClose, setShowClose] = useState(false);
+  const [report, setReport] = useState<ShiftReport | null>(null);
+  const [editOrderId, setEditOrderId] = useState<number | null>(null);
 
-  // Cash denomination counter
-  const [denominations, setDenominations] = useState<Record<number, number>>({
-    500000: 0,
-    200000: 0,
-    100000: 0,
-    50000: 0,
-    20000: 0,
-    10000: 0,
-    5000: 0,
-    2000: 0,
-    1000: 0,
+  // Lịch sử
+  const [historyFrom, setHistoryFrom] = useState(() => {
+    const d = new Date();
+    return toLocalDateStr(new Date(d.getFullYear(), d.getMonth(), 1));
   });
+  const [historyTo, setHistoryTo] = useState(() => toLocalDateStr(new Date()));
+  const [history, setHistory] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
-  // Shift Report Details
-  const [shiftReport, setShiftReport] = useState<any>(null);
-  const [showZReportModal, setShowZReportModal] = useState(false);
-
-  const fetchCurrentShift = useCallback(async () => {
+  const fetchCurrent = useCallback(async () => {
     try {
       const res = await fetch('/api/pos/shifts');
-      if (res.ok) {
-        const data = await res.json();
-        setShiftData(data.activeShift);
-        if (data.activeShift?.Id) {
-          // Fetch report stats for this active shift
-          const repRes = await fetch(`/api/pos/reports/shift/${data.activeShift.Id}`);
-          if (repRes.ok) {
-            const repData = await repRes.json();
-            setShiftReport(repData);
-          }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Lỗi tải ca bán hàng');
+      setShift(data.activeShift);
+      setMovements(data.movements || []);
+      setPendingOrders(data.pendingOrders || []);
+      if (!data.activeShift) {
+        setItemStats([]);
+        setOrders([]);
+        setLastClosingCash(data.lastClosingCash ?? null);
+        setOpeningCash(Number(data.lastClosingCash) || 0);
+        setPaidOutside(data.paidOutsideShift || { count: 0, amount: 0 });
+      } else {
+        const rep = await fetch(`/api/pos/reports/shift/${data.activeShift.Id}`);
+        if (rep.ok) {
+          const r = await rep.json();
+          setItemStats(r.itemStats || []);
+          setOrders(r.orders || []);
         }
       }
-    } catch (err) {
-      console.error('Failed to fetch shift:', err);
+    } catch (e) {
+      toast((e as Error).message, 'error');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [toast]);
+
+  const fetchHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      const qs = new URLSearchParams({ history: '1', from: historyFrom, to: historyTo });
+      const res = await fetch(`/api/pos/shifts?${qs}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Lỗi tải lịch sử ca');
+      setHistory(data.shifts || []);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [historyFrom, historyTo, toast]);
 
   useEffect(() => {
-    fetchCurrentShift();
-  }, [fetchCurrentShift]);
+    fetchCurrent();
+  }, [fetchCurrent]);
 
-  // Handle open shift
+  useEffect(() => {
+    if (tab === 'history') fetchHistory();
+  }, [tab, fetchHistory]);
+
+  const openReport = async (shiftId: number) => {
+    try {
+      const res = await fetch(`/api/pos/reports/shift/${shiftId}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Lỗi tải báo cáo ca');
+      setReport(data);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    }
+  };
+
   const handleOpenShift = async () => {
-    setOpeningLoading(true);
+    if (openingCash < 0) {
+      toast('Tiền đầu ca không hợp lệ', 'error');
+      return;
+    }
+    setOpening(true);
     try {
       const res = await fetch('/api/pos/shifts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'open',
-          openingCash,
-          cashierId: user?.Id || 1,
-          cashierName: user?.FullName || user?.Username || 'Thu ngân',
-          notes: openingNotes,
-        }),
+        body: JSON.stringify({ action: 'open', openingCash, notes: openingNotes }),
       });
-
       const data = await res.json();
-      if (res.ok) {
-        toast('Mở ca bán hàng mới thành công!', 'success');
-        fetchCurrentShift();
-      } else {
-        toast(data.error || 'Lỗi mở ca bán hàng', 'error');
-      }
-    } catch (err) {
-      toast('Lỗi kết nối máy chủ', 'error');
+      if (!res.ok) throw new Error(data.error || 'Lỗi mở ca bán hàng');
+      toast('Đã mở ca bán hàng', 'success');
+      setOpeningNotes('');
+      await fetchCurrent();
+    } catch (e) {
+      toast((e as Error).message, 'error');
     } finally {
-      setOpeningLoading(false);
+      setOpening(false);
     }
   };
 
-  // Denominations count calculation
-  const totalCountedCash = useMemo(() => {
-    return Object.entries(denominations).reduce(
-      (sum, [valueStr, count]) => sum + Number(valueStr) * (count || 0),
-      0
+  const tabBtn = (id: 'current' | 'history', label: string) => (
+    <button
+      type="button"
+      onClick={() => setTab(id)}
+      className={`min-h-11 px-4 text-sm font-semibold border-b-2 touch-manipulation ${
+        tab === id ? 'border-[#c8773a] text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'
+      }`}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div className={pageCls}>
+      {/* Toolbar */}
+      <div className="px-4 py-2 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {tab === 'current' && shift && canOperate && (
+            <>
+              <button type="button" className={tBtnPrimary} onClick={() => setShowClose(true)}>
+                <Icon name="lock" size={16} /> Chốt ca
+              </button>
+            </>
+          )}
+          {tab === 'current' && shift && (
+            <button type="button" className={tBtnSecondary} onClick={() => openReport(shift.Id)}>
+              <Icon name="receipt" size={16} /> Báo cáo ca
+            </button>
+          )}
+          {tab === 'history' && (
+            <>
+              <span className="text-sm text-slate-500">Từ</span>
+              <input type="date" value={historyFrom} onChange={(e) => setHistoryFrom(e.target.value)} className={tInput} />
+              <span className="text-sm text-slate-500">đến</span>
+              <input type="date" value={historyTo} onChange={(e) => setHistoryTo(e.target.value)} className={tInput} />
+            </>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center mr-1">
+            {tabBtn('current', 'Ca hiện tại')}
+            {tabBtn('history', 'Lịch sử ca')}
+          </div>
+          <button type="button" className={tBtnSecondary} onClick={() => setActivePage('pos-revenue-report')}>
+            <Icon name="chart" size={16} /> Doanh thu
+          </button>
+          <button
+            type="button"
+            className={`${tIconBtn} border border-slate-300 bg-white text-slate-600 hover:bg-slate-50`}
+            title="Tải lại"
+            onClick={() => (tab === 'current' ? fetchCurrent() : fetchHistory())}
+          >
+            <Icon name="refresh" size={18} />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto custom-scrollbar">
+        {tab === 'history' ? (
+          <HistoryTable rows={history} loading={historyLoading} onView={openReport} />
+        ) : loading ? (
+          <div className="py-16 text-sm">
+            <Spinner label="Đang tải thông tin ca..." />
+          </div>
+        ) : !shift ? (
+          /* ============ CHƯA MỞ CA ============ */
+          <div className="max-w-md mx-auto my-10 bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+            <div>
+              <h3 className="text-base font-semibold text-slate-900">Chưa mở ca bán hàng</h3>
+              <p className="text-sm text-slate-500 mt-0.5">Đếm tiền mặt đang có trong két rồi mở ca mới.</p>
+            </div>
+
+            {paidOutside.count > 0 && (
+              <div className="text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 flex gap-2">
+                <Icon name="alert" />
+                <span>
+                  Hôm nay có <b>{paidOutside.count}</b> đơn ({fmtMoney(paidOutside.amount)}đ) thanh toán khi chưa mở ca — các đơn này không thuộc ca
+                  nào. Hãy mở ca trước khi bán.
+                </span>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-sm text-slate-600 mb-1">Tiền mặt đầu ca trong két (đ)</label>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1000}
+                value={openingCash || ''}
+                onChange={(e) => setOpeningCash(Math.max(0, Number(e.target.value) || 0))}
+                className={`${tInput} w-full font-mono text-lg`}
+                placeholder="0"
+              />
+              {lastClosingCash !== null && (
+                <p className="text-xs text-slate-400 mt-1">Tiền thực tế lúc chốt ca trước: {fmtMoney(lastClosingCash)}đ</p>
+              )}
+            </div>
+            <div>
+              <label className="block text-sm text-slate-600 mb-1">Thu ngân</label>
+              <input type="text" disabled value={user?.FullName || user?.Username || ''} className={`${tInput} w-full bg-slate-50 text-slate-500`} />
+            </div>
+            <div>
+              <label className="block text-sm text-slate-600 mb-1">Ghi chú mở ca</label>
+              <input
+                type="text"
+                value={openingNotes}
+                onChange={(e) => setOpeningNotes(e.target.value)}
+                placeholder="VD: Ca sáng 06:30 - 14:30"
+                className={`${tInput} w-full`}
+              />
+            </div>
+            {canOperate ? (
+              <button type="button" onClick={handleOpenShift} disabled={opening} className={`${tBtnPrimary} w-full min-h-12`}>
+                <Icon name="unlock" size={16} /> {opening ? 'Đang mở ca...' : 'Mở ca bán hàng'}
+              </button>
+            ) : (
+              <p className="text-xs text-slate-500 text-center">Tài khoản chỉ có quyền xem, không mở ca được.</p>
+            )}
+          </div>
+        ) : (
+          /* ============ CA ĐANG MỞ ============ */
+          <>
+            <KpiGrid cols={5}>
+              <Kpi
+                label="Ca đang mở"
+                value={<span className="text-sm">{shift.ShiftCode}</span>}
+                hint={`${shift.CashierName} · mở ${fmtTime(shift.OpenedAt)} · đầu ca ${fmtMoney(shift.OpeningCash)}`}
+              />
+              <Kpi
+                label={`Doanh thu (${shift.TotalOrders || 0} đơn)`}
+                value={fmtMoney(shift.LiveTotalSales)}
+                hint={`TM ${fmtMoney(shift.LiveCashSales)} · CK ${fmtMoney(shift.LiveQRSales)}${shift.LiveOtherSales ? ` · Thẻ ${fmtMoney(shift.LiveOtherSales)}` : ''}`}
+              />
+              <Kpi
+                label={`Chuyển khoản phải nhận (${shift.QROrders || 0} đơn)`}
+                value={fmtMoney(shift.LiveQRSales)}
+                hint={
+                  shift.ManualQROrders
+                    ? `${shift.ManualQROrders} đơn xác nhận tay (${fmtMoney(shift.ManualQRAmount)}) — kiểm tra app ngân hàng`
+                    : 'Đối chiếu với app ngân hàng khi chốt ca'
+                }
+                tone={shift.ManualQROrders ? 'text-[#a35f2c]' : 'text-slate-900'}
+                onClick={() => setSection('orders')}
+              />
+              <Kpi
+                label="Thu / chi tiền két"
+                value={signed((shift.TotalPaidIn || 0) - (shift.TotalPaidOut || 0))}
+                hint={`Nộp vào ${fmtMoney(shift.TotalPaidIn)} · Chi ra ${fmtMoney(shift.TotalPaidOut)}`}
+                onClick={() => setSection('cash')}
+              />
+              <Kpi
+                label="Tiền mặt phải có trong két"
+                value={fmtMoney(shift.ExpectedCash)}
+                hint="Đầu ca + DT tiền mặt + nộp vào − chi ra"
+                tone="text-[#a35f2c]"
+              />
+            </KpiGrid>
+
+            {pendingOrders.length > 0 && (
+              <div className="mx-4 mt-3 text-sm text-[#a35f2c] bg-[#fdf6ec] border border-[#ecd3b8] rounded-xl px-3 py-2 flex gap-2">
+                <Icon name="alert" />
+                <span>
+                  Còn <b>{pendingOrders.length}</b> đơn chưa thanh toán (
+                  {pendingOrders
+                    .slice(0, 5)
+                    .map((o) => o.TableName || o.OrderCode)
+                    .join(', ')}
+                  {pendingOrders.length > 5 ? '…' : ''}). Đơn thanh toán sau khi chốt sẽ tính cho ca kế tiếp.
+                </span>
+              </div>
+            )}
+
+            <div className="px-4 pt-3 flex gap-2 overflow-x-auto no-scrollbar">
+              <button type="button" className={tChip(section === 'orders')} onClick={() => setSection('orders')}>
+                Đơn đã thanh toán ({orders.length})
+              </button>
+              <button type="button" className={tChip(section === 'items')} onClick={() => setSection('items')}>
+                Món bán ({itemStats.length})
+              </button>
+              <button type="button" className={tChip(section === 'cash')} onClick={() => setSection('cash')}>
+                Chi két / phiếu chi ({movements.length})
+              </button>
+            </div>
+
+            <div className="p-4">
+              {section === 'orders' && (
+                <OrdersTable orders={orders} canEdit={canEditOrders} onEdit={(id) => setEditOrderId(id)} />
+              )}
+
+              {section === 'items' && (
+                <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                  <table className="w-full text-sm">
+                    <thead className={theadCls}>
+                      <tr>
+                        <th className={`${thT} text-left`}>Món</th>
+                        <th className={`${thT} text-left`}>ĐVT</th>
+                        <th className={`${thT} text-right`}>SL</th>
+                        <th className={`${thT} text-right`}>Thành tiền</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {itemStats.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="py-10 text-center text-slate-400">
+                            Chưa có đơn nào thanh toán trong ca
+                          </td>
+                        </tr>
+                      ) : (
+                        itemStats.map((it, i) => (
+                          <tr key={i}>
+                            <td className={`${tdT} text-slate-800`}>{it.ProductName}</td>
+                            <td className={`${tdT} text-slate-500`}>{it.Unit}</td>
+                            <td className={`${tdT} text-right font-mono`}>{fmtMoney(it.TotalQty)}</td>
+                            <td className={`${tdT} text-right font-mono`}>{fmtMoney(it.TotalAmount)}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                  {itemStats.length > 0 && (
+                    <p className="px-3 py-2 text-xs text-slate-400 border-t border-slate-100">
+                      Thành tiền sau chiết khấu từng món, chưa trừ giảm giá cả đơn ({fmtMoney(shift.LiveDiscount)}đ).
+                    </p>
+                  )}
+                </section>
+              )}
+
+              {section === 'cash' && (
+                <section className="bg-white border border-slate-200 rounded-xl overflow-hidden max-w-2xl">
+                  <table className="w-full text-sm">
+                    <tbody className="divide-y divide-slate-100">
+                      {movements.length === 0 ? (
+                        <tr>
+                          <td className="py-10 text-center text-slate-400">
+                            Chưa có phiếu chi nào. Phiếu chi bán hàng lập trên app điện thoại (chụp ảnh hàng hóa + biên nhận).
+                          </td>
+                        </tr>
+                      ) : (
+                        movements.map((m) => (
+                          <tr key={`${m.Source || 'cash'}-${m.Id}`}>
+                            <td className={tdT}>
+                              <p className="text-slate-800">{m.Reason}</p>
+                              <p className="text-xs text-slate-400">
+                                {fmtTime(m.CreatedAt)} · {m.CreatedBy}
+                              </p>
+                            </td>
+                            <td className={`${tdT} text-right font-mono whitespace-nowrap ${m.Type === 'in' ? 'text-emerald-700' : 'text-rose-700'}`}>
+                              {m.Type === 'in' ? '+' : '−'}
+                              {fmtMoney(m.Amount)}
+                            </td>
+                            <td className="pr-3 w-28 text-right">
+                              {m.Source === 'expense' && <ExpenseStatusBadge status={m.Status} />}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </section>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      {showClose && shift && (
+        <CloseShiftModal
+          shift={shift}
+          orders={orders}
+          pendingOrders={pendingOrders}
+          onClose={() => setShowClose(false)}
+          onClosed={async (rep) => {
+            setShowClose(false);
+            setReport(rep);
+            await fetchCurrent();
+          }}
+        />
+      )}
+
+      {report && <ZReportModal report={report} onClose={() => setReport(null)} onEditOrder={canEditOrders ? (id) => setEditOrderId(id) : undefined} />}
+
+      {editOrderId && (
+        <EditPaidOrderModal
+          orderId={editOrderId}
+          onClose={() => setEditOrderId(null)}
+          onSaved={async () => {
+            setEditOrderId(null);
+            await fetchCurrent();
+            if (report) await openReport(report.shift.Id);
+            if (tab === 'history') await fetchHistory();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ======================= Đơn đã thanh toán trong ca ======================= */
+function OrdersTable({ orders, canEdit, onEdit }: { orders: ShiftOrder[]; canEdit: boolean; onEdit: (id: number) => void }) {
+  const [filter, setFilter] = useState<'' | 'cash' | 'qr_transfer' | 'manual' | 'edited'>('');
+  const [q, setQ] = useState('');
+  const shown = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return orders.filter(
+      (o) =>
+        (!filter ||
+          (filter === 'manual' ? o.ManualTransfer : filter === 'edited' ? o.EditCount > 0 : o.PaymentMethod === filter)) &&
+        (!s || `${o.OrderCode} ${o.TableName || ''} ${o.CustomerName || ''} ${o.TransactionRef || ''}`.toLowerCase().includes(s))
     );
-  }, [denominations]);
+  }, [orders, filter, q]);
+  const total = shown.reduce((a, o) => a + Number(o.FinalAmount || 0), 0);
+  const count = (f: typeof filter) =>
+    orders.filter((o) => (f === 'manual' ? o.ManualTransfer : f === 'edited' ? o.EditCount > 0 : o.PaymentMethod === f)).length;
 
-  const handleDenomChange = (val: number, count: number) => {
-    setDenominations((prev) => ({
-      ...prev,
-      [val]: Math.max(0, count || 0),
-    }));
-  };
+  return (
+    <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="p-3 border-b border-slate-100 flex flex-wrap items-center gap-2">
+        <button type="button" className={tChip(filter === '')} onClick={() => setFilter('')}>
+          Tất cả
+        </button>
+        <button type="button" className={tChip(filter === 'cash')} onClick={() => setFilter('cash')}>
+          Tiền mặt ({count('cash')})
+        </button>
+        <button type="button" className={tChip(filter === 'qr_transfer')} onClick={() => setFilter('qr_transfer')}>
+          Chuyển khoản ({count('qr_transfer')})
+        </button>
+        <button type="button" className={tChip(filter === 'manual')} onClick={() => setFilter('manual')}>
+          CK xác nhận tay ({count('manual')})
+        </button>
+        <button type="button" className={tChip(filter === 'edited')} onClick={() => setFilter('edited')}>
+          Đã sửa ({count('edited')})
+        </button>
+        <input className={`${tInput} flex-1 min-w-[160px]`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm mã đơn, bàn, khách, mã GD..." />
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className={theadCls}>
+            <tr>
+              <th className={`${thT} text-left`}>Giờ</th>
+              <th className={`${thT} text-left`}>Đơn</th>
+              <th className={`${thT} text-left`}>Thanh toán</th>
+              <th className={`${thT} text-right`}>Số tiền</th>
+              {canEdit && <th className={thT} />}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {shown.map((o) => (
+              <tr key={o.Id} className="hover:bg-slate-50">
+                <td className={`${tdT} text-slate-600 whitespace-nowrap`}>{fmtTime(o.PaidAt)}</td>
+                <td className={tdT}>
+                  <p className="font-mono text-slate-800">{o.OrderCode}</p>
+                  <p className="text-xs text-slate-400">
+                    {o.TableName || 'Mang về'}
+                    {o.CustomerName ? ` · ${o.CustomerName}` : ''}
+                    {o.EditCount > 0 && <span className="text-[#a35f2c]"> · đã sửa {o.EditCount} lần{o.LastEditedBy ? ` (${o.LastEditedBy})` : ''}</span>}
+                  </p>
+                </td>
+                <td className={tdT}>
+                  <p className={o.PaymentMethod === 'qr_transfer' ? 'text-blue-700' : o.PaymentMethod === 'cash' ? 'text-emerald-700' : 'text-slate-700'}>
+                    {METHOD_LABEL[o.PaymentMethod] || o.PaymentMethod}
+                  </p>
+                  {o.PaymentMethod === 'qr_transfer' && (
+                    <p className="text-xs">
+                      {o.ManualTransfer ? (
+                        <span className="text-[#a35f2c]">Xác nhận tay — chưa có giao dịch ngân hàng</span>
+                      ) : (
+                        <span className="text-slate-400">Tự xác nhận · {o.TransactionRef}</span>
+                      )}
+                    </p>
+                  )}
+                </td>
+                <td className={`${tdT} text-right font-mono font-semibold`}>{fmtMoney(o.FinalAmount)}</td>
+                {canEdit && (
+                  <td className={`${tdT} text-right`}>
+                    <button type="button" className={tBtnSecondary} onClick={() => onEdit(o.Id)}>
+                      <Icon name="edit" size={16} /> Sửa
+                    </button>
+                  </td>
+                )}
+              </tr>
+            ))}
+            {!shown.length && (
+              <tr>
+                <td colSpan={5} className="py-10 text-center text-slate-400">
+                  Không có đơn
+                </td>
+              </tr>
+            )}
+          </tbody>
+          {shown.length > 0 && (
+            <tfoot className="bg-slate-50 border-t border-slate-200 font-semibold">
+              <tr>
+                <td className={tdT} colSpan={3}>
+                  Cộng {shown.length} đơn
+                </td>
+                <td className={`${tdT} text-right font-mono`}>{fmtMoney(total)}</td>
+                {canEdit && <td />}
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+    </section>
+  );
+}
 
-  // Handle close shift
-  const handleCloseShift = async () => {
-    setClosingLoading(true);
+/* ======================= Lịch sử ca ======================= */
+function HistoryTable({ rows, loading, onView }: { rows: any[]; loading: boolean; onView: (id: number) => void }) {
+  const totals = useMemo(
+    () =>
+      rows.reduce(
+        (a, r) => ({
+          orders: a.orders + (r.TotalOrders || 0),
+          sales: a.sales + Number(r.TotalSales || 0),
+          diff: a.diff + Number(r.CashDifference || 0),
+          trDiff: a.trDiff + Number(r.TransferDifference || 0),
+        }),
+        { orders: 0, sales: 0, diff: 0, trDiff: 0 }
+      ),
+    [rows]
+  );
+  if (loading)
+    return (
+      <div className="py-16 text-sm">
+        <Spinner />
+      </div>
+    );
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm bg-white">
+        <thead className={theadCls}>
+          <tr>
+            <th className={`${thT} text-left`}>Mã ca</th>
+            <th className={`${thT} text-left`}>Thu ngân</th>
+            <th className={`${thT} text-left`}>Mở / chốt</th>
+            <th className={`${thT} text-right`}>Số đơn</th>
+            <th className={`${thT} text-right`}>Doanh thu</th>
+            <th className={`${thT} text-right`}>Lệch tiền mặt</th>
+            <th className={`${thT} text-right`}>Chuyển khoản</th>
+            <th className={`${thT} text-right`}>Lệch CK</th>
+            <th className={thT} />
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {rows.length === 0 ? (
+            <tr>
+              <td colSpan={9} className="py-10 text-center text-slate-400">
+                Không có ca nào đã chốt trong khoảng này
+              </td>
+            </tr>
+          ) : (
+            rows.map((r) => (
+              <tr key={r.Id} className="hover:bg-slate-50 cursor-pointer" onDoubleClick={() => onView(r.Id)}>
+                <td className={`${tdT} font-mono text-slate-800`}>{r.ShiftCode}</td>
+                <td className={tdT}>
+                  <p className="text-slate-800">{r.CashierName}</p>
+                  {r.ClosedBy && r.ClosedBy !== r.CashierName && <p className="text-xs text-slate-400">Chốt bởi {r.ClosedBy}</p>}
+                </td>
+                <td className={`${tdT} text-slate-600 text-xs`}>
+                  <p>{fmtDateTime(r.OpenedAt)}</p>
+                  <p>{fmtDateTime(r.ClosedAt)}</p>
+                </td>
+                <td className={`${tdT} text-right font-mono`}>{r.TotalOrders}</td>
+                <td className={`${tdT} text-right font-mono`}>{fmtMoney(r.TotalSales)}</td>
+                <td className={`${tdT} text-right`}>
+                  <DiffBadge diff={r.CashDifference === null ? null : Number(r.CashDifference)} />
+                </td>
+                <td className={`${tdT} text-right font-mono`}>{fmtMoney(r.TotalQRSales)}</td>
+                <td className={`${tdT} text-right`}>
+                  {r.TransferDifference === null ? (
+                    <span className="text-xs text-slate-400">Chưa đối soát</span>
+                  ) : (
+                    <DiffBadge diff={Number(r.TransferDifference)} />
+                  )}
+                </td>
+                <td className={`${tdT} text-right`}>
+                  <button type="button" className={tBtnSecondary} onClick={() => onView(r.Id)}>
+                    <Icon name="receipt" size={16} /> Xem
+                  </button>
+                </td>
+              </tr>
+            ))
+          )}
+        </tbody>
+        {rows.length > 0 && (
+          <tfoot className="bg-slate-50 border-t border-slate-200 font-semibold">
+            <tr>
+              <td className={tdT} colSpan={3}>
+                Cộng {rows.length} ca
+              </td>
+              <td className={`${tdT} text-right font-mono`}>{totals.orders}</td>
+              <td className={`${tdT} text-right font-mono`}>{fmtMoney(totals.sales)}</td>
+              <td className={`${tdT} text-right font-mono ${totals.diff < 0 ? 'text-rose-700' : ''}`}>{signed(totals.diff)}</td>
+              <td />
+              <td className={`${tdT} text-right font-mono ${totals.trDiff < 0 ? 'text-rose-700' : ''}`}>{signed(totals.trDiff)}</td>
+              <td />
+            </tr>
+          </tfoot>
+        )}
+      </table>
+    </div>
+  );
+}
+
+/* ======================= Khung hộp thoại cỡ cảm ứng ======================= */
+function TouchModal({
+  title,
+  subtitle,
+  onClose,
+  children,
+  footer,
+  width = 'sm:max-w-lg',
+}: {
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  onClose: () => void;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+  width?: string;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-stretch sm:items-center justify-center sm:p-4">
+      <div className={`bg-white w-full ${width} sm:rounded-2xl shadow-2xl flex flex-col max-h-[100dvh] sm:max-h-[94vh] overflow-hidden`}>
+        <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-slate-900 truncate">{title}</h2>
+            {subtitle && <p className="text-xs text-slate-500 truncate">{subtitle}</p>}
+          </div>
+          <button type="button" onClick={onClose} className={`${tIconBtn} bg-slate-100 hover:bg-slate-200 text-slate-600`} title="Đóng">
+            <Icon name="x" size={18} />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto custom-scrollbar">{children}</div>
+        {footer && <div className="px-5 py-3 border-t border-slate-200 grid grid-cols-2 gap-3">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+/* ======================= Phiếu chi bán hàng (lập trên app) ======================= */
+const EXPENSE_STATUS: Record<string, { label: string; cls: string }> = {
+  pending: { label: 'Chờ KT duyệt', cls: 'text-[#a35f2c] bg-[#fdf6ec]' },
+  approved: { label: 'KT đã duyệt', cls: 'text-emerald-700 bg-emerald-50' },
+  rejected: { label: 'KT từ chối', cls: 'text-rose-700 bg-rose-50' },
+};
+function ExpenseStatusBadge({ status }: { status?: string | null }) {
+  const st = EXPENSE_STATUS[status || ''] || { label: status || '', cls: 'text-slate-600 bg-slate-100' };
+  return <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap ${st.cls}`}>{st.label}</span>;
+}
+
+/* ======================= Chốt ca ======================= */
+function CloseShiftModal({
+  shift,
+  orders,
+  pendingOrders,
+  onClose,
+  onClosed,
+}: {
+  shift: any;
+  orders: ShiftOrder[];
+  pendingOrders: any[];
+  onClose: () => void;
+  onClosed: (report: ShiftReport) => void;
+}) {
+  const { toast } = useApp();
+  const [denoms, setDenoms] = useState<Record<number, number>>(emptyDenoms);
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [pending, setPending] = useState<any[]>(pendingOrders);
+  const [confirmPending, setConfirmPending] = useState(false);
+  const [confirmZero, setConfirmZero] = useState(false);
+  const [transferActual, setTransferActual] = useState('');
+  const [skipTransfer, setSkipTransfer] = useState(false);
+  const [showTransfers, setShowTransfers] = useState(false);
+
+  const counted = useMemo(() => DENOMINATIONS.reduce((s, d) => s + d * (denoms[d] || 0), 0), [denoms]);
+  const expected = Number(shift.ExpectedCash) || 0;
+  const diff = counted - expected;
+  const expectedTransfer = Number(shift.LiveQRSales) || 0;
+  const transferDiff = transferActual === '' ? null : (Number(transferActual) || 0) - expectedTransfer;
+  const transferOrders = orders.filter((o) => o.PaymentMethod === 'qr_transfer');
+  const needZeroConfirm = counted === 0 && expected > 0;
+  const needTransfer = expectedTransfer > 0 && !skipTransfer && transferActual === '';
+  const blocked = (pending.length > 0 && !confirmPending) || (needZeroConfirm && !confirmZero) || needTransfer;
+
+  const submit = async () => {
+    if ((diff !== 0 || (transferDiff !== null && transferDiff !== 0)) && !notes.trim()) {
+      toast('Có chênh lệch — vui lòng ghi lý do', 'error');
+      return;
+    }
+    setSaving(true);
     try {
       const res = await fetch('/api/pos/shifts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'close',
-          closingCashActual: totalCountedCash,
-          notes: closeNotes,
+          denominations: denoms,
+          transferActual: skipTransfer || transferActual === '' ? null : Number(transferActual) || 0,
+          notes,
+          confirmPending,
         }),
       });
-
       const data = await res.json();
-      if (res.ok) {
-        toast('Chốt ca bán hàng thành công! Đã tự động hạch toán vào sổ quỹ.', 'success');
-        setShowCloseModal(false);
-        setShowZReportModal(true);
-        fetchCurrentShift();
-      } else {
-        toast(data.error || 'Lỗi chốt ca', 'error');
+      if (res.status === 409 && data.pendingOrders) {
+        setPending(data.pendingOrders);
+        setConfirmPending(false);
+        toast(data.error, 'error');
+        return;
       }
-    } catch (err) {
-      toast('Lỗi kết nối máy chủ', 'error');
+      if (!res.ok) throw new Error(data.error || 'Lỗi chốt ca');
+      toast('Đã chốt ca bán hàng', 'success');
+      onClosed(data.report);
+    } catch (e) {
+      toast((e as Error).message, 'error');
     } finally {
-      setClosingLoading(false);
+      setSaving(false);
     }
   };
 
-  const handlePrintZReport = () => {
-    window.print();
+  const step = (d: number, delta: number) => setDenoms((p) => ({ ...p, [d]: Math.max(0, (p[d] || 0) + delta) }));
+
+  return (
+    <TouchModal
+      title={`Chốt ca ${shift.ShiftCode}`}
+      subtitle="Đếm tiền mặt trong két + đối chiếu tiền chuyển khoản với app ngân hàng"
+      onClose={onClose}
+      width="sm:max-w-2xl"
+      footer={
+        <>
+          <button type="button" className={tBtnSecondary} onClick={onClose}>
+            Huỷ
+          </button>
+          <button type="button" className={tBtnPrimary} onClick={submit} disabled={saving || blocked}>
+            <Icon name="lock" size={16} /> {saving ? 'Đang chốt...' : 'Chốt ca & in báo cáo'}
+          </button>
+        </>
+      }
+    >
+      <div className="p-5 space-y-5">
+        {pending.length > 0 && (
+          <div className="text-sm text-[#a35f2c] bg-[#fdf6ec] border border-[#ecd3b8] rounded-xl px-4 py-3 space-y-2">
+            <p className="font-semibold">Còn {pending.length} đơn chưa thanh toán:</p>
+            <ul className="max-h-24 overflow-y-auto custom-scrollbar space-y-0.5">
+              {pending.map((o) => (
+                <li key={o.Id} className="flex justify-between gap-2">
+                  <span>
+                    {o.TableName || 'Mang về'} · {o.OrderCode}
+                  </span>
+                  <span className="font-mono">{fmtMoney(o.FinalAmount)}</span>
+                </li>
+              ))}
+            </ul>
+            <label className="flex items-center gap-3 min-h-11 cursor-pointer">
+              <input type="checkbox" className="w-5 h-5" checked={confirmPending} onChange={(e) => setConfirmPending(e.target.checked)} />
+              <span>Vẫn chốt ca — các đơn này khi thanh toán sẽ tính cho ca sau</span>
+            </label>
+          </div>
+        )}
+
+        {/* ---- Tiền mặt ---- */}
+        <section className="space-y-3">
+          <h3 className="text-sm font-semibold text-slate-800">1. Tiền mặt trong két</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {DENOMINATIONS.map((d) => (
+              <div key={d} className="flex items-center justify-between gap-2 border border-slate-200 rounded-xl pl-3 pr-1 py-1">
+                <span className="font-mono text-sm text-slate-700 w-20">{fmtMoney(d)}</span>
+                <div className="flex items-center gap-1">
+                  <button type="button" className={`${tIconBtn} bg-slate-100 text-slate-700`} onClick={() => step(d, -1)}>
+                    −
+                  </button>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    value={denoms[d] || ''}
+                    placeholder="0"
+                    onChange={(e) => setDenoms((p) => ({ ...p, [d]: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))}
+                    className={`${tInput} w-16 text-center font-mono px-1`}
+                  />
+                  <button type="button" className={`${tIconBtn} bg-[#fdf6ec] text-[#a35f2c]`} onClick={() => step(d, 1)}>
+                    +
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 text-sm">
+            <Row label="Tiền đầu ca" value={fmtMoney(shift.OpeningCash)} />
+            <Row label="Doanh thu tiền mặt" value={`+${fmtMoney(shift.LiveCashSales)}`} />
+            <Row label="Nộp tiền vào két" value={`+${fmtMoney(shift.TotalPaidIn)}`} />
+            <Row label="Chi tiền từ két" value={`−${fmtMoney(shift.TotalPaidOut)}`} />
+            <Row label="Tiền mặt phải có" value={fmtMoney(expected)} strong />
+            <Row label="Tiền thực tế đếm được" value={fmtMoney(counted)} strong />
+            <div className="px-4 py-2.5 flex items-center justify-between">
+              <span className="text-slate-600">Chênh lệch tiền mặt</span>
+              <DiffBadge diff={diff} />
+            </div>
+          </div>
+          {needZeroConfirm && (
+            <label className="flex items-center gap-3 min-h-11 text-sm text-rose-700 cursor-pointer">
+              <input type="checkbox" className="w-5 h-5" checked={confirmZero} onChange={(e) => setConfirmZero(e.target.checked)} />
+              <span>Chưa nhập tờ tiền nào — xác nhận két thực sự trống (thiếu {fmtMoney(expected)}đ)</span>
+            </label>
+          )}
+        </section>
+
+        {/* ---- Chuyển khoản ---- */}
+        <section className="space-y-3">
+          <h3 className="text-sm font-semibold text-slate-800">2. Tiền chuyển khoản</h3>
+          <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 text-sm">
+            <Row
+              label={`Chuyển khoản theo phần mềm (${transferOrders.length} đơn)`}
+              value={fmtMoney(expectedTransfer)}
+              strong
+              hint={shift.ManualQROrders ? `${shift.ManualQROrders} đơn thu ngân xác nhận tay (${fmtMoney(shift.ManualQRAmount)}) — kiểm kỹ` : undefined}
+            />
+            <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-slate-600">Thực nhận theo app / sao kê ngân hàng</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                value={transferActual}
+                onChange={(e) => {
+                  setTransferActual(e.target.value);
+                  setSkipTransfer(false);
+                }}
+                placeholder={expectedTransfer ? String(expectedTransfer) : '0'}
+                className={`${tInput} w-44 text-right font-mono`}
+              />
+            </div>
+            <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-slate-600">Chênh lệch chuyển khoản</span>
+              {transferDiff === null ? <span className="text-xs text-slate-400">Chưa nhập</span> : <DiffBadge diff={transferDiff} />}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {expectedTransfer > 0 && (
+              <button type="button" className={tBtnSecondary} onClick={() => (setTransferActual(String(expectedTransfer)), setSkipTransfer(false))}>
+                Khớp đúng {fmtMoney(expectedTransfer)}
+              </button>
+            )}
+            {transferOrders.length > 0 && (
+              <button type="button" className={tBtnSecondary} onClick={() => setShowTransfers((v) => !v)}>
+                {showTransfers ? 'Ẩn' : 'Xem'} {transferOrders.length} đơn chuyển khoản
+              </button>
+            )}
+            {expectedTransfer > 0 && (
+              <label className="flex items-center gap-3 min-h-11 px-2 text-sm text-slate-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="w-5 h-5"
+                  checked={skipTransfer}
+                  onChange={(e) => {
+                    setSkipTransfer(e.target.checked);
+                    if (e.target.checked) setTransferActual('');
+                  }}
+                />
+                Chưa đối soát được (để sau)
+              </label>
+            )}
+          </div>
+          {showTransfers && (
+            <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 text-sm max-h-56 overflow-y-auto custom-scrollbar">
+              {transferOrders.map((o) => (
+                <div key={o.Id} className="px-4 py-2 flex justify-between gap-3">
+                  <span>
+                    {fmtTime(o.PaidAt)} · {o.OrderCode} · {o.TableName || 'Mang về'}
+                    <span className={`block text-xs ${o.ManualTransfer ? 'text-[#a35f2c]' : 'text-slate-400'}`}>
+                      {o.ManualTransfer ? 'Xác nhận tay' : `Tự xác nhận · ${o.TransactionRef}`}
+                    </span>
+                  </span>
+                  <span className="font-mono font-semibold">{fmtMoney(o.FinalAmount)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {transferDiff !== null && transferDiff !== 0 && (
+            <p className="text-xs text-slate-500">
+              Lệch chuyển khoản thường do bấm nhầm Tiền mặt / Chuyển khoản. Sửa đơn ở tab “Đơn đã thanh toán” (sau khi chốt vẫn sửa được — quản lý) để
+              số liệu ca tự tính lại.
+            </p>
+          )}
+        </section>
+
+        <div>
+          <label className="block text-sm text-slate-600 mb-1">
+            Ghi chú chốt ca {(diff !== 0 || (transferDiff !== null && transferDiff !== 0)) && <span className="text-rose-600">(bắt buộc khi có chênh lệch)</span>}
+          </label>
+          <textarea
+            rows={2}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Lý do chênh lệch, bàn giao cho ai..."
+            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-[#c8773a]"
+          />
+        </div>
+      </div>
+    </TouchModal>
+  );
+}
+
+function Row({ label, value, strong, hint }: { label: string; value: string; strong?: boolean; hint?: string }) {
+  return (
+    <div className="px-4 py-2 flex items-center justify-between gap-3">
+      <span className={strong ? 'font-semibold text-slate-800' : 'text-slate-600'}>
+        {label}
+        {hint && <span className="block text-xs font-normal text-[#a35f2c]">{hint}</span>}
+      </span>
+      <span className={`font-mono ${strong ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>{value}</span>
+    </div>
+  );
+}
+
+/* ======================= Báo cáo chốt ca (Z-Report) ======================= */
+const esc = (s: unknown) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+function buildZReportLines(r: ShiftReport) {
+  const s = r.summary;
+  const closed = r.shift.Status === 'closed';
+  const lines: { label: string; value: string; strong?: boolean; sep?: boolean }[] = [];
+  const add = (label: string, value: string, strong = false) => lines.push({ label, value, strong });
+  const sep = () => lines.push({ label: '', value: '', sep: true });
+
+  add('Thu ngân', r.shift.CashierName);
+  if (r.shift.ClosedBy && r.shift.ClosedBy !== r.shift.CashierName) add('Người chốt', r.shift.ClosedBy);
+  add('Mở ca', fmtDateTime(r.shift.OpenedAt));
+  add('Chốt ca', closed ? fmtDateTime(r.shift.ClosedAt) : 'Chưa chốt (tạm tính)');
+  sep();
+  add('Số đơn đã thanh toán', String(s.totalOrders));
+  if (s.editedOrders > 0) add('Trong đó đơn đã sửa', String(s.editedOrders));
+  if (s.cancelledOrders > 0) add(`Đơn huỷ (${s.cancelledOrders})`, fmtMoney(s.cancelledAmount));
+  if (s.discountTotal > 0) add('Giảm giá đơn', fmtMoney(s.discountTotal));
+  add('Doanh thu tiền mặt', fmtMoney(s.cashSales));
+  add(`Doanh thu chuyển khoản (${s.qrOrders} đơn)`, fmtMoney(s.qrSales));
+  if (s.otherSales > 0) add('Doanh thu khác (thẻ...)', fmtMoney(s.otherSales));
+  add('TỔNG DOANH THU', fmtMoney(s.totalSales), true);
+  sep();
+  add('Tiền đầu ca', fmtMoney(s.openingCash));
+  add('+ Doanh thu tiền mặt', fmtMoney(s.cashSales));
+  add('+ Nộp tiền vào két', fmtMoney(s.paidIn));
+  add('− Chi tiền từ két', fmtMoney(s.paidOut));
+  add('Tiền mặt phải có', fmtMoney(s.expectedCash), true);
+  if (closed) {
+    add('Tiền mặt thực tế', fmtMoney(s.closingCashActual || 0), true);
+    add('Chênh lệch tiền mặt', signed(s.cashDifference || 0), true);
+  }
+  sep();
+  add('Chuyển khoản theo phần mềm', fmtMoney(s.qrSales));
+  if (s.manualQrOrders > 0) add(`  trong đó xác nhận tay (${s.manualQrOrders})`, fmtMoney(s.manualQrAmount));
+  if (closed) {
+    if (s.transferActual === null) add('Chuyển khoản thực nhận', 'Chưa đối soát');
+    else {
+      add('Chuyển khoản thực nhận', fmtMoney(s.transferActual), true);
+      add('Chênh lệch chuyển khoản', signed(s.transferDifference || 0), true);
+    }
+  }
+  return lines;
+}
+
+function ZReportModal({ report, onClose, onEditOrder }: { report: ShiftReport; onClose: () => void; onEditOrder?: (id: number) => void }) {
+  const { toast } = useApp();
+  const lines = buildZReportLines(report);
+  const closed = report.shift.Status === 'closed';
+  const [showOrders, setShowOrders] = useState(false);
+  const denomRows = report.denominations
+    ? DENOMINATIONS.filter((d) => report.denominations![String(d)]).map((d) => ({
+        d,
+        n: report.denominations![String(d)],
+      }))
+    : [];
+
+  const print = () => {
+    const w = window.open('', '_blank', 'width=420,height=760');
+    if (!w) {
+      toast('Trình duyệt chặn cửa sổ in — hãy cho phép pop-up', 'error');
+      return;
+    }
+    const row = (l: string, v: string, b = false) => `<tr${b ? ' class="b"' : ''}><td>${esc(l)}</td><td class="r">${esc(v)}</td></tr>`;
+    const body = lines.map((l) => (l.sep ? '<tr><td colspan="2"><hr></td></tr>' : row(l.label, l.value, l.strong))).join('');
+    const denomHtml = denomRows.length
+      ? `<hr><p class="b">Bảng kê tiền mặt</p><table>${denomRows.map((x) => row(`${fmtMoney(x.d)} × ${x.n}`, fmtMoney(x.d * x.n))).join('')}</table>`
+      : '';
+    const mvHtml = report.movements.length
+      ? `<hr><p class="b">Chi tiền két / phiếu chi</p><table>${report.movements
+          .map((m) => row(m.Reason, `${m.Type === 'in' ? '+' : '-'}${fmtMoney(m.Amount)}`))
+          .join('')}</table>`
+      : '';
+    const itemsHtml = report.itemStats.length
+      ? `<hr><p class="b">Món bán trong ca</p><table>${report.itemStats
+          .map((it) => row(`${it.ProductName} × ${fmtMoney(it.TotalQty)}`, fmtMoney(it.TotalAmount)))
+          .join('')}</table>`
+      : '';
+    const notes = report.shift.Notes ? `<hr><p>Ghi chú: ${esc(report.shift.Notes)}</p>` : '';
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(report.shift.ShiftCode)}</title>
+<style>
+  @page { size: 80mm auto; margin: 3mm; }
+  body { font-family: 'Courier New', monospace; font-size: 12px; width: 74mm; margin: 0 auto; color: #000; }
+  h1 { font-size: 15px; text-align: center; margin: 0; } h2 { font-size: 13px; text-align: center; margin: 4px 0 0; }
+  p { margin: 4px 0; } .c { text-align: center; } .b { font-weight: bold; }
+  table { width: 100%; border-collapse: collapse; } td { padding: 1px 0; vertical-align: top; } .r { text-align: right; white-space: nowrap; padding-left: 6px; }
+  hr { border: 0; border-top: 1px dashed #000; margin: 4px 0; }
+  .sign { display: flex; justify-content: space-between; text-align: center; margin-top: 10px; font-size: 11px; } .sign div { width: 48%; height: 60px; }
+</style></head><body>
+<h1>CHUM CHUM BAKERY</h1><h2>BÁO CÁO CHỐT CA</h2><p class="c">Mã ca: ${esc(report.shift.ShiftCode)}</p><hr>
+<table>${body}</table>${denomHtml}${mvHtml}${itemsHtml}${notes}
+<div class="sign"><div><b>Thu ngân giao ca</b><br><i>(Ký, họ tên)</i></div><div><b>Quản lý nhận ca</b><br><i>(Ký, họ tên)</i></div></div>
+<script>window.onload = function () { window.print(); setTimeout(function () { window.close(); }, 300); };</script>
+</body></html>`);
+    w.document.close();
   };
 
   return (
-    <div className="flex flex-col h-full bg-slate-100 select-none overflow-y-auto custom-scrollbar">
-      {/* Top Banner */}
-      <div className="bg-white border-b border-slate-200/90 px-6 py-4 flex items-center justify-between shadow-xs print:hidden">
-        <div>
-          <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-            <span>Quản Lý Ca Bán Hàng & Báo Cáo Chốt Ca</span>
-            {shiftData && (
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
-                Ca đang mở
-              </span>
-            )}
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Mở ca, kiểm đếm két tiền thực tế, đối soát chênh lệch và in phiếu bàn giao Z-Report
-          </p>
+    <TouchModal
+      title={`Báo cáo chốt ca ${report.shift.ShiftCode}`}
+      subtitle={closed ? `Chốt lúc ${fmtDateTime(report.shift.ClosedAt)}` : 'Ca đang mở — số liệu tạm tính'}
+      onClose={onClose}
+      width="sm:max-w-lg"
+      footer={
+        <>
+          <button type="button" className={tBtnSecondary} onClick={onClose}>
+            Đóng
+          </button>
+          <button type="button" className={tBtnPrimary} onClick={print}>
+            <Icon name="print" size={16} /> In phiếu K80
+          </button>
+        </>
+      }
+    >
+      <div className="p-5 text-sm space-y-4">
+        <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
+          {lines
+            .filter((l) => !l.sep)
+            .map((l, i) => (
+              <div key={i} className="px-4 py-2 flex justify-between gap-3">
+                <span className={l.strong ? 'font-semibold text-slate-800' : 'text-slate-600'}>{l.label}</span>
+                <span className={`font-mono text-right ${l.strong ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>{l.value}</span>
+              </div>
+            ))}
         </div>
 
-        {shiftData && (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowZReportModal(true)}
-              className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-            >
-              <span>📋</span>
-              <span>Xem Báo cáo ca (Z-Report)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowCloseModal(true)}
-              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-600/20 flex items-center gap-1.5 transition-colors"
-            >
-              <span>🔒</span>
-              <span>Chốt Ca & Bàn Giao</span>
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="p-6 space-y-6 max-w-7xl mx-auto w-full">
-        {loading ? (
-          <div className="h-40 flex items-center justify-center text-slate-400 text-xs">
-            Đang tải thông tin ca...
-          </div>
-        ) : !shiftData ? (
-          /* ================= NO OPEN SHIFT ================= */
-          <div className="max-w-lg mx-auto bg-white rounded-3xl p-8 border border-slate-200/90 shadow-lg text-center space-y-5">
-            <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-3xl mx-auto shadow-inner">
-              💰
-            </div>
-
-            <div>
-              <h3 className="text-lg font-bold text-slate-800">Hiện Chưa Mở Ca Bán Hàng</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Vui lòng nhập số tiền mặt có sẵn trong két để bắt đầu ca bán hàng mới
-              </p>
-            </div>
-
-            <div className="space-y-4 text-left">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Tiền mặt đầu ca trong két (VNĐ):
-                </label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    step="50000"
-                    value={openingCash || ''}
-                    onChange={(e) => setOpeningCash(Number(e.target.value) || 0)}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-300 font-mono text-lg font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500 pr-12"
-                    placeholder="1.000.000"
-                  />
-                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-xs">
-                    đ
+        {denomRows.length > 0 && (
+          <div>
+            <p className="font-semibold text-slate-700 mb-1">Bảng kê tiền mặt</p>
+            <div className="grid grid-cols-2 gap-x-4 text-slate-600">
+              {denomRows.map((x) => (
+                <div key={x.d} className="flex justify-between font-mono">
+                  <span>
+                    {fmtMoney(x.d)} × {x.n}
                   </span>
+                  <span>{fmtMoney(x.d * x.n)}</span>
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Thu ngân phụ trách ca:
-                </label>
-                <input
-                  type="text"
-                  disabled
-                  value={user?.FullName || user?.Username || 'Thu ngân'}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-medium"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Ghi chú mở ca (nếu có):
-                </label>
-                <input
-                  type="text"
-                  value={openingNotes}
-                  onChange={(e) => setOpeningNotes(e.target.value)}
-                  placeholder="Ví dụ: Ca sáng 06:30 - 14:30..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={handleOpenShift}
-                disabled={openingLoading}
-                className="w-full py-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-600/25 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
-              >
-                {openingLoading ? (
-                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : (
-                  <span>🚀</span>
-                )}
-                <span>Bắt Đầu & Mở Ca Bán Hàng</span>
-              </button>
+              ))}
             </div>
           </div>
-        ) : (
-          /* ================= ACTIVE SHIFT DASHBOARD ================= */
-          <>
-            {/* KPI Cards Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs space-y-1">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  Mã Ca & Thu Ngân
-                </span>
-                <h4 className="text-base font-bold text-slate-800">{shiftData.ShiftCode}</h4>
-                <p className="text-xs text-slate-500">
-                  Thu ngân: <strong className="text-slate-700">{shiftData.CashierName}</strong>
-                </p>
-                <p className="text-[10px] text-slate-400">
-                  Mở lúc: {new Date(shiftData.OpenedAt).toLocaleTimeString('vi-VN')}
-                </p>
-              </div>
-
-              <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs space-y-1">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  Tiền Mặt Đầu Ca
-                </span>
-                <h4 className="text-xl font-extrabold text-slate-800 font-mono">
-                  {fmtPrice(shiftData.OpeningCash)} đ
-                </h4>
-                <p className="text-xs text-slate-500">Tiền thối sẵn trong két</p>
-              </div>
-
-              <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs space-y-1">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  Doanh Thu Trong Ca
-                </span>
-                <h4 className="text-xl font-extrabold text-rose-600 font-mono">
-                  {fmtPrice(shiftData.LiveTotalSales || 0)} đ
-                </h4>
-                <div className="flex justify-between text-[11px] text-slate-500 pt-1">
-                  <span>💵 Mặt: {fmtPrice(shiftData.LiveCashSales || 0)} đ</span>
-                  <span>📱 QR: {fmtPrice(shiftData.LiveQRSales || 0)} đ</span>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs space-y-1">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  Tiền Mặt Kỳ Vọng Trong Két
-                </span>
-                <h4 className="text-xl font-extrabold text-emerald-600 font-mono">
-                  {fmtPrice(shiftData.ExpectedCash || 0)} đ
-                </h4>
-                <p className="text-[11px] text-slate-500">Đầu ca + Doanh thu tiền mặt</p>
-              </div>
-            </div>
-
-            {/* Sales breakdown by items */}
-            <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-bold text-sm text-slate-800 flex items-center gap-2">
-                    <span>🥐 Mặt Hàng Bán Chạy Trong Ca</span>
-                    <span className="text-xs text-slate-400 font-normal">
-                      ({shiftReport?.itemStats?.length || 0} món)
-                    </span>
-                  </h3>
-                </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 text-slate-500 font-semibold border-y border-slate-200">
-                    <tr>
-                      <th className="py-2.5 px-3">Tên Sản Phẩm / Món</th>
-                      <th className="py-2.5 px-3">ĐVT</th>
-                      <th className="py-2.5 px-3 text-center">Số Lượng Bán</th>
-                      <th className="py-2.5 px-3 text-right">Đơn Giá</th>
-                      <th className="py-2.5 px-3 text-right">Tổng Doanh Thu</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {(!shiftReport?.itemStats || shiftReport.itemStats.length === 0) ? (
-                      <tr>
-                        <td colSpan={5} className="py-8 text-center text-slate-400">
-                          Chưa có món nào được thanh toán trong ca này
-                        </td>
-                      </tr>
-                    ) : (
-                      shiftReport.itemStats.map((it: any, idx: number) => (
-                        <tr key={idx} className="hover:bg-slate-50/80">
-                          <td className="py-2.5 px-3 font-semibold text-slate-800">
-                            {it.ProductName}
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-500">{it.Unit}</td>
-                          <td className="py-2.5 px-3 text-center font-bold text-slate-800">
-                            {it.TotalQty}
-                          </td>
-                          <td className="py-2.5 px-3 text-right text-slate-600 font-mono">
-                            {fmtPrice(it.Price)} đ
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-bold text-rose-600 font-mono">
-                            {fmtPrice(it.TotalAmount)} đ
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </>
         )}
-      </div>
 
-      {/* ================= MODAL CHỐT CA & KIỂM ĐẾM TIỀN KÉT ================= */}
-      {showCloseModal && shiftData && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto custom-scrollbar">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div>
-                <h3 className="font-bold text-base text-slate-800">
-                  Chốt Ca & Kiểm Két ({shiftData.ShiftCode})
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Nhập số tờ theo từng mệnh giá tiền mặt thực tế trong két
-                </p>
+        {report.movements.length > 0 && (
+          <div>
+            <p className="font-semibold text-slate-700 mb-1">Chi tiền két / phiếu chi</p>
+            {report.movements.map((m) => (
+              <div key={`${m.Source || 'cash'}-${m.Id}`} className="flex justify-between gap-3 text-slate-600">
+                <span>
+                  {m.Reason} <span className="text-slate-400">· {m.CreatedBy}</span>
+                </span>
+                <span className={`font-mono ${m.Type === 'in' ? 'text-emerald-700' : 'text-rose-700'}`}>
+                  {m.Type === 'in' ? '+' : '−'}
+                  {fmtMoney(m.Amount)}
+                </span>
               </div>
-              <button
-                onClick={() => setShowCloseModal(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600"
-              >
-                ✕
-              </button>
-            </div>
+            ))}
+          </div>
+        )}
 
-            {/* Denomination Counter */}
-            <div className="space-y-2 bg-slate-50 p-3 rounded-2xl border border-slate-200/80">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-2">
-                Bảng Kê Mệnh Giá Tiền Mặt:
-              </span>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                {Object.keys(denominations)
-                  .map(Number)
-                  .sort((a, b) => b - a)
-                  .map((val) => (
-                    <div key={val} className="flex items-center justify-between bg-white p-2 rounded-xl border border-slate-200">
-                      <span className="font-mono font-bold text-slate-700 w-16">
-                        {fmtPrice(val)}:
+        {report.shift.Notes && (
+          <p className="text-slate-600">
+            <span className="font-semibold text-slate-700">Ghi chú: </span>
+            {report.shift.Notes}
+          </p>
+        )}
+
+        {report.orders?.length > 0 && (
+          <div className="space-y-2">
+            <button type="button" className={`${tBtnSecondary} w-full`} onClick={() => setShowOrders((v) => !v)}>
+              {showOrders ? 'Ẩn' : 'Xem'} {report.orders.length} đơn của ca{onEditOrder ? ' / sửa đơn' : ''}
+            </button>
+            {showOrders && (
+              <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-72 overflow-y-auto custom-scrollbar">
+                {report.orders.map((o) => (
+                  <div key={o.Id} className="px-3 py-2 flex items-center justify-between gap-2">
+                    <span className="min-w-0">
+                      <span className="font-mono">{o.OrderCode}</span>
+                      <span className="block text-xs text-slate-400">
+                        {fmtTime(o.PaidAt)} · {METHOD_LABEL[o.PaymentMethod] || o.PaymentMethod}
+                        {o.EditCount > 0 ? ' · đã sửa' : ''}
                       </span>
-                      <div className="flex items-center gap-1">
-                        <input
-                          type="number"
-                          min="0"
-                          value={denominations[val] || ''}
-                          onChange={(e) => handleDenomChange(val, Number(e.target.value))}
-                          placeholder="0"
-                          className="w-16 px-2 py-1 text-center font-mono font-bold border rounded-lg focus:outline-none"
-                        />
-                        <span className="text-[10px] text-slate-400">tờ</span>
-                      </div>
-                    </div>
-                  ))}
-              </div>
-            </div>
-
-            {/* Reconciliation summary */}
-            <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200/90 space-y-2 text-xs">
-              <div className="flex justify-between text-slate-600">
-                <span>Tiền mặt kỳ vọng trong phần mềm:</span>
-                <span className="font-bold font-mono text-slate-800">
-                  {fmtPrice(shiftData.ExpectedCash || 0)} đ
-                </span>
-              </div>
-
-              <div className="flex justify-between text-slate-800 font-bold">
-                <span>Tổng tiền thực tế kiểm đếm:</span>
-                <span className="text-base text-rose-600 font-mono">
-                  {fmtPrice(totalCountedCash)} đ
-                </span>
-              </div>
-
-              {/* Difference */}
-              {(() => {
-                const diff = totalCountedCash - (shiftData.ExpectedCash || 0);
-                const isExact = diff === 0;
-                const isSurplus = diff > 0;
-                return (
-                  <div
-                    className={`p-2.5 rounded-xl border flex items-center justify-between font-semibold ${
-                      isExact
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                        : isSurplus
-                        ? 'bg-amber-50 border-amber-200 text-amber-800'
-                        : 'bg-red-50 border-red-200 text-red-800'
-                    }`}
-                  >
-                    <span>Chênh lệch két:</span>
-                    <span className="font-mono font-bold">
-                      {isExact
-                        ? 'Khớp quỹ hoàn hảo (0 đ)'
-                        : isSurplus
-                        ? `Thừa quỹ +${fmtPrice(diff)} đ`
-                        : `Thiếu quỹ ${fmtPrice(diff)} đ`}
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <span className="font-mono font-semibold">{fmtMoney(o.FinalAmount)}</span>
+                      {onEditOrder && (
+                        <button type="button" className={tBtnSecondary} onClick={() => onEditOrder(o.Id)}>
+                          Sửa
+                        </button>
+                      )}
                     </span>
                   </div>
-                );
-              })()}
-            </div>
-
-            {/* Note */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Ghi chú chốt ca (nếu có lệch tiền):
-              </label>
-              <textarea
-                value={closeNotes}
-                onChange={(e) => setCloseNotes(e.target.value)}
-                placeholder="Lý do chênh lệch, bàn giao cho ai..."
-                rows={2}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setShowCloseModal(false)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-600 font-semibold"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                onClick={handleCloseShift}
-                disabled={closingLoading}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-600/20 disabled:opacity-50 flex items-center gap-2"
-              >
-                {closingLoading ? (
-                  <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : (
-                  <span>🔒</span>
-                )}
-                <span>Khóa Ca & Xuất Báo Cáo</span>
-              </button>
-            </div>
+                ))}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )}
 
-      {/* ================= MODAL XEM & IN Z-REPORT (BÁO CÁO CHỐT CA) ================= */}
-      {showZReportModal && shiftData && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 print:p-0 print:bg-white print:fixed print:inset-0">
-          <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh] print:max-h-none print:shadow-none print:border-none print:w-full">
-            {/* Top Bar */}
-            <div className="p-4 bg-slate-900 text-white flex items-center justify-between print:hidden">
-              <div className="flex items-center gap-2">
-                <span className="text-lg">📋</span>
-                <span className="font-semibold text-sm">Báo Cáo Bàn Giao Ca (Z-Report)</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handlePrintZReport}
-                  className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold"
-                >
-                  🖨️ In Z-Report K80
-                </button>
-                <button
-                  onClick={() => setShowZReportModal(false)}
-                  className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white"
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-
-            {/* Printable Area */}
-            <div className="flex-1 overflow-y-auto p-6 bg-slate-100 flex justify-center print:bg-white print:p-0">
-              <div
-                id="z-report-area"
-                className="w-[80mm] max-w-[340px] bg-white p-4 rounded-xl border border-slate-200 print:border-none text-slate-900 font-mono text-[12px] leading-tight space-y-2.5"
-              >
-                <div className="text-center pb-2 border-b border-dashed border-slate-400">
-                  <h2 className="font-bold text-base uppercase">CHUM CHUM BAKERY</h2>
-                  <h3 className="font-bold text-sm uppercase mt-1">BÁO CÁO CHỐT CA BÁN HÀNG</h3>
-                  <p className="text-[10px] text-slate-500">Mã ca: {shiftData.ShiftCode}</p>
-                </div>
-
-                <div className="py-2 border-b border-dashed border-slate-400 space-y-1 text-[11px]">
-                  <div className="flex justify-between">
-                    <span>Thu ngân:</span>
-                    <span className="font-bold">{shiftData.CashierName}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Mở ca:</span>
-                    <span>{new Date(shiftData.OpenedAt).toLocaleString('vi-VN')}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Chốt ca:</span>
-                    <span>{new Date().toLocaleString('vi-VN')}</span>
-                  </div>
-                </div>
-
-                {/* Sales Details */}
-                <div className="py-2 border-b border-dashed border-slate-400 space-y-1.5 text-[11px]">
-                  <div className="flex justify-between">
-                    <span>Tiền mặt đầu ca:</span>
-                    <span>{fmtPrice(shiftData.OpeningCash)} đ</span>
-                  </div>
-                  <div className="flex justify-between font-semibold">
-                    <span>Doanh thu Tiền mặt:</span>
-                    <span>{fmtPrice(shiftData.LiveCashSales || shiftData.TotalCashSales || 0)} đ</span>
-                  </div>
-                  <div className="flex justify-between font-semibold">
-                    <span>Doanh thu QR:</span>
-                    <span>{fmtPrice(shiftData.LiveQRSales || shiftData.TotalQRSales || 0)} đ</span>
-                  </div>
-                  <div className="flex justify-between font-bold text-sm pt-1 border-t border-slate-300">
-                    <span>TỔNG DOANH THU:</span>
-                    <span>{fmtPrice(shiftData.LiveTotalSales || (shiftData.TotalCashSales + shiftData.TotalQRSales) || 0)} đ</span>
-                  </div>
-                </div>
-
-                {/* Cash Reconciliation */}
-                <div className="py-2 border-b border-dashed border-slate-400 space-y-1.5 text-[11px]">
-                  <div className="flex justify-between">
-                    <span>Tiền mặt kỳ vọng:</span>
-                    <span>{fmtPrice(shiftData.ExpectedCash || 0)} đ</span>
-                  </div>
-                  <div className="flex justify-between font-bold">
-                    <span>Tiền thực tế kiểm đếm:</span>
-                    <span>{fmtPrice(totalCountedCash || shiftData.ClosingCashActual || 0)} đ</span>
-                  </div>
-                  <div className="flex justify-between font-bold text-rose-600">
-                    <span>Chênh lệch:</span>
-                    <span>
-                      {fmtPrice(
-                        (totalCountedCash || shiftData.ClosingCashActual || 0) - (shiftData.ExpectedCash || 0)
-                      )}{' '}
-                      đ
-                    </span>
-                  </div>
-                </div>
-
-                {/* Signatures */}
-                <div className="pt-4 flex justify-between text-center text-[10px]">
-                  <div>
-                    <p className="font-bold">Thu ngân giao ca</p>
-                    <p className="text-slate-400 italic mt-8">(Ký, họ tên)</p>
-                  </div>
-                  <div>
-                    <p className="font-bold">Quản lý nhận ca</p>
-                    <p className="text-slate-400 italic mt-8">(Ký, họ tên)</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+        <p className="text-xs text-slate-400">{report.itemStats.length} món — chi tiết in kèm trên phiếu K80.</p>
+      </div>
+    </TouchModal>
   );
 }

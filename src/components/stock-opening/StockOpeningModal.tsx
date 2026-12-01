@@ -5,6 +5,7 @@ import { StockOpeningAdj, Product } from '@/types';
 import { DecimalInput } from '@/components/shared/DecimalInput';
 import { parseDecimal } from '@/lib/utils';
 
+import { Icon } from '@/components/shared/ui';
 interface StockOpeningModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -45,11 +46,15 @@ export default function StockOpeningModal({
     const defaultDate = `${period.year}-${String(period.month).padStart(2, '0')}-01`;
 
     if (editingItem) {
+      const editNameTrim = (editingItem.ProductName || '').trim().toLowerCase();
+      const editCodeTrim = (editingItem.ProductCode || '').trim().toLowerCase();
       const prod = products.find(
-        (p) => p.Name.toLowerCase() === editingItem.ProductName.toLowerCase()
+        (p) =>
+          (p.Name && p.Name.trim().toLowerCase() === editNameTrim) ||
+          (editCodeTrim && p.Code && p.Code.trim().toLowerCase() === editCodeTrim)
       );
       setSelectedProduct(prod || null);
-      setProductSearch(editingItem.ProductName);
+      setProductSearch(prod ? prod.Name.trim() : (editingItem.ProductName || '').trim());
       setInvDate(editingItem.InvDate || defaultDate);
       setVoucherCode(editingItem.VoucherCode || 'OPN');
       setWarehouse(editingItem.Warehouse || (prod?.Category === 'Vật liệu' ? 'Kho Vật liệu' : 'Kho Nguyên liệu'));
@@ -87,12 +92,12 @@ export default function StockOpeningModal({
 
   // Lọc sản phẩm theo từ khóa tìm kiếm
   const filteredProducts = useMemo(() => {
-    if (!productSearch) return products.slice(0, 25);
+    if (!productSearch.trim()) return products.slice(0, 25);
     const q = productSearch.toLowerCase().trim();
     return products
       .filter(
         (p) =>
-          p.Name.toLowerCase().includes(q) ||
+          (p.Name && p.Name.toLowerCase().includes(q)) ||
           (p.Code && p.Code.toLowerCase().includes(q))
       )
       .slice(0, 25);
@@ -100,7 +105,7 @@ export default function StockOpeningModal({
 
   const handleSelectProduct = (p: Product) => {
     setSelectedProduct(p);
-    setProductSearch(p.Name);
+    setProductSearch(p.Name.trim());
     setUnit(p.Unit || 'kg');
     setWarehouse(p.Category === 'Vật liệu' ? 'Kho Vật liệu' : 'Kho Nguyên liệu');
     if (Number(costPrice) <= 0 && p.CostPrice) {
@@ -110,7 +115,7 @@ export default function StockOpeningModal({
   };
 
   const handleSubmit = async (andContinue: boolean = false) => {
-    const productName = selectedProduct ? selectedProduct.Name : productSearch.trim();
+    const productName = (selectedProduct ? selectedProduct.Name : productSearch).trim();
     if (!productName) {
       alert('Vui lòng chọn hoặc nhập tên Hàng hóa!');
       return;
@@ -165,17 +170,16 @@ export default function StockOpeningModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-      <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+      <div className="bg-white rounded-lg shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header Modal */}
-        <div className="px-6 py-4 bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 text-white flex items-center justify-between">
+        <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="text-xl">📦</span>
-            <h2 className="text-base font-bold tracking-tight">
+            <h2 className="text-sm font-semibold text-slate-900">
               {editingItem ? 'Sửa tồn kho đầu kỳ' : 'Thêm tồn kho đầu kỳ'}
             </h2>
             <div
-              className="text-xs bg-white/20 hover:bg-white/30 px-1.5 py-0.5 rounded cursor-help transition-colors"
+              className="text-[10px] w-4 h-4 rounded-full border border-slate-300 text-slate-500 flex items-center justify-center cursor-help"
               title="Khai báo số lượng tồn kho đầu kỳ theo chuẩn AMIS Kho trước khi xuất/nhập thực tế"
             >
               ?
@@ -183,9 +187,10 @@ export default function StockOpeningModal({
           </div>
           <button
             onClick={onClose}
-            className="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors text-lg leading-none"
+            title="Đóng"
+            className="h-7 w-7 shrink-0 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center"
           >
-            ✕
+            <Icon name="x" />
           </button>
         </div>
 
@@ -207,10 +212,10 @@ export default function StockOpeningModal({
                   }}
                   onFocus={() => setIsDropdownOpen(true)}
                   placeholder="Gõ tìm kiếm mã hoặc tên vật tư hàng hóa..."
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#c8773a]"
                 />
                 {selectedProduct && (
-                  <span className="absolute right-2.5 top-2 text-[11px] bg-blue-50 text-blue-700 font-mono px-1.5 py-0.5 rounded border border-blue-200">
+                  <span className="absolute right-2.5 top-2 text-[11px] bg-slate-50 text-slate-900 font-mono px-1.5 py-0.5 rounded border border-slate-200">
                     {selectedProduct.Unit}
                   </span>
                 )}
@@ -229,7 +234,7 @@ export default function StockOpeningModal({
                     <div
                       key={p.Id}
                       onClick={() => handleSelectProduct(p)}
-                      className="p-2.5 hover:bg-blue-50 cursor-pointer flex items-center justify-between transition-colors"
+                      className="p-2.5 hover:bg-slate-50 cursor-pointer flex items-center justify-between transition-colors"
                     >
                       <div>
                         <div className="font-semibold text-slate-800">{p.Name}</div>
@@ -259,7 +264,7 @@ export default function StockOpeningModal({
                 type="date"
                 value={invDate}
                 onChange={(e) => setInvDate(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
             </div>
 
@@ -272,7 +277,7 @@ export default function StockOpeningModal({
                 value={voucherCode}
                 onChange={(e) => setVoucherCode(e.target.value)}
                 placeholder="OPN"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 font-mono uppercase focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 font-mono uppercase focus:outline-none focus:border-[#c8773a]"
               />
             </div>
           </div>
@@ -285,7 +290,7 @@ export default function StockOpeningModal({
             <select
               value={warehouse}
               onChange={(e) => setWarehouse(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 bg-white focus:outline-none focus:border-[#c8773a]"
             >
               <option value="Kho Tổng">Kho Tổng (Chính)</option>
               <option value="Kho Nguyên liệu">Kho Nguyên liệu (NL)</option>
@@ -305,7 +310,7 @@ export default function StockOpeningModal({
                 value={batchNo}
                 onChange={(e) => setBatchNo(e.target.value)}
                 placeholder="Lô hàng..."
-                className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 font-mono focus:outline-none focus:border-[#c8773a]"
               />
             </div>
 
@@ -317,7 +322,7 @@ export default function StockOpeningModal({
                 type="date"
                 value={expDate}
                 onChange={(e) => setExpDate(e.target.value)}
-                className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
             </div>
 
@@ -330,7 +335,7 @@ export default function StockOpeningModal({
                 value={specification}
                 onChange={(e) => setSpecification(e.target.value)}
                 placeholder="vd: Thùng 25kg..."
-                className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
             </div>
 
@@ -343,17 +348,17 @@ export default function StockOpeningModal({
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="Kệ A1, Tủ mát..."
-                className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
               />
             </div>
           </div>
 
           {/* Đơn vị tính & Số lượng tồn & Đơn giá tồn đầu & Thành tiền */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
             <div>
               <label className="block font-semibold text-slate-700 mb-1 flex items-center justify-between">
                 <span>Đơn vị tính</span>
-                <span className="text-[10px] text-slate-400 font-normal">🔒 Cố định</span>
+                <span className="text-[10px] text-slate-400 font-normal">Cố định</span>
               </label>
               <input
                 type="text"
@@ -361,7 +366,7 @@ export default function StockOpeningModal({
                 tabIndex={-1}
                 value={unit}
                 title="Đơn vị tính mặc định theo danh mục sản phẩm (không thể chỉnh sửa)"
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 cursor-not-allowed select-none focus:outline-none shadow-xs text-center"
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 cursor-not-allowed select-none focus:outline-none text-center"
               />
             </div>
 
@@ -373,7 +378,7 @@ export default function StockOpeningModal({
                 min={0}
                 value={adjQty}
                 onChange={(val, raw) => setAdjQty(raw)}
-                className="w-full px-3 py-2 border border-blue-400 bg-white rounded-lg text-sm text-blue-900 font-bold font-mono text-right focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                className="w-full px-3 py-2 border border-[#c8773a] bg-white rounded-lg text-sm text-slate-800 font-bold font-mono text-right focus:outline-none"
                 placeholder="0"
               />
             </div>
@@ -387,7 +392,7 @@ export default function StockOpeningModal({
                 value={costPrice}
                 onChange={(val, raw) => setCostPrice(raw)}
                 placeholder="0"
-                className="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm text-slate-800 font-bold font-mono text-right focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                className="w-full px-3 py-2 border border-slate-300 bg-white rounded-lg text-sm text-slate-800 font-bold font-mono text-right focus:outline-none"
               />
             </div>
 
@@ -395,7 +400,7 @@ export default function StockOpeningModal({
               <label className="block font-semibold text-slate-700 mb-1">
                 Thành tiền tồn đầu (₫)
               </label>
-              <div className="w-full px-3 py-2 border border-slate-200 bg-slate-100 rounded-lg text-sm text-emerald-800 font-bold font-mono text-right select-none shadow-xs truncate">
+              <div className="w-full px-3 py-2 border border-slate-200 bg-slate-100 rounded-lg text-sm text-emerald-800 font-bold font-mono text-right select-none truncate">
                 {(parseDecimal(adjQty) * parseDecimal(costPrice)).toLocaleString('vi-VN')}
               </div>
             </div>
@@ -427,7 +432,7 @@ export default function StockOpeningModal({
             type="button"
             disabled={saving}
             onClick={() => handleSubmit(false)}
-            className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold text-xs shadow-sm transition-colors disabled:opacity-50 flex items-center gap-1.5"
+            className="px-5 py-2 bg-[#c8773a] hover:bg-[#b0652d] text-white rounded-lg font-semibold text-xs shadow-sm transition-colors disabled:opacity-50 flex items-center gap-1.5"
           >
             {saving && (
               <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />

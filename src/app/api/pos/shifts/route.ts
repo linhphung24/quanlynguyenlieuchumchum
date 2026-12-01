@@ -1,48 +1,79 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { executeQuery, executeNonQuery, executeScalar } from '@/lib/db';
+import { getRights, requirePermission } from '@/lib/serverAuth';
+import { logAudit } from '@/lib/audit';
+import {
+  ShiftError,
+  buildShiftReport,
+  closeShift,
+  computeShiftStats,
+  countPaidOutsideShiftToday,
+  ensureShiftSchema,
+  expectedCashOf,
+  getLastClosingCash,
+  getMovements,
+  getOpenShift,
+  getPendingOrders,
+  listClosedShifts,
+  openShift,
+} from '@/lib/pos/shifts';
 
-export async function GET() {
+export const dynamic = 'force-dynamic';
+
+const FEATURE = 'Menu_POSShifts';
+const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
+
+/**
+ * GET                → ca đang mở (số liệu trực tiếp + thu/chi + đơn chưa thanh toán)
+ * GET ?history=1     → danh sách ca đã chốt (lọc from/to theo ngày mở ca)
+ */
+export async function GET(req: NextRequest) {
+  const auth = await requirePermission(req, FEATURE, 'view');
+  if (auth instanceof NextResponse) return auth;
   try {
-    // Get active open shift
-    const openShifts = await executeQuery<any>(
-      `SELECT TOP 1 * FROM PosShifts WHERE Status = 'open' ORDER BY Id DESC`
-    );
+    await ensureShiftSchema();
+    const sp = req.nextUrl.searchParams;
 
-    if (openShifts.length === 0) {
-      return NextResponse.json({ activeShift: null });
+    if (sp.get('history')) {
+      const shifts = await listClosedShifts(sp.get('from'), sp.get('to'));
+      return NextResponse.json({ shifts });
     }
 
-    const shift = openShifts[0];
+    const shift = await getOpenShift();
+    // App điện thoại: hiện nút "Lập phiếu chi" khi có quyền Thêm ca bán hàng
+    const canCreateExpense = (await getRights(req, FEATURE)).create;
+    if (!shift) {
+      const [lastClosingCash, outside] = await Promise.all([getLastClosingCash(), countPaidOutsideShiftToday()]);
+      return NextResponse.json({ activeShift: null, lastClosingCash, paidOutsideShift: outside, canCreateExpense });
+    }
 
-    // Recalculate live totals from completed orders in this shift
-    const orderStats = await executeQuery<any>(`
-      SELECT 
-        COUNT(CASE WHEN OrderStatus = 'completed' THEN 1 END) as TotalOrders,
-        ISNULL(SUM(CASE WHEN OrderStatus = 'completed' AND PaymentMethod = 'cash' THEN FinalAmount ELSE 0 END), 0) as CashSales,
-        ISNULL(SUM(CASE WHEN OrderStatus = 'completed' AND PaymentMethod = 'qr_transfer' THEN FinalAmount ELSE 0 END), 0) as QRSales,
-        ISNULL(SUM(CASE WHEN OrderStatus = 'completed' AND PaymentMethod NOT IN ('cash', 'qr_transfer') THEN FinalAmount ELSE 0 END), 0) as OtherSales,
-        ISNULL(SUM(CASE WHEN OrderStatus = 'completed' THEN FinalAmount ELSE 0 END), 0) as TotalSales
-      FROM PosOrders
-      WHERE ShiftId = ${shift.Id}
-    `);
-
-    const stats = orderStats[0] || {
-      TotalOrders: 0,
-      CashSales: 0,
-      QRSales: 0,
-      OtherSales: 0,
-      TotalSales: 0,
-    };
+    const [stats, movements, pendingOrders] = await Promise.all([
+      computeShiftStats(shift.Id),
+      getMovements(shift.Id),
+      getPendingOrders(),
+    ]);
 
     return NextResponse.json({
       activeShift: {
         ...shift,
+        ClosingDenominations: undefined,
         TotalOrders: stats.TotalOrders,
+        CancelledOrders: stats.CancelledOrders,
         LiveCashSales: stats.CashSales,
         LiveQRSales: stats.QRSales,
+        LiveOtherSales: stats.OtherSales,
         LiveTotalSales: stats.TotalSales,
-        ExpectedCash: shift.OpeningCash + stats.CashSales + shift.TotalPaidIn - shift.TotalPaidOut,
+        LiveDiscount: stats.DiscountTotal,
+        QROrders: stats.QROrders,
+        ManualQROrders: stats.ManualQROrders,
+        ManualQRAmount: stats.ManualQRAmount,
+        EditedOrders: stats.EditedOrders,
+        TotalPaidIn: stats.PaidIn,
+        TotalPaidOut: stats.PaidOut,
+        ExpectedCash: expectedCashOf(shift.OpeningCash, stats.CashSales, stats.PaidIn, stats.PaidOut),
       },
+      movements,
+      pendingOrders,
+      canCreateExpense,
     });
   } catch (error: any) {
     console.error('Error getting shift status:', error);
@@ -50,134 +81,69 @@ export async function GET() {
   }
 }
 
+/**
+ * Cần quyền Thêm trên Menu_POSShifts.
+ * POST { action: 'open', openingCash, notes }
+ * POST { action: 'close', denominations, closingCashActual?, transferActual?, notes, confirmPending? }
+ *      → 409 { pendingOrders } nếu còn đơn chưa thanh toán và chưa xác nhận
+ * Thu/chi két trên web đã bỏ → phiếu chi bán hàng lập trên app (/api/pos/expense-vouchers).
+ */
 export async function POST(req: NextRequest) {
+  // Mở/chốt ca = quyền Thêm (quyền Xem chỉ xem ca + báo cáo, vd kế toán)
+  const auth = await requirePermission(req, FEATURE, 'create');
+  if (auth instanceof NextResponse) return auth;
   try {
-    const body = await req.json();
-    const { action, openingCash = 0, closingCashActual = 0, cashierId = 1, cashierName = 'Thu ngân', notes = '' } = body;
+    await ensureShiftSchema();
+    const body = await req.json().catch(() => ({}));
+    const action = String(body?.action || '');
+    const user = auth.user;
 
     if (action === 'open') {
-      // Check if already an open shift
-      const existing = await executeQuery<any>(
-        `SELECT TOP 1 * FROM PosShifts WHERE Status = 'open' ORDER BY Id DESC`
-      );
-      if (existing.length > 0) {
-        return NextResponse.json({
-          error: 'Hiện đang có một ca đang mở. Vui lòng chốt ca cũ trước khi mở ca mới.',
-        }, { status: 400 });
-      }
-
-      // Generate ShiftCode: SHIFT-YYYYMMDD-XX
-      const today = new Date();
-      const yyyy = today.getFullYear();
-      const mm = String(today.getMonth() + 1).padStart(2, '0');
-      const dd = String(today.getDate()).padStart(2, '0');
-      const prefix = `SHIFT-${yyyy}${mm}${dd}`;
-
-      const countToday = await executeScalar<number>(
-        `SELECT COUNT(*) FROM PosShifts WHERE ShiftCode LIKE '${prefix}%'`
-      );
-      const seq = String((countToday || 0) + 1).padStart(2, '0');
-      const shiftCode = `${prefix}-${seq}`;
-
-      await executeNonQuery(`
-        INSERT INTO PosShifts (
-          ShiftCode, CashierId, CashierName, OpenedAt, OpeningCash,
-          TotalCashSales, TotalQRSales, TotalOtherSales, TotalPaidIn, TotalPaidOut,
-          Status, Notes
-        )
-        VALUES (
-          '${shiftCode}', ${cashierId}, N'${cashierName}', GETDATE(), ${openingCash},
-          0, 0, 0, 0, 0,
-          'open', N'${notes.replace(/'/g, "''")}'
-        )
-      `);
-
-      const newShift = await executeQuery<any>(
-        `SELECT TOP 1 * FROM PosShifts WHERE ShiftCode = '${shiftCode}'`
-      );
-
-      return NextResponse.json({
-        success: true,
-        message: 'Mở ca bán hàng thành công!',
-        shift: newShift[0],
+      const shift = await openShift({
+        openingCash: Number(body.openingCash) || 0,
+        cashierId: auth.userId,
+        cashierName: user,
+        notes: String(body.notes || '').trim(),
       });
+      await logAudit(user, user, 'CREATE', 'PosShifts', String(shift.Id), `Mở ca ${shift.ShiftCode} — tiền đầu ca ${vnd(shift.OpeningCash)}`);
+      return NextResponse.json({ success: true, message: 'Mở ca bán hàng thành công!', shift });
     }
 
     if (action === 'close') {
-      const openShifts = await executeQuery<any>(
-        `SELECT TOP 1 * FROM PosShifts WHERE Status = 'open' ORDER BY Id DESC`
-      );
-      if (openShifts.length === 0) {
-        return NextResponse.json({ error: 'Không có ca bán hàng nào đang mở' }, { status: 400 });
-      }
-
-      const shift = openShifts[0];
-
-      // Calculate totals from orders
-      const orderStats = await executeQuery<any>(`
-        SELECT 
-          ISNULL(SUM(CASE WHEN OrderStatus = 'completed' AND PaymentMethod = 'cash' THEN FinalAmount ELSE 0 END), 0) as CashSales,
-          ISNULL(SUM(CASE WHEN OrderStatus = 'completed' AND PaymentMethod = 'qr_transfer' THEN FinalAmount ELSE 0 END), 0) as QRSales,
-          ISNULL(SUM(CASE WHEN OrderStatus = 'completed' AND PaymentMethod NOT IN ('cash', 'qr_transfer') THEN FinalAmount ELSE 0 END), 0) as OtherSales
-        FROM PosOrders
-        WHERE ShiftId = ${shift.Id}
-      `);
-
-      const cashSales = orderStats[0]?.CashSales || 0;
-      const qrSales = orderStats[0]?.QRSales || 0;
-      const otherSales = orderStats[0]?.OtherSales || 0;
-
-      const expectedCash = shift.OpeningCash + cashSales + shift.TotalPaidIn - shift.TotalPaidOut;
-      const difference = closingCashActual - expectedCash;
-
-      await executeNonQuery(`
-        UPDATE PosShifts SET
-          ClosedAt = GETDATE(),
-          ClosingCashActual = ${closingCashActual},
-          TotalCashSales = ${cashSales},
-          TotalQRSales = ${qrSales},
-          TotalOtherSales = ${otherSales},
-          CashDifference = ${difference},
-          Status = 'closed',
-          Notes = N'${notes.replace(/'/g, "''")}'
-        WHERE Id = ${shift.Id}
-      `);
-
-      // Optionally create accounting cash voucher for the shift sales if cashSales > 0
-      if (cashSales > 0) {
-        const todayStr = new Date().toISOString().split('T')[0];
-        const vCode = `PT-POS-${shift.Id}`;
-        const existingVoucher = await executeQuery<any>(
-          `SELECT Id FROM CashVouchers WHERE Code = '${vCode}'`
-        );
-        if (existingVoucher.length === 0) {
-          try {
-            await executeNonQuery(`
-              INSERT INTO CashVouchers (
-                Type, VoucherDate, Code, Partner, Receiver, Reason, Amount, PaymentMethod, Note, CreatedBy, CreatedAt
-              )
-              VALUES (
-                'thu', '${todayStr}', '${vCode}', N'Khách lẻ POS', N'${shift.CashierName}',
-                N'Doanh thu tiền mặt ca bán hàng ${shift.ShiftCode}', ${cashSales}, N'Tiền mặt',
-                N'Tự động ghi nhận từ Phân hệ POS', N'Hệ thống POS', GETDATE()
-              )
-            `);
-          } catch (vErr) {
-            console.error('Auto cash voucher insert warning:', vErr);
-          }
-        }
-      }
-
-      return NextResponse.json({
-        success: true,
-        message: 'Chốt ca bán hàng thành công!',
-        shiftId: shift.Id,
-        cashDifference: difference,
+      const { shiftId, difference, transferDifference } = await closeShift({
+        denominations: body.denominations && typeof body.denominations === 'object' ? body.denominations : null,
+        closingCashActual: Number(body.closingCashActual) || 0,
+        transferActual: body.transferActual === '' || body.transferActual === undefined ? null : body.transferActual,
+        notes: String(body.notes || '').trim(),
+        user,
+        confirmPending: !!body.confirmPending,
       });
+      const report = await buildShiftReport(shiftId);
+      await logAudit(
+        user,
+        user,
+        'UPDATE',
+        'PosShifts',
+        String(shiftId),
+        `Chốt ca ${report?.shift.ShiftCode} — tiền thực tế ${vnd(report?.summary.closingCashActual || 0)}, chênh lệch ${vnd(difference)}${
+          transferDifference === null ? ', chưa đối soát chuyển khoản' : `, chênh lệch chuyển khoản ${vnd(transferDifference)}`
+        }`
+      );
+      return NextResponse.json({ success: true, message: 'Chốt ca bán hàng thành công!', shiftId, cashDifference: difference, report });
+    }
+
+    if (action === 'cash_in' || action === 'cash_out' || action === 'delete_movement') {
+      return NextResponse.json(
+        { error: 'Đã bỏ thu/chi két trên web. Phiếu chi bán hàng lập trên app điện thoại (kèm ảnh hàng hóa + biên nhận).' },
+        { status: 410 }
+      );
     }
 
     return NextResponse.json({ error: 'Hành động không hợp lệ' }, { status: 400 });
   } catch (error: any) {
+    if (error instanceof ShiftError) {
+      return NextResponse.json({ error: error.message, ...(error.data || {}) }, { status: error.status });
+    }
     console.error('Error handling shift action:', error);
     return NextResponse.json({ error: error.message || 'Lỗi thao tác ca bán hàng' }, { status: 500 });
   }
