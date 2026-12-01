@@ -44,3 +44,23 @@ scratch/
 # Khoá service account Firebase (bí mật — chỉ để trên VPS: /var/www/chumchum-secrets/)
 *firebase-adminsdk*.json
 firebase-service-account*.json
+
+# Script / SQL cũ có mật khẩu ghi cứng — chỉ giữ trên máy, KHÔNG commit
+sqlserver/
+
+# Khoá, chứng chỉ, mật khẩu (Android / iOS / App Store / SQL)
+*.jks
+*.keystore
+key.properties
+*.p12
+*.p8
+*.pem
+*.key
+*.cer
+*.csr
+*.mobileprovision
+*.b64
+AuthKey_*
+connection.json
+secrets/
+*-secrets/
