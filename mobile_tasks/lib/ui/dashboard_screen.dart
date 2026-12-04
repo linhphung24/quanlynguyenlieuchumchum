@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../config.dart';
+import '../features/attendance/hr_home_screen.dart';
 import '../features/chat/realtime.dart';
 import '../features/chat/ui/inbox_screen.dart';
 import '../features/sales/sales_format.dart';
@@ -119,6 +120,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
       if (s.has(AppModule.chat)) _chatTile(),
       if (s.has(AppModule.tasks)) _tasksTile(),
       if (s.hasSales) _salesTile(),
+      if (s.has(AppModule.attendance)) _attendanceTile(),
     ];
     final upcoming = (_part('tasks')?['upcoming'] as List?) ?? const [];
 
@@ -170,13 +172,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
             ),
           ),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Cài đặt',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => _go(const SettingsScreen()),
-          ),
-        ],
+        actions: [IconButton(tooltip: 'Cài đặt', icon: const Icon(Icons.settings_outlined), onPressed: () => _go(const SettingsScreen()))],
       ),
       body: RefreshIndicator(
         onRefresh: _load,
@@ -219,10 +215,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                   children: [
                     for (final (i, t) in upcoming.whereType<Map>().indexed) ...[
                       if (i > 0) const Divider(height: 1),
-                      _UpcomingTile(
-                        t.cast<String, dynamic>(),
-                        onTap: () => _go(TaskDetailScreen(taskId: asNum(t['Id']).toInt())),
-                      ),
+                      _UpcomingTile(t.cast<String, dynamic>(), onTap: () => _go(TaskDetailScreen(taskId: asNum(t['Id']).toInt()))),
                     ],
                   ],
                 ),
@@ -284,6 +277,37 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
       ),
     );
   }
+
+  /// Ô "Chấm công" → trang chủ Nhân sự (chấm công, đơn từ, bảng công, lịch làm, bảng lương).
+  Widget _attendanceTile() {
+    final a = _part('attendance');
+    final on = a?['enabled'] == true;
+    final isIn = a?['state'] == 'in';
+    final last = parseTime(a?['lastPunchAt']);
+    final pending = asNum(a?['pendingApprovals']).toInt();
+    final payslips = asNum(a?['newPayslips']).toInt();
+    final std = asNum(a?['standardDays']);
+    final shift = a?['todayShift'];
+    String two(int v) => v.toString().padLeft(2, '0');
+    return _ModuleTile(
+      icon: Icons.fingerprint,
+      color: const Color(0xFF15803D),
+      title: 'Chấm công',
+      big: a == null ? null : (on ? _num(asNum(a['monthUnits'])) : '—'),
+      bigLabel: on ? (std > 0 ? '/ ${_num(std)} công tháng' : 'công tháng') : '',
+      alert: pending > 0 || payslips > 0,
+      lines: [
+        if (a != null && !on) 'Chưa được thiết lập chấm công',
+        if (on) isIn && last != null ? 'Đang trong ca từ ${two(last.hour)}:${two(last.minute)}' : 'Chưa chấm vào',
+        if (on) shift is String && shift.isNotEmpty ? 'Ca hôm nay: $shift' : 'Hôm nay không có ca',
+        if (pending > 0) '$pending đơn chờ bạn duyệt',
+        if (payslips > 0) '$payslips phiếu lương mới',
+      ],
+      onTap: () => _go(const HrHomeScreen()),
+    );
+  }
+
+  static String _num(num v) => v == v.roundToDouble() ? '${v.toInt()}' : v.toStringAsFixed(1).replaceAll('.', ',');
 
   Widget _chatTile() {
     final c = _part('chat');
@@ -395,10 +419,7 @@ class _ModuleTile extends StatelessWidget {
                   Container(
                     width: 36,
                     height: 36,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+                    decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
                     child: Icon(icon, color: color, size: 20),
                   ),
                   const Spacer(),

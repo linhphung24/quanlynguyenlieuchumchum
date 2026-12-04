@@ -123,6 +123,8 @@ class KindChip extends StatelessWidget {
             ? Icons.cake_outlined
             : task.kind == 'waste'
             ? Icons.delete_sweep_outlined
+            : task.kind == 'material'
+            ? Icons.inventory_2_outlined
             : Icons.bakery_dining_outlined,
         size: 14,
         color: task.kind == 'waste' ? Colors.red.shade700 : Colors.black54,

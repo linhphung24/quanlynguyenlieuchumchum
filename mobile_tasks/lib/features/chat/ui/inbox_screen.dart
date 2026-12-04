@@ -345,11 +345,18 @@ class _ThreadTile extends StatelessWidget {
                         ),
                     ],
                   ),
-                  if (showAccount || t.assignedTo != null || t.status == 'done')
+                  if (t.isGroup || showAccount || t.assignedTo != null || t.status == 'done')
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Row(
                         children: [
+                          if (t.isGroup)
+                            Container(
+                              margin: const EdgeInsets.only(right: 6),
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(4)),
+                              child: const Text('Nhóm', style: TextStyle(fontSize: 10, color: Colors.black54)),
+                            ),
                           if (showAccount)
                             Flexible(
                               child: AccountTag(

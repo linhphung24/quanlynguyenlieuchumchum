@@ -36,6 +36,8 @@ export default function StepModal({
   const [files, setFiles] = useState<File[]>([]);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  // Gọi nguyên liệu — bước xác nhận: số THỰC NHẬN từng dòng (mặc định = số gọi)
+  const [received, setReceived] = useState<string[]>(() => task.Items.map((i) => String(i.receivedQty ?? i.qty)));
   const input = useRef<HTMLInputElement>(null);
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
@@ -64,6 +66,27 @@ export default function StepModal({
   const submit = async () => {
     if (files.length < minPhotos && !partial) return toast(`Bước "${step.label}" cần ít nhất ${minPhotos} ảnh`, 'error');
     if (checklistLeft) return toast(`Còn ${checklistLeft} mục checklist chưa tích`, 'error');
+    let receivedQty: number[] | null = null;
+    if (step.confirmQty) {
+      receivedQty = received.map((v) => Number(String(v).replace(',', '.')));
+      const bad = receivedQty.findIndex((q) => !Number.isFinite(q) || q < 0);
+      if (bad >= 0) return toast(`Số lượng nhận của "${task.Items[bad].name}" không hợp lệ`, 'error');
+      if (!receivedQty.some((q) => q > 0)) return toast('Chưa nhận nguyên liệu nào', 'error');
+      const lines = task.Items.map((it, i) => {
+        const diff = receivedQty![i] !== Number(it.qty) ? `  (gọi ${it.qty})` : '';
+        return `• ${it.name}: ${receivedQty![i]} ${it.unit || ''}${diff}`;
+      }).join('\n');
+      if (
+        !window.confirm(
+          `XÁC NHẬN ĐÃ NHẬN ĐÚNG SỐ LƯỢNG NGUYÊN LIỆU:
+
+${lines}
+
+Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ kế toán duyệt.`
+        )
+      )
+        return;
+    }
     if (
       partial &&
       !window.confirm(
@@ -77,6 +100,7 @@ export default function StepModal({
       fd.append('stepKey', step.key);
       if (note.trim()) fd.append('note', note.trim());
       if (partial) fd.append('partial', '1');
+      if (receivedQty) fd.append('receivedQty', JSON.stringify(receivedQty));
       files.forEach((f) => fd.append('photos', f, f.name || 'anh.jpg'));
       const d = await api<StepResult>(`/api/production/tasks/${task.Id}/advance`, { method: 'POST', body: fd });
       if (d.split) toast(`Đã bàn giao ${files.length} chiếc — ${d.split.units} chiếc còn lại ở việc ${d.split.code}`, 'success');
@@ -106,6 +130,8 @@ export default function StepModal({
                 : 'Đang lưu...'
               : partial
               ? `Bàn giao trước ${files.length}/${minPhotos} chiếc`
+              : step.confirmQty
+              ? 'Xác nhận đã nhận đủ'
               : notify
               ? `${step.label} & gửi khách`
               : `Xác nhận: ${step.label}`}
@@ -122,6 +148,35 @@ export default function StepModal({
         }}
       >
         {step.hint && <div className="rounded-md bg-[#fdf6ec] border border-[#efd9bf] text-[#8a4f22] px-3 py-2">{step.hint}</div>}
+
+        {step.confirmQty && (
+          <div>
+            <label className={labelCls}>Số lượng thực nhận (sửa nếu kho giao khác số gọi)</label>
+            <div className="border border-slate-200 rounded divide-y divide-slate-100">
+              {task.Items.map((it, i) => {
+                const q = Number(String(received[i]).replace(',', '.'));
+                const diff = Number.isFinite(q) && q !== Number(it.qty);
+                return (
+                  <div key={i} className="px-3 py-1.5 flex items-center gap-3">
+                    <span className="flex-1">{it.name}</span>
+                    <span className="text-slate-400">gọi {it.qty}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      inputMode="decimal"
+                      className={`${fieldCls} !w-24 text-right font-mono ${diff ? '!border-amber-500' : ''}`}
+                      value={received[i]}
+                      onChange={(e) => setReceived((r) => r.map((x, j) => (j === i ? e.target.value : x)))}
+                    />
+                    <span className="w-10 text-slate-500">{it.unit || ''}</span>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1">Xác nhận xong là hết quy trình — tự lập phiếu xuất kho nguyên liệu chờ kế toán duyệt.</p>
+          </div>
+        )}
 
         <ul className="space-y-1 text-slate-600">
           {skipped.length > 0 && (

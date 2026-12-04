@@ -5,7 +5,8 @@
  * - Hỗ trợ nhiều tài khoản cùng lúc: mỗi lần quét QR bằng 1 số Zalo khác → thêm 1 tài khoản (ChatAccounts riêng,
  *   phiên/listener riêng trong `state().live`). Quét lại số đã có → cập nhật phiên của tài khoản đó.
  * Lưu ý: mỗi số Zalo chỉ 1 phiên Zalo Web hoạt động cùng lúc; mở Zalo Web của số đó ở trình duyệt khác sẽ đá phiên này.
- * Chỉ xử lý hội thoại 1-1 (bỏ qua nhóm) để danh bạ khách hàng sạch.
+ * Hội thoại 1-1 + nhóm. Nhóm lưu như 1 "liên hệ" có PlatformUserId = `g:<groupId>` (tên/ảnh = tên/ảnh nhóm),
+ * tin đến trong nhóm ghi SenderName = tên thành viên gửi. Gửi vào id có tiền tố `g:` → ThreadType.Group.
  */
 import crypto from 'crypto';
 import {
@@ -48,6 +49,8 @@ interface LiveSession {
   ownId: string;
   name: string;
   avatarFetched: Set<string>;
+  /** Tên + ảnh nhóm đã tra (groupId → info) */
+  groups: Map<string, { name: string | null; avatar: string | null }>;
   saveTimer?: NodeJS.Timeout;
 }
 
@@ -233,13 +236,67 @@ function mapZcaMessage(d: any): { msgType: MsgType; content: string | null; atta
   return { msgType: 'other', content: obj.title || obj.description || null, attachments: [] };
 }
 
+/** Tiền tố id nhóm trong ChatContacts.PlatformUserId / ChatThreads.PlatformThreadId */
+export const ZALO_GROUP_PREFIX = 'g:';
+
+export function isZaloGroupId(id: string | null | undefined) {
+  return !!id && id.startsWith(ZALO_GROUP_PREFIX);
+}
+
+/** id lưu DB → (id Zalo, ThreadType) */
+async function zaloTarget(id: string) {
+  const { ThreadType } = await loadZca();
+  return isZaloGroupId(id)
+    ? { tid: id.slice(ZALO_GROUP_PREFIX.length), type: ThreadType.Group }
+    : { tid: id, type: ThreadType.User };
+}
+
+async function groupInfo(live: LiveSession, groupId: string) {
+  const cached = live.groups.get(groupId);
+  if (cached) return cached;
+  let info: { name: string | null; avatar: string | null } = { name: null, avatar: null };
+  try {
+    const res: any = await live.api.getGroupInfo(groupId);
+    const g = res?.gridInfoMap?.[groupId];
+    if (g) info = { name: g.name || null, avatar: g.fullAvt || g.avt || null };
+  } catch {}
+  // Chỉ cache khi tra được tên (lỗi tạm thời → lần sau thử lại)
+  if (info.name) live.groups.set(groupId, info);
+  return info;
+}
+
 async function handleZcaMessage(accountId: number, live: LiveSession, m: any, historical: boolean) {
   const { ThreadType } = await loadZca();
-  if (m.type !== ThreadType.User) return; // bỏ qua nhóm
   const d = m.data || {};
+  const out = !!m.isSelf;
+  const mapped = mapZcaMessage(d);
+  const base = {
+    accountId,
+    channel: 'zalo_personal' as const,
+    platformMsgId: d.msgId ? String(d.msgId) : null,
+    direction: (out ? 'out' : 'in') as 'in' | 'out',
+    ...mapped,
+    sentAt: d.ts ? new Date(Number(d.ts)) : new Date(),
+    historical,
+  };
+
+  if (m.type === ThreadType.Group) {
+    const gid = String(m.threadId || '');
+    if (!gid) return;
+    const g = await groupInfo(live, gid);
+    await saveMessage({
+      ...base,
+      platformUserId: ZALO_GROUP_PREFIX + gid,
+      contactName: g.name,
+      contactAvatar: g.avatar,
+      senderName: out ? live.name : d.dName || null,
+    });
+    return;
+  }
+  if (m.type !== ThreadType.User) return;
+
   const uid = String(m.threadId);
   if (!uid || uid === live.ownId) return;
-  const out = !!m.isSelf;
 
   let avatar: string | null = null;
   let name: string | null = out ? null : d.dName || null;
@@ -255,19 +312,12 @@ async function handleZcaMessage(accountId: number, live: LiveSession, m: any, hi
     } catch {}
   }
 
-  const mapped = mapZcaMessage(d);
   await saveMessage({
-    accountId,
-    channel: 'zalo_personal',
+    ...base,
     platformUserId: uid,
     contactName: name,
     contactAvatar: avatar,
-    platformMsgId: d.msgId ? String(d.msgId) : null,
-    direction: out ? 'out' : 'in',
-    ...mapped,
     senderName: out ? live.name : d.dName || name,
-    sentAt: d.ts ? new Date(Number(d.ts)) : new Date(),
-    historical,
   });
 }
 
@@ -280,7 +330,7 @@ function attachSession(accountId: number, api: ZaloAPI, name: string) {
     } catch {}
     if (old.saveTimer) clearInterval(old.saveTimer);
   }
-  const live: LiveSession = { api, ownId: String(api.getOwnId()), name, avatarFetched: new Set() };
+  const live: LiveSession = { api, ownId: String(api.getOwnId()), name, avatarFetched: new Set(), groups: new Map() };
   st.live.set(accountId, live);
 
   const l = api.listener;
@@ -373,8 +423,8 @@ async function requireLive(accountId: number): Promise<LiveSession> {
 
 export async function sendZaloPersonalText(accountId: number, uid: string, text: string): Promise<string | null> {
   const live = await requireLive(accountId);
-  const { ThreadType } = await loadZca();
-  const res = await live.api.sendMessage(text, uid, ThreadType.User);
+  const { tid, type } = await zaloTarget(uid);
+  const res = await live.api.sendMessage(text, tid, type);
   return res?.message?.msgId ? String(res.message.msgId) : null;
 }
 
@@ -385,7 +435,7 @@ export async function sendZaloPersonalFile(
   file: { data: Buffer; name: string; width?: number; height?: number }
 ): Promise<string | null> {
   const live = await requireLive(accountId);
-  const { ThreadType } = await loadZca();
+  const { tid, type } = await zaloTarget(uid);
   const res = await live.api.sendMessage(
     {
       msg: '',
@@ -397,8 +447,8 @@ export async function sendZaloPersonalFile(
         },
       ],
     },
-    uid,
-    ThreadType.User
+    tid,
+    type
   );
   const id = res?.attachment?.[0]?.msgId;
   return id ? String(id) : null;
@@ -423,7 +473,7 @@ export async function findZaloPersonalUserByPhone(
   }
 }
 
-/** Đồng bộ bạn bè (danh bạ) + tin nhắn cũ 1-1. */
+/** Đồng bộ bạn bè (danh bạ) + tin nhắn cũ (1-1 và nhóm). */
 export async function syncZaloPersonal(accountId: number, opts: { rounds?: number } = {}) {
   const live = await requireLive(accountId);
   const { ThreadType } = await loadZca();
@@ -451,40 +501,42 @@ export async function syncZaloPersonal(accountId: number, opts: { rounds?: numbe
     console.error('[zalo-personal] getAllFriends', e);
   }
 
-  // 2) Tin nhắn cũ: yêu cầu qua WebSocket, nhận ở sự kiện old_messages
+  // 2) Tin nhắn cũ (1-1 rồi nhóm): yêu cầu qua WebSocket, nhận ở sự kiện old_messages
   const rounds = opts.rounds ?? 5;
-  let lastId: string | null = null;
-  for (let i = 0; i < rounds; i++) {
-    const batch = await new Promise<any[]>((resolve) => {
-      const timer = setTimeout(() => {
-        live.api.listener.off('old_messages', onOld);
-        resolve([]);
-      }, 15000);
-      const onOld = (msgs: any[], type: number) => {
-        if (type !== ThreadType.User) return;
-        clearTimeout(timer);
-        live.api.listener.off('old_messages', onOld);
-        resolve(msgs || []);
-      };
-      live.api.listener.on('old_messages', onOld);
-      live.api.listener.requestOldMessages(ThreadType.User, lastId);
-    });
-    if (!batch.length) break;
-    for (const m of batch) {
-      await handleZcaMessage(accountId, live, m, true).catch(() => {});
-      messages++;
+  const num = (s: string) => {
+    try {
+      return BigInt(s);
+    } catch {
+      return BigInt(0);
     }
-    const ids = batch.map((m) => String(m.data?.msgId || '')).filter(Boolean);
-    const num = (s: string) => {
-      try {
-        return BigInt(s);
-      } catch {
-        return BigInt(0);
+  };
+  for (const threadType of [ThreadType.User, ThreadType.Group]) {
+    let lastId: string | null = null;
+    for (let i = 0; i < rounds; i++) {
+      const batch = await new Promise<any[]>((resolve) => {
+        const timer = setTimeout(() => {
+          live.api.listener.off('old_messages', onOld);
+          resolve([]);
+        }, 15000);
+        const onOld = (msgs: any[], type: number) => {
+          if (type !== threadType) return;
+          clearTimeout(timer);
+          live.api.listener.off('old_messages', onOld);
+          resolve(msgs || []);
+        };
+        live.api.listener.on('old_messages', onOld);
+        live.api.listener.requestOldMessages(threadType, lastId);
+      });
+      if (!batch.length) break;
+      for (const m of batch) {
+        await handleZcaMessage(accountId, live, m, true).catch(() => {});
+        messages++;
       }
-    };
-    const oldest = ids.sort((a, b) => (num(a) < num(b) ? -1 : 1))[0] || null;
-    if (!oldest || oldest === lastId) break;
-    lastId = oldest;
+      const ids = batch.map((m) => String(m.data?.msgId || '')).filter(Boolean);
+      const oldest = ids.sort((a, b) => (num(a) < num(b) ? -1 : 1))[0] || null;
+      if (!oldest || oldest === lastId) break;
+      lastId = oldest;
+    }
   }
 
   await markAccountSynced(accountId);

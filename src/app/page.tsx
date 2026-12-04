@@ -50,6 +50,7 @@ const PosMenuPage = dynamic(() => import('@/components/pos/PosMenuPage'), { load
 const PosRevenueReportPage = dynamic(() => import('@/components/pos/PosRevenueReportPage'), { loading: () => <PageLoading /> });
 const PosCustomersPage = dynamic(() => import('@/components/pos/PosCustomersPage'), { loading: () => <PageLoading /> });
 const PosWebOrdersPage = dynamic(() => import('@/components/pos/PosWebOrdersPage'), { loading: () => <PageLoading /> });
+const FgReceiptsPage = dynamic(() => import('@/components/production/FgReceiptsPage'), { loading: () => <PageLoading /> });
 const ZaloNotificationPage = dynamic(() => import('@/components/settings/ZaloNotificationPage'), { loading: () => <PageLoading /> });
 const ChatInboxPage = dynamic(() => import('@/components/chat/ChatInboxPage'), { loading: () => <PageLoading /> });
 const ChatOrdersPage = dynamic(() => import('@/components/chat/ChatOrdersPage'), { loading: () => <PageLoading /> });
@@ -58,6 +59,14 @@ const ChatCustomersPage = dynamic(() => import('@/components/chat/ChatCustomersP
 const FinishedGoodsPage = dynamic(() => import('@/components/production/FinishedGoodsPage'), { loading: () => <PageLoading /> });
 const WorkflowsPage = dynamic(() => import('@/components/admin/WorkflowsPage'), { loading: () => <PageLoading /> });
 const KitchenAppPage = dynamic(() => import('@/components/admin/KitchenAppPage'), { loading: () => <PageLoading /> });
+const HrAttendancePage = dynamic(() => import('@/components/hr/HrAttendancePage'), { loading: () => <PageLoading /> });
+const HrEmployeesPage = dynamic(() => import('@/components/hr/HrEmployeesPage'), { loading: () => <PageLoading /> });
+const HrSettingsPage = dynamic(() => import('@/components/hr/HrSettingsPage'), { loading: () => <PageLoading /> });
+const HrDashboardPage = dynamic(() => import('@/components/hr/HrDashboardPage'), { loading: () => <PageLoading /> });
+const HrSchedulePage = dynamic(() => import('@/components/hr/HrSchedulePage'), { loading: () => <PageLoading /> });
+const HrRequestsPage = dynamic(() => import('@/components/hr/HrRequestsPage'), { loading: () => <PageLoading /> });
+const HrTimesheetPage = dynamic(() => import('@/components/hr/HrTimesheetPage'), { loading: () => <PageLoading /> });
+const HrPayrollPage = dynamic(() => import('@/components/hr/HrPayrollPage'), { loading: () => <PageLoading /> });
 const ShopAdminPage = dynamic(() => import('@/components/admin/ShopAdminPage'), { loading: () => <PageLoading /> });
 const EInvoicesPage = dynamic(() => import('@/components/einvoices/EInvoicesPage'), { loading: () => <PageLoading /> });
 const ExpenseApprovalPage = dynamic(() => import('@/components/vouchers/ExpenseApprovalPage'), { loading: () => <PageLoading /> });
@@ -177,6 +186,8 @@ export default function Home() {
         return <PosCustomersPage />;
       case 'pos-web-orders':
         return <PosWebOrdersPage />;
+      case 'pos-fg-receipts':
+        return <FgReceiptsPage />;
       case 'zalo-notification':
         return <ZaloNotificationPage />;
       case 'chat-inbox':
@@ -195,6 +206,22 @@ export default function Home() {
         return <WorkflowsPage />;
       case 'admin-kitchen-app':
         return <KitchenAppPage />;
+      case 'hr-attendance':
+        return <HrAttendancePage />;
+      case 'hr-employees':
+        return <HrEmployeesPage />;
+      case 'hr-settings':
+        return <HrSettingsPage />;
+      case 'hr-dashboard':
+        return <HrDashboardPage />;
+      case 'hr-schedule':
+        return <HrSchedulePage />;
+      case 'hr-requests':
+        return <HrRequestsPage />;
+      case 'hr-timesheet':
+        return <HrTimesheetPage />;
+      case 'hr-payroll':
+        return <HrPayrollPage />;
       case 'admin-shop':
         return <ShopAdminPage />;
       case 'einvoices':

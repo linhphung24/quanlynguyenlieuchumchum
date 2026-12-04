@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { CHANNEL_META, Channel, ORDER_STATUS_META, RANK_META, SEGMENT_META, fmtDateTime, useChatApi, vnd } from './chatClient';
+import DateInput from '@/components/shared/DateInput';
 
 const inputCls =
   'w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400';
@@ -123,7 +124,7 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
             <input className={inputCls} placeholder="Địa chỉ" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
             <label className="block text-[11px] text-slate-500">
               Ngày sinh
-              <input type="date" className={inputCls + ' mt-1'} value={form.birthday} onChange={(e) => setForm({ ...form, birthday: e.target.value })} />
+              <DateInput className={inputCls + ' mt-1'} value={form.birthday} onChange={(e) => setForm({ ...form, birthday: e.target.value })} />
             </label>
             <input className={inputCls} placeholder="Thẻ phân loại (cách nhau dấu phẩy)" value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} />
             <button
@@ -209,7 +210,7 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
           <input className={inputCls} placeholder="Họ tên" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <input className={inputCls} placeholder="SĐT" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           <input className={inputCls} placeholder="Địa chỉ" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
-          <input type="date" className={inputCls} value={form.birthday} onChange={(e) => setForm({ ...form, birthday: e.target.value })} />
+          <DateInput className={inputCls} value={form.birthday} onChange={(e) => setForm({ ...form, birthday: e.target.value })} />
           <input className={inputCls} placeholder="Thẻ (vd: sinh-nhat, cong-ty, an-kieng)" value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} />
           <textarea className={inputCls} rows={3} placeholder="Ghi chú (sở thích, dị ứng…)" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           <div className="flex gap-2">

@@ -27,6 +27,7 @@ import {
   toolbarCls,
 } from '@/components/shared/ui';
 import EditPaidOrderModal from '@/components/pos/EditPaidOrderModal';
+import DateInput from '@/components/shared/DateInput';
 
 type ReviewState = 'awaiting' | 'awaiting_replace' | 'publishing' | 'published' | 'error' | 'skipped';
 interface Row {
@@ -260,9 +261,9 @@ export default function SalesReviewPage() {
           <button className={btnSecondary} onClick={() => quick(6)}>
             7 ngày
           </button>
-          <input type="date" className={inputCls} value={from} onChange={(e) => setFrom(e.target.value)} />
+          <DateInput className={inputCls} value={from} onChange={(e) => setFrom(e.target.value)} />
           <span className="text-[11px] text-slate-500">đến</span>
-          <input type="date" className={inputCls} value={to} onChange={(e) => setTo(e.target.value)} />
+          <DateInput className={inputCls} value={to} onChange={(e) => setTo(e.target.value)} />
         </div>
         <div className="flex items-center gap-2">
           <SearchInput value={search} onChange={setSearch} placeholder="Mã đơn, món, MST..." />

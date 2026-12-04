@@ -330,7 +330,7 @@ export interface CashReportData {
   items: CashReportItem[];
 }
 
-export type AppModule = 'warehouse' | 'accounting' | 'pos' | 'chat' | 'admin';
+export type AppModule = 'warehouse' | 'accounting' | 'pos' | 'chat' | 'admin' | 'hr';
 
 export type PageName =
   | 'accounting-dashboard'
@@ -363,6 +363,7 @@ export type PageName =
   | 'pos-revenue-report'
   | 'pos-customers'
   | 'pos-web-orders'
+  | 'pos-fg-receipts'
   | 'zalo-notification'
   | 'chat-inbox'
   | 'chat-orders'
@@ -375,7 +376,15 @@ export type PageName =
   | 'admin-shop'
   | 'einvoices'
   | 'sales-review'
-  | 'expense-review';
+  | 'expense-review'
+  | 'hr-attendance'
+  | 'hr-employees'
+  | 'hr-settings'
+  | 'hr-schedule'
+  | 'hr-requests'
+  | 'hr-timesheet'
+  | 'hr-payroll'
+  | 'hr-dashboard';
 
 export interface PosFloor {
   Id: number;

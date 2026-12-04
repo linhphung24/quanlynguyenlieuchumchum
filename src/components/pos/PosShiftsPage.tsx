@@ -3,17 +3,31 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { toLocalDateStr } from '@/lib/utils';
-import { Badge, Icon, Kpi, KpiGrid, Spinner, fmtMoney, pageCls, theadCls } from '@/components/shared/ui';
+import { Badge, Icon, Kpi, KpiGrid, Spinner, fmtMoney, pageCls, theadCls, SearchInput } from '@/components/shared/ui';
 import EditPaidOrderModal from './EditPaidOrderModal';
 import { tBtnPrimary, tBtnSecondary, tChip, tIconBtn, tInput } from './posUi';
 import { canReviewSales } from '@/lib/constants';
+import { companyHeaderHtml, escHtml, printA4, signHtml } from '@/lib/printA4';
+import type { CompanyInfo } from '@/types';
+import DateInput from '@/components/shared/DateInput';
 
 // Mệnh giá — giữ khớp DENOMINATIONS ở src/lib/pos/shifts.ts
 const DENOMINATIONS = [500000, 200000, 100000, 50000, 20000, 10000, 5000, 2000, 1000];
 const emptyDenoms = () => Object.fromEntries(DENOMINATIONS.map((d) => [d, 0])) as Record<number, number>;
 
-const fmtDateTime = (v?: string | null) => (v ? new Date(v).toLocaleString('vi-VN') : '—');
-const fmtTime = (v?: string | null) => (v ? new Date(v).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—');
+// Giờ ca / đơn POS lưu bằng GETDATE() (giờ VN, không múi giờ) → driver trả về như UTC.
+// Đọc theo UTC để hiện đúng giờ VN (trước đây toLocaleString cộng thêm 7 tiếng).
+const two = (n: number) => String(n).padStart(2, '0');
+const fmtDateTime = (v?: string | null) => {
+  if (!v) return '—';
+  const d = new Date(v);
+  return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())} ${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+};
+const fmtTime = (v?: string | null) => {
+  if (!v) return '—';
+  const d = new Date(v);
+  return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+};
 const signed = (n: number) => (n > 0 ? `+${fmtMoney(n)}` : fmtMoney(n));
 const METHOD_LABEL: Record<string, string> = { cash: 'Tiền mặt', qr_transfer: 'Chuyển khoản', card: 'Thẻ' };
 
@@ -238,9 +252,9 @@ export default function PosShiftsPage() {
           {tab === 'history' && (
             <>
               <span className="text-sm text-slate-500">Từ</span>
-              <input type="date" value={historyFrom} onChange={(e) => setHistoryFrom(e.target.value)} className={tInput} />
+              <DateInput value={historyFrom} onChange={(e) => setHistoryFrom(e.target.value)} className={tInput} />
               <span className="text-sm text-slate-500">đến</span>
-              <input type="date" value={historyTo} onChange={(e) => setHistoryTo(e.target.value)} className={tInput} />
+              <DateInput value={historyTo} onChange={(e) => setHistoryTo(e.target.value)} className={tInput} />
             </>
           )}
         </div>
@@ -539,7 +553,7 @@ function OrdersTable({ orders, canEdit, onEdit }: { orders: ShiftOrder[]; canEdi
         <button type="button" className={tChip(filter === 'edited')} onClick={() => setFilter('edited')}>
           Đã sửa ({count('edited')})
         </button>
-        <input className={`${tInput} flex-1 min-w-[160px]`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm mã đơn, bàn, khách, mã GD..." />
+        <div className="flex-1 min-w-[160px]"><SearchInput value={q} onChange={setQ} placeholder="Tìm mã đơn, bàn, khách, mã GD..." className="w-full" size="touch" /></div>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -1023,8 +1037,7 @@ function Row({ label, value, strong, hint }: { label: string; value: string; str
 }
 
 /* ======================= Báo cáo chốt ca (Z-Report) ======================= */
-const esc = (s: unknown) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const esc = escHtml;
 
 function buildZReportLines(r: ShiftReport) {
   const s = r.summary;
@@ -1069,6 +1082,86 @@ function buildZReportLines(r: ShiftReport) {
   return lines;
 }
 
+/** Biên bản chốt ca khổ A4 (in máy in văn phòng). */
+function buildShiftA4Html(
+  r: ShiftReport,
+  lines: ReturnType<typeof buildZReportLines>,
+  denomRows: { d: number; n: number }[],
+  company: CompanyInfo | null
+) {
+  const closed = r.shift.Status === 'closed';
+  // Nhóm các dòng tổng hợp theo dấu phân cách: thông tin ca · doanh thu · tiền mặt · chuyển khoản
+  const groups: (typeof lines)[] = [[]];
+  for (const l of lines) {
+    if (l.sep) groups.push([]);
+    else groups[groups.length - 1].push(l);
+  }
+  const titles = ['I. Thông tin ca', 'II. Doanh thu', 'III. Đối soát tiền mặt', 'IV. Đối soát chuyển khoản'];
+  const kv = (g: typeof lines) =>
+    `<table class="kv">${g
+      .map((l) => `<tr${l.strong ? ' class="b"' : ''}><td>${esc(l.label.trim())}</td><td class="r">${esc(l.value)}</td></tr>`)
+      .join('')}</table>`;
+  let sec = 4;
+  const next = () => ['V', 'VI', 'VII', 'VIII', 'IX'][sec++ - 4];
+  const parts: string[] = groups.filter((g) => g.length).map((g, i) => `<h3>${titles[i] || ''}</h3>${kv(g)}`);
+
+  if (denomRows.length) {
+    const total = denomRows.reduce((t, x) => t + x.d * x.n, 0);
+    parts.push(`<h3>${next()}. Bảng kê tiền mặt</h3><table><thead><tr><th style="width:40px">STT</th><th>Mệnh giá</th><th>Số tờ</th><th>Thành tiền</th></tr></thead><tbody>${denomRows
+      .map((x, i) => `<tr><td class="c">${i + 1}</td><td class="r">${fmtMoney(x.d)}</td><td class="r">${x.n}</td><td class="r">${fmtMoney(x.d * x.n)}</td></tr>`)
+      .join('')}<tr class="b"><td colspan="3" class="c">Cộng</td><td class="r">${fmtMoney(total)}</td></tr></tbody></table>`);
+  }
+  if (r.movements.length) {
+    parts.push(`<h3>${next()}. Thu / chi tiền két</h3><table><thead><tr><th style="width:40px">STT</th><th>Thời gian</th><th>Nội dung</th><th>Người lập</th><th>Thu</th><th>Chi</th></tr></thead><tbody>${r.movements
+      .map(
+        (m, i) =>
+          `<tr><td class="c">${i + 1}</td><td>${esc(fmtDateTime(m.CreatedAt))}</td><td>${esc(m.Code ? `${m.Code} · ${m.Reason}` : m.Reason)}</td><td>${esc(
+            m.CreatedBy
+          )}</td><td class="r">${m.Type === 'in' ? fmtMoney(m.Amount) : ''}</td><td class="r">${m.Type === 'out' ? fmtMoney(m.Amount) : ''}</td></tr>`
+      )
+      .join('')}</tbody></table>`);
+  }
+  if (r.itemStats.length) {
+    const tQty = r.itemStats.reduce((t, x) => t + Number(x.TotalQty || 0), 0);
+    const tAmt = r.itemStats.reduce((t, x) => t + Number(x.TotalAmount || 0), 0);
+    parts.push(`<h3>${next()}. Món bán trong ca</h3><table><thead><tr><th style="width:40px">STT</th><th>Tên món</th><th>ĐVT</th><th>Số lượng</th><th>Thành tiền</th></tr></thead><tbody>${r.itemStats
+      .map(
+        (it, i) =>
+          `<tr><td class="c">${i + 1}</td><td>${esc(it.ProductName)}</td><td class="c">${esc(it.Unit || '')}</td><td class="r">${fmtMoney(
+            Number(it.TotalQty)
+          )}</td><td class="r">${fmtMoney(Number(it.TotalAmount))}</td></tr>`
+      )
+      .join('')}<tr class="b"><td colspan="3" class="c">Cộng</td><td class="r">${fmtMoney(tQty)}</td><td class="r">${fmtMoney(tAmt)}</td></tr></tbody></table>`);
+  }
+  if (r.orders?.length) {
+    const tAmt = r.orders.reduce((t, o) => t + Number(o.FinalAmount || 0), 0);
+    parts.push(`<h3>${next()}. Danh sách đơn đã thanh toán</h3><table><thead><tr><th style="width:40px">STT</th><th>Mã đơn</th><th>Giờ</th><th>Bàn / khách</th><th>Hình thức</th><th>Số tiền</th></tr></thead><tbody>${r.orders
+      .map(
+        (o, i) =>
+          `<tr><td class="c">${i + 1}</td><td>${esc(o.OrderCode)}${o.EditCount > 0 ? ' <i>(đã sửa)</i>' : ''}</td><td class="c">${esc(fmtTime(o.PaidAt))}</td><td>${esc(
+            [o.TableName || 'Mang về', o.CustomerName].filter(Boolean).join(' · ')
+          )}</td><td>${esc(METHOD_LABEL[o.PaymentMethod] || o.PaymentMethod)}${o.ManualTransfer ? ' (xác nhận tay)' : ''}</td><td class="r">${fmtMoney(
+            Number(o.FinalAmount)
+          )}</td></tr>`
+      )
+      .join('')}<tr class="b"><td colspan="5" class="c">Cộng</td><td class="r">${fmtMoney(tAmt)}</td></tr></tbody></table>`);
+  }
+
+  const d = closed && r.shift.ClosedAt ? new Date(r.shift.ClosedAt) : new Date(Date.now() + 7 * 3600 * 1000);
+  return `${companyHeaderHtml(company)}
+<h1>Biên bản chốt ca bán hàng</h1>
+<p class="sub">${closed ? '' : '(Ca đang mở — số liệu tạm tính) '}Mã ca: ${esc(r.shift.ShiftCode)}</p>
+<p class="no">Từ ${esc(fmtDateTime(r.shift.OpenedAt))} đến ${esc(closed ? fmtDateTime(r.shift.ClosedAt) : 'nay')}</p>
+${parts.join('\n')}
+${r.shift.Notes ? `<h3>Ghi chú</h3><p>${esc(r.shift.Notes)}</p>` : ''}
+<p class="date">Ngày ${d.getUTCDate()} tháng ${d.getUTCMonth() + 1} năm ${d.getUTCFullYear()}</p>
+${signHtml([
+  { title: 'Thu ngân giao ca', name: r.shift.CashierName },
+  { title: 'Quản lý nhận ca', name: r.shift.ClosedBy && r.shift.ClosedBy !== r.shift.CashierName ? r.shift.ClosedBy : '' },
+  { title: 'Kế toán' },
+])}`;
+}
+
 function ZReportModal({ report, onClose, onEditOrder }: { report: ShiftReport; onClose: () => void; onEditOrder?: (id: number) => void }) {
   const { toast } = useApp();
   const lines = buildZReportLines(report);
@@ -1082,43 +1175,8 @@ function ZReportModal({ report, onClose, onEditOrder }: { report: ShiftReport; o
     : [];
 
   const print = () => {
-    const w = window.open('', '_blank', 'width=420,height=760');
-    if (!w) {
-      toast('Trình duyệt chặn cửa sổ in — hãy cho phép pop-up', 'error');
-      return;
-    }
-    const row = (l: string, v: string, b = false) => `<tr${b ? ' class="b"' : ''}><td>${esc(l)}</td><td class="r">${esc(v)}</td></tr>`;
-    const body = lines.map((l) => (l.sep ? '<tr><td colspan="2"><hr></td></tr>' : row(l.label, l.value, l.strong))).join('');
-    const denomHtml = denomRows.length
-      ? `<hr><p class="b">Bảng kê tiền mặt</p><table>${denomRows.map((x) => row(`${fmtMoney(x.d)} × ${x.n}`, fmtMoney(x.d * x.n))).join('')}</table>`
-      : '';
-    const mvHtml = report.movements.length
-      ? `<hr><p class="b">Chi tiền két / phiếu chi</p><table>${report.movements
-          .map((m) => row(m.Reason, `${m.Type === 'in' ? '+' : '-'}${fmtMoney(m.Amount)}`))
-          .join('')}</table>`
-      : '';
-    const itemsHtml = report.itemStats.length
-      ? `<hr><p class="b">Món bán trong ca</p><table>${report.itemStats
-          .map((it) => row(`${it.ProductName} × ${fmtMoney(it.TotalQty)}`, fmtMoney(it.TotalAmount)))
-          .join('')}</table>`
-      : '';
-    const notes = report.shift.Notes ? `<hr><p>Ghi chú: ${esc(report.shift.Notes)}</p>` : '';
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(report.shift.ShiftCode)}</title>
-<style>
-  @page { size: 80mm auto; margin: 3mm; }
-  body { font-family: 'Courier New', monospace; font-size: 12px; width: 74mm; margin: 0 auto; color: #000; }
-  h1 { font-size: 15px; text-align: center; margin: 0; } h2 { font-size: 13px; text-align: center; margin: 4px 0 0; }
-  p { margin: 4px 0; } .c { text-align: center; } .b { font-weight: bold; }
-  table { width: 100%; border-collapse: collapse; } td { padding: 1px 0; vertical-align: top; } .r { text-align: right; white-space: nowrap; padding-left: 6px; }
-  hr { border: 0; border-top: 1px dashed #000; margin: 4px 0; }
-  .sign { display: flex; justify-content: space-between; text-align: center; margin-top: 10px; font-size: 11px; } .sign div { width: 48%; height: 60px; }
-</style></head><body>
-<h1>CHUM CHUM BAKERY</h1><h2>BÁO CÁO CHỐT CA</h2><p class="c">Mã ca: ${esc(report.shift.ShiftCode)}</p><hr>
-<table>${body}</table>${denomHtml}${mvHtml}${itemsHtml}${notes}
-<div class="sign"><div><b>Thu ngân giao ca</b><br><i>(Ký, họ tên)</i></div><div><b>Quản lý nhận ca</b><br><i>(Ký, họ tên)</i></div></div>
-<script>window.onload = function () { window.print(); setTimeout(function () { window.close(); }, 300); };</script>
-</body></html>`);
-    w.document.close();
+    const ok = printA4(`Bien ban chot ca ${report.shift.ShiftCode}`, (company) => buildShiftA4Html(report, lines, denomRows, company));
+    if (!ok) toast('Trình duyệt chặn cửa sổ in — hãy cho phép pop-up', 'error');
   };
 
   return (
@@ -1133,7 +1191,7 @@ function ZReportModal({ report, onClose, onEditOrder }: { report: ShiftReport; o
             Đóng
           </button>
           <button type="button" className={tBtnPrimary} onClick={print}>
-            <Icon name="print" size={16} /> In phiếu K80
+            <Icon name="print" size={16} /> In biên bản (A4)
           </button>
         </>
       }
@@ -1221,7 +1279,7 @@ function ZReportModal({ report, onClose, onEditOrder }: { report: ShiftReport; o
           </div>
         )}
 
-        <p className="text-xs text-slate-400">{report.itemStats.length} món — chi tiết in kèm trên phiếu K80.</p>
+        <p className="text-xs text-slate-400">{report.itemStats.length} món — chi tiết món và danh sách đơn in kèm trong biên bản A4.</p>
       </div>
     </TouchModal>
   );

@@ -42,6 +42,7 @@ export async function GET(req: NextRequest) {
       `SELECT TOP (@Limit) t.Id, t.AccountId, t.Channel, t.LastMessage, t.LastMessageAt, t.LastDirection, t.UnreadCount,
               t.Status, t.AssignedTo, t.ContactId, a.Name AS AccountName, a.AvatarUrl AS AccountAvatar, a.IsActive AS AccountActive,
               c.DisplayName, c.AvatarUrl, c.Phone AS ContactPhone, c.CustomerId,
+              CAST(CASE WHEN t.PlatformThreadId LIKE 'g:%' THEN 1 ELSE 0 END AS BIT) AS IsGroup,
               cu.Name AS CustomerName, cu.[Rank] AS CustomerRank, cu.Points AS CustomerPoints
        FROM ChatThreads t
        JOIN ChatAccounts a ON a.Id = t.AccountId

@@ -39,11 +39,12 @@ export async function GET(req: NextRequest) {
     }
 
     const shift = await getOpenShift();
-    // App điện thoại: hiện nút "Lập phiếu chi" khi có quyền Thêm ca bán hàng
+    // App điện thoại: hiện nút "Lập phiếu chi" + "Chốt ca" khi có quyền Thêm ca bán hàng
     const canCreateExpense = (await getRights(req, FEATURE)).create;
+    const canClose = canCreateExpense;
     if (!shift) {
       const [lastClosingCash, outside] = await Promise.all([getLastClosingCash(), countPaidOutsideShiftToday()]);
-      return NextResponse.json({ activeShift: null, lastClosingCash, paidOutsideShift: outside, canCreateExpense });
+      return NextResponse.json({ activeShift: null, lastClosingCash, paidOutsideShift: outside, canCreateExpense, canClose });
     }
 
     const [stats, movements, pendingOrders] = await Promise.all([
@@ -74,6 +75,7 @@ export async function GET(req: NextRequest) {
       movements,
       pendingOrders,
       canCreateExpense,
+      canClose,
     });
   } catch (error: any) {
     console.error('Error getting shift status:', error);

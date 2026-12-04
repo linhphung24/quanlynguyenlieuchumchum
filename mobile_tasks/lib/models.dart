@@ -1,6 +1,15 @@
 /// Công việc sản xuất — khớp `ProductionTask` ở server (src/lib/production/tasks.ts).
 class TaskItem {
-  TaskItem({required this.name, required this.qty, this.unit, this.note, this.menuItemId, this.price});
+  TaskItem({
+    required this.name,
+    required this.qty,
+    this.unit,
+    this.note,
+    this.menuItemId,
+    this.price,
+    this.productId,
+    this.receivedQty,
+  });
   final String name;
   final num qty;
 
@@ -14,6 +23,10 @@ class TaskItem {
   /// Giá bán (chỉ đơn bánh đặt)
   final num? price;
 
+  /// Gọi nguyên liệu: Products.Id (kho nguyên liệu) + số THỰC NHẬN người nhận đã xác nhận
+  final int? productId;
+  final num? receivedQty;
+
   factory TaskItem.fromJson(Map<String, dynamic> j) => TaskItem(
     name: '${j['name'] ?? ''}',
     qty: (j['qty'] as num?) ?? 0,
@@ -21,6 +34,8 @@ class TaskItem {
     note: j['note'] as String?,
     menuItemId: (j['menuItemId'] as num?)?.toInt(),
     price: j['price'] as num?,
+    productId: (j['productId'] as num?)?.toInt(),
+    receivedQty: j['receivedQty'] as num?,
   );
 
   Map<String, dynamic> toJson() => {
@@ -30,6 +45,7 @@ class TaskItem {
     if (note != null && note!.isNotEmpty) 'note': note,
     if (menuItemId != null) 'menuItemId': menuItemId,
     if (price != null) 'price': price,
+    if (productId != null) 'productId': productId,
   };
 }
 
@@ -194,7 +210,21 @@ class ProductionTask {
   List<StepLogEntry> get stepLog =>
       ((j['StepLog'] as List?) ?? const []).map((e) => StepLogEntry((e as Map).cast<String, dynamic>())).toList();
   bool get isFinished => j['IsFinished'] == true;
+
+  /// Lúc xong bước cuối quy trình (server mới); server cũ → lấy lần làm bước gần nhất
+  DateTime? get finishedAt {
+    final v = _date(j['FinishedAt']);
+    if (v != null || !isFinished) return v;
+    final log = stepLog;
+    return log.isNotEmpty ? log.last.at : (deliveredAt ?? receivedAt ?? completedAt);
+  }
   bool get hasThread => j['HasThread'] == true;
+
+  /// Gọi nguyên liệu: phiếu xuất kho NVL sinh khi người nhận xác nhận (chờ kế toán duyệt)
+  bool get isMaterial => kind == 'material';
+  String? get invoiceCode => j['InvoiceCode'] as String?;
+  String? get invoiceStatus => j['InvoiceStatus'] as String?; // pending | approved | rejected
+  String? get invoiceError => j['InvoiceError'] as String?;
 
   /// "Gato đã xong" / "Chưa làm"
   String get currentStepLabel {
@@ -243,8 +273,11 @@ class WorkflowStep {
   bool get notApplicable => j['notApplicable'] == true;
   String? get hint => (j['hint'] as String?)?.trim().isEmpty ?? true ? null : j['hint'] as String;
 
+  /// Gọi nguyên liệu: bước cuối — người nhận chụp ảnh + xác nhận đúng số lượng (pop-up) → phiếu xuất kho NVL
+  bool get confirmQty => j['confirmQty'] == true;
+
   /// Bước phải mở màn xác nhận (chụp ảnh / kiểm checklist / báo kho) thay vì bấm là xong
-  bool get needsScreen => requirePhoto || requireChecklist || stock != 'none';
+  bool get needsScreen => requirePhoto || requireChecklist || stock != 'none' || confirmQty;
 }
 
 class StepLogEntry {
@@ -302,6 +335,7 @@ const taskKindLabels = {
   'wholesale': 'Đơn sỉ',
   'ready': 'Bánh bán sẵn',
   'waste': 'Hủy hàng',
+  'material': 'Gọi nguyên liệu',
 };
 const priorityLabels = ['Thấp', 'Bình thường', 'Cao', 'Gấp'];
 

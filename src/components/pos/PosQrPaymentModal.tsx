@@ -168,6 +168,9 @@ export default function PosQrPaymentModal({
             PaymentMethod: 'qr_transfer',
           });
         }, 1000);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || 'Lỗi xác nhận thanh toán thủ công');
       }
     } catch (err) {
       alert('Lỗi xác nhận thanh toán thủ công');

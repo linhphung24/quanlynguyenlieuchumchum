@@ -5,6 +5,7 @@ import { toLocalDateStr } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
 import { Icon } from '@/components/shared/ui';
 import CashVoucherModal from '@/components/vouchers/CashVoucherModal';
+import DateInput from '@/components/shared/DateInput';
 
 interface DashboardData {
   period: { fromDate: string; toDate: string };
@@ -215,15 +216,13 @@ export default function AccountingDashboardPage() {
 
           {period === 'custom' && (
             <div className="flex items-center gap-1 bg-white px-2 py-1 border border-slate-200 rounded-lg text-xs">
-              <input
-                type="date"
+              <DateInput
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
                 className="bg-transparent text-slate-800 text-xs focus:outline-none"
               />
               <span className="text-slate-300">-</span>
-              <input
-                type="date"
+              <DateInput
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
                 className="bg-transparent text-slate-800 text-xs focus:outline-none"

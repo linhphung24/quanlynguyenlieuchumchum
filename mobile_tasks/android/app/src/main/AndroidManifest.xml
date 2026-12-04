@@ -3,6 +3,11 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Android 13+: xin quyền hiện thông báo việc mới -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Chấm công: vị trí GPS, tên/BSSID Wi-Fi của tiệm, camera (selfie + quét mã QR) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
     <application
         android:label="ChumChumBakery"
         android:name="${applicationName}"
@@ -44,6 +49,15 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Tab Giao hàng: gọi khách + mở bản đồ địa chỉ giao -->
+        <intent>
+            <action android:name="android.intent.action.DIAL"/>
+            <data android:scheme="tel"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
         </intent>
     </queries>
 </manifest>

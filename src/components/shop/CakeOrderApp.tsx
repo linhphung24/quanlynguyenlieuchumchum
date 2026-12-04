@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SERIF, SIcon, pushRecentOrder, useShopBase, vnd } from './shopCommon';
 import { AuthPanel, ShopAccountInfo, ShopTopBar, VerifyPhonePanel, shopInputCls, useShopAccount } from './shopAccount';
+import DateInput from '@/components/shared/DateInput';
 
 /**
  * Đặt bánh theo mẫu (/dat-banh): danh mục → mẫu → size (giá) → vị → ngày giờ nhận → đặt.
@@ -585,7 +586,7 @@ function OrderForm({
 
         <div>
           <p className={label}>{method === 'delivery' ? 'Ngày giờ giao' : 'Ngày giờ đến lấy'}</p>
-          <input type="date" className={shopInputCls} value={date} min={minDate} max={maxDate} onChange={(e) => setDate(e.target.value)} />
+          <DateInput className={shopInputCls} value={date} min={minDate} max={maxDate} onChange={(e) => setDate(e.target.value)} />
           {date && <p className="mt-2 text-xs text-[#8a7a6b]">{fmtDay(date)} · sớm nhất {fmtDay(minDate)}</p>}
           <div className="mt-3 grid grid-cols-4 gap-2">
             {slots.map((s) => (

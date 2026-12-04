@@ -133,12 +133,35 @@ export default function Nav() {
     },
   ];
 
+  // Phân hệ Nhân sự: chấm công, xếp ca, đơn từ, bảng công, bảng lương (docs/hr-attendance-plan.md)
+  const hrSections: NavSection[] = [
+    {
+      title: 'Chấm công',
+      items: [
+        { id: 'hr-dashboard', label: 'Tổng quan', icon: 'dashboard' },
+        { id: 'hr-attendance', label: 'Chấm công hằng ngày', icon: 'clock' },
+        { id: 'hr-schedule', label: 'Xếp ca', icon: 'grid' },
+        { id: 'hr-requests', label: 'Đơn từ', icon: 'clipboard' },
+        { id: 'hr-timesheet', label: 'Bảng công tháng', icon: 'list' },
+      ],
+    },
+    {
+      title: 'Lương & Hồ sơ',
+      items: [
+        { id: 'hr-payroll', label: 'Bảng lương', icon: 'wallet' },
+        { id: 'hr-employees', label: 'Hồ sơ nhân viên', icon: 'users' },
+        { id: 'hr-settings', label: 'Ca làm & Quy định', icon: 'calendar' },
+      ],
+    },
+  ];
+
   const posSections: NavSection[] = [
     {
       title: 'Bán hàng & Quầy Thu ngân',
       items: [
         { id: 'pos-tables', label: 'Sơ đồ Bàn & Bán hàng', icon: 'store' },
         { id: 'pos-web-orders', label: 'Đơn đặt hàng web', icon: 'bag' },
+        { id: 'pos-fg-receipts', label: 'Lịch sử nhập hàng bán', icon: 'history' },
         { id: 'pos-customers', label: 'Khách hàng & Tích điểm', icon: 'star' },
       ],
     },
@@ -194,6 +217,8 @@ export default function Nav() {
   const sections =
     currentModule === 'admin'
       ? adminSections
+      : currentModule === 'hr'
+      ? hrSections
       : currentModule === 'chat'
       ? chatSections
       : currentModule === 'pos'
@@ -238,6 +263,16 @@ export default function Nav() {
       logo: 'bg-[#c8773a]',
       icon: 'settings',
       label: 'Phân hệ Quản trị',
+      labelText: 'text-slate-500',
+      active: 'bg-slate-900 text-white font-semibold',
+      idle: 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900',
+      avatar: 'bg-slate-100 border-slate-200 text-slate-800',
+    },
+    hr: {
+      header: 'bg-white',
+      logo: 'bg-[#c8773a]',
+      icon: 'users',
+      label: 'Phân hệ Nhân sự',
       labelText: 'text-slate-500',
       active: 'bg-slate-900 text-white font-semibold',
       idle: 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900',

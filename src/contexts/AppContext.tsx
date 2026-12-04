@@ -80,6 +80,8 @@ const PAGE_FEATURE_MAP: Record<PageName, string> = {
   'pos-customers': 'Menu_POSTables',
   // Đơn đặt trên web: bấm bước quy trình = quyền Xem Công việc sản xuất (bước của cửa hàng)
   'pos-web-orders': 'Menu_ProductionTasks',
+  // Phiếu xuất kho thành phẩm (bếp → quầy / khách): xem được khi có quyền xem Công việc bếp
+  'pos-fg-receipts': 'Menu_ProductionTasks',
   'zalo-notification': 'Menu_ZaloNotification',
   'chat-inbox': 'Menu_ChatInbox',
   'chat-customers': 'Menu_ChatInbox',
@@ -95,6 +97,14 @@ const PAGE_FEATURE_MAP: Record<PageName, string> = {
   'sales-review': 'Menu_EInvoices',
   // Quyền thật theo VAI TRÒ (canApproveExpense) — xem canAccess
   'expense-review': 'Menu_Vouchers_Chi',
+  'hr-dashboard': 'Menu_HR',
+  'hr-attendance': 'Menu_HR',
+  'hr-employees': 'Menu_HR',
+  'hr-settings': 'Menu_HR',
+  'hr-schedule': 'Menu_HR',
+  'hr-requests': 'Menu_HR',
+  'hr-timesheet': 'Menu_HR',
+  'hr-payroll': 'Menu_Payroll',
 };
 
 const VALID_PAGES: PageName[] = [
@@ -128,6 +138,7 @@ const VALID_PAGES: PageName[] = [
   'pos-revenue-report',
   'pos-customers',
   'pos-web-orders',
+  'pos-fg-receipts',
   'zalo-notification',
   'chat-inbox',
   'chat-orders',
@@ -141,6 +152,14 @@ const VALID_PAGES: PageName[] = [
   'einvoices',
   'sales-review',
   'expense-review',
+  'hr-dashboard',
+  'hr-attendance',
+  'hr-employees',
+  'hr-settings',
+  'hr-schedule',
+  'hr-requests',
+  'hr-timesheet',
+  'hr-payroll',
 ];
 
 function getInitialTabFromUrl(): PageName | null {
@@ -175,6 +194,7 @@ const ADMIN_PAGES: PageName[] = ['users', 'permissions', 'audit-log', 'admin-wor
 
 function getModuleForPage(page: PageName, preferredModule?: AppModule): AppModule {
   if (ADMIN_PAGES.includes(page)) return 'admin';
+  if (page.startsWith('hr-')) return 'hr';
   if (page === 'zalo-notification') return preferredModule === 'admin' ? 'admin' : 'warehouse';
   if (page === 'fg-stock') return preferredModule === 'chat' ? 'chat' : 'warehouse';
   // Hóa đơn điện tử: ở cả POS (thu ngân xuất lại cho công ty) và Kế toán
@@ -228,7 +248,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (tab) {
         return getModuleForPage(tab, savedMod || undefined);
       }
-      if (savedMod === 'accounting' || savedMod === 'pos' || savedMod === 'warehouse' || savedMod === 'chat' || savedMod === 'admin') {
+      if (savedMod === 'accounting' || savedMod === 'pos' || savedMod === 'warehouse' || savedMod === 'chat' || savedMod === 'admin' || savedMod === 'hr') {
         return savedMod;
       }
     }
@@ -254,7 +274,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       !!permissions['Menu_RolePermissions']?.canView ||
       !!permissions['Menu_Workflows']?.canView ||
       !!permissions['Menu_OnlineShop']?.canView;
-    if (role === 'admin' || role === 'manager') return ['pos', 'warehouse', 'accounting', 'chat', ...(adminAllowed ? (['admin'] as AppModule[]) : [])];
+    // Phân hệ Nhân sự: ai có quyền xem Nhân sự & Chấm công
+    const hrAllowed = role === 'admin' || !!permissions['Menu_HR']?.canView || !!permissions['Menu_Payroll']?.canView;
+    const hrMod: AppModule[] = hrAllowed ? ['hr'] : [];
+    if (role === 'admin' || role === 'manager') return ['pos', 'warehouse', 'accounting', 'chat', ...hrMod, ...(adminAllowed ? (['admin'] as AppModule[]) : [])];
     if (isChatOnlyRole(role) || isProductionOnlyRole(role)) return ['chat'];
     const base: AppModule[] =
       isPosOnlyRole(role)
@@ -263,6 +286,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ? ['accounting']
         : ['warehouse'];
     if (chatAllowed) base.push('chat');
+    if (hrAllowed) base.push('hr');
     if (adminAllowed) base.push('admin');
     return base;
   }, [user, permissions]);
@@ -326,12 +350,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               ? 'users'
               : 'permissions';
           }
+        } else if (mod === 'hr') {
+          if (!prev.startsWith('hr-')) next = 'hr-dashboard';
         } else if (mod === 'warehouse') {
-          if (prev.startsWith('pos-') || prev.startsWith('chat-') || ADMIN_PAGES.includes(prev) || ['vouchers', 'debts', 'accounting-dashboard'].includes(prev)) {
+          if (prev.startsWith('pos-') || prev.startsWith('chat-') || prev.startsWith('hr-') || ADMIN_PAGES.includes(prev) || ['vouchers', 'debts', 'accounting-dashboard'].includes(prev)) {
             next = 'invoices';
           }
         } else if (mod === 'accounting') {
-          if (prev.startsWith('pos-') || prev.startsWith('chat-') || ADMIN_PAGES.includes(prev) || ['calc', 'batches', 'fg-stock', 'zalo-notification'].includes(prev)) {
+          if (prev.startsWith('pos-') || prev.startsWith('chat-') || prev.startsWith('hr-') || ADMIN_PAGES.includes(prev) || ['calc', 'batches', 'fg-stock', 'zalo-notification'].includes(prev)) {
             next = 'accounting-dashboard';
           }
         } else if (mod === 'pos') {

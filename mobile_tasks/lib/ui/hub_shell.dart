@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../features/attendance/hr_common.dart';
+import '../features/attendance/hr_home_screen.dart';
 import '../features/chat/ui/inbox_screen.dart';
 import '../features/chat/ui/thread_screen.dart';
 import '../features/sales/sales_screen.dart';
@@ -33,6 +35,7 @@ class _HubShellState extends State<HubShell> with WidgetsBindingObserver {
     _s.push.start(
       chat: _s.has(AppModule.chat),
       tasks: _s.has(AppModule.tasks),
+      hr: _s.has(AppModule.attendance),
       onOpen: _open,
       onForeground: _onForeground,
     );
@@ -65,6 +68,10 @@ class _HubShellState extends State<HubShell> with WidgetsBindingObserver {
     } else if (t.threadId != null) {
       nav.popUntil((r) => r.isFirst);
       nav.push(MaterialPageRoute<void>(builder: (_) => ThreadScreen(threadId: t.threadId!)));
+    } else if (t.hr != null && _s.has(AppModule.attendance)) {
+      nav.popUntil((r) => r.isFirst);
+      final ctx = nav.context;
+      if (ctx.mounted) openHrTarget(ctx, t.hr);
     }
   }
 
@@ -91,6 +98,8 @@ class _HubShellState extends State<HubShell> with WidgetsBindingObserver {
       return switch (m.first) {
         AppModule.chat => const InboxScreen(),
         AppModule.sales => const SalesScreen(),
+        // Chỉ có chấm công: vào thẳng trang chủ Nhân sự
+        AppModule.attendance => const HrHomeScreen(),
         _ => const TasksScreen(),
       };
     }

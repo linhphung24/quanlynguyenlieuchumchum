@@ -13,6 +13,9 @@ class AppModule {
 
   /// Duyệt hóa đơn điện tử + sửa đơn đã thanh toán (Quản lý / Kế toán / Thủ kho).
   static const salesReview = 'sales_review';
+
+  /// Chấm công — quản lý bật cho từng nhân viên ở phân hệ Nhân sự (web).
+  static const attendance = 'attendance';
 }
 
 /// Trạng thái đăng nhập dùng chung toàn app.
@@ -93,6 +96,7 @@ class Session extends ChangeNotifier {
 
   /// Các ô trên dashboard (Bán hàng tính 1 dù có cả xem ca lẫn duyệt).
   List<String> get tiles => [
+    if (has(AppModule.attendance)) AppModule.attendance,
     if (has(AppModule.chat)) AppModule.chat,
     if (has(AppModule.tasks)) AppModule.tasks,
     if (hasSales) AppModule.sales,

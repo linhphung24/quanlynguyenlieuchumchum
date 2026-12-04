@@ -14,6 +14,8 @@ import DebtPrintModal from './DebtPrintModal';
 import DebtOpeningModal from './DebtOpeningModal';
 import CashVoucherModal from '@/components/vouchers/CashVoucherModal';
 import InvoiceVoucherModal from '@/components/invoices/InvoiceVoucherModal';
+import DateInput from '@/components/shared/DateInput';
+import { SearchInput } from '@/components/shared/ui';
 
 export default function DebtsPage() {
   const { toast } = useApp();
@@ -271,9 +273,9 @@ export default function DebtsPage() {
 
             {period === 'custom' && (
               <div className="flex items-center gap-1">
-                <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={inputCls} />
+                <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={inputCls} />
                 <span className="text-slate-400">–</span>
-                <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className={inputCls} />
+                <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} className={inputCls} />
               </div>
             )}
 
@@ -284,19 +286,7 @@ export default function DebtsPage() {
               <option value="overpaid">Trả dư</option>
             </select>
 
-            <div className="relative">
-              <span className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400">
-                <Icon name="search" />
-              </span>
-              <input
-                type="text"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && loadDebts()}
-                placeholder="Tìm tên NCC, SĐT..."
-                className={`${inputCls} pl-7 w-48`}
-              />
-            </div>
+            <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm tên NCC, SĐT..." className="w-48" />
           </div>
         </div>
 

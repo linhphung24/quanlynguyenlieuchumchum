@@ -284,7 +284,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           color: Colors.black54,
         ),
       if (t.items.isNotEmpty) ...[
-        const _Heading('Sản phẩm'),
+        _Heading(t.isMaterial ? 'Nguyên liệu gọi' : 'Sản phẩm'),
         ...t.items.map(
           (i) => Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -309,6 +309,14 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                       Text(i.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
                       if (i.note != null && i.note!.isNotEmpty)
                         Text(i.note!, style: const TextStyle(color: Colors.black54)),
+                      if (t.isMaterial && i.receivedQty != null)
+                        Text(
+                          'Thực nhận ${fmtQty(i.receivedQty!)}${(i.unit ?? '').isEmpty ? '' : ' ${i.unit}'}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: i.receivedQty != i.qty ? Colors.orange.shade800 : Colors.green.shade700,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -327,6 +335,22 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             border: Border.all(color: Colors.black12),
           ),
           child: SelectableText(t.detail, style: const TextStyle(height: 1.45)),
+        ),
+      ],
+      if (t.isMaterial && (t.invoiceCode != null || t.invoiceError != null)) ...[
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: t.invoiceError != null && t.invoiceCode == null ? Colors.red.shade50 : const Color(Brand.cream),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            t.invoiceCode != null
+                ? 'Phiếu xuất kho ${t.invoiceCode} — ${t.invoiceStatus == 'approved' ? 'kế toán đã duyệt' : t.invoiceStatus == 'rejected' ? 'kế toán từ chối' : t.invoiceStatus == null ? 'phiếu đã bị xoá' : 'chờ kế toán duyệt'}'
+                : 'Chưa lập được phiếu xuất kho: ${t.invoiceError} — báo quản lý lập lại trên web',
+            style: const TextStyle(fontWeight: FontWeight.w500),
+          ),
         ),
       ],
       RefPhotosSection(task: t, onChanged: _taskChanged),

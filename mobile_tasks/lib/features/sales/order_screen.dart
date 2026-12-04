@@ -61,7 +61,7 @@ class _OrderScreenState extends State<OrderScreen> {
   /// Sau khi duyệt / không xuất: đọc lại dòng duyệt của đơn (trạng thái hóa đơn mới) theo ngày thanh toán.
   Future<void> _reloadReview() async {
     if (!mounted) return;
-    final paid = parseTime(_d?['order']?['PaidAt']);
+    final paid = parseWall(_d?['order']?['PaidAt']);
     if (paid == null || !AppScope.of(context).has(AppModule.salesReview)) return;
     try {
       final d = await AppScope.of(context).api

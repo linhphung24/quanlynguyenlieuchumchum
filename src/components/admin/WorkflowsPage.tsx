@@ -31,6 +31,8 @@ const KIND_HINT: Record<TaskKind, string> = {
   retail: 'Bếp làm bánh lẻ cho quầy bán (bông lan, cookie...).',
   wholesale: 'Đơn sỉ cho quán / đại lý, có giờ trả hàng.',
   ready: 'Bánh gato làm sẵn bày tủ bán.',
+  material:
+    'Bếp gọi nguyên liệu từ kho NVL: các bước đầu do Tổ kho làm (soạn, bàn giao); bước CUỐI luôn là người gọi chụp ảnh + xác nhận số lượng → tự lập phiếu xuất kho chờ kế toán duyệt. Không tính kho thành phẩm.',
   waste: 'Hủy hàng thành phẩm: hệ thống tự tạo mỗi tối cho bánh tới hạn, hoặc nhân viên tạo khi bánh hỏng. Bước giảm kho = ghi sổ hủy hàng.',
 };
 

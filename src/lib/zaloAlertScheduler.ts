@@ -40,6 +40,14 @@ export function startZaloAlertScheduler() {
       if (!r.skipped) console.log(`[fg-waste-auto] ${r.message}`);
     } catch (err) {
       console.error('[fg-waste-auto] scheduler error', err);
+    }
+    // Nhắc chấm công vào / ra ca (thông báo đẩy app)
+    try {
+      const { runAttendanceReminders } = await import('@/lib/hr/reminders');
+      const r = await runAttendanceReminders();
+      if (r.sent) console.log(`[hr-remind] sent ${r.sent}`);
+    } catch (err) {
+      console.error('[hr-remind] scheduler error', err);
     } finally {
       running = false;
     }

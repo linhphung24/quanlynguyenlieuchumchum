@@ -139,7 +139,7 @@ export async function notifyTask(taskId: number, reason: 'new' | 'assigned' | 'u
         .join(', ');
     } catch {}
     const due = t.DueAt ? fmtPickupTime(new Date(t.DueAt)) : '';
-    const kind = t.Kind === 'order' ? 'Bánh đặt' : t.Kind === 'wholesale' ? 'Đơn sỉ' : t.Kind === 'ready' ? 'Bánh bán sẵn' : t.Kind === 'waste' ? 'Hủy hàng' : 'Bánh lẻ';
+    const kind = t.Kind === 'order' ? 'Bánh đặt' : t.Kind === 'wholesale' ? 'Đơn sỉ' : t.Kind === 'ready' ? 'Bánh bán sẵn' : t.Kind === 'waste' ? 'Hủy hàng' : t.Kind === 'material' ? 'Gọi nguyên liệu' : 'Bánh lẻ';
     const urgent = Number(t.Priority) >= 3 ? '🔴 GẤP · ' : Number(t.Priority) === 2 ? 'Ưu tiên cao · ' : '';
     const title =
       urgent +
@@ -190,6 +190,19 @@ export async function notifyStepGroup(taskId: number, groupId: number, stepLabel
     );
   } catch (e) {
     console.error('[production-push] lỗi gửi thông báo tổ', (e as Error).message);
+  }
+}
+
+/** Báo cho vài người cụ thể (theo tên đăng nhập / họ tên lưu trên thiết bị). Không ném lỗi. */
+export async function notifyUsers(taskId: number, users: string[], title: string, body: string) {
+  try {
+    if (!isFcmConfigured() || !users.length) return;
+    await ensureTable();
+    const set = new Set(users.filter(Boolean));
+    const devices = (await executeQuery<DeviceRow>('SELECT Id, Token, UserName FROM ProductionPushDevices')).filter((d) => set.has(d.UserName));
+    await sendToDevices(devices, title, body.slice(0, 200), `task-${taskId}`, { type: 'task', taskId: String(taskId) });
+  } catch (e) {
+    console.error('[production-push] lỗi gửi thông báo', (e as Error).message);
   }
 }
 

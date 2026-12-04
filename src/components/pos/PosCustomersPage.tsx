@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Customer, CustomerPointsLog, PosOrder } from '@/types';
 import { fmtPrice, fmtDate } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
+import DateInput from '@/components/shared/DateInput';
 import {
   Badge,
   Icon,
@@ -495,8 +496,7 @@ export default function PosCustomersPage() {
                 </div>
                 <div>
                   <label className={labelCls}>Ngày sinh</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={formData.Birthday}
                     onChange={(e) => setFormData({ ...formData, Birthday: e.target.value })}
                     className={fieldCls}

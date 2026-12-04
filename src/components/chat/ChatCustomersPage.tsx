@@ -5,6 +5,7 @@ import { useApp } from '@/contexts/AppContext';
 import { CHANNEL_META, Channel, OPEN_THREAD_KEY, RANK_META, SEGMENT_META, fmtDateTime, initialsOf, useChatApi, vnd } from './chatClient';
 import CustomerPanel from './CustomerPanel';
 import ChatOrderModal, { OrderPrefill } from './ChatOrderModal';
+import { SearchInput } from '@/components/shared/ui';
 
 const SEGMENT_HINT: Record<string, string> = {
   vip: 'Hạng VIP / Kim cương',
@@ -81,12 +82,7 @@ export default function ChatCustomersPage() {
 
         {/* Bộ lọc */}
         <div className="px-4 pb-3 flex flex-wrap gap-2">
-          <input
-            className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs w-60 bg-white"
-            placeholder="🔍 Tên, SĐT, mã KH…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          <SearchInput value={search} onChange={setSearch} placeholder="Tên, SĐT, mã KH…" className="w-60" />
           <select className="px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" value={rank} onChange={(e) => setRank(e.target.value)}>
             <option value="">Mọi hạng</option>
             {Object.entries(RANK_META).map(([k, m]) => (

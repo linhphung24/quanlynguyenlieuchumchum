@@ -3,7 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Chụp ảnh bánh đã làm xong để gửi khách và xác nhận với quầy.</string>
+	<string>Chụp ảnh bánh đã làm xong, chụp ảnh khuôn mặt và quét mã QR khi chấm công.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Xác nhận bạn đang ở cửa hàng / xưởng khi chấm công.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Chọn ảnh bánh đã chụp để đính kèm công việc.</string>
 	<key>UIBackgroundModes</key>

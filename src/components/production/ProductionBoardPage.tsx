@@ -26,6 +26,8 @@ import {
 } from './taskTypes';
 import TaskDrawer from './TaskDrawer';
 import CreateTaskModal from './CreateTaskModal';
+import MaterialRequestModal from './MaterialRequestModal';
+import FinishedTasksModal from './FinishedTasksModal';
 import StepModal, { StepResult } from './StepModal';
 
 const FEATURE = 'Menu_ProductionTasks';
@@ -51,6 +53,8 @@ export default function ProductionBoardPage() {
   const [search, setSearch] = useState('');
   const [openId, setOpenId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
+  const [requesting, setRequesting] = useState(false);
+  const [showFinished, setShowFinished] = useState(false);
   const [stepping, setStepping] = useState<{ task: Task; step: WorkflowStep } | null>(null);
   const [rights, setRights] = useState<TaskRights>({ view: true, create: canCreate, edit: canEdit });
   const [dragId, setDragId] = useState<number | null>(null);
@@ -94,9 +98,11 @@ export default function ProductionBoardPage() {
   }, [load]);
 
   useEffect(() => {
-    api<{ workers: { name: string }[]; groups?: WorkerGroup[] }>('/api/production/workers')
+    api<{ workers: { name: string }[]; groups?: WorkerGroup[]; onShift?: string[] }>('/api/production/workers')
       .then((d) => {
-        setWorkers(d.workers.map((w) => w.name));
+        // Người đang trong ca (đã chấm công vào) lên đầu danh sách
+        const on = new Set(d.onShift || []);
+        setWorkers(d.workers.map((w) => w.name).sort((a, b) => Number(on.has(b)) - Number(on.has(a))));
         setGroups(d.groups || []);
       })
       .catch(() => {});
@@ -198,6 +204,12 @@ export default function ProductionBoardPage() {
               <Icon name="plus" /> Lên việc
             </button>
           )}
+          <button className={btnSecondary} onClick={() => setRequesting(true)} title="Bếp gọi nguyên liệu từ kho — kho bàn giao, người nhận xác nhận, tự lập phiếu xuất kho">
+            <Icon name="truck" /> Gọi nguyên liệu
+          </button>
+          <button className={btnSecondary} onClick={() => setShowFinished(true)} title="Lịch sử việc đã xong bước cuối quy trình (app điện thoại chỉ giữ 3 ngày)">
+            <Icon name="check" /> Đã hoàn thành
+          </button>
           <button className={btnIcon} title="Tải lại" onClick={() => load()}>
             <Icon name="refresh" />
           </button>
@@ -298,6 +310,17 @@ export default function ProductionBoardPage() {
           onClose={() => setOpenId(null)}
           onChanged={(t) => (t ? replaceTask(t) : load(true))}
           onStep={runStep}
+        />
+      )}
+      {showFinished && <FinishedTasksModal onClose={() => setShowFinished(false)} onOpen={(id) => { setShowFinished(false); setOpenId(id); }} />}
+      {requesting && (
+        <MaterialRequestModal
+          onClose={() => setRequesting(false)}
+          onCreated={(t) => {
+            setRequesting(false);
+            load(true);
+            if (t) setOpenId(t.Id);
+          }}
         />
       )}
       {creating && (

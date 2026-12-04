@@ -5,6 +5,7 @@ import { useApp } from '@/contexts/AppContext';
 import { fmtPrice, fmtDate, toLocalDateStr } from '@/lib/utils';
 import { PosOrder, PosReceiptTemplate } from '@/types';
 import PosPrintReceiptModal from './PosPrintReceiptModal';
+import DateInput from '@/components/shared/DateInput';
 import {
   Badge,
   Divider,
@@ -332,8 +333,7 @@ export default function PosRevenueReportPage() {
               </option>
             ))}
           </select>
-          <input
-            type="date"
+          <DateInput
             value={fromDate}
             onChange={(e) => {
               setPeriodPreset('custom');
@@ -343,8 +343,7 @@ export default function PosRevenueReportPage() {
             title="Từ ngày"
           />
           <span className="text-xs text-slate-400">→</span>
-          <input
-            type="date"
+          <DateInput
             value={toDate}
             onChange={(e) => {
               setPeriodPreset('custom');

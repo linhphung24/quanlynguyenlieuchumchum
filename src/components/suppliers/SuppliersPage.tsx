@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Supplier } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 
-import { Icon } from '@/components/shared/ui';
+import { Icon, SearchInput } from '@/components/shared/ui';
 export default function SuppliersPage() {
   const { hasPermission, toast } = useApp();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -106,13 +106,7 @@ export default function SuppliersPage() {
             <span>Thêm nhà cung cấp</span>
           </button>
 
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm theo tên hoặc số điện thoại..."
-            className="bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 placeholder-slate-400 w-64 focus:outline-none focus:border-[#c8773a]"
-          />
+          <SearchInput value={search} onChange={setSearch} placeholder="Tìm theo tên hoặc số điện thoại..." className="w-64" />
 
           <button
             onClick={loadSuppliers}

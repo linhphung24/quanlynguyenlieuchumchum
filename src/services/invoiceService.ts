@@ -36,11 +36,12 @@ export async function getAllInvoices(
 
   const params: Record<string, { type?: any; value: any }> = {};
 
-  if (!hasKeyword) {
-    queryText += ` AND i.InvDate >= @FromDate AND i.InvDate <= @ToDate`;
-    params.FromDate = { type: sql.Date, value: fromDate };
-    params.ToDate = { type: sql.Date, value: toDate };
-  } else {
+  // Kỳ lọc luôn áp dụng, kể cả khi đang tìm kiếm (trước đây tìm kiếm bỏ qua kỳ → hiện phiếu mọi ngày)
+  queryText += ` AND i.InvDate >= @FromDate AND i.InvDate <= @ToDate`;
+  params.FromDate = { type: sql.Date, value: fromDate };
+  params.ToDate = { type: sql.Date, value: toDate };
+
+  if (hasKeyword) {
     queryText += ` AND (
       i.Code LIKE @Keyword OR 
       i.Partner LIKE @Keyword OR 

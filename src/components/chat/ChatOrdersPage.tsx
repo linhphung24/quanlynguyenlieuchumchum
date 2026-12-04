@@ -5,6 +5,8 @@ import { useApp } from '@/contexts/AppContext';
 import { CHANNEL_META, Channel, ORDER_STATUS_META, fmtDateTime, useChatApi, useChatStream, vnd } from './chatClient';
 import ChatOrderModal from './ChatOrderModal';
 import IssueEInvoiceModal from '@/components/einvoices/IssueEInvoiceModal';
+import DateInput from '@/components/shared/DateInput';
+import { SearchInput } from '@/components/shared/ui';
 
 const STATUS_FLOW = ['new', 'confirmed', 'making', 'delivering', 'done', 'cancelled'];
 
@@ -102,15 +104,10 @@ export default function ChatOrdersPage() {
             </button>
           ))}
         </div>
-        <input
-          className="px-3 py-1.5 rounded-lg border border-slate-200 text-base md:text-xs w-full sm:w-56"
-          placeholder="🔍 Mã đơn, tên, SĐT…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <input type="date" className="px-2 py-1.5 rounded-lg border border-slate-200 text-xs" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <SearchInput value={search} onChange={setSearch} placeholder="Mã đơn, tên, SĐT…" className="w-56" />
+        <DateInput className="px-2 py-1.5 rounded-lg border border-slate-200 text-xs" value={from} onChange={(e) => setFrom(e.target.value)} />
         <span className="text-xs text-slate-400">→</span>
-        <input type="date" className="px-2 py-1.5 rounded-lg border border-slate-200 text-xs" value={to} onChange={(e) => setTo(e.target.value)} />
+        <DateInput className="px-2 py-1.5 rounded-lg border border-slate-200 text-xs" value={to} onChange={(e) => setTo(e.target.value)} />
         {canCreate && (
           <button onClick={() => setCreating(true)} className="ml-auto px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">
             + Tạo đơn

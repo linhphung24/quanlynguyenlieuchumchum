@@ -4,6 +4,18 @@ import { getSafeHeaderUser } from '@/lib/serverUtils';
 import { getOpenShiftId } from '@/lib/pos/shifts';
 import { deductFgForPosOrder } from '@/lib/pos/fgSale';
 import { autoIssueForPosOrder } from '@/lib/einvoice/store';
+import { checkPosOrderSellable, getOrderShortages, shortageMessage } from '@/lib/pos/sellCheck';
+
+/** GET — kiểm tra trước khi mở popup thanh toán: có ca mở + đủ hàng kho thành phẩm. */
+export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+  try {
+    const orderId = parseInt(params.id, 10);
+    if (!orderId) return NextResponse.json({ error: 'Mã đơn không hợp lệ' }, { status: 400 });
+    return NextResponse.json(await checkPosOrderSellable(orderId));
+  } catch (e: any) {
+    return NextResponse.json({ error: e.message }, { status: 500 });
+  }
+}
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -39,8 +51,20 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const finalAmount = order.FinalAmount;
 
     // Đơn thuộc ca ĐANG MỞ lúc thanh toán (tiền vào két ca nào thì tính cho ca đó).
-    // Không có ca mở → ShiftId = NULL (đơn thanh toán ngoài ca, trang Chốt ca có cảnh báo).
+    // Chưa mở ca → KHÔNG cho thanh toán tại quầy (webhook QR ngân hàng vẫn ghi nhận vì khách đã chuyển tiền).
     const openShiftId = await getOpenShiftId();
+    if (!openShiftId) {
+      return NextResponse.json(
+        { error: 'Chưa mở ca bán hàng — mở ca ở trang Ca bán hàng trước khi thanh toán', code: 'no_shift' },
+        { status: 400 }
+      );
+    }
+
+    // Món đang theo dõi tồn kho thành phẩm chỉ bán tối đa số còn bán được (dùng chung với web)
+    const shortages = await getOrderShortages(orderId);
+    if (shortages.length) {
+      return NextResponse.json({ error: shortageMessage(shortages), code: 'out_of_stock', shortages }, { status: 409 });
+    }
 
     // 1. Update Order status — "giành" bằng điều kiện PaymentStatus để webhook QR + nút thanh toán
     //    chạy cùng lúc không ghi 2 lần (tích điểm 2 lần...)

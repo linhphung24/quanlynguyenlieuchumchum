@@ -104,42 +104,90 @@ export function Spinner({ label = 'Đang tải...' }: { label?: string }) {
   );
 }
 
+/**
+ * Ô tìm kiếm: gõ xong bấm Enter hoặc nút "Tìm" mới tìm (KHÔNG tìm theo từng ký tự).
+ * `onChange` chỉ được gọi khi người dùng xác nhận (Enter / nút Tìm / nút xoá).
+ * Kích thước: `size="touch"` cho màn hình POS cảm ứng (cao 44px).
+ */
 export function SearchInput({
   value,
   onChange,
   placeholder,
   onEnter,
   className = 'w-56',
+  size = 'sm',
+  autoFocus,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
-  onEnter?: () => void;
+  onEnter?: (v: string) => void;
   className?: string;
+  size?: 'sm' | 'touch';
+  autoFocus?: boolean;
 }) {
+  const [draft, setDraft] = React.useState(value);
+  React.useEffect(() => { setDraft(value); }, [value]);
+
+  const commit = (v: string) => {
+    const next = v.trim();
+    setDraft(next);
+    if (next !== value) onChange(next);
+    onEnter?.(next);
+  };
+
+  const touch = size === 'touch';
+  const box = touch
+    ? 'h-11 bg-white border border-slate-300 rounded-l-lg px-3 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#c8773a]'
+    : 'h-8 bg-white border border-slate-300 rounded-l-md px-2.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-[#c8773a]';
+  const btn = touch
+    ? 'h-11 px-4 rounded-r-lg text-sm'
+    : 'h-8 px-2.5 rounded-r-md text-xs';
+  const pending = draft.trim() !== value;
+  const full = /\bw-full\b/.test(className);
+
   return (
-    <div className="relative">
-      <span className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-        <Icon name="search" />
-      </span>
-      <input
-        type="text"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && onEnter?.()}
-        placeholder={placeholder}
-        className={`${inputCls} pl-7 ${value ? 'pr-7' : ''} ${className}`}
-      />
-      {value && (
-        <button
-          type="button"
-          onClick={() => onChange('')}
-          title="Xoá tìm kiếm"
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600"
-        >
-          <Icon name="x" size={12} />
-        </button>
-      )}
+    <div className={`flex items-stretch ${full ? 'w-full' : ''}`}>
+      <div className={`relative ${full ? 'flex-1 min-w-0' : ''}`}>
+        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+          <Icon name="search" size={touch ? 16 : 14} />
+        </span>
+        <input
+          type="text"
+          value={draft}
+          autoFocus={autoFocus}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') { e.preventDefault(); commit(draft); }
+            else if (e.key === 'Escape' && draft) { e.preventDefault(); commit(''); }
+          }}
+          placeholder={placeholder}
+          title="Gõ từ khoá rồi bấm Enter để tìm"
+          className={`${box} ${touch ? 'pl-8' : 'pl-7'} ${draft ? 'pr-7' : ''} ${className}`}
+        />
+        {draft && (
+          <button
+            type="button"
+            onClick={() => commit('')}
+            title="Xoá tìm kiếm"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600"
+          >
+            <Icon name="x" size={12} />
+          </button>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={() => commit(draft)}
+        title="Tìm kiếm (Enter)"
+        className={`${btn} -ml-px border font-medium transition-colors ${
+          pending
+            ? 'bg-[#c8773a] border-[#c8773a] text-white hover:bg-[#b0652d]'
+            : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
+        }`}
+      >
+        Tìm
+      </button>
     </div>
   );
 }

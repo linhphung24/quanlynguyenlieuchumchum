@@ -8,6 +8,12 @@ import { getPermissionsByRole } from '@/services/permissionService';
 import { userMobileModules } from '@/services/mobileAuthService';
 import { countAwaiting } from '@/lib/einvoice/review';
 import { getProfile } from '@/services/profileService';
+import { attendanceTile } from '@/lib/hr/punch';
+import { countPendingApprovals, listRequests } from '@/lib/hr/requests';
+import { computeTimesheet } from '@/lib/hr/timesheet';
+import { vnDateStr } from '@/lib/hr/time';
+import { getCompanyInfo } from '@/services/companyInfoService';
+import { countUnconfirmedPayslips } from '@/lib/hr/payroll';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,20 +38,55 @@ export async function GET(req: NextRequest) {
     }
   };
 
-  const [me, chat, tasks, sales] = await Promise.all([
+  const [me, company, chat, tasks, sales, attendance] = await Promise.all([
     // Tên + ảnh + chức vụ ở góc app (admin vừa đổi chức vụ → app cập nhật không cần đăng nhập lại)
     getProfile(a.userId).catch(() => null),
+    getCompanyInfo()
+      .then((c: any) => String(c?.CompanyName || c?.Name || '').trim())
+      .catch(() => ''),
     modules.includes('chat') ? safe(() => chatSummary(req, a.user)) : null,
     modules.includes('tasks') ? safe(() => taskSummary(a.user)) : null,
     modules.includes('sales') || modules.includes('sales_review')
       ? safe(() => salesSummary(modules.includes('sales'), modules.includes('sales_review')))
+      : null,
+    modules.includes('attendance')
+      ? safe(async () => {
+          const actor = { userId: a.userId, name: a.user, role: a.role };
+          const [tile, pendingApprovals, newPayslips, month] = await Promise.all([
+            attendanceTile(a.userId),
+            countPendingApprovals(actor).catch(() => 0),
+            countUnconfirmedPayslips(a.userId).catch(() => 0),
+            monthSummary(a.userId).catch(() => null),
+          ]);
+          return { ...tile, pendingApprovals, newPayslips, ...(month || {}) };
+        })
       : null,
   ]);
 
   const meOut = me
     ? { FullName: me.FullName, DisplayName: me.DisplayName, Role: me.Role, RoleLabel: me.RoleLabel, Position: me.Position, AvatarUrl: me.AvatarUrl }
     : null;
-  return NextResponse.json({ modules, me: meOut, chat, tasks, sales });
+  return NextResponse.json({ modules, me: meOut, company, chat, tasks, sales, attendance });
+}
+
+/** Công tháng này (theo bảng công) + đơn từ của tôi trong tháng — thẻ đầu trang app (kiểu HappyTime). */
+async function monthSummary(userId: number) {
+  const month = vnDateStr().slice(0, 7);
+  const ts = await computeTimesheet(month, { userId });
+  const t = ts.rows[0]?.totals;
+  const reqs = await listRequests({ userId, from: ts.from, to: ts.to, limit: 300 });
+  return {
+    month,
+    standardDays: ts.rules.standardDays,
+    monthUnits: t ? Math.round((t.units + t.paidLeave + t.business) * 100) / 100 : 0,
+    monthHours: t?.hours ?? 0,
+    myRequests: {
+      total: reqs.length,
+      approved: reqs.filter((r) => r.Status === 'approved').length,
+      pending: reqs.filter((r) => r.Status === 'pending').length,
+      cancelled: reqs.filter((r) => r.Status === 'cancelled' || r.Status === 'rejected').length,
+    },
+  };
 }
 
 async function chatSummary(req: NextRequest, me: string) {

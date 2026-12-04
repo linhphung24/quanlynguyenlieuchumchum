@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { fmtDate, toLocalDateStr } from '@/lib/utils';
+import DateInput from '@/components/shared/DateInput';
 import {
   Badge,
   BadgeTone,
@@ -142,9 +143,9 @@ export default function ExpenseApprovalPage() {
           </select>
           {status !== 'pending' && (
             <>
-              <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} />
+              <DateInput value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} />
               <span className="text-slate-400">–</span>
-              <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} />
+              <DateInput value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} />
             </>
           )}
           <SearchInput value={keyword} onChange={setKeyword} placeholder="Mã, nội dung, người lập..." />

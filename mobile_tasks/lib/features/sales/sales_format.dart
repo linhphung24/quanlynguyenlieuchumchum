@@ -24,13 +24,22 @@ String fmtMoneyShort(dynamic v) {
 /// Giờ server trả dạng ISO → giờ máy (giống `new Date(v).toLocaleString` trên web).
 DateTime? parseTime(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
 
+/// Giờ POS (ca, đơn, phiếu chi...) lưu bằng GETDATE() = GIỜ VN nhưng driver trả kèm "Z" như UTC
+/// → đọc nguyên giờ ghi trong chuỗi, KHÔNG đổi múi giờ (giống fmtDateTime đọc getUTC* ở PosShiftsPage web).
+DateTime? parseWall(dynamic v) {
+  final d = v == null ? null : DateTime.tryParse('$v');
+  if (d == null) return null;
+  return d.isUtc ? DateTime(d.year, d.month, d.day, d.hour, d.minute, d.second) : d;
+}
+
+/// Ngày giờ POS (giờ VN lưu sẵn) — xem [parseWall].
 String fmtDT(dynamic v) {
-  final d = parseTime(v);
+  final d = parseWall(v);
   return d == null ? '—' : _dt.format(d);
 }
 
 String fmtHM(dynamic v) {
-  final d = parseTime(v);
+  final d = parseWall(v);
   return d == null ? '—' : _hm.format(d);
 }
 

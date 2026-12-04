@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { SERIF, SIcon, fmtVnDateTime, useShopBase, vnd } from './shopCommon';
 import { AuthPanel, ShopAccountInfo, ShopTopBar, VerifyPhonePanel, shopInputCls, useShopAccount } from './shopAccount';
+import DateInput from '@/components/shared/DateInput';
 
 /** Trang tài khoản khách (/tai-khoan): đăng nhập / đăng ký, lịch sử mua hàng, sửa thông tin, đổi mật khẩu. */
 
@@ -341,7 +342,7 @@ function ProfileForm({ account, onSaved }: { account: ShopAccountInfo; onSaved: 
           </div>
           <div>
             <label className={lbl}>Ngày sinh</label>
-            <input className={shopInputCls} type="date" value={f.birthday} onChange={(e) => setF({ ...f, birthday: e.target.value })} />
+            <DateInput className={shopInputCls} value={f.birthday} onChange={(e) => setF({ ...f, birthday: e.target.value })} />
           </div>
           <div className="sm:col-span-2">
             <label className={lbl}>Địa chỉ nhận hàng</label>

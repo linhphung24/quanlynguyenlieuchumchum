@@ -3,6 +3,7 @@ import { requirePermission } from '@/lib/serverAuth';
 import { executeQuery } from '@/lib/db';
 import { getPermissionsByRole } from '@/services/permissionService';
 import { listGroups } from '@/lib/production/groups';
+import { onShiftUsers } from '@/lib/hr/punch';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -10,7 +11,7 @@ export const runtime = 'nodejs';
 /**
  * Danh sách người nhận việc được (vai trò có quyền SỬA Công việc sản xuất — thợ bánh, quản lý).
  * Tên trả về = FullName || Username, đúng với tên ghi vào AssignedTo khi người đó đăng nhập.
- * Kèm `groups` (nhóm nhân sự đang dùng) để giao việc theo nhóm.
+ * Kèm `groups` (nhóm nhân sự đang dùng) để giao việc theo nhóm, `onShift` = tên người đang trong ca (chấm công vào, chưa ra).
  */
 export async function GET(req: NextRequest) {
   const a = await requirePermission(req, 'Menu_ProductionTasks', 'view');
@@ -30,7 +31,8 @@ export async function GET(req: NextRequest) {
       if (name && !out.some((x) => x.name === name)) out.push({ name, role });
     }
     const groups = (await listGroups()).map((g) => ({ id: g.Id, name: g.Name, members: g.Members.map((m) => m.name) }));
-    return NextResponse.json({ workers: out, groups });
+    const onShift = (await onShiftUsers().catch(() => [])).map((u) => u.name).filter(Boolean);
+    return NextResponse.json({ workers: out, groups, onShift });
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 400 });
   }

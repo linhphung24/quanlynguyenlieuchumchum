@@ -141,7 +141,56 @@ export default function TaskDrawer({
 
               <WorkflowSection t={t} onView={setViewer} />
 
-              {(t.Items.length > 0 || t.Detail) && (
+              {t.Kind === 'material' && (
+                <Section title="Nguyên liệu gọi & phiếu xuất kho">
+                  <table className="w-full mb-2">
+                    <thead className="text-slate-400">
+                      <tr>
+                        <th className="text-left font-normal py-1">Nguyên liệu</th>
+                        <th className="text-right font-normal">Gọi</th>
+                        <th className="text-right font-normal">Thực nhận</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {t.Items.map((i, k) => (
+                        <tr key={k}>
+                          <td className="py-1">{i.name}</td>
+                          <td className="text-right font-mono">
+                            {i.qty} {i.unit || ''}
+                          </td>
+                          <td className={`text-right font-mono ${i.receivedQty != null && Number(i.receivedQty) !== Number(i.qty) ? 'text-amber-700 font-semibold' : ''}`}>
+                            {i.receivedQty != null ? `${i.receivedQty} ${i.unit || ''}` : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {t.InvoiceCode ? (
+                    <div className="rounded p-2 border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                      <span>
+                        Phiếu xuất kho <b className="font-mono">{t.InvoiceCode}</b>
+                      </span>
+                      <Badge tone={t.InvoiceStatus === 'approved' ? 'green' : t.InvoiceStatus === 'rejected' ? 'red' : t.InvoiceStatus ? 'amber' : 'neutral'}>
+                        {t.InvoiceStatus === 'approved' ? 'Kế toán đã duyệt' : t.InvoiceStatus === 'rejected' ? 'Kế toán từ chối' : t.InvoiceStatus ? 'Chờ kế toán duyệt' : 'Phiếu đã bị xoá'}
+                      </Badge>
+                    </div>
+                  ) : t.InvoiceError ? (
+                    <div className="rounded p-2 border border-rose-200 bg-rose-50 text-rose-700 flex items-center justify-between gap-2">
+                      <span>Chưa lập được phiếu xuất kho: {t.InvoiceError}</span>
+                      {canCreate && (
+                        <button className={btnSecondary} disabled={busy} onClick={() => patch({ action: 'material_invoice' }, 'Đã lập phiếu xuất kho')}>
+                          Lập lại
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-slate-500">Phiếu xuất kho tự lập khi người nhận xác nhận đúng số lượng.</p>
+                  )}
+                  {t.Detail && <div className="mt-2 whitespace-pre-wrap text-slate-700 bg-slate-50 rounded p-2.5 border border-slate-100">{t.Detail}</div>}
+                </Section>
+              )}
+
+              {t.Kind !== 'material' && (t.Items.length > 0 || t.Detail) && (
                 <Section title={t.Kind === 'order' ? 'Nội dung đơn' : 'Món / ghi chú'}>
                   {t.Kind !== 'order' && t.Items.length > 0 && (
                     <ul className="list-disc pl-4 space-y-0.5 mb-2">

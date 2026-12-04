@@ -28,6 +28,7 @@ import { EInvoice, einvoiceApi, invNumber, openInvoicePdf, SOURCE_LABEL, StatusB
 import { PreviewTable, ReplaceInvoiceModal } from './IssueEInvoiceModal';
 import ManualInvoiceModal from './ManualInvoiceModal';
 import EInvoiceSettingsModal from './EInvoiceSettingsModal';
+import DateInput from '@/components/shared/DateInput';
 
 const fmtDateTime = (s: string | null) => (s ? new Date(s).toLocaleString('vi-VN', { hour12: false, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
@@ -219,9 +220,9 @@ export default function EInvoicesPage() {
             <option value="this">Tháng này</option>
             <option value="prev">Tháng trước</option>
           </select>
-          <input type="date" className={inputCls} value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} />
+          <DateInput className={inputCls} value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} />
           <span className="text-slate-400">–</span>
-          <input type="date" className={inputCls} value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} />
+          <DateInput className={inputCls} value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} />
           <Divider />
           <select className={inputCls} value={source} onChange={(e) => setSource(e.target.value)}>
             <option value="all">Mọi nguồn</option>

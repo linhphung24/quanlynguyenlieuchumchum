@@ -42,7 +42,9 @@ class ChatThread {
       displayName = asStr(j['DisplayName']),
       avatarUrl = asStr(j['AvatarUrl'] ?? j['ContactAvatar']),
       contactPhone = asStr(j['ContactPhone']),
-      customerName = asStr(j['CustomerName']);
+      customerName = asStr(j['CustomerName']),
+      // Nhóm Zalo cá nhân: danh sách trả IsGroup, chi tiết hội thoại trả PlatformThreadId 'g:…'
+      isGroup = asBool(j['IsGroup']) || (asStr(j['PlatformThreadId']) ?? '').startsWith('g:');
 
   final int id;
   final int accountId;
@@ -60,6 +62,7 @@ class ChatThread {
   final String? avatarUrl;
   final String? contactPhone;
   final String? customerName;
+  final bool isGroup;
 
   String get title => customerName ?? displayName ?? 'Khách hàng';
 }

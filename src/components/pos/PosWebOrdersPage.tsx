@@ -9,11 +9,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
-import { Icon, Spinner, fmtMoney } from '@/components/shared/ui';
+import { Icon, Spinner, fmtMoney, SearchInput } from '@/components/shared/ui';
 import TaskDrawer from '@/components/production/TaskDrawer';
 import StepModal, { StepResult } from '@/components/production/StepModal';
 import { Task, TaskRights, WorkerGroup, WorkflowStep, canDoStep, currentStepLabel, fmtDue, fmtItem, fmtShort } from '@/components/production/taskTypes';
 import { tBtnPrimary, tBtnDanger, tChip, tIconBtn, tInput } from './posUi';
+import DateInput from '@/components/shared/DateInput';
 
 const FEATURE = 'Menu_ProductionTasks';
 type Tab = 'pickup' | 'delivery';
@@ -100,9 +101,11 @@ export default function PosWebOrdersPage() {
   }, [load, view]);
 
   useEffect(() => {
-    api<{ workers: { name: string }[]; groups?: WorkerGroup[] }>('/api/production/workers')
+    api<{ workers: { name: string }[]; groups?: WorkerGroup[]; onShift?: string[] }>('/api/production/workers')
       .then((d) => {
-        setWorkers(d.workers.map((w) => w.name));
+        // Người đang trong ca (đã chấm công vào) lên đầu danh sách
+        const on = new Set(d.onShift || []);
+        setWorkers(d.workers.map((w) => w.name).sort((a, b) => Number(on.has(b)) - Number(on.has(a))));
         setGroups(d.groups || []);
       })
       .catch(() => {});
@@ -232,11 +235,11 @@ export default function PosWebOrdersPage() {
           </select>
           {view !== 'active' && (
             <>
-              <input type="date" className={tInput} value={from} onChange={(e) => setFrom(e.target.value)} title="Giờ nhận từ ngày" />
-              <input type="date" className={tInput} value={to} onChange={(e) => setTo(e.target.value)} title="Đến ngày" />
+              <DateInput className={tInput} value={from} onChange={(e) => setFrom(e.target.value)} title="Giờ nhận từ ngày" />
+              <DateInput className={tInput} value={to} onChange={(e) => setTo(e.target.value)} title="Đến ngày" />
             </>
           )}
-          <input className={`${tInput} w-56`} placeholder="Tìm mã đơn, khách, SĐT, món..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <SearchInput value={search} onChange={setSearch} placeholder="Tìm mã đơn, khách, SĐT, món..." className="w-56" size="touch" />
           <button className={`${tIconBtn} border border-slate-300 bg-white text-slate-600`} title="Tải lại" onClick={() => load()}>
             <Icon name="refresh" size={18} />
           </button>

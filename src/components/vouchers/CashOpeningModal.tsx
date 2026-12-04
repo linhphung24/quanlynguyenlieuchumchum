@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '@/contexts/AppContext';
 
 import { Icon } from '@/components/shared/ui';
+import DateInput from '@/components/shared/DateInput';
 interface Props {
   isOpen: boolean;
   onClose: () => void;
@@ -107,8 +108,7 @@ export default function CashOpeningModal({ isOpen, onClose, onSaved }: Props) {
                 <label className="block font-semibold text-slate-700 mb-1.5">
                   Ngày chốt số dư tồn quỹ đầu kỳ: <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   required
                   value={openingDate}
                   onChange={(e) => setOpeningDate(e.target.value)}

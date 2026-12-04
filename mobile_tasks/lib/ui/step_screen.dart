@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -43,6 +44,14 @@ class _StepScreenState extends State<StepScreen> {
   bool _sending = false;
   double _progress = 0;
 
+  /// Gọi nguyên liệu — bước xác nhận: số THỰC NHẬN từng dòng (mặc định = số gọi)
+  late final List<TextEditingController> _recv = widget.task.items
+      .map((i) => TextEditingController(text: _num(i.receivedQty ?? i.qty)))
+      .toList();
+
+  static String _num(num v) => v == v.roundToDouble() ? v.toInt().toString() : v.toString();
+  num? _parse(String s) => num.tryParse(s.trim().replaceAll(',', '.'));
+
   WorkflowStep get _step => widget.step;
   int get _max => _step.minPhotos > kMaxPhotos ? (_step.minPhotos > 40 ? 40 : _step.minPhotos) : kMaxPhotos;
   bool get _notify => _step.notifyCustomer && (widget.task.isOrder || widget.task.isWholesale);
@@ -64,6 +73,9 @@ class _StepScreenState extends State<StepScreen> {
   @override
   void dispose() {
     _note.dispose();
+    for (final c in _recv) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -143,6 +155,71 @@ class _StepScreenState extends State<StepScreen> {
       return;
     }
     final t = widget.task;
+    // Gọi nguyên liệu: pop-up xác nhận đúng số lượng nguyên liệu đã nhận → hết quy trình, tự lập phiếu xuất kho
+    List<num>? received;
+    if (_step.confirmQty) {
+      final items = t.items;
+      final vals = <num>[];
+      for (var i = 0; i < items.length; i++) {
+        final q = _parse(_recv[i].text);
+        if (q == null || q < 0) {
+          showSnack(context, 'Số lượng nhận của "${items[i].name}" không hợp lệ', error: true);
+          return;
+        }
+        vals.add(q);
+      }
+      if (!vals.any((q) => q > 0)) {
+        showSnack(context, 'Chưa nhận nguyên liệu nào', error: true);
+        return;
+      }
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Xác nhận đã nhận đúng số lượng?'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(items[i].name)),
+                        Text(
+                          '${_num(vals[i])} ${items[i].unit ?? ''}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: vals[i] != items[i].qty ? Colors.orange.shade800 : Colors.black87,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (List.generate(items.length, (i) => vals[i] != items[i].qty).any((x) => x))
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text('Số màu cam: khác số đã gọi', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                  ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Bấm Xác nhận là hoàn tất — hệ thống tự lập phiếu xuất kho nguyên liệu, chờ kế toán duyệt.',
+                  style: TextStyle(fontSize: 13, color: Colors.black54),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Kiểm lại')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Xác nhận')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+      received = vals;
+    }
+    if (!mounted) return;
     if (_notify && _photos.isNotEmpty) {
       final ok = await showDialog<bool>(
         context: context,
@@ -173,6 +250,7 @@ class _StepScreenState extends State<StepScreen> {
         'stepKey': _step.key,
         if (note.isNotEmpty) 'note': note,
         if (partial) 'partial': '1',
+        if (received != null) 'receivedQty': jsonEncode(received),
         'photos': [
           for (var i = 0; i < photos.length; i++)
             MultipartFile.fromFileSync(photos[i].path, filename: _fileName(photos[i], i)),
@@ -273,6 +351,56 @@ class _StepScreenState extends State<StepScreen> {
                 '${_canPartial ? ' Chưa xong đủ bánh thì chụp số đã xong rồi bấm "Bàn giao trước" — phần còn lại tự tách thành việc mới.' : ''}',
                 color: _photos.length < _step.minPhotos ? const Color(Brand.orange) : Colors.green.shade700,
               ),
+            if (_step.confirmQty) ...[
+              const Text('Số lượng thực nhận', style: TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              const Text(
+                'Kiểm từng nguyên liệu kho đã giao. Giao khác số gọi thì sửa lại số thực nhận.',
+                style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+              const SizedBox(height: 8),
+              for (var i = 0; i < t.items.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(t.items[i].name, style: const TextStyle(fontWeight: FontWeight.w500)),
+                            Text(
+                              'Gọi ${_num(t.items[i].qty)} ${t.items[i].unit ?? ''}',
+                              style: const TextStyle(fontSize: 12, color: Colors.black45),
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(
+                        width: 96,
+                        child: TextField(
+                          controller: _recv[i],
+                          enabled: !_sending,
+                          textAlign: TextAlign.right,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            border: const OutlineInputBorder(),
+                            suffixText: t.items[i].unit,
+                            enabledBorder: OutlineInputBorder(
+                              borderSide: BorderSide(
+                                color: _parse(_recv[i].text) != t.items[i].qty ? Colors.orange : Colors.black26,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 8),
+            ],
             if (_step.requireChecklist)
               _info(
                 Icons.checklist,
@@ -348,7 +476,7 @@ class _StepScreenState extends State<StepScreen> {
                         label: Text(
                           _partial
                               ? 'Bàn giao trước ${_photos.length}/${_step.minPhotos}'
-                              : (_notify ? 'Xong & gửi khách' : 'Xác nhận'),
+                              : (_step.confirmQty ? 'Xác nhận đã nhận' : (_notify ? 'Xong & gửi khách' : 'Xác nhận')),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),

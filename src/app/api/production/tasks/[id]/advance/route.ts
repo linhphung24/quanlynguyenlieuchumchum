@@ -15,6 +15,17 @@ export const runtime = 'nodejs';
  * Quyền theo nhóm người làm của bước: bếp = SỬA, cửa hàng = XEM, quản lý = THÊM (Menu_ProductionTasks).
  * Response: { task, notifyError, stockWarnings, split: { id, code, units } | null }
  */
+/** Gọi nguyên liệu: `receivedQty` = JSON mảng số lượng thực nhận theo thứ tự dòng hàng */
+function parseReceived(v: unknown): number[] | null {
+  if (v === undefined || v === null || v === '') return null;
+  try {
+    const arr = typeof v === 'string' ? JSON.parse(v) : v;
+    return Array.isArray(arr) ? arr.map((x) => Number(x)) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   const a = await requirePermission(req, TASK_FEATURE, 'view');
   if (a instanceof NextResponse) return a;
@@ -27,6 +38,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         stepKey: fields.stepKey ? String(fields.stepKey) : undefined,
         note: fields.note ? String(fields.note) : undefined,
         partial: fields.partial === '1' || fields.partial === 'true' || fields.partial === true,
+        receivedQty: parseReceived(fields.receivedQty),
         photos,
         canActor,
       },

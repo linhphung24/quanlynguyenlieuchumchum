@@ -73,7 +73,7 @@ async function findThreadOnAccount(accountId: number, phone: string): Promise<nu
     `SELECT TOP 1 c.Id
      FROM ChatContacts c
      LEFT JOIN Customers cu ON cu.Id = c.CustomerId
-     WHERE c.AccountId = @A AND (c.Phone IN (${list}) OR cu.Phone IN (${list}))
+     WHERE c.AccountId = @A AND c.PlatformUserId NOT LIKE 'g:%' AND (c.Phone IN (${list}) OR cu.Phone IN (${list}))
      ORDER BY (SELECT MAX(t.LastMessageAt) FROM ChatThreads t WHERE t.ContactId = c.Id) DESC, c.Id DESC`,
     params
   );

@@ -6,6 +6,7 @@ import { useApp } from '@/contexts/AppContext';
 import { DecimalInput } from '@/components/shared/DecimalInput';
 import { safeHeaderValue, fmtDate, todayStr } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook } from '@/lib/excelReport';
+import { SearchInput } from '@/components/shared/ui';
 
 export default function ProductsPage() {
   const { hasPermission, toast, user } = useApp();
@@ -377,28 +378,7 @@ export default function ProductsPage() {
             <option value="out">Hết hàng / âm</option>
           </select>
 
-          <div className="relative">
-            <span className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400">
-              <Icon name="search" />
-            </span>
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm tên, mã SP, NCC..."
-              className={`${inputCls} pl-7 pr-7 w-60`}
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
-                title="Xoá tìm kiếm"
-              >
-                <Icon name="x" />
-              </button>
-            )}
-          </div>
+          <SearchInput value={search} onChange={setSearch} placeholder="Tìm tên, mã SP, NCC..." className="w-60" />
         </div>
       </div>
 

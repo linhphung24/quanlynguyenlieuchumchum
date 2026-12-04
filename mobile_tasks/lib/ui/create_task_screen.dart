@@ -100,6 +100,9 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   final List<XFile> _refPhotos = [];
   List<String> _workers = const [];
 
+  /// Người đang trong ca (đã chấm công vào, chưa ra) — hiện nhãn + xếp lên đầu.
+  Set<String> _onShift = const {};
+
   /// Nhóm nhân sự (Quản trị → App Bếp: tab & nhóm) — giao việc cho cả nhóm
   List<WorkerGroup> _groups = const [];
   int? _groupId;
@@ -194,9 +197,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   Future<void> _loadWorkflows() async {
     try {
       final d = await AppScope.of(context).api.get('/api/production/workflows', query: {'active': '1'});
-      final list = ((d['workflows'] as List?) ?? const [])
-          .map((e) => Workflow((e as Map).cast<String, dynamic>()))
-          .toList();
+      final list = ((d['workflows'] as List?) ?? const []).map((e) => Workflow((e as Map).cast<String, dynamic>())).toList();
       if (!mounted) return;
       setState(() => _workflows = list);
       // Sửa việc: giữ quy trình đang gắn (kể cả khi quy trình đó đã ngừng dùng)
@@ -220,16 +221,13 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   Future<void> _loadWorkers() async {
     try {
       final d = await AppScope.of(context).api.get('/api/production/workers');
-      final list = ((d['workers'] as List?) ?? const [])
-          .map((w) => '${(w as Map)['name'] ?? ''}')
-          .where((n) => n.isNotEmpty);
-      final groups = ((d['groups'] as List?) ?? const [])
-          .whereType<Map>()
-          .map((g) => WorkerGroup(g.cast<String, dynamic>()))
-          .toList();
+      final list = ((d['workers'] as List?) ?? const []).map((w) => '${(w as Map)['name'] ?? ''}').where((n) => n.isNotEmpty);
+      final onShift = {for (final n in (d['onShift'] as List? ?? const [])) '$n'};
+      final groups = ((d['groups'] as List?) ?? const []).whereType<Map>().map((g) => WorkerGroup(g.cast<String, dynamic>())).toList();
       if (mounted) {
         setState(() {
-          _workers = list.toList();
+          _workers = list.toList()..sort((a, b) => (onShift.contains(b) ? 1 : 0) - (onShift.contains(a) ? 1 : 0));
+          _onShift = onShift;
           _groups = groups;
         });
       }
@@ -258,18 +256,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
 
   @override
   void dispose() {
-    for (final c in [
-      _title,
-      _customer,
-      _phone,
-      _address,
-      _cakeMsg,
-      _accessories,
-      _shipFee,
-      _deposit,
-      _detail,
-      _assignee,
-    ]) {
+    for (final c in [_title, _customer, _phone, _address, _cakeMsg, _accessories, _shipFee, _deposit, _detail, _assignee]) {
       c.dispose();
     }
     for (final r in _items) {
@@ -290,10 +277,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       lastDate: now.add(const Duration(days: 120)),
     );
     if (d == null || !mounted) return;
-    final t = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(_due ?? now.add(const Duration(hours: 2))),
-    );
+    final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(_due ?? now.add(const Duration(hours: 2))));
     if (t == null) return;
     setState(() => _due = DateTime(d.year, d.month, d.day, t.hour, t.minute));
   }
@@ -333,8 +317,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
     } else if (_menuOnly && rows.isEmpty) {
       err = _waste ? 'Chọn món cần hủy kèm số lượng' : 'Chọn ít nhất 1 món từ menu kèm số lượng';
     } else if (_menuOnly && rows.any((r) => r.linkedId == null)) {
-      err =
-          'Chỉ được chọn món trong menu — chọn lại: ${rows.where((r) => r.linkedId == null).map((r) => r.name.text.trim()).join(', ')}';
+      err = 'Chỉ được chọn món trong menu — chọn lại: ${rows.where((r) => r.linkedId == null).map((r) => r.name.text.trim()).join(', ')}';
     } else if (_store && _due == null) {
       err = 'Chọn giờ hoàn thành';
     } else if (_waste && _detail.text.trim().isEmpty) {
@@ -391,8 +374,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       if (task != null && _refPhotos.isNotEmpty) {
         try {
           final files = List<XFile>.from(_refPhotos);
-          await AppScope.of(context).api
-              .postForm('/api/production/tasks/${task.id}/ref-photos', () => photoForm(files));
+          await AppScope.of(context).api.postForm('/api/production/tasks/${task.id}/ref-photos', () => photoForm(files));
         } catch (e) {
           if (mounted) showSnack(context, 'Đã lên việc nhưng chưa tải được ảnh mẫu: ${errorMessage(e)}', error: true);
         }
@@ -739,10 +721,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.schedule),
-                title: Text(
-                  _due == null ? 'Chọn giờ' : fmtDue(_due),
-                  style: TextStyle(fontWeight: _due == null ? null : FontWeight.w600),
-                ),
+                title: Text(_due == null ? 'Chọn giờ' : fmtDue(_due), style: TextStyle(fontWeight: _due == null ? null : FontWeight.w600)),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: _pickTime,
               ),
@@ -776,11 +755,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                 key: ValueKey('grp-${_groups.length}'),
                 initialValue: _groupId ?? 0,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Giao cho nhóm',
-                  border: border,
-                  prefixIcon: Icon(Icons.groups_outlined),
-                ),
+                decoration: const InputDecoration(labelText: 'Giao cho nhóm', border: border, prefixIcon: Icon(Icons.groups_outlined)),
                 items: [
                   const DropdownMenuItem(value: 0, child: Text('Không giao nhóm')),
                   if (_groupId != null && !_groups.any((g) => g.id == _groupId))
@@ -822,14 +797,12 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                   items: [
                     DropdownMenuItem(
                       value: '',
-                      child: Text(
-                        _groupId != null ? 'Chưa giao người — ai trong nhóm cũng nhận' : 'Chưa giao — ai rảnh thì nhận',
-                      ),
+                      child: Text(_groupId != null ? 'Chưa giao người — ai trong nhóm cũng nhận' : 'Chưa giao — ai rảnh thì nhận'),
                     ),
                     // Sửa việc: người đang làm không còn trong danh sách thợ vẫn phải có (tránh lỗi dropdown)
                     if (_assignee.text.isNotEmpty && !_workers.contains(_assignee.text))
                       DropdownMenuItem(value: _assignee.text, child: Text(_assignee.text)),
-                    for (final w in _workers) DropdownMenuItem(value: w, child: Text(w)),
+                    for (final w in _workers) DropdownMenuItem(value: w, child: Text(_onShift.contains(w) ? '$w · đang trong ca' : w)),
                   ],
                   onChanged: (v) => _assignee.text = v ?? '',
                 ),
@@ -1003,9 +976,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                               padding: EdgeInsets.zero,
                               icon: const Icon(Icons.arrow_drop_down, size: 20),
                               onSelected: (u) => setState(() => r.unit.text = u),
-                              itemBuilder: (_) => [
-                                for (final u in unitSuggestions) PopupMenuItem(value: u, child: Text(u)),
-                              ],
+                              itemBuilder: (_) => [for (final u in unitSuggestions) PopupMenuItem(value: u, child: Text(u))],
                             ),
                     ),
                   ),

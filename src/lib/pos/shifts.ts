@@ -484,12 +484,14 @@ export async function buildShiftReport(shiftId: number) {
 export async function listClosedShifts(from?: string | null, to?: string | null) {
   const where: string[] = [`Status = 'closed'`];
   const params: Record<string, { type: any; value: any }> = {};
+  // Ca thuộc kỳ lọc nếu khoảng [mở ca, chốt ca] GIAO với kỳ — ca mở 29/11 chốt 02/12 phải hiện khi lọc tháng 12
+  // (trước đây lọc theo ngày mở ca → ca kéo dài qua đầu tháng bị mất khỏi lịch sử).
   if (from && /^\d{4}-\d{2}-\d{2}$/.test(from)) {
-    where.push(`OpenedAt >= @From`);
+    where.push(`ISNULL(ClosedAt, OpenedAt) >= @From`);
     params.From = { type: sql.Date, value: from };
   }
   if (to && /^\d{4}-\d{2}-\d{2}$/.test(to)) {
-    where.push(`OpenedAt < DATEADD(DAY, 1, @To)`);
+    where.push(`OpenedAt < DATEADD(DAY, 1, CAST(@To AS DATETIME))`);
     params.To = { type: sql.Date, value: to };
   }
   return executeQuery<any>(
@@ -501,7 +503,7 @@ export async function listClosedShifts(from?: string | null, to?: string | null)
        (SELECT COUNT(*) FROM PosOrders o WHERE o.ShiftId = PosShifts.Id AND o.OrderStatus = 'completed') AS TotalOrders
      FROM PosShifts
      WHERE ${where.join(' AND ')}
-     ORDER BY Id DESC`,
+     ORDER BY ISNULL(ClosedAt, OpenedAt) DESC, Id DESC`,
     params
   );
 }

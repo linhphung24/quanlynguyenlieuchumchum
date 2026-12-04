@@ -6,6 +6,8 @@ import { safeHeaderValue, toLocalDateStr, fmtDate } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
 import InvoiceVoucherModal from './InvoiceVoucherModal';
 import InvoicePrintModal from './InvoicePrintModal';
+import DateInput from '@/components/shared/DateInput';
+import { SearchInput } from '@/components/shared/ui';
 
 export default function InvoicesPage() {
   const { user, hasPermission, toast } = useApp();
@@ -347,9 +349,9 @@ export default function InvoicesPage() {
 
             {period === 'custom' && (
               <div className="flex items-center gap-1">
-                <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={inputCls} />
+                <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={inputCls} />
                 <span className="text-slate-400">–</span>
-                <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className={inputCls} />
+                <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} className={inputCls} />
               </div>
             )}
 
@@ -366,19 +368,7 @@ export default function InvoicesPage() {
               <option value="rejected">Từ chối</option>
             </select>
 
-            <div className="relative">
-              <span className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400">
-                <Icon name="search" />
-              </span>
-              <input
-                type="text"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && loadInvoices()}
-                placeholder="Tìm số HĐ, đối tác, tên SP..."
-                className={`${inputCls} pl-7 w-52`}
-              />
-            </div>
+            <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm số HĐ, đối tác, tên SP..." className="w-52" />
           </div>
         </div>
 

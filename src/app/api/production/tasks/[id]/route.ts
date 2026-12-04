@@ -9,6 +9,7 @@ import {
   getTask,
   receiveTask,
   resendCustomerPhotos,
+  retryMaterialInvoice,
   startTask,
   undoTaskStep,
   updateChecklist,
@@ -42,6 +43,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
  *  - resend                 : gửi lại ảnh bánh cho khách khi lần trước lỗi — quyền sửa
  *  - undo                   : quản lý lùi 1 bước (hoàn kho thành phẩm của bước đó) — quyền create
  *  - checklist { op: add|toggle|rename|remove, text?, itemId?, done? } — quyền sửa
+ *  - material_invoice       : Gọi nguyên liệu — lập lại phiếu xuất kho NVL khi lần tự lập lỗi — quyền create
  */
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -92,9 +94,22 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         break;
       }
       case 'cancel': {
-        const d = need(rights.create);
+        // Người gọi nguyên liệu tự huỷ phiếu gọi của mình (khi kho chưa bàn giao); việc khác cần quyền giao việc
+        let ok = rights.create;
+        if (!ok) {
+          const t = await getTask(id);
+          ok = !!t && t.Kind === 'material' && t.CreatedBy === a.user;
+        }
+        const d = need(ok);
         if (d) return d;
         task = await cancelTask(id, a.user);
+        break;
+      }
+      case 'material_invoice': {
+        // Gọi nguyên liệu: lập lại phiếu xuất kho khi lần tự lập bị lỗi
+        const d = need(rights.create);
+        if (d) return d;
+        task = await retryMaterialInvoice(id, a.user);
         break;
       }
       case 'resend': {

@@ -264,7 +264,7 @@ export const SYSTEM_ROLE_FEATURES: {
       admin: [1, 1, 1, 1],
       manager: [1, 1, 1, 1],
       ketoan: [0, 0, 0, 0],
-      thukho: [0, 0, 0, 0],
+      thukho: [1, 0, 0, 0], // nhận + bàn giao phiếu Báo gọi nguyên liệu
       staff: [1, 0, 0, 0],
       trucpage: [1, 0, 0, 0],
       thobanh: [1, 0, 1, 0],
@@ -309,6 +309,27 @@ export const SYSTEM_ROLE_FEATURES: {
       staff: [0, 0, 0, 0],
       trucpage: [0, 0, 0, 0],
       thobanh: [0, 0, 0, 0],
+    },
+  },
+  // Nhân sự & chấm công: xem = nhật ký chấm công / bảng hôm nay, sửa = nhân viên, ca, địa điểm, huỷ lượt chấm.
+  // Bản thân nhân viên chấm công trên app KHÔNG cần quyền này (chỉ cần được bật chấm công).
+  {
+    FeatureKey: 'Menu_HR',
+    FeatureName: '👥 Nhân sự & Chấm công',
+    defaults: {
+      admin: [1, 1, 1, 1],
+      manager: [1, 1, 1, 0],
+      ketoan: [1, 0, 0, 0],
+    },
+  },
+  // Bảng lương: xem = bảng lương + lương từng người, thêm = thưởng/khấu trừ/tạm ứng + tính lương, sửa = công bố / chi lương / sửa mức lương.
+  {
+    FeatureKey: 'Menu_Payroll',
+    FeatureName: '💰 Bảng lương',
+    defaults: {
+      admin: [1, 1, 1, 1],
+      manager: [1, 1, 1, 1],
+      ketoan: [1, 1, 1, 0],
     },
   },
   // Quản trị

@@ -7,6 +7,7 @@
  *  - task      : bước quy trình có tính kho (stock in/out) — 1 dòng / (việc, bước, món), unique → không cộng 2 lần.
  *                Hoàn tác bước / huỷ việc → xoá dòng của bước đó.
  *  - pos_sale  : POS bán tại quầy (lib/pos/fgSale.ts) — 1 dòng / (đơn POS, món), chỉ món đang theo dõi tồn
+ *  - opening   : khai báo tồn đầu để bắt đầu bán (nhập số đang có → ghi chênh lệch, giống kiểm kê) — tay hoặc Excel
  *  - adjust    : kiểm kê (nhập số đếm thực tế → ghi chênh lệch)
  *  - waste     : huỷ hàng hỏng / hết hạn (số âm) — ghi tay, nút "Huỷ hàng hết hạn", hoặc bước giảm kho của việc Hủy hàng
  *                (RefType 'task', Kind 'waste', Note = lý do)
@@ -16,9 +17,10 @@ import { executeQuery, executeNonQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { normalizeProductName } from '@/lib/productMatch';
 
-export const FG_KINDS = ['task_in', 'task_out', 'pos_sale', 'adjust', 'waste'] as const;
+export const FG_KINDS = ['opening', 'task_in', 'task_out', 'pos_sale', 'adjust', 'waste'] as const;
 export type FgKind = (typeof FG_KINDS)[number];
 export const FG_KIND_LABELS: Record<FgKind, string> = {
+  opening: 'Khai báo tồn đầu',
   task_in: 'Nhập từ bếp',
   task_out: 'Xuất giao khách',
   pos_sale: 'Bán tại quầy (POS)',
@@ -286,4 +288,74 @@ export async function adjustFgStock(
     kind === 'waste' ? `Huỷ ${qty} ${m.Name}: ${note}` : `Kiểm kê ${m.Name}: ${current} → ${qty}${note ? ' (' + note + ')' : ''}`
   );
   return { delta, qty: current + delta };
+}
+
+export interface OpeningLine {
+  menuItemId: number;
+  /** Số lượng ĐANG CÓ thực tế (không phải số cộng thêm) */
+  qty: number;
+}
+
+/**
+ * Khai báo tồn đầu kho thành phẩm (bắt đầu bán hàng theo tồn): mỗi món đặt tồn = số khai báo,
+ * ghi 1 dòng Kind 'opening' = chênh lệch so với tồn hiện tại (khai lại nhiều lần vẫn đúng, không cộng dồn).
+ * Món khai 0 mà chưa từng có phát sinh → bỏ qua. Món có dòng dương đầu tiên → bắt đầu "theo dõi tồn" (POS + web bán theo số này).
+ */
+export async function saveOpeningStock(lines: OpeningLine[], note: string, user: string) {
+  await ensureFgSchema();
+  const clean = new Map<number, number>();
+  for (const l of lines || []) {
+    const id = Number(l.menuItemId);
+    const qty = Number(l.qty);
+    if (!id) continue;
+    if (!Number.isFinite(qty) || qty < 0) throw new Error('Số lượng tồn không hợp lệ (phải ≥ 0)');
+    clean.set(id, Math.round(qty * 1000) / 1000);
+  }
+  if (!clean.size) throw new Error('Chưa có món nào để khai báo');
+  if (clean.size > 2000) throw new Error('Tối đa 2000 món / lần');
+
+  const ids = Array.from(clean.keys());
+  // DB chạy mức tương thích cũ (không có STRING_SPLIT) → đọc cả menu (vài trăm món) rồi lọc
+  const rows = await executeQuery<any>(
+    `SELECT m.Id, m.Name, ISNULL(s.Qty, 0) AS Qty
+     FROM PosMenuItems m
+     LEFT JOIN (SELECT MenuItemId, SUM(Qty) AS Qty FROM FgMovements GROUP BY MenuItemId) s ON s.MenuItemId = m.Id`
+  );
+  const byId = new Map(rows.map((r) => [Number(r.Id), r]));
+  const missing = ids.filter((id) => !byId.has(id));
+  if (missing.length) throw new Error(`Không tìm thấy ${missing.length} món trong Menu bán (Id ${missing.slice(0, 5).join(', ')})`);
+
+  const noteText = (String(note || '').trim() || 'Khai báo tồn đầu kho thành phẩm').slice(0, 500);
+  const changes: string[] = [];
+  let changed = 0;
+  for (const [id, qty] of Array.from(clean.entries())) {
+    const r = byId.get(id)!;
+    const current = Number(r.Qty) || 0;
+    const delta = Math.round((qty - current) * 1000) / 1000;
+    if (!delta) continue;
+    await executeNonQuery(
+      `INSERT INTO FgMovements (MenuItemId, ItemName, Qty, Kind, RefType, Note, CreatedBy)
+       VALUES (@M, @N, @Q, 'opening', 'opening', @Note, @U)`,
+      {
+        M: { type: sql.Int, value: id },
+        N: { type: sql.NVarChar(255), value: String(r.Name).slice(0, 255) },
+        Q: { type: sql.Decimal(18, 3), value: delta },
+        Note: { type: sql.NVarChar(500), value: noteText },
+        U: { type: sql.NVarChar(100), value: user.slice(0, 100) },
+      }
+    );
+    changed++;
+    if (changes.length < 30) changes.push(`${r.Name}: ${current} → ${qty}`);
+  }
+  if (changed) {
+    await logAudit(
+      user,
+      user,
+      'UPDATE',
+      'FgMovements',
+      'opening',
+      `Khai báo tồn đầu kho thành phẩm ${changed} món: ${changes.join('; ')}${changed > changes.length ? '…' : ''}`
+    );
+  }
+  return { changed, unchanged: clean.size - changed };
 }

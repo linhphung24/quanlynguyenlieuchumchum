@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { AuditLogItem } from '@/types';
+import { SearchInput } from '@/components/shared/ui';
 
 export default function AuditLogPage() {
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
@@ -42,13 +43,7 @@ export default function AuditLogPage() {
       {/* Toolbar */}
       <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm theo thao tác, người dùng, chi tiết..."
-            className="bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 placeholder-slate-400 w-72 focus:outline-none focus:border-[#c8773a]"
-          />
+          <SearchInput value={search} onChange={setSearch} placeholder="Tìm theo thao tác, người dùng, chi tiết..." className="w-72" />
 
           <select
             value={limit}

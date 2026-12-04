@@ -4,13 +4,14 @@ import '../../api.dart';
 import '../../config.dart';
 import '../../session.dart';
 import '../../ui/settings_screen.dart';
+import 'close_shift_screen.dart';
 import 'expense_screen.dart';
 import 'review_tab.dart';
 import 'sales_format.dart';
 import 'shift_report_screen.dart';
 
-/// Phân hệ Bán hàng: ca đang mở + lịch sử ca đã chốt + lập phiếu chi bán hàng (ảnh hàng hóa + biên nhận).
-/// Mở/chốt ca vẫn làm ở máy POS.
+/// Phân hệ Bán hàng: ca đang mở + CHỐT CA + lịch sử ca đã chốt + lập phiếu chi bán hàng (ảnh hàng hóa + biên nhận).
+/// Mở ca vẫn làm ở máy POS. Chốt ca: quyền Thêm `Menu_POSShifts` (server trả `canClose`).
 /// Quyền: Xem `Menu_POSShifts` (server kiểm tra).
 class SalesScreen extends StatefulWidget {
   const SalesScreen({super.key});
@@ -238,6 +239,23 @@ class _CurrentShiftTabState extends State<_CurrentShiftTab> with AutomaticKeepAl
           icon: const Icon(Icons.receipt_long_outlined),
           label: const Text('Xem chi tiết ca (món, đơn)'),
         ),
+        if (_data?['canClose'] == true || (_data?['canClose'] == null && _data?['canCreateExpense'] == true)) ...[
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(Brand.brown),
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => CloseShiftScreen(shift: s, pendingCount: pending.length)),
+              );
+              _load();
+            },
+            icon: const Icon(Icons.lock_outline),
+            label: const Text('Chốt ca'),
+          ),
+        ],
         const SizedBox(height: 24),
       ],
     );
@@ -310,6 +328,14 @@ class _HistoryTabState extends State<_HistoryTab> with AutomaticKeepAliveClientM
   Widget build(BuildContext context) {
     super.build(context);
     final total = _shifts.fold<num>(0, (a, s) => a + asNum(s['TotalSales']));
+    final cash = _shifts.fold<num>(0, (a, s) => a + asNum(s['TotalCashSales']));
+    final qr = _shifts.fold<num>(0, (a, s) => a + asNum(s['TotalQRSales']));
+    final cashDiff = _shifts.fold<num>(0, (a, s) => a + asNum(s['CashDifference']));
+    final trDiff = _shifts.fold<num>(0, (a, s) => a + asNum(s['TransferDifference']));
+    final lechCount = _shifts
+        .where((s) => asNum(s['CashDifference']) != 0 || (s['TransferDifference'] != null && asNum(s['TransferDifference']) != 0))
+        .length;
+    final unreconciled = _shifts.where((s) => s['TransferDifference'] == null).length;
     return Column(
       children: [
         Material(
@@ -323,6 +349,29 @@ class _HistoryTabState extends State<_HistoryTab> with AutomaticKeepAliveClientM
           ),
         ),
         const Divider(height: 1),
+        if (!_loading && _shifts.isNotEmpty)
+          Container(
+            color: const Color(0xFFFDF6EC),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Column(
+              children: [
+                SalesRow('Tiền mặt · Chuyển khoản', '${fmtMoney(cash)} · ${fmtMoney(qr)}'),
+                SalesRow(
+                  'Tổng lệch két',
+                  cashDiff == 0 ? 'Khớp' : fmtMoney(cashDiff),
+                  color: cashDiff == 0 ? Colors.green.shade700 : Colors.red.shade700,
+                ),
+                SalesRow(
+                  'Tổng lệch chuyển khoản',
+                  trDiff == 0 ? 'Khớp' : fmtMoney(trDiff),
+                  hint: unreconciled > 0 ? '$unreconciled ca chưa đối soát' : null,
+                  color: trDiff == 0 ? Colors.green.shade700 : Colors.red.shade700,
+                ),
+                if (lechCount > 0)
+                  SalesRow('Số ca bị lệch', '$lechCount / ${_shifts.length}', color: Colors.red.shade700),
+              ],
+            ),
+          ),
         Expanded(
           child: _loading
               ? const Center(child: CircularProgressIndicator())

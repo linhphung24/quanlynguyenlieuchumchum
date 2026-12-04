@@ -327,6 +327,15 @@ export function matchTab(t: BoardTaskLike, tab: BoardTab, endToday: number) {
   return true;
 }
 
+/** Tab giao hàng: chỉ hàng ĐI SHIP đã làm xong / CH đã nhận (chưa giao). */
+export function isShipTab(tab: BoardTab) {
+  return (
+    tab.fulfillment === 'delivery' &&
+    tab.statuses.length > 0 &&
+    tab.statuses.every((s) => s === 'done' || s === 'received')
+  );
+}
+
 /** Gắn `BoardTab` (id tab, hoặc '_other') cho từng việc theo cấu hình. */
 export function assignBoardTabs<T extends BoardTaskLike>(tasks: T[], cfg: BoardConfig): (T & { BoardTab: string })[] {
   const tabs = cfg.tabs.filter((t) => !t.hidden);

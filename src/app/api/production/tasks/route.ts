@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRights, requirePermission } from '@/lib/serverAuth';
 import { createManualTasks, listTasks, TASK_KINDS, TaskKind, TaskStatus } from '@/lib/production/tasks';
-import { assignBoardTabs, assignGroupTabs, getBoardConfig } from '@/lib/production/board';
+import { assignBoardTabs, assignGroupTabs, getBoardConfig, isShipTab, SHIP_GROUP_TAB } from '@/lib/production/board';
 import { listGroups } from '@/lib/production/groups';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +11,7 @@ const FEATURE = 'Menu_ProductionTasks';
 
 /**
  * GET ?channel=web (chỉ đơn đặt trên web) &fulfillment=pickup|delivery
+ *     ?status=finished&days=3 (việc đã xong bước cuối quy trình trong N ngày, mới xong trước)
  *     ?status=open|board|todo|doing|done|received|delivered|cancelled|all &kind=order|retail|wholesale|ready &mine=1 &from=YYYY-MM-DD &to=YYYY-MM-DD
  * Trả kèm `rights` (view/create/edit) để app biết nút bước nào bấm được.
  * status=board: thêm `board` {mode, tabs, initialTab} (cấu hình ở Quản trị → App Bếp) + mỗi việc có `BoardTab` (id tab, '_other' = Khác).
@@ -23,7 +24,8 @@ export async function GET(req: NextRequest) {
     const q = req.nextUrl.searchParams;
     const kind = q.get('kind');
     const tasks = await listTasks({
-      status: (q.get('status') as TaskStatus | 'open' | 'active' | 'board' | 'all') || 'open',
+      status: (q.get('status') as TaskStatus | 'open' | 'active' | 'board' | 'finished' | 'all') || 'open',
+      days: Number(q.get('days')) || undefined,
       kind: TASK_KINDS.includes(kind as TaskKind) ? (kind as TaskKind) : undefined,
       assignedTo: q.get('mine') === '1' ? a.user : undefined,
       from: q.get('from') || undefined,
@@ -42,11 +44,13 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({
           tasks: g.tasks,
           rights,
-          board: { mode: 'group', tabs: g.tabs, initialTab: g.initialTab },
+          board: { mode: 'group', tabs: g.tabs.map((t) => ({ ...t, ship: t.id === SHIP_GROUP_TAB })), initialTab: g.initialTab },
         });
       }
       const board = {
-        tabs: cfg.tabs.filter((t) => !t.hidden).map(({ id, label, icon }) => ({ id, label, icon })),
+        // finishedOnly = tab chỉ việc đã giao → app bỏ (việc xong nằm ở màn "Đã hoàn thành")
+        // ship = tab giao hàng (hàng ship đã làm xong) → app chia "Dự kiến" / "Sẵn sàng đi giao", ưu tiên địa chỉ
+        tabs: cfg.tabs.filter((t) => !t.hidden).map((t) => ({ id: t.id, label: t.label, icon: t.icon, ship: isShipTab(t), finishedOnly: t.statuses.every((x) => x === 'delivered') })),
         initialTab: cfg.initialTab,
       };
       return NextResponse.json({
@@ -69,7 +73,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   // Hủy hàng hỏng: nhân viên quầy (quyền Xem công việc) cũng lập được; loại khác cần quyền Thêm (quản lý)
-  const a = await requirePermission(req, FEATURE, body?.kind === 'waste' ? 'view' : 'create');
+  const a = await requirePermission(req, FEATURE, body?.kind === 'waste' || body?.kind === 'material' ? 'view' : 'create');
   if (a instanceof NextResponse) return a;
   try {
     // Bánh lẻ / bán sẵn: mỗi món 1 việc → có thể trả nhiều việc (`task` = việc đầu, giữ cho app cũ)

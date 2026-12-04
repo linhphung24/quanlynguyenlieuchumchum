@@ -4,7 +4,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { SupplierOpeningDebtItem } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 
-import { Icon } from '@/components/shared/ui';
+import { Icon, SearchInput } from '@/components/shared/ui';
+import DateInput from '@/components/shared/DateInput';
 interface Props {
   isOpen: boolean;
   onClose: () => void;
@@ -193,8 +194,7 @@ export default function DebtOpeningModal({ isOpen, onClose, onSaved }: Props) {
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
               <span className="text-slate-500 text-[11px]">Ngày chốt chung:</span>
-              <input
-                type="date"
+              <DateInput
                 value={bulkDate}
                 onChange={(e) => setBulkDate(e.target.value)}
                 className="bg-transparent border-none text-slate-800 font-mono text-xs focus:outline-none"
@@ -209,13 +209,7 @@ export default function DebtOpeningModal({ isOpen, onClose, onSaved }: Props) {
               </button>
             </div>
 
-            <input
-              type="text"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder="Tìm theo tên NCC, SĐT..."
-              className="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-slate-800 placeholder-slate-400 w-52 focus:outline-none focus:border-[#c8773a]"
-            />
+            <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm theo tên NCC, SĐT..." className="w-52" />
           </div>
         </div>
 
@@ -264,8 +258,7 @@ export default function DebtOpeningModal({ isOpen, onClose, onSaved }: Props) {
                       </td>
                       <td className="p-2.5 font-mono text-slate-600">{s.Phone || '—'}</td>
                       <td className="p-2.5 text-center">
-                        <input
-                          type="date"
+                        <DateInput
                           value={s.OpeningDate || '2026-01-01'}
                           onChange={(e) => handleDateChange(s.SupplierId, e.target.value)}
                           className="bg-white border border-slate-200 rounded px-2 py-1 text-slate-700 text-xs font-mono focus:outline-none focus:border-[#c8773a] text-center"

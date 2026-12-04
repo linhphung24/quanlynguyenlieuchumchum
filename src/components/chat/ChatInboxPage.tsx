@@ -18,6 +18,7 @@ import {
 import CustomerPanel from './CustomerPanel';
 import ChatOrderModal, { OrderPrefill } from './ChatOrderModal';
 import PushSettingsPopover from './PushSettingsPopover';
+import { SearchInput } from '@/components/shared/ui';
 
 interface PendingFile {
   key: string;
@@ -54,6 +55,8 @@ interface Thread {
   CustomerId: number | null;
   CustomerName: string | null;
   CustomerRank: string | null;
+  /** Nhóm Zalo cá nhân */
+  IsGroup?: boolean;
 }
 
 interface Message {
@@ -499,6 +502,7 @@ export default function ChatInboxPage() {
   const headerChannel: Channel = (threadInfo?.Channel || selected?.Channel || 'facebook') as Channel;
   const headerAccountName: string | null = threadInfo?.AccountName || selected?.AccountName || null;
   const headerAccountAvatar: string | null = threadInfo?.AccountAvatar || selected?.AccountAvatar || null;
+  const isGroupThread = String(threadInfo?.PlatformThreadId || '').startsWith('g:') || !!selected?.IsGroup;
 
   // Nhóm tin theo ngày
   const grouped = useMemo(() => {
@@ -553,12 +557,7 @@ export default function ChatInboxPage() {
               })}
             </select>
           )}
-          <input
-            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-base md:text-xs focus:outline-none focus:ring-2 focus:ring-teal-500/30"
-            placeholder="🔍 Tìm tên, SĐT, nội dung…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          <SearchInput value={search} onChange={setSearch} placeholder="Tìm tên, SĐT, nội dung…" className="w-full" />
           <div className="flex items-center justify-between">
             <div className="flex rounded-lg border border-slate-200 overflow-hidden text-[11px]">
               <button onClick={() => setTab('threads')} className={`px-2.5 py-1 ${tab === 'threads' ? 'bg-slate-800 text-white' : 'bg-white text-slate-600'}`}>
@@ -623,6 +622,7 @@ export default function ChatInboxPage() {
                         {unread && <span className="shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] flex items-center justify-center">{t.UnreadCount}</span>}
                       </div>
                       <div className="flex gap-1 mt-1 items-center min-w-0">
+                        {t.IsGroup && <span className="text-[9px] text-slate-500 bg-slate-100 rounded px-1 py-px shrink-0">Nhóm</span>}
                         {multiAccount && (
                           <AccountTag
                             name={t.AccountName}
@@ -796,6 +796,9 @@ export default function ChatInboxPage() {
                       ) :
                       <div key={m.Id} className={`flex ${out ? 'justify-end' : 'justify-start'}`}>
                         <div className={`max-w-[85%] md:max-w-[75%] ${out ? 'items-end' : 'items-start'} flex flex-col`}>
+                          {isGroupThread && !out && m.SenderName && (
+                            <span className="text-[10px] text-slate-500 font-medium px-1 mb-0.5">{m.SenderName}</span>
+                          )}
                           <div
                             className={`px-3 py-2 rounded-2xl text-[13px] leading-snug whitespace-pre-wrap break-words ${
                               out ? 'bg-teal-600 text-white rounded-br-md' : 'bg-white text-slate-800 border border-slate-200 rounded-bl-md'

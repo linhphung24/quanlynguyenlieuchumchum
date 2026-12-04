@@ -174,7 +174,7 @@ export default function CreateTaskModal({
       <div className="p-5 space-y-4 text-xs">
         <div className="flex flex-wrap items-center gap-3">
           <div className="inline-flex rounded-md border border-slate-300 overflow-hidden">
-            {TASK_KINDS.map((k: TaskKind) => (
+            {TASK_KINDS.filter((k) => k !== 'material').map((k: TaskKind) => (
               <button
                 key={k}
                 onClick={() => setKind(k)}

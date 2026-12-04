@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { toLocalDateStr, fmtDate } from '@/lib/utils';
 import * as XLSX from 'xlsx';
+import DateInput from '@/components/shared/DateInput';
 
 interface StockCardItem {
   InvoiceId: number;
@@ -152,15 +153,13 @@ export default function StockCardModal({
         {/* Date Filter & KPI Bar */}
         <div className="px-5 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2">
-            <input
-              type="date"
+            <DateInput
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
               className="h-8 bg-white border border-slate-300 rounded-md px-2.5 text-slate-700 focus:outline-none focus:border-[#c8773a]"
             />
             <span className="text-slate-400">–</span>
-            <input
-              type="date"
+            <DateInput
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
               className="h-8 bg-white border border-slate-300 rounded-md px-2.5 text-slate-700 focus:outline-none focus:border-[#c8773a]"

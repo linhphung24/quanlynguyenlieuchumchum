@@ -998,7 +998,7 @@ function NewUserModal({ onClose, onCreated }: { onClose: () => void; onCreated: 
         </>
       }
     >
-      <div className="grid grid-cols-1 gap-3 text-xs">
+      <div className="p-5 grid grid-cols-1 gap-3 text-xs">
         <div>
           <label className={labelCls}>Họ tên *</label>
           <input className={fieldCls} value={fullName} onChange={(e) => setFullName(e.target.value)} autoFocus />

@@ -28,6 +28,9 @@ import {
   toolbarCls,
 } from "@/components/shared/ui";
 import { fmtShort } from "./taskTypes";
+import FgOpeningTab from "./FgOpeningTab";
+import FgVouchersView from "./FgVouchersView";
+import DateInput from '@/components/shared/DateInput';
 
 const FEATURE = "Menu_FinishedGoods";
 
@@ -51,7 +54,7 @@ interface Movement {
   Name: string;
   Unit: string;
   Qty: number;
-  Kind: "task_in" | "task_out" | "pos_sale" | "adjust" | "waste";
+  Kind: "opening" | "task_in" | "task_out" | "pos_sale" | "adjust" | "waste";
   RefType: string | null;
   RefCode: string | null;
   StepKey: string | null;
@@ -116,6 +119,7 @@ interface ExpiryData {
 }
 
 const KIND_LABELS: Record<Movement["Kind"], string> = {
+  opening: "Khai báo tồn đầu",
   task_in: "Nhập từ bếp",
   task_out: "Xuất giao khách",
   pos_sale: "Bán tại quầy (POS)",
@@ -162,7 +166,9 @@ export default function FinishedGoodsPage() {
   const api = useChatApi();
   const canEdit = user?.Role === "admin" || hasPermission(FEATURE, "edit");
 
-  const [tab, setTab] = useState<"stock" | "expiry" | "waste">("stock");
+  const [tab, setTab] = useState<
+    "stock" | "opening" | "vouchers" | "expiry" | "waste"
+  >("stock");
   const [rows, setRows] = useState<StockRow[]>([]);
   const [expiry, setExpiry] = useState<ExpiryData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -300,6 +306,8 @@ export default function FinishedGoodsPage() {
       <div className={toolbarCls}>
         <div className="flex items-center gap-1">
           {tabBtn("stock", "Tồn kho")}
+          {tabBtn("opening", "Khai báo tồn đầu")}
+          {tabBtn("vouchers", "Lịch sử nhập hàng bán")}
           {tabBtn("expiry", "Hạn dùng", stats.expiredItems)}
           {tabBtn("waste", "Huỷ hàng")}
         </div>
@@ -625,6 +633,12 @@ export default function FinishedGoodsPage() {
           </div>
         </>
       )}
+
+      {tab === "opening" && (
+        <FgOpeningTab rows={rows} canEdit={canEdit} onSaved={reloadAll} />
+      )}
+
+      {tab === "vouchers" && <FgVouchersView />}
 
       {tab === "expiry" && (
         <ExpiryTab
@@ -986,15 +1000,13 @@ function WasteTab({
           </button>
         )}
         <span className="text-[11px] text-slate-500 ml-auto">Từ</span>
-        <input
-          type="date"
+        <DateInput
           className={inputCls}
           value={from}
           onChange={(e) => setFrom(e.target.value)}
         />
         <span className="text-[11px] text-slate-500">đến</span>
-        <input
-          type="date"
+        <DateInput
           className={inputCls}
           value={to}
           onChange={(e) => setTo(e.target.value)}

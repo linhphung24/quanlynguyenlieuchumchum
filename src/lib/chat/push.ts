@@ -243,7 +243,7 @@ export async function sendTestPush(endpoint: string) {
 export async function notifyIncomingMessage(messageId: number) {
   await ensureTable();
   const rows = await executeQuery<any>(
-    `SELECT m.MsgType, m.Content, t.Id AS ThreadId, t.AccountId, t.AssignedTo, t.Channel,
+    `SELECT m.MsgType, m.Content, m.SenderName, t.PlatformThreadId, t.Id AS ThreadId, t.AccountId, t.AssignedTo, t.Channel,
             a.Name AS AccountName, c.DisplayName, c.AvatarUrl, cu.Name AS CustomerName
      FROM ChatMessages m
      JOIN ChatThreads t ON t.Id = m.ThreadId
@@ -265,11 +265,14 @@ export async function notifyIncomingMessage(messageId: number) {
       (s.Mode !== 'mine' || !r.AssignedTo || r.AssignedTo === s.UserName)
   );
   if (!subs.length) return;
-  const who = r.CustomerName || r.DisplayName || 'Khách hàng';
+  // Nhóm Zalo (PlatformThreadId 'g:…'): tiêu đề = tên nhóm, nội dung ghi kèm người gửi
+  const isGroup = String(r.PlatformThreadId || '').startsWith('g:');
+  const who = isGroup ? r.DisplayName || 'Nhóm Zalo' : r.CustomerName || r.DisplayName || 'Khách hàng';
   const via = r.AccountName || CHANNEL_LABELS[r.Channel as ChatChannel] || '';
+  const preview = previewOf(r.MsgType as MsgType, r.Content);
   await sendTo(subs, {
     title: via ? `${who} → ${via}` : who,
-    body: previewOf(r.MsgType as MsgType, r.Content).slice(0, 180),
+    body: (isGroup && r.SenderName ? `${r.SenderName}: ${preview}` : preview).slice(0, 180),
     tag: `chat-thread-${r.ThreadId}`,
     url: `/?tab=chat-inbox&thread=${r.ThreadId}`,
     threadId: r.ThreadId,

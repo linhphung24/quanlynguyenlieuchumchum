@@ -1,14 +1,14 @@
 // Kiểu dữ liệu + tiện ích dùng chung cho bảng Công việc bếp (web). Khớp với src/lib/production/tasks.ts và app mobile_tasks.
 
 export type TaskStatus = 'todo' | 'doing' | 'done' | 'received' | 'delivered' | 'cancelled';
-export type TaskKind = 'order' | 'retail' | 'wholesale' | 'ready' | 'waste';
+export type TaskKind = 'order' | 'retail' | 'wholesale' | 'ready' | 'waste' | 'material';
 /** Nhóm nhân sự (GET /api/production/workers → groups) */
 export interface WorkerGroup {
   id: number;
   name: string;
   members: string[];
 }
-export const TASK_KINDS: TaskKind[] = ['order', 'retail', 'wholesale', 'ready', 'waste'];
+export const TASK_KINDS: TaskKind[] = ['order', 'retail', 'wholesale', 'ready', 'waste', 'material'];
 
 export interface TaskItem {
   name: string;
@@ -16,6 +16,9 @@ export interface TaskItem {
   unit?: string;
   note?: string;
   menuItemId?: number | null;
+  /** Gọi nguyên liệu: Products.Id + số thực nhận người nhận xác nhận */
+  productId?: number | null;
+  receivedQty?: number | null;
 }
 
 // ── Quy trình (khớp src/lib/production/workflows.ts) ──
@@ -44,6 +47,8 @@ export interface WorkflowStep {
   onlyDelivery?: boolean;
   /** Server tính: bước không áp dụng cho việc này (chỉ đơn ship ở đơn lấy tại CH) */
   notApplicable?: boolean;
+  /** Server tính: Gọi nguyên liệu — bước cuối xác nhận số lượng (pop-up) → phiếu xuất kho NVL chờ duyệt */
+  confirmQty?: boolean;
 }
 export interface Workflow {
   Id: number;
@@ -102,6 +107,8 @@ export interface Task {
   StepLog: StepLogEntry[];
   NextSteps: WorkflowStep[];
   IsFinished: boolean;
+  /** Lúc xong bước cuối quy trình (null = chưa xong) */
+  FinishedAt?: string | null;
   ChatOrderId: number | null;
   Title: string;
   Priority: number;
@@ -127,6 +134,11 @@ export interface Task {
   DeliveredAt: string | null;
   CustomerNotifiedAt: string | null;
   NotifyError: string | null;
+  /** Gọi nguyên liệu: phiếu xuất kho NVL (chờ kế toán duyệt) */
+  InvoiceId?: number | null;
+  InvoiceCode?: string | null;
+  InvoiceStatus?: string | null;
+  InvoiceError?: string | null;
   CreatedBy: string;
   CreatedAt: string;
   OrderCode: string | null;
@@ -177,8 +189,8 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
   delivered: 'Đã giao khách',
   cancelled: 'Đã huỷ',
 };
-export const KIND_LABELS: Record<TaskKind, string> = { order: 'Bánh đặt', retail: 'Bánh lẻ', wholesale: 'Đơn sỉ', ready: 'Bánh bán sẵn', waste: 'Hủy hàng' };
-export const kindTone = (k: TaskKind) => (k === 'order' ? 'amber' : k === 'wholesale' ? 'blue' : k === 'ready' ? 'green' : k === 'waste' ? 'red' : 'neutral') as
+export const KIND_LABELS: Record<TaskKind, string> = { order: 'Bánh đặt', retail: 'Bánh lẻ', wholesale: 'Đơn sỉ', ready: 'Bánh bán sẵn', waste: 'Hủy hàng', material: 'Gọi nguyên liệu' };
+export const kindTone = (k: TaskKind) => (k === 'order' ? 'amber' : k === 'wholesale' ? 'blue' : k === 'ready' ? 'green' : k === 'waste' ? 'red' : k === 'material' ? 'blue' : 'neutral') as
     | 'amber'
     | 'blue'
     | 'green'

@@ -50,6 +50,8 @@ export default function PosOrderDrawer({
   // Tồn kho THÀNH PHẨM còn bán được (dùng chung với cửa hàng online): tồn − đang giữ cho đơn web − hết hạn.
   // Chỉ có món đang theo dõi tồn; món không có trong map (đồ uống...) bán tự do.
   const [fgStock, setFgStock] = useState<Record<number, { onHand: number; reserved: number; available: number }>>({});
+  // Ca bán hàng: null = đang kiểm tra. Chưa mở ca → chặn thêm món + thanh toán.
+  const [shiftOpen, setShiftOpen] = useState<boolean | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('Tất cả');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -182,7 +184,10 @@ export default function PosOrderDrawer({
         const res = await fetch('/api/pos/fg-available');
         if (!res.ok) return;
         const d = await res.json();
-        if (alive) setFgStock(d.stock || {});
+        if (alive) {
+          setFgStock(d.stock || {});
+          if (typeof d.shiftOpen === 'boolean') setShiftOpen(d.shiftOpen);
+        }
       } catch {}
     };
     loadStock();
@@ -193,18 +198,33 @@ export default function PosOrderDrawer({
     };
   }, [isOpen]);
 
-  /** Vượt số còn bán được (kho thành phẩm, đã trừ hàng giữ cho đơn web) → hỏi lại trước khi bán. */
+  const showNotice = useCallback((message: string) => {
+    if (scanFeedbackTimerRef.current) clearTimeout(scanFeedbackTimerRef.current);
+    setScanFeedback({ message, type: 'error' });
+    scanFeedbackTimerRef.current = setTimeout(() => setScanFeedback(null), 3500);
+  }, []);
+
+  /**
+   * Chặn bán vượt số còn bán được (kho thành phẩm, đã trừ hàng giữ cho đơn web — giống web) + chặn khi chưa mở ca.
+   * Món không theo dõi tồn (đồ uống...) bán tự do.
+   */
   const confirmFgStock = useCallback(
     (menuItemId: number, name: string, newQty: number) => {
+      if (shiftOpen === false) {
+        showNotice('Chưa mở ca bán hàng — mở ca trước khi bán');
+        return false;
+      }
       const s = fgStock[menuItemId];
       if (!s || newQty <= s.available) return true;
-      const held = s.reserved > 0 ? `, ${s.reserved} đang giữ cho đơn đặt (web / đơn chat)` : '';
-      return window.confirm(
-        `"${name}" chỉ còn ${s.available} có thể bán (tồn kho ${s.onHand}${held}).
-Vẫn bán ${newQty}? Tồn kho thành phẩm sẽ bị âm hoặc lấy mất bánh của đơn đặt.`
+      const held = s.reserved > 0 ? `, ${s.reserved} đang giữ cho đơn đặt` : '';
+      showNotice(
+        s.available <= 0
+          ? `"${name}" đã hết hàng (tồn ${s.onHand}${held})`
+          : `"${name}" chỉ còn ${s.available} có thể bán (tồn ${s.onHand}${held})`
       );
+      return false;
     },
-    [fgStock]
+    [fgStock, shiftOpen, showNotice]
   );
 
   // Debounced search for customers
@@ -352,7 +372,7 @@ Vẫn bán ${newQty}? Tồn kho thành phẩm sẽ bị âm hoặc lấy mất b
   // Item handlers
   const handleAddItem = useCallback((prod: any) => {
     const cur = orderItems.find((i) => (i.MenuItemId && i.MenuItemId === prod.Id) || i.ProductId === prod.Id)?.Quantity || 0;
-    if (!confirmFgStock(prod.Id, prod.Name, cur + 1)) return;
+    if (!confirmFgStock(prod.Id, prod.Name, cur + 1)) return false;
     hasUserModifiedRef.current = true;
     setOrderItems((prev) => {
       const existingIdx = prev.findIndex(
@@ -383,6 +403,7 @@ Vẫn bán ${newQty}? Tồn kho thành phẩm sẽ bị âm hoặc lấy mất b
         },
       ];
     });
+    return true;
   }, [table?.CurrentOrderId, orderItems, confirmFgStock]);
 
   // Trigger brief visual feedback for barcode scans
@@ -408,7 +429,11 @@ Vẫn bán ${newQty}? Tồn kho thành phẩm sẽ bị âm hoặc lấy mất b
     );
 
     if (matched) {
-      handleAddItem(matched);
+      if (!handleAddItem(matched)) {
+        playBarcodeErrorBeep();
+        setBarcodeInput('');
+        return;
+      }
       playBarcodeBeep();
       triggerScanFeedback(`Đã quét: ${matched.Name} (+1)`, 'success');
     } else {
@@ -933,9 +958,37 @@ Vẫn bán ${newQty}? Tồn kho thành phẩm sẽ bị âm hoặc lấy mất b
   };
 
   const handleOpenPayment = async (type: 'cash' | 'qr') => {
+    if (shiftOpen === false) {
+      alert('Chưa mở ca bán hàng. Vào POS → Ca bán hàng để mở ca trước khi thanh toán.');
+      return;
+    }
     const saved = await handleSaveOrder();
     if (!saved) return;
     setActiveOrder(saved);
+    // Kiểm tra lại phía server: có ca mở + đủ hàng kho thành phẩm (số mới nhất, dùng chung với web)
+    try {
+      const r = await fetch(`/api/pos/orders/${saved.Id}/pay`);
+      if (r.ok) {
+        const chk = await r.json();
+        if (chk.shiftOpen === false) {
+          setShiftOpen(false);
+          alert('Chưa mở ca bán hàng. Vào POS → Ca bán hàng để mở ca trước khi thanh toán.');
+          return;
+        }
+        if (chk.shortages?.length) {
+          alert(
+            'Không đủ hàng trong kho thành phẩm:\n' +
+              chk.shortages.map((x: any) => `• ${x.name}: đặt ${x.qty}, còn ${x.available}`).join('\n') +
+              '\n\nGiảm số lượng hoặc bỏ món rồi thanh toán lại.'
+          );
+          fetch('/api/pos/fg-available')
+            .then((x) => x.json())
+            .then((d) => d.stock && setFgStock(d.stock))
+            .catch(() => {});
+          return;
+        }
+      }
+    } catch {}
     if (einvoiceBuyer) {
       try {
         await saveEinvoiceBuyer(saved.Id, einvoiceBuyer);
@@ -1176,13 +1229,17 @@ Vẫn bán ${newQty}? Tồn kho thành phẩm sẽ bị âm hoặc lấy mất b
                     orderItems.find((i) => i.ProductId === p.Id)?.Quantity || 0;
                   const fg = fgStock[p.Id];
                   const fgLeft = fg ? fg.available - inBasketCount : null;
+                  const soldOut = fgLeft !== null && fgLeft <= 0;
                   return (
                     <div
                       key={p.Id}
                       onClick={() => handleAddItem(p)}
-                      className={`relative bg-white rounded-xl p-3 border transition-colors cursor-pointer select-none touch-manipulation active:scale-[0.97] active:bg-[#fdf6ec] flex flex-col justify-between hover:border-[#e0b48c] ${
-                        inBasketCount > 0 ? 'border-[#c8773a] ring-2 ring-[#c8773a]/15' : 'border-slate-200'
-                      }`}
+                      aria-disabled={soldOut || shiftOpen === false}
+                      className={`relative bg-white rounded-xl p-3 border transition-colors select-none touch-manipulation flex flex-col justify-between ${
+                        soldOut || shiftOpen === false
+                          ? 'cursor-not-allowed opacity-50'
+                          : 'cursor-pointer active:scale-[0.97] active:bg-[#fdf6ec] hover:border-[#e0b48c]'
+                      } ${inBasketCount > 0 ? 'border-[#c8773a] ring-2 ring-[#c8773a]/15' : 'border-slate-200'}`}
                     >
                       {inBasketCount > 0 && (
                         <span className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-[#c8773a] text-white text-sm font-bold flex items-center justify-center shadow">
@@ -1722,11 +1779,17 @@ Vẫn bán ${newQty}? Tồn kho thành phẩm sẽ bị âm hoặc lấy mất b
               </button>
             </div>
 
+            {shiftOpen === false && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 font-medium">
+                Chưa mở ca bán hàng — không thể bán / thanh toán. Mở ca ở POS → Ca bán hàng.
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => handleOpenPayment('cash')}
-                disabled={orderItems.length === 0}
+                disabled={orderItems.length === 0 || shiftOpen === false}
                 className={`${tBtnPrimary} min-h-14 text-base`}
               >
                 <Icon name="cash" size={20} />
@@ -1736,7 +1799,7 @@ Vẫn bán ${newQty}? Tồn kho thành phẩm sẽ bị âm hoặc lấy mất b
               <button
                 type="button"
                 onClick={() => handleOpenPayment('qr')}
-                disabled={orderItems.length === 0}
+                disabled={orderItems.length === 0 || shiftOpen === false}
                 className={`${tBtnPrimary} min-h-14 text-base`}
               >
                 <Icon name="qr" size={20} />

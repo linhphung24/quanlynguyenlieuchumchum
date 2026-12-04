@@ -109,6 +109,10 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
     title: 'Quản Lý Ca & Báo Cáo Chốt Ca',
     subtitle: 'Mở ca, kiểm đếm két tiền thực tế, đối soát thừa thiếu và in báo cáo bàn giao Z-Report',
   },
+  'pos-fg-receipts': {
+    title: 'Lịch sử nhập hàng bán',
+    subtitle: 'Phiếu xuất kho thành phẩm tự lập khi công việc bếp hoàn thành quy trình — in mẫu 02-VT khổ A4',
+  },
   'pos-revenue-report': {
     title: 'Báo Cáo Doanh Thu Bán Hàng (POS)',
     subtitle: 'Thống kê doanh thu độc lập, cơ cấu tiền mặt vs VietQR, top món bán chạy và chi tiết đơn hàng',
@@ -145,6 +149,38 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
     title: 'Duyệt đơn bán & Hóa đơn điện tử',
     subtitle: 'Hóa đơn bán lẻ tự xuất khi thanh toán — duyệt hóa đơn công ty khách yêu cầu và đơn phát hành lỗi (Quản lý / Kế toán / Thủ kho)',
   },
+  'hr-attendance': {
+    title: 'Chấm công hằng ngày',
+    subtitle: 'Ai đang trong ca, lượt chấm vào / ra trên app (GPS, Wi-Fi, QR, ảnh selfie), đi muộn / về sớm',
+  },
+  'hr-employees': {
+    title: 'Hồ sơ nhân viên',
+    subtitle: 'Bật chấm công, ca mặc định, địa điểm, hồ sơ (CCCD, ngân hàng, hợp đồng) và mức lương của từng tài khoản',
+  },
+  'hr-settings': {
+    title: 'Ca làm, Địa điểm & Quy định',
+    subtitle: 'Ca làm việc, địa điểm chấm (GPS, Wi-Fi, QR), ngày lễ, phạt muộn / sớm, thưởng, phép năm, làm tròn giờ',
+  },
+  'hr-dashboard': {
+    title: 'Tổng quan Nhân sự',
+    subtitle: 'Nhân viên, chấm công hôm nay, đơn chờ duyệt, hợp đồng sắp hết hạn, sinh nhật, bảng lương',
+  },
+  'hr-schedule': {
+    title: 'Xếp ca theo tuần',
+    subtitle: 'Ai làm ca nào ngày nào — chép tuần trước, điền ca mặc định; ngày đã xếp mà không chấm tính vắng',
+  },
+  'hr-requests': {
+    title: 'Đơn từ',
+    subtitle: 'Nghỉ phép, nghỉ không lương, đi muộn / về sớm, quên chấm công, đổi ca, làm thêm giờ, công tác — gửi trên app',
+  },
+  'hr-timesheet': {
+    title: 'Bảng công tháng',
+    subtitle: 'Công, giờ, phép, lễ, đi muộn / về sớm, vắng của từng người — khoá bảng công, xuất Excel',
+  },
+  'hr-payroll': {
+    title: 'Bảng lương',
+    subtitle: 'Tính lương từ bảng công + quy định, thưởng / khấu trừ / tạm ứng, công bố phiếu lương lên app, chi lương',
+  },
   'admin-shop': {
     title: 'Cửa hàng online',
     subtitle: 'Web đặt bánh cho khách — món lấy từ Menu bán, số lượng theo kho thành phẩm, đơn chạy theo quy trình',
@@ -168,6 +204,7 @@ const MODULE_META: Record<string, { label: string; short: string; icon: IconName
   warehouse: { label: 'Phân hệ Quản lý Kho', short: 'Phân hệ Kho', icon: 'box', active: 'bg-slate-900 text-white shadow-xs', badge: 'bg-slate-50 border-slate-200 text-slate-800' },
   accounting: { label: 'Phân hệ Kế toán - Tài chính', short: 'Phân hệ Kế toán', icon: 'chart', active: 'bg-slate-900 text-white shadow-xs', badge: 'bg-slate-50 border-slate-200 text-slate-800' },
   chat: { label: 'Phân hệ Chat đa kênh & CRM', short: 'Chat & CRM', icon: 'chat', active: 'bg-slate-900 text-white shadow-xs', badge: 'bg-slate-50 border-slate-200 text-slate-800' },
+  hr: { label: 'Phân hệ Nhân sự', short: 'Nhân sự', icon: 'users', active: 'bg-slate-900 text-white shadow-xs', badge: 'bg-slate-50 border-slate-200 text-slate-800' },
   admin: { label: 'Phân hệ Quản trị', short: 'Quản trị', icon: 'settings', active: 'bg-slate-900 text-white shadow-xs', badge: 'bg-slate-50 border-slate-200 text-slate-800' },
 };
 

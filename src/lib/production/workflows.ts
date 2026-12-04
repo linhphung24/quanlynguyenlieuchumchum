@@ -23,7 +23,7 @@
 import { executeQuery, executeScalar, executeNonQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 
-export const TASK_KINDS = ['order', 'retail', 'wholesale', 'ready', 'waste'] as const;
+export const TASK_KINDS = ['order', 'retail', 'wholesale', 'ready', 'waste', 'material'] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 export const TASK_KIND_LABELS: Record<TaskKind, string> = {
   order: 'Bánh đặt',
@@ -31,6 +31,7 @@ export const TASK_KIND_LABELS: Record<TaskKind, string> = {
   wholesale: 'Đơn sỉ',
   ready: 'Bánh bán sẵn',
   waste: 'Hủy hàng',
+  material: 'Gọi nguyên liệu',
 };
 
 export const STEP_PHASES = ['doing', 'done', 'received', 'delivered'] as const;
@@ -64,6 +65,11 @@ export interface WorkflowStep {
   onlyDelivery?: boolean;
   /** (server tính, chỉ để hiển thị) bước không áp dụng cho việc này — vd bước chỉ đơn ship ở đơn lấy tại CH */
   notApplicable?: boolean;
+  /**
+   * (server tính) Gọi nguyên liệu: bước CUỐI = người nhận xác nhận đúng số lượng (pop-up) → sinh phiếu xuất kho NVL chờ kế toán duyệt.
+   * Không lưu trong quy trình — luôn là bước cuối của loại việc 'material'.
+   */
+  confirmQty?: boolean;
 }
 
 /** Bước "Giao hàng" (chỉ đơn ship): chụp ảnh lúc giao, ảnh tự gửi Zalo cho khách. */
@@ -187,6 +193,27 @@ export const DEFAULT_STEPS: Record<TaskKind, WorkflowStep[]> = {
       hint: 'Bánh lên tủ bán — cộng vào kho thành phẩm',
     }),
   ],
+  // Gọi nguyên liệu (bếp → kho nguyên liệu): kho soạn + bàn giao, người gọi chụp ảnh + xác nhận số lượng → phiếu xuất kho NVL
+  // (chờ kế toán duyệt). Không đụng kho thành phẩm. Tổ kho được gắn khi tạo việc lần đầu (lib/production/materialRequest.ts).
+  material: [
+    step({ key: 'picking', label: 'Kho nhận & soạn hàng', phase: 'doing', actor: 'store', optional: true }),
+    step({
+      key: 'handed',
+      label: 'Kho đã bàn giao',
+      phase: 'done',
+      actor: 'store',
+      hint: 'Giao đủ nguyên liệu cho người gọi rồi bấm — người gọi sẽ nhận thông báo để kiểm và xác nhận',
+    }),
+    step({
+      key: 'confirmed',
+      label: 'Người nhận xác nhận',
+      phase: 'received',
+      actor: 'store',
+      requirePhoto: true,
+      minPhotos: 1,
+      hint: 'Chụp ảnh nguyên liệu đã nhận, kiểm đúng số lượng rồi xác nhận — hệ thống tự lập phiếu xuất kho chờ kế toán duyệt',
+    }),
+  ],
   // Hủy hàng (hết hạn — tự tạo lúc ~21h, hoặc hỏng — tạo tay): bước giảm kho ghi vào sổ hủy hàng (FgMovements kind 'waste')
   waste: [
     step({
@@ -215,6 +242,7 @@ export const DEFAULT_NAMES: Record<TaskKind, string> = {
   wholesale: 'Đơn sỉ',
   ready: 'Bánh bán sẵn (bày tủ)',
   waste: 'Hủy hàng (hết hạn / hỏng)',
+  material: 'Báo gọi nguyên liệu (bếp → kho)',
 };
 
 export const isTaskKind = (v: unknown): v is TaskKind => TASK_KINDS.includes(v as TaskKind);
@@ -429,7 +457,7 @@ export async function listWorkflows(f: { kind?: TaskKind; activeOnly?: boolean }
   const rows = await executeQuery<any>(
     `SELECT w.*, (SELECT COUNT(*) FROM ProductionTasks t WHERE t.WorkflowId = w.Id) AS TaskCount
      FROM ProductionWorkflows w ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-     ORDER BY CASE w.Kind WHEN 'order' THEN 0 WHEN 'retail' THEN 1 WHEN 'wholesale' THEN 2 WHEN 'ready' THEN 3 ELSE 4 END, w.IsDefault DESC, w.Name`,
+     ORDER BY CASE w.Kind WHEN 'order' THEN 0 WHEN 'retail' THEN 1 WHEN 'wholesale' THEN 2 WHEN 'ready' THEN 3 WHEN 'waste' THEN 4 ELSE 5 END, w.IsDefault DESC, w.Name`,
     params
   ).catch(async (e) => {
     // Bảng ProductionTasks chưa có cột WorkflowId (chưa tạo việc lần nào sau bản này)
@@ -489,6 +517,19 @@ export async function saveWorkflow(input: SaveWorkflowInput, user: string) {
   if (!isTaskKind(input.kind)) throw new Error('Chọn loại việc của quy trình');
   const kind = input.kind;
   const steps = normalizeSteps(input.steps);
+  if (kind === 'material') {
+    // Không đụng kho thành phẩm; bước cuối = người nhận chụp ảnh + xác nhận số lượng (sinh phiếu xuất kho NVL)
+    for (const s of steps) {
+      s.stock = 'none';
+      s.notifyCustomer = false;
+      delete s.photoPerUnit;
+      delete s.onlyDelivery;
+    }
+    const last = steps[steps.length - 1];
+    last.requirePhoto = true;
+    last.minPhotos = Math.max(1, last.minPhotos || 1);
+    if (steps.length < 2) throw new Error('Quy trình Gọi nguyên liệu cần ít nhất 2 bước: kho bàn giao → người nhận xác nhận');
+  }
   if (kind === 'waste') {
     if (steps.some((s) => s.stock === 'in')) throw new Error('Quy trình Hủy hàng không có bước tăng kho');
     if (!steps.some((s) => s.stock === 'out')) throw new Error('Quy trình Hủy hàng cần 1 bước giảm kho (ghi sổ hủy hàng)');

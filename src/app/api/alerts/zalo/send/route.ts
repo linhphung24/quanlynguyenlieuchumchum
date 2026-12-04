@@ -7,6 +7,7 @@ import {
 } from '@/services/zaloAlertService';
 import { runScheduledFgExpiryAlert } from '@/lib/production/fgExpiryAlert';
 import { runScheduledWasteScan } from '@/lib/production/wasteTasks';
+import { runAttendanceReminders } from '@/lib/hr/reminders';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,8 @@ export async function GET(req: NextRequest) {
     // Crontab dự phòng cũng đi qua lịch báo hạn dùng bánh thành phẩm (tự chống gửi trùng)
     const fgExpiry = isCron ? await runScheduledFgExpiryAlert('cron').catch((e) => ({ skipped: true, message: e.message })) : undefined;
     const fgWaste = isCron ? await runScheduledWasteScan('cron').catch((e) => ({ skipped: true, message: e.message })) : undefined;
-    return NextResponse.json({ ...result, fgExpiry, fgWaste });
+    const hrRemind = isCron ? await runAttendanceReminders().catch((e) => ({ sent: 0, message: e.message })) : undefined;
+    return NextResponse.json({ ...result, fgExpiry, fgWaste, hrRemind });
   } catch (error: any) {
     console.error('GET /api/alerts/zalo/send error:', error);
     return NextResponse.json(

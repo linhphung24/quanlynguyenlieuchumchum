@@ -6,6 +6,7 @@ import { DecimalInput } from '@/components/shared/DecimalInput';
 import { parseDecimal } from '@/lib/utils';
 
 import { Icon } from '@/components/shared/ui';
+import DateInput from '@/components/shared/DateInput';
 interface StockOpeningModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -260,8 +261,7 @@ export default function StockOpeningModal({
               <label className="block font-semibold text-slate-700 mb-1">
                 Ngày nhập kho
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={invDate}
                 onChange={(e) => setInvDate(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
@@ -318,8 +318,7 @@ export default function StockOpeningModal({
               <label className="block font-semibold text-slate-700 mb-1">
                 Hạn sử dụng
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={expDate}
                 onChange={(e) => setExpDate(e.target.value)}
                 className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"

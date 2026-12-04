@@ -7,6 +7,7 @@ import { safeHeaderValue, fmtDate, todayStr } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook, type CellValue } from '@/lib/excelReport';
 import type { PeriodMovement } from '@/services/summaryReportService';
 import StockCardModal from './StockCardModal';
+import { SearchInput } from '@/components/shared/ui';
 
 export default function SummaryPage() {
   const { user, toast } = useApp();
@@ -376,18 +377,7 @@ export default function SummaryPage() {
             ))}
           </select>
 
-          <div className="relative">
-            <span className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400">
-              <Icon name="search" />
-            </span>
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm mã, tên hàng, danh mục..."
-              className={`${inputCls} pl-7 w-56`}
-            />
-          </div>
+          <SearchInput value={search} onChange={setSearch} placeholder="Tìm mã, tên hàng, danh mục..." className="w-56" />
         </div>
       </div>
 

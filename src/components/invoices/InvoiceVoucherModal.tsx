@@ -8,6 +8,7 @@ import { useApp } from '@/contexts/AppContext';
 import { DecimalInput } from '@/components/shared/DecimalInput';
 
 import { Icon } from '@/components/shared/ui';
+import DateInput from '@/components/shared/DateInput';
 interface InvoiceVoucherModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -653,8 +654,7 @@ export default function InvoiceVoucherModal({
               <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
                 Ngày hạch toán
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={invDate}
                 onChange={(e) => setInvDate(e.target.value)}
                 className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
@@ -912,8 +912,7 @@ export default function InvoiceVoucherModal({
                         </td>
                         {type === 'in' && (
                           <td className="p-2">
-                            <input
-                              type="date"
+                            <DateInput
                               value={d.ExpDate || ''}
                               onChange={(e) =>
                                 handleDetailChange(index, 'ExpDate', e.target.value || null)

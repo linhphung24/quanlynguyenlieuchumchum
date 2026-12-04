@@ -9,6 +9,7 @@ import { getPermissionsByRole } from '@/services/permissionService';
 import { User } from '@/types';
 import { canReviewSales } from '@/lib/constants';
 import { profileBadge } from '@/services/profileService';
+import { isAttendanceEnabled } from '@/lib/hr/config';
 
 const REFRESH_TTL_DAYS = 60;
 
@@ -66,7 +67,7 @@ export function canUseSales(role: string, permissions: Record<string, { canView:
  * `sales` = xem ca / báo cáo chốt ca; `sales_review` = duyệt HĐĐT + sửa đơn đã thanh toán (QL / KT / thủ kho, theo VAI TRÒ).
  * App hiện ô Bán hàng khi có 1 trong 2.
  */
-export type MobileModule = 'chat' | 'tasks' | 'sales' | 'sales_review';
+export type MobileModule = 'chat' | 'tasks' | 'sales' | 'sales_review' | 'attendance';
 export function mobileModules(role: string, permissions: Record<string, { canView: boolean }>): MobileModule[] {
   const m: MobileModule[] = [];
   if (canUseChat(role, permissions)) m.push('chat');
@@ -120,8 +121,19 @@ export async function userMobileModules(
     Id: { type: sql.Int, value: userId },
   });
   const tiles = parseMobileTiles(rows[0]?.MobileModules);
-  if (tiles === null) return all;
-  return all.filter((m) => tiles.includes(m === 'sales_review' ? 'sales' : (m as MobileTile)));
+  const out = tiles === null ? all : all.filter((m) => tiles.includes(m === 'sales_review' ? 'sales' : (m as MobileTile)));
+  // Chấm công: bật / tắt theo nhân viên ở phân hệ Nhân sự (không theo quyền vai trò, không theo ô Dashboard)
+  // Quản lý Nhân sự (quyền xem Menu_HR) / người duyệt đơn (trưởng tổ) cũng thấy ô dù bản thân chưa bật chấm công
+  // → vào được Bảng công nhân viên + Duyệt đơn.
+  if (await hasAttendanceTile(userId, role, permissions).catch(() => false)) out.push('attendance');
+  return out;
+}
+
+async function hasAttendanceTile(userId: number, role: string, permissions: Record<string, { canView: boolean }>) {
+  if (role === 'admin' || permissions['Menu_HR']?.canView) return true;
+  if (await isAttendanceEnabled(userId)) return true;
+  const { isApprover } = await import('@/lib/hr/requests');
+  return isApprover({ userId, name: '', role });
 }
 
 /**
@@ -148,7 +160,7 @@ export async function issueTokens(user: User, deviceName: string | null, app: Mo
   const modules = await userMobileModules(user.Id, user.Role, permissions);
   if (app === 'hub') {
     if (!modules.length) {
-      throw Object.assign(new Error('Tài khoản chưa được cấp quyền Chat, Công việc hay Bán hàng trên app'), { status: 403 });
+      throw Object.assign(new Error('Tài khoản chưa được cấp quyền Chat, Công việc, Bán hàng hay Chấm công trên app'), { status: 403 });
     }
   } else if (app === 'tasks') {
     if (!canUseProduction(user.Role, permissions)) {

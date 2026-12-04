@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { executeQuery } from '@/lib/db';
-import { getShopItems } from '@/lib/shop/catalog';
+import { getPosStock } from '@/lib/pos/sellCheck';
+import { getOpenShift } from '@/lib/pos/shifts';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -10,21 +10,13 @@ export const runtime = 'nodejs';
  *   còn bán = tồn (FgMovements) − hàng hết hạn − đang giữ cho đơn web / đơn đặt chưa trừ kho.
  * → Khách đặt web xong là POS thấy giảm ngay; POS bán xong (trừ FgMovements) web cũng giảm.
  * Chỉ trả món ĐANG THEO DÕI TỒN (đã từng nhập dương) — giống điều kiện trừ kho khi thanh toán POS (lib/pos/fgSale.ts).
+ * Kèm trạng thái ca (`shiftOpen`) — chưa mở ca thì khung bán hàng chặn thêm món / thanh toán.
  * Cần đăng nhập (middleware).
  */
 export async function GET() {
   try {
-    const [items, tracked] = await Promise.all([
-      getShopItems(),
-      executeQuery<{ MenuItemId: number }>('SELECT DISTINCT MenuItemId FROM FgMovements WHERE Qty > 0'),
-    ]);
-    const ids = new Set(tracked.map((r) => Number(r.MenuItemId)));
-    const stock: Record<number, { onHand: number; reserved: number; available: number }> = {};
-    for (const i of items) {
-      if (!ids.has(i.id)) continue;
-      stock[i.id] = { onHand: i.onHand, reserved: i.reserved, available: i.available };
-    }
-    return NextResponse.json({ stock });
+    const [stock, shift] = await Promise.all([getPosStock(), getOpenShift()]);
+    return NextResponse.json({ stock, shiftOpen: !!shift, shiftCode: shift?.ShiftCode ?? null });
   } catch (e: any) {
     return NextResponse.json({ error: e.message, stock: {} }, { status: 500 });
   }

@@ -313,7 +313,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
     final rows = <Widget>[];
     for (var i = _messages.length - 1; i >= 0; i--) {
       final m = _messages[i];
-      rows.add(_Bubble(message: m, accountName: multi ? t?.accountName : null, api: _api));
+      rows.add(_Bubble(message: m, accountName: multi ? t?.accountName : null, api: _api, isGroup: t?.isGroup ?? false));
       final prev = i > 0 ? _messages[i - 1] : null;
       if (prev == null || !_sameDay(prev.sentAt, m.sentAt)) rows.add(_DayChip(fmtDay(m.sentAt)));
     }
@@ -477,8 +477,11 @@ class _CallLine extends StatelessWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.accountName, required this.api});
+  const _Bubble({required this.message, required this.accountName, required this.api, this.isGroup = false});
   final ChatMessage message;
+
+  /// Hội thoại nhóm → hiện tên người gửi trên tin đến.
+  final bool isGroup;
 
   /// Có giá trị khi cửa hàng có nhiều tài khoản → ghi tên tài khoản dưới tin gửi đi.
   final String? accountName;
@@ -558,6 +561,14 @@ class _Bubble extends StatelessWidget {
         child: Column(
           crossAxisAlignment: out ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
+            if (isGroup && !out && (m.senderName ?? '').isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(left: 4, top: 6),
+                child: Text(
+                  m.senderName!,
+                  style: const TextStyle(fontSize: 11, color: Colors.black54, fontWeight: FontWeight.w600),
+                ),
+              ),
             Container(
               margin: const EdgeInsets.only(top: 4),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
