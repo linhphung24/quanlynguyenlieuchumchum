@@ -29,6 +29,7 @@ import {
 import { fmtDate } from '@/lib/utils';
 import { HrRequest, REQUEST_STATUS_LABELS, REQUEST_TYPE_LABELS, RequestStatus, RequestType, addDaysStr, localDate } from './hrTypes';
 import DateInput from '@/components/shared/DateInput';
+import HrCreateRequestModal from './HrCreateRequestModal';
 
 const STATUS_TONE: Record<RequestStatus, BadgeTone> = {
   pending: 'amber',
@@ -69,6 +70,7 @@ export default function HrRequestsPage() {
   const [q, setQ] = useState('');
   const [list, setList] = useState<HrRequest[] | null>(null);
   const [canEdit, setCanEdit] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [deciding, setDeciding] = useState<{
     r: HrRequest;
     action: 'approve' | 'reject' | 'cancel';
@@ -102,6 +104,11 @@ export default function HrRequestsPage() {
     <div className={pageCls}>
       <div className={toolbarCls}>
         <div className="flex items-center gap-2 text-xs">
+          {canEdit && (
+            <button className={btnPrimary} onClick={() => setCreating(true)}>
+              <Icon name="plus" /> Tạo đơn hộ
+            </button>
+          )}
           <DateInput className={inputCls} value={from} onChange={(e) => setFrom(e.target.value)} />
           <span className="text-slate-400">→</span>
           <DateInput className={inputCls} value={to} onChange={(e) => setTo(e.target.value)} />
@@ -134,7 +141,7 @@ export default function HrRequestsPage() {
         ))}
       </KpiGrid>
       <p className="px-4 py-1.5 text-[11px] text-slate-500 bg-white border-b border-slate-100">
-        Nhân viên gửi đơn trên app. Trưởng tổ duyệt được đơn của thành viên tổ trên app (nếu bật ở Quy định). Duyệt &quot;Quên chấm công&quot; sẽ tự thêm lượt
+        Nhân viên gửi đơn trên app; quản lý tạo đơn hộ bằng nút &quot;Tạo đơn hộ&quot;. Trưởng tổ duyệt được đơn của thành viên tổ trên app (nếu bật ở Quy định). Duyệt &quot;Quên chấm công&quot; sẽ tự thêm lượt
         chấm, &quot;Đổi ca&quot; tự xếp lại ca ngày đó.
       </p>
       <div className="flex-1 overflow-auto bg-white">
@@ -221,6 +228,15 @@ export default function HrRequestsPage() {
           </table>
         )}
       </div>
+      {creating && (
+        <HrCreateRequestModal
+          onClose={() => setCreating(false)}
+          onSaved={() => {
+            setCreating(false);
+            load();
+          }}
+        />
+      )}
       {deciding && (
         <DecideModal
           r={deciding.r}

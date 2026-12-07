@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { printReceiptElement } from '@/lib/printReceipt';
 import { PosReceiptTemplate } from '@/types';
 import { fmtPrice } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
@@ -73,7 +74,8 @@ export default function PosReceiptTemplatePage() {
   };
 
   const handlePrintTest = () => {
-    window.print();
+    const area = document.getElementById('receipt-print-area');
+    if (area) printReceiptElement(area, template.PaperSize === 'k57' ? 58 : 80);
   };
 
   const isK57 = template.PaperSize === 'k57';

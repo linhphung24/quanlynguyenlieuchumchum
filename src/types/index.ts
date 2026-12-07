@@ -364,6 +364,7 @@ export type PageName =
   | 'pos-customers'
   | 'pos-web-orders'
   | 'pos-fg-receipts'
+  | 'pos-labels'
   | 'zalo-notification'
   | 'chat-inbox'
   | 'chat-orders'

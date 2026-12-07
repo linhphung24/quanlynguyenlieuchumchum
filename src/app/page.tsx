@@ -50,6 +50,7 @@ const PosMenuPage = dynamic(() => import('@/components/pos/PosMenuPage'), { load
 const PosRevenueReportPage = dynamic(() => import('@/components/pos/PosRevenueReportPage'), { loading: () => <PageLoading /> });
 const PosCustomersPage = dynamic(() => import('@/components/pos/PosCustomersPage'), { loading: () => <PageLoading /> });
 const PosWebOrdersPage = dynamic(() => import('@/components/pos/PosWebOrdersPage'), { loading: () => <PageLoading /> });
+const PosLabelPrintPage = dynamic(() => import('@/components/pos/PosLabelPrintPage'), { loading: () => <PageLoading /> });
 const FgReceiptsPage = dynamic(() => import('@/components/production/FgReceiptsPage'), { loading: () => <PageLoading /> });
 const ZaloNotificationPage = dynamic(() => import('@/components/settings/ZaloNotificationPage'), { loading: () => <PageLoading /> });
 const ChatInboxPage = dynamic(() => import('@/components/chat/ChatInboxPage'), { loading: () => <PageLoading /> });
@@ -186,6 +187,8 @@ export default function Home() {
         return <PosCustomersPage />;
       case 'pos-web-orders':
         return <PosWebOrdersPage />;
+      case 'pos-labels':
+        return <PosLabelPrintPage />;
       case 'pos-fg-receipts':
         return <FgReceiptsPage />;
       case 'zalo-notification':

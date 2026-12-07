@@ -1,5 +1,8 @@
+import type { HrProfileExt } from '@/lib/hr/profileShape';
+import type { PaySheetData } from '@/lib/hr/payroll';
+export type { PaySheetData };
 // Kiểu dữ liệu phía web — khớp src/lib/hr/config.ts + punch.ts
-export type PunchMethod = 'gps' | 'wifi' | 'qr';
+export type PunchMethod = 'gps' | 'wifi' | 'qr' | 'photo';
 
 export interface HrLocation {
   Id: number;
@@ -35,7 +38,7 @@ export interface HrShift {
   UpdatedAt: string | null;
 }
 
-export type EmploymentType = 'fulltime' | 'parttime' | 'probation' | 'seasonal';
+export type EmploymentType = 'fulltime' | 'parttime' | 'probation' | 'seasonal' | 'intern' | 'collaborator' | 'apprentice' | 'outsourced';
 
 export interface HrEmployee {
   UserId: number;
@@ -71,7 +74,7 @@ export interface Punch {
   ShiftName: string | null;
   LocationId: number | null;
   LocationName: string | null;
-  Method: PunchMethod | 'manual';
+  Method: PunchMethod | 'manual' | 'device';
   DistanceM: number | null;
   AccuracyM: number | null;
   WifiSsid: string | null;
@@ -107,13 +110,31 @@ export const EMPLOYMENT_LABELS: Record<EmploymentType, string> = {
   parttime: 'Part-time',
   probation: 'Thử việc',
   seasonal: 'Thời vụ',
+  intern: 'Thực tập',
+  collaborator: 'Cộng tác viên',
+  apprentice: 'Học việc',
+  outsourced: 'Thuê ngoài',
 };
 
-export const METHOD_LABELS: Record<PunchMethod | 'manual', string> = {
+/** Mô tả loại hình nhân sự (thẻ chọn ở hồ sơ nhân viên), theo thứ tự hiển thị. */
+export const EMPLOYMENT_DESC: [EmploymentType, string][] = [
+  ['probation', 'Đang trong thời gian thử việc trước khi ký hợp đồng chính thức.'],
+  ['fulltime', 'Nhân sự chính thức của doanh nghiệp.'],
+  ['intern', 'Sinh viên thực tập, học hỏi và tích luỹ kinh nghiệm thực tế.'],
+  ['collaborator', 'Hợp tác không thường xuyên, theo thoả thuận hoặc theo việc.'],
+  ['apprentice', 'Học nghề, được đào tạo trực tiếp tại tiệm trước khi làm chính thức.'],
+  ['outsourced', 'Thuê ngoài qua đơn vị cung ứng lao động.'],
+  ['seasonal', 'Làm theo mùa vụ hoặc một công việc trong thời gian ngắn.'],
+  ['parttime', 'Làm bán thời gian, không theo giờ hành chính đầy đủ.'],
+];
+
+export const METHOD_LABELS: Record<PunchMethod | 'manual' | 'device', string> = {
   gps: 'GPS',
   wifi: 'Wi-Fi',
   qr: 'Mã QR',
+  photo: 'Chụp ảnh',
   manual: 'Thủ công',
+  device: 'Máy vân tay',
 };
 
 export const DEPARTMENT_SUGGESTIONS = ['Hành chính', 'Xưởng sản xuất', 'Bán hàng', 'Kho', 'Giao hàng'];
@@ -142,6 +163,8 @@ export interface Allowance {
   name: string;
   amount: number;
   per: 'month' | 'day';
+  /** Không tính thuế TNCN. */
+  taxFree?: boolean;
 }
 export interface EmployeeSalary {
   SalaryType: SalaryType;
@@ -149,6 +172,8 @@ export interface EmployeeSalary {
   HourlyRate: number;
   Allowances: Allowance[];
   InsuranceSalary: number;
+  Dependents?: number;
+  LifeInsurance?: number;
 }
 export const SALARY_TYPE_LABELS: Record<SalaryType, string> = {
   monthly: 'Lương tháng (theo công chuẩn)',
@@ -175,6 +200,7 @@ export interface HrEmployeeProfile {
   ContractStart: string | null;
   ContractEnd: string | null;
   EndDate: string | null;
+  Profile: HrProfileExt;
   Salary?: EmployeeSalary;
 }
 
@@ -192,6 +218,10 @@ export interface HrRules {
   roundMode: 'down' | 'nearest' | 'up';
   otMultiplier: number;
   insuranceRate: number;
+  autoTax: boolean;
+  taxSelfDeduction: number;
+  taxDependentDeduction: number;
+  prorateMealOt: boolean;
   // ── Thiết lập phiếu lương ──
   hoursPerDay: number;
   prorateFixedAllowances: boolean;
@@ -366,6 +396,7 @@ export interface PayslipDetail {
   net: number;
   warnings: string[];
   note?: string;
+  sheet?: PaySheetData;
 }
 export interface Payslip {
   Id: number;
@@ -393,8 +424,14 @@ export interface Payroll {
   PaidBy: string | null;
   PaidAt: string | null;
 }
-export type AdjKind = 'bonus' | 'deduction' | 'advance' | 'tax';
-export const ADJ_KIND_LABELS: Record<AdjKind, string> = { bonus: 'Thưởng / lương bổ sung', deduction: 'Phạt / khấu trừ', advance: 'Tạm ứng', tax: 'Thuế TNCN' };
+export type AdjKind = 'bonus' | 'supplement' | 'deduction' | 'advance' | 'tax';
+export const ADJ_KIND_LABELS: Record<AdjKind, string> = {
+  bonus: 'Tiền thưởng',
+  supplement: 'Lương bổ sung tháng trước',
+  deduction: 'Phạt vi phạm / khấu trừ',
+  advance: 'Tạm ứng',
+  tax: 'Thuế TNCN (nhập tay)',
+};
 export interface PayAdjustment {
   Id: number;
   YearMonth: string;
@@ -435,3 +472,35 @@ export const weekdayNum = (date: string) => {
   const [y, m, d] = date.split('-').map(Number);
   return ((new Date(y, m - 1, d).getDay() + 6) % 7) + 1;
 };
+
+// ───────────────────────── Trạng thái làm việc ─────────────────────────
+
+/** working = đang làm · upcoming = chưa tới ngày vào làm · leaving = đã có ngày nghỉ việc (chưa qua) · resigned = đã nghỉ việc. */
+export type WorkStatus = 'working' | 'upcoming' | 'leaving' | 'resigned';
+
+/** `EndDate` = ngày làm việc CUỐI → qua ngày đó mới là "Đã nghỉ việc". */
+export function workStatusOf(e: { StartDate: string | null; EndDate?: string | null }, today = localDate(new Date())): WorkStatus {
+  if (e.EndDate && e.EndDate < today) return 'resigned';
+  if (e.StartDate && e.StartDate > today) return 'upcoming';
+  if (e.EndDate) return 'leaving';
+  return 'working';
+}
+
+export const WORK_STATUS_LABELS: Record<WorkStatus, string> = {
+  working: 'Đang làm việc',
+  upcoming: 'Sắp vào làm',
+  leaving: 'Sắp nghỉ việc',
+  resigned: 'Đã nghỉ việc',
+};
+
+export interface HrStatusEntry {
+  Id: number;
+  Kind: 'start' | 'rejoin' | 'resign' | 'cancel';
+  KindLabel: string;
+  EffectiveDate: string;
+  Reason: string;
+  PrevStartDate: string | null;
+  PrevEndDate: string | null;
+  CreatedBy: string;
+  CreatedAt: string;
+}

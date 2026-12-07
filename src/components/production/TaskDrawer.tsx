@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
+import { printStocktake } from './stocktakePrint';
 import { Badge, Icon, Spinner, btnDanger, btnPrimary, btnSecondary, fieldCls, rowIconBtnDanger, textareaCls } from '@/components/shared/ui';
 import {
   ACTOR_LABELS,
@@ -190,7 +191,50 @@ export default function TaskDrawer({
                 </Section>
               )}
 
-              {t.Kind !== 'material' && (t.Items.length > 0 || t.Detail) && (
+              {t.Kind === 'stocktake' && (
+                <Section title="Bảng kiểm kê thành phẩm">
+                  {t.Detail && <div className="mb-2 whitespace-pre-wrap text-slate-600">{t.Detail}</div>}
+                  <table className="w-full">
+                    <thead className="text-slate-400">
+                      <tr>
+                        <th className="text-left font-normal py-1">Món</th>
+                        <th className="text-right font-normal">Theo dữ liệu</th>
+                        <th className="text-right font-normal">Thực tế</th>
+                        <th className="text-right font-normal">Chênh</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {t.Items.map((i, k) => {
+                        const d = i.countedQty != null ? Math.round((Number(i.countedQty) - Number(i.qty)) * 1000) / 1000 : null;
+                        return (
+                          <tr key={k}>
+                            <td className="py-1">{i.name}</td>
+                            <td className="text-right font-mono">
+                              {i.qty} {i.unit || ''}
+                            </td>
+                            <td className="text-right font-mono">{i.countedQty != null ? i.countedQty : '—'}</td>
+                            <td className={`text-right font-mono ${d ? 'text-rose-700 font-semibold' : d === 0 ? 'text-emerald-700' : 'text-slate-400'}`}>
+                              {d == null ? '' : d === 0 ? 'Khớp' : `${d > 0 ? '+' : ''}${d}`}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  {!t.IsFinished && <p className="mt-2 text-slate-500">Tổ bán hàng đếm thực tế rồi bấm "Hoàn thành kiểm kê" ở bước quy trình.</p>}
+                  <p className="mt-2 text-slate-500">Biên bản chỉ ghi nhận kết quả — không tự điều chỉnh kho. Quản lý quyết định điều chỉnh sau (Kho thành phẩm → Kiểm kê).</p>
+                  <div className="mt-2">
+                    <button
+                      className={btnSecondary}
+                      onClick={() => !printStocktake(t) && toast('Trình duyệt chặn cửa sổ in — hãy cho phép pop-up', 'error')}
+                    >
+                      <Icon name="print" /> {t.IsFinished ? 'In biên bản kiểm kê' : 'In phiếu kiểm kê (đếm trên giấy)'}
+                    </button>
+                  </div>
+                </Section>
+              )}
+
+              {t.Kind !== 'material' && t.Kind !== 'stocktake' && (t.Items.length > 0 || t.Detail) && (
                 <Section title={t.Kind === 'order' ? 'Nội dung đơn' : 'Món / ghi chú'}>
                   {t.Kind !== 'order' && t.Items.length > 0 && (
                     <ul className="list-disc pl-4 space-y-0.5 mb-2">

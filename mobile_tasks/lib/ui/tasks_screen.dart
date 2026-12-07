@@ -427,6 +427,7 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
             chip('Bán sẵn', 'ready'),
             chip('Hủy hàng', 'waste'),
             chip('Gọi NVL', 'material'),
+            chip('Kiểm kê', 'stocktake'),
             FilterChip(
               label: const Text('Của tôi'),
               selected: _mine,

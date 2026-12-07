@@ -1,23 +1,33 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PosOrder, PosReceiptTemplate } from '@/types';
 import { fmtPrice, fmtDate } from '@/lib/utils';
 import { Icon } from '@/components/shared/ui';
 import { tBtnPrimary, tIconBtn } from './posUi';
+import { printReceiptElement } from '@/lib/printReceipt';
 
 interface Props {
   order: PosOrder | null;
   template: PosReceiptTemplate | null;
   isOpen: boolean;
   onClose: () => void;
+  /** Tự in ngay khi mở (đơn đã thanh toán qua QR) rồi gọi onAutoPrinted — dùng để tự kết thúc bàn */
+  autoPrint?: boolean;
+  onAutoPrinted?: () => void;
 }
+
+/** Chờ QR xuất hóa đơn công ty tải xong tối đa chừng này rồi mới tự in (không có QR thì in luôn sau khi tải xong / hết hạn) */
+const AUTO_PRINT_WAIT_MS = 2500;
 
 /** QR cho khách tự xuất hóa đơn công ty — chỉ với đơn đã thanh toán và khi bật hóa đơn điện tử */
 function useEInvoiceQr(orderId: number | undefined, paid: boolean, isOpen: boolean) {
   const [qr, setQr] = useState<{ svg: string; hours: number } | null>(null);
+  /** Đã tải xong (có hay không có QR) — để tự in không phải chờ hết thời gian */
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
     setQr(null);
+    setSettled(false);
     if (!isOpen || !paid || !orderId) return;
     let alive = true;
     fetch(`/api/einvoices/request-link?orderId=${orderId}`)
@@ -25,12 +35,13 @@ function useEInvoiceQr(orderId: number | undefined, paid: boolean, isOpen: boole
       .then((d) => {
         if (alive && d?.enabled && d.svg) setQr({ svg: d.svg, hours: d.hours || 3 });
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => alive && setSettled(true));
     return () => {
       alive = false;
     };
   }, [orderId, paid, isOpen]);
-  return qr;
+  return { qr, settled };
 }
 
 export default function PosPrintReceiptModal({
@@ -38,8 +49,31 @@ export default function PosPrintReceiptModal({
   template,
   isOpen,
   onClose,
+  autoPrint,
+  onAutoPrinted,
 }: Props) {
-  const einvoiceQr = useEInvoiceQr(order?.Id, order?.PaymentStatus === 'paid', isOpen);
+  const { qr: einvoiceQr, settled: qrSettled } = useEInvoiceQr(order?.Id, order?.PaymentStatus === 'paid', isOpen);
+  const printedFor = useRef<number | null>(null);
+  const k57 = template?.PaperSize === 'k57';
+
+  // Tự in 1 lần cho mỗi đơn: đợi QR hóa đơn công ty (nếu có) để bill in ra có QR, tối đa AUTO_PRINT_WAIT_MS
+  useEffect(() => {
+    if (!isOpen || !autoPrint || !order?.Id || order.PaymentStatus !== 'paid') return;
+    if (printedFor.current === order.Id) return;
+    const run = () => {
+      if (printedFor.current === order.Id) return;
+      const area = document.getElementById('receipt-print-area');
+      if (!area) return;
+      printedFor.current = order.Id;
+      printReceiptElement(area, k57 ? 58 : 80);
+      // Hộp thoại in của Chrome chặn luồng JS → tới đây là đã in / đã đóng hộp thoại
+      setTimeout(() => onAutoPrinted?.(), 800);
+    };
+    // Tải QR xong → đợi 1 nhịp cho React vẽ QR vào bill rồi in; chưa xong → in khi hết thời gian chờ
+    const t = setTimeout(run, qrSettled ? 300 : AUTO_PRINT_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [isOpen, autoPrint, order?.Id, order?.PaymentStatus, qrSettled, k57, onAutoPrinted]);
+
   if (!isOpen || !order) return null;
 
   const tpl = template || {
@@ -63,11 +97,17 @@ export default function PosPrintReceiptModal({
     IsDefault: true,
   };
 
+  // Chỉ đơn đã thanh toán mới in "phiếu thanh toán"; còn lại là hóa đơn tạm tính (kiểm món / báo khách)
+  const isPaid = order.PaymentStatus === 'paid';
+  const title = isPaid ? tpl.HeaderTitle || 'PHIẾU THANH TOÁN' : 'HÓA ĐƠN TẠM TÍNH';
+
   const isK57 = tpl.PaperSize === 'k57';
   const widthClass = isK57 ? 'w-[58mm] max-w-[280px]' : 'w-[80mm] max-w-[340px]';
 
   const handlePrint = () => {
-    window.print();
+    const area = document.getElementById('receipt-print-area');
+    if (!area) return;
+    printReceiptElement(area, isK57 ? 58 : 80);
   };
 
   return (
@@ -79,12 +119,14 @@ export default function PosPrintReceiptModal({
             <span className="text-[#c8773a]">
               <Icon name="print" size={18} />
             </span>
-            <span className="font-semibold text-sm truncate">Xem trước & in hóa đơn ({tpl.PaperSize.toUpperCase()})</span>
+            <span className="font-semibold text-sm truncate">
+              {isPaid ? 'Xem trước & in hóa đơn' : 'In hóa đơn tạm tính'} ({tpl.PaperSize.toUpperCase()})
+            </span>
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={handlePrint} className={tBtnPrimary}>
               <Icon name="print" size={16} />
-              <span>In hóa đơn</span>
+              <span>{isPaid ? 'In hóa đơn' : 'In tạm tính'}</span>
             </button>
             <button type="button" onClick={onClose} title="Đóng" className={`${tIconBtn} text-slate-500 hover:bg-slate-100`}>
               <Icon name="x" size={18} />
@@ -111,7 +153,7 @@ export default function PosPrintReceiptModal({
               {tpl.WifiInfo && <p className="text-[10px] text-slate-500 italic">{tpl.WifiInfo}</p>}
               
               <div className="pt-2">
-                <h3 className="font-bold text-sm tracking-wider uppercase">{tpl.HeaderTitle}</h3>
+                <h3 className="font-bold text-sm tracking-wider uppercase">{title}</h3>
                 <p className="text-[10px] text-slate-500">Mã đơn: #{order.OrderCode}</p>
               </div>
             </div>
@@ -222,11 +264,11 @@ export default function PosPrintReceiptModal({
                 </div>
               )}
               <div className="flex justify-between text-sm font-bold text-slate-900 pt-1 border-t border-slate-300">
-                <span>TỔNG CỘNG:</span>
+                <span>{isPaid ? 'TỔNG CỘNG:' : 'CẦN THANH TOÁN:'}</span>
                 <span className="text-base">{fmtPrice(order.FinalAmount)} đ</span>
               </div>
 
-              {order.PaymentMethod && (
+              {isPaid && order.PaymentMethod && (
                 <div className="pt-1.5 border-t border-dotted border-slate-200 space-y-1 text-[11px] text-slate-600">
                   <div className="flex justify-between">
                     <span>Hình thức:</span>
@@ -253,6 +295,12 @@ export default function PosPrintReceiptModal({
                 </div>
               )}
             </div>
+
+            {!isPaid && (
+              <div className="py-2 border-b border-dashed border-slate-400 text-center text-[11px] font-semibold italic">
+                Chưa thanh toán — phiếu không có giá trị thanh toán
+              </div>
+            )}
 
             {/* Footer */}
             <div className="text-center pt-3 space-y-2">

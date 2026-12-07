@@ -1,12 +1,24 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter } from 'next/font/google'
+import localFont from 'next/font/local'
 import './globals.css'
 import { AppProvider } from '@/contexts/AppContext'
 
-const inter = Inter({
-  subsets: ['latin', 'vietnamese'],
-  variable: '--font-inter',
+// Font lưu sẵn trong repo (src/app/fonts) — build không phải tải từ Google Fonts (từng lỗi build khi Google trả URL lạ).
+// 2 họ chữ: bộ latin + bộ tiếng Việt (chữ có dấu), ghép ở biến --font-inter.
+const interLatin = localFont({
+  src: './fonts/inter-latin.woff2',
+  weight: '100 900',
+  variable: '--font-inter-latin',
   display: 'swap',
+  adjustFontFallback: false,
+})
+const interVi = localFont({
+  src: './fonts/inter-vietnamese.woff2',
+  weight: '100 900',
+  variable: '--font-inter-vi',
+  display: 'swap',
+  adjustFontFallback: false,
+  preload: false,
 })
 
 export const metadata: Metadata = {
@@ -34,7 +46,11 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="vi" className={inter.variable}>
+    <html
+      lang="vi"
+      className={`${interLatin.variable} ${interVi.variable}`}
+      style={{ ['--font-inter' as string]: 'var(--font-inter-latin), var(--font-inter-vi)' }}
+    >
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -43,7 +59,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className={`${inter.className} antialiased font-sans`}>
+      <body className="antialiased font-sans">
         <AppProvider>
           {children}
         </AppProvider>

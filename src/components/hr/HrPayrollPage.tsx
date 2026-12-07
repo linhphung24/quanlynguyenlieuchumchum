@@ -24,7 +24,8 @@ import {
   theadCls,
   toolbarCls,
 } from '@/components/shared/ui';
-import { buildReportSheet, fetchCompanyLines, writeWorkbook } from '@/lib/excelReport';
+import { fetchCompanyLines } from '@/lib/excelReport';
+import { exportPayrollExcel } from './payrollExcel';
 import {
   ADJ_KIND_LABELS,
   AdjKind,
@@ -144,100 +145,7 @@ export default function HrPayrollPage() {
 
   const exportExcel = async () => {
     const company = await fetchCompanyLines();
-    const ws = buildReportSheet({
-      title: `BẢNG THANH TOÁN TIỀN LƯƠNG THÁNG ${monthLabel(month)}`,
-      infoLines: [...company, status ? `Trạng thái: ${STATUS_LABEL[status]}` : 'Bản tính thử (chưa lưu)'],
-      groups: [
-        { label: 'STT', span: 1 },
-        { label: 'Mã NV', span: 1 },
-        { label: 'Họ tên', span: 1 },
-        { label: 'Bộ phận', span: 1 },
-        { label: 'Lương cơ bản', span: 1 },
-        { label: 'Công / giờ', span: 1 },
-        { label: 'Thu nhập', span: 5 },
-        { label: 'Khấu trừ', span: 4 },
-        { label: 'Thực lĩnh', span: 1 },
-        { label: 'Ký nhận', span: 1 },
-      ],
-      columns: [
-        { header: 'STT', width: 5 },
-        { header: 'Mã NV', width: 9 },
-        { header: 'Họ tên', width: 22 },
-        { header: 'Bộ phận', width: 14 },
-        { header: 'Lương cơ bản', width: 13, format: 'money' },
-        { header: 'Công / giờ', width: 10 },
-        { header: 'Lương chính', width: 13, format: 'money' },
-        { header: 'Làm thêm', width: 11, format: 'money' },
-        { header: 'Phụ cấp', width: 11, format: 'money' },
-        { header: 'Thưởng', width: 11, format: 'money' },
-        { header: 'Tổng thu nhập', width: 13, format: 'money' },
-        { header: 'Phạt muộn / sớm', width: 12, format: 'money' },
-        { header: 'Bảo hiểm', width: 11, format: 'money' },
-        { header: 'Khấu trừ / tạm ứng', width: 13, format: 'money' },
-        { header: 'Tổng khấu trừ', width: 13, format: 'money' },
-        { header: 'Thực lĩnh', width: 14, format: 'money' },
-        { header: 'Ký nhận', width: 12 },
-      ],
-      rows: shown.map((r, i) => {
-        const b = bucket(r.Detail.lines);
-        return [
-          i + 1,
-          r.Detail.employeeCode,
-          r.UserName,
-          r.Detail.department,
-          r.Detail.salaryType === 'hourly' ? r.Detail.hourlyRate : r.Detail.baseSalary,
-          workText(r.Detail),
-          b.main,
-          b.ot,
-          b.allowance,
-          b.bonus,
-          r.Gross,
-          b.fine,
-          b.insurance,
-          b.other,
-          r.Deductions,
-          r.Net,
-          '',
-        ];
-      }),
-      totalRow: [
-        '',
-        '',
-        'Cộng',
-        '',
-        '',
-        '',
-        ...(['main', 'ot', 'allowance', 'bonus'] as const).map((k) => shown.reduce((a, r) => a + bucket(r.Detail.lines)[k], 0)),
-        shown.reduce((a, r) => a + r.Gross, 0),
-        ...(['fine', 'insurance', 'other'] as const).map((k) => shown.reduce((a, r) => a + bucket(r.Detail.lines)[k], 0)),
-        shown.reduce((a, r) => a + r.Deductions, 0),
-        shown.reduce((a, r) => a + r.Net, 0),
-        '',
-      ],
-      footerLines: ['Người lập biểu                    Kế toán trưởng                    Giám đốc'],
-    });
-    const detail = buildReportSheet({
-      title: `CHI TIẾT PHIẾU LƯƠNG THÁNG ${monthLabel(month)}`,
-      infoLines: company,
-      columns: [
-        { header: 'Nhân viên', width: 22 },
-        { header: 'Khoản', width: 30 },
-        { header: 'Diễn giải', width: 40 },
-        { header: 'Cộng', width: 13, format: 'money' },
-        { header: 'Trừ', width: 13, format: 'money' },
-      ],
-      rows: shown.flatMap((r) => [
-        ...r.Detail.lines.map((l) => [r.UserName, l.label, l.note || '', l.group === 'earn' ? l.amount : null, l.group === 'deduct' ? l.amount : null]),
-        [r.UserName, 'THỰC LĨNH', '', r.Net, null],
-      ]),
-    });
-    writeWorkbook(
-      [
-        { name: 'Bảng lương', ws },
-        { name: 'Chi tiết', ws: detail },
-      ],
-      `Bang_luong_${month}.xlsx`,
-    );
+    exportPayrollExcel({ month, rows: shown, company, statusLabel: status ? STATUS_LABEL[status] : 'Bản tính thử (chưa lưu)' });
   };
 
   return (
@@ -430,7 +338,7 @@ export default function HrPayrollPage() {
                   <tr key={a.Id}>
                     <td className={`${tdCls} font-semibold text-slate-900`}>{a.UserName}</td>
                     <td className={tdCls}>
-                      <Badge tone={a.Kind === 'bonus' ? 'green' : a.Kind === 'advance' ? 'amber' : 'red'}>{ADJ_KIND_LABELS[a.Kind]}</Badge>
+                      <Badge tone={a.Kind === 'bonus' || a.Kind === 'supplement' ? 'green' : a.Kind === 'advance' ? 'amber' : 'red'}>{ADJ_KIND_LABELS[a.Kind]}</Badge>
                     </td>
                     <td className={tdCls}>{a.Note}</td>
                     <td className={`${tdCls} text-right font-mono`}>{fmtMoney(a.Amount)}</td>

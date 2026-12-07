@@ -46,6 +46,11 @@ const stripVn = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replac
 function methodText(p: Punch) {
   if (p.Method === 'gps') return `GPS${p.DistanceM !== null ? ` · ${p.DistanceM} m` : ''}`;
   if (p.Method === 'wifi') return `Wi-Fi${p.WifiSsid ? ` · ${p.WifiSsid}` : ''}`;
+  if (p.Method === 'photo') {
+    if (p.DistanceM === null) return 'Chụp ảnh · không có GPS';
+    return `Chụp ảnh · cách ${p.DistanceM >= 1000 ? `${(p.DistanceM / 1000).toFixed(1)} km` : `${p.DistanceM} m`}`;
+  }
+  if (p.Method === 'device') return `Máy vân tay${p.DeviceName ? ` · ${p.DeviceName}` : ''}`;
   return METHOD_LABELS[p.Method] || p.Method;
 }
 
@@ -345,7 +350,7 @@ export default function HrAttendancePage() {
                     <td className={`${tdCls} font-semibold`}>{p.UserName}</td>
                     <td className={tdCls}>{p.Kind === 'in' ? <Badge tone="green">Vào</Badge> : <Badge>Ra</Badge>}</td>
                     <td className={tdCls}>{p.ShiftName || (p.OffShift ? <span className="text-[#a35f2c]">Ngoài ca</span> : '')}</td>
-                    <td className={tdCls}>
+                    <td className={`${tdCls} ${p.Method === 'photo' ? 'text-amber-700' : ''}`} title={p.Method === 'photo' ? 'Chấm bằng ảnh ngoài vùng — kiểm tra ảnh' : undefined}>
                       {p.LocationName} · {methodText(p)}
                     </td>
                     <td className={`${tdCls} text-right font-mono ${p.LateMinutes || p.EarlyMinutes ? 'text-rose-700' : ''}`}>

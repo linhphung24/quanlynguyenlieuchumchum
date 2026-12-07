@@ -38,6 +38,11 @@ export default function StepModal({
   const [saving, setSaving] = useState(false);
   // Gọi nguyên liệu — bước xác nhận: số THỰC NHẬN từng dòng (mặc định = số gọi)
   const [received, setReceived] = useState<string[]>(() => task.Items.map((i) => String(i.receivedQty ?? i.qty)));
+  // Kiểm kê cuối ca: số ĐẾM THỰC TẾ từng món ('' = chưa kiểm)
+  const [counted, setCounted] = useState<string[]>(() => task.Items.map((i) => (i.countedQty != null ? String(i.countedQty) : '')));
+  const countVal = (i: number) => (String(counted[i]).trim() === '' ? null : Number(String(counted[i]).replace(',', '.')));
+  const countLeft = step.countStock ? counted.filter((v) => String(v).trim() === '').length : 0;
+  const countDiff = step.countStock ? task.Items.filter((it, i) => countVal(i) != null && countVal(i) !== Number(it.qty)).length : 0;
   const input = useRef<HTMLInputElement>(null);
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
@@ -66,6 +71,19 @@ export default function StepModal({
   const submit = async () => {
     if (files.length < minPhotos && !partial) return toast(`Bước "${step.label}" cần ít nhất ${minPhotos} ảnh`, 'error');
     if (checklistLeft) return toast(`Còn ${checklistLeft} mục checklist chưa tích`, 'error');
+    let countedQty: number[] | null = null;
+    if (step.countStock) {
+      if (countLeft) return toast(`Còn ${countLeft} món chưa kiểm — tick "Khớp" hoặc nhập số thực tế`, 'error');
+      countedQty = task.Items.map((_, i) => countVal(i) as number);
+      const bad = countedQty.findIndex((q) => !Number.isFinite(q) || q < 0);
+      if (bad >= 0) return toast(`Số thực tế của "${task.Items[bad].name}" không hợp lệ`, 'error');
+      const diffs = task.Items.map((it, i) => ({ it, q: countedQty![i] })).filter((x) => x.q !== Number(x.it.qty));
+      if (diffs.length && !note.trim()) return toast('Có món lệch số — ghi chú lý do lệch trước khi hoàn thành', 'error');
+      const msg = diffs.length
+        ? `${diffs.length} món LỆCH:\n${diffs.map((x) => `• ${x.it.name}: dữ liệu ${x.it.qty} → thực tế ${x.q}`).join('\n')}`
+        : `Tất cả ${task.Items.length} món khớp với dữ liệu.`;
+      if (!window.confirm(`HOÀN THÀNH KIỂM KÊ?\n\n${msg}`)) return;
+    }
     let receivedQty: number[] | null = null;
     if (step.confirmQty) {
       receivedQty = received.map((v) => Number(String(v).replace(',', '.')));
@@ -101,6 +119,7 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
       if (note.trim()) fd.append('note', note.trim());
       if (partial) fd.append('partial', '1');
       if (receivedQty) fd.append('receivedQty', JSON.stringify(receivedQty));
+      if (countedQty) fd.append('countedQty', JSON.stringify(countedQty));
       files.forEach((f) => fd.append('photos', f, f.name || 'anh.jpg'));
       const d = await api<StepResult>(`/api/production/tasks/${task.Id}/advance`, { method: 'POST', body: fd });
       if (d.split) toast(`Đã bàn giao ${files.length} chiếc — ${d.split.units} chiếc còn lại ở việc ${d.split.code}`, 'success');
@@ -117,12 +136,13 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
       title={`${step.label} · ${task.OrderCode || task.Code}`}
       subtitle={task.WorkflowName ? `Quy trình: ${task.WorkflowName}` : undefined}
       onClose={() => !saving && onClose()}
+      width={step.countStock ? 'max-w-2xl' : undefined}
       footer={
         <>
           <button className={btnSecondary} onClick={onClose} disabled={saving}>
             Huỷ
           </button>
-          <button className={btnPrimary} onClick={submit} disabled={saving || (files.length < minPhotos && !partial) || checklistLeft > 0}>
+          <button className={btnPrimary} onClick={submit} disabled={saving || (files.length < minPhotos && !partial) || checklistLeft > 0 || countLeft > 0}>
             <Icon name="check" />{' '}
             {saving
               ? files.length
@@ -132,6 +152,10 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
               ? `Bàn giao trước ${files.length}/${minPhotos} chiếc`
               : step.confirmQty
               ? 'Xác nhận đã nhận đủ'
+              : step.countStock
+              ? countLeft
+                ? `Còn ${countLeft} món chưa kiểm`
+                : 'Hoàn thành kiểm kê'
               : notify
               ? `${step.label} & gửi khách`
               : `Xác nhận: ${step.label}`}
@@ -175,6 +199,79 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
               })}
             </div>
             <p className="text-[11px] text-slate-500 mt-1">Xác nhận xong là hết quy trình — tự lập phiếu xuất kho nguyên liệu chờ kế toán duyệt.</p>
+          </div>
+        )}
+
+        {step.countStock && (
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className={labelCls + ' !mb-0'}>Kiểm kê thành phẩm</label>
+              <span className={countLeft ? 'text-amber-700' : 'text-emerald-700'}>
+                Đã kiểm {task.Items.length - countLeft}/{task.Items.length}
+                {countDiff ? ` · ${countDiff} lệch` : ''}
+              </span>
+            </div>
+            <div className="border border-slate-200 rounded max-h-[50vh] overflow-auto">
+              <table className="w-full">
+                <thead className="bg-slate-50 text-slate-500 sticky top-0">
+                  <tr>
+                    <th className="text-left font-medium px-3 py-1.5">Món</th>
+                    <th className="text-right font-medium px-2 py-1.5 w-24">Theo dữ liệu</th>
+                    <th className="text-right font-medium px-2 py-1.5 w-28">Thực tế</th>
+                    <th className="text-center font-medium px-2 py-1.5 w-16">Khớp</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {task.Items.map((it, i) => {
+                    const q = countVal(i);
+                    const matched = q != null && q === Number(it.qty);
+                    const diff = q != null && !matched ? q - Number(it.qty) : 0;
+                    return (
+                      <tr key={i} className={q == null ? '' : matched ? 'bg-emerald-50/50' : 'bg-rose-50/60'}>
+                        <td className="px-3 py-1.5">
+                          {it.name}
+                          {diff !== 0 && Number.isFinite(diff) && (
+                            <span className="ml-2 text-rose-700 font-semibold">
+                              lệch {diff > 0 ? '+' : ''}
+                              {Math.round(diff * 1000) / 1000}
+                            </span>
+                          )}
+                        </td>
+                        <td className={`text-right font-mono px-2 ${Number(it.qty) < 0 ? 'text-rose-700' : ''}`}>
+                          {it.qty} <span className="text-slate-400">{it.unit || ''}</span>
+                        </td>
+                        <td className="px-2 py-1">
+                          <input
+                            type="number"
+                            min={0}
+                            step="any"
+                            inputMode="decimal"
+                            className={`${fieldCls} !w-24 text-right font-mono ml-auto ${q != null && !matched ? '!border-rose-500' : ''}`}
+                            value={counted[i]}
+                            placeholder="—"
+                            onChange={(e) => setCounted((r) => r.map((x, j) => (j === i ? e.target.value : x)))}
+                          />
+                        </td>
+                        <td className="text-center">
+                          <input
+                            type="checkbox"
+                            className="h-5 w-5 accent-[#c8773a] cursor-pointer"
+                            checked={matched}
+                            title="Khớp với dữ liệu"
+                            onChange={(e) =>
+                              setCounted((r) => r.map((x, j) => (j === i ? (e.target.checked ? String(Math.max(0, Number(it.qty))) : '') : x)))
+                            }
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Khớp thì tick, lệch thì nhập số đếm được. Lệch phải ghi lý do ở ô Ghi chú. Kết quả chỉ ghi nhận — không tự điều chỉnh kho.
+            </p>
           </div>
         )}
 
@@ -245,8 +342,13 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
           <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => (add(e.target.files), (e.target.value = ''))} />
         </div>
         <div>
-          <label className={labelCls}>Ghi chú (không bắt buộc)</label>
-          <input className={fieldCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder="VD: thiếu 2 cái, bù chiều nay" />
+          <label className={labelCls}>{step.countStock && countDiff ? 'Lý do lệch *' : 'Ghi chú (không bắt buộc)'}</label>
+          <input
+            className={fieldCls}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder={step.countStock ? 'VD: 1 bánh rơi vỡ chưa ghi huỷ, bán quên quét mã' : 'VD: thiếu 2 cái, bù chiều nay'}
+          />
         </div>
       </div>
     </Modal>

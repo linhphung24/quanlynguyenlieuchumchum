@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeQuery, executeNonQuery } from '@/lib/db';
 
+// Đọc DB mỗi lần gọi: không có dòng này Next build sẵn GET thành file tĩnh → dữ liệu cũ + PUT bị 405
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     const rows = await executeQuery<any>(

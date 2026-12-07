@@ -240,10 +240,26 @@ const SCHEMA_V2 = `
       TaxCode NVARCHAR(20) NULL, BankName NVARCHAR(100) NULL, BankAccount NVARCHAR(30) NULL, BankHolder NVARCHAR(100) NULL,
       EmergencyName NVARCHAR(100) NULL, EmergencyPhone NVARCHAR(20) NULL,
       ContractNo NVARCHAR(50) NULL, ContractStart DATE NULL, ContractEnd DATE NULL, EndDate DATE NULL;
+  IF COL_LENGTH('HrEmployees', 'Profile') IS NULL
+    ALTER TABLE HrEmployees ADD Profile NVARCHAR(MAX) NULL;
+  IF COL_LENGTH('HrEmployees', 'Dependents') IS NULL
+    ALTER TABLE HrEmployees ADD Dependents INT NULL, LifeInsurance DECIMAL(18,0) NULL;
   IF COL_LENGTH('HrRequests', 'Attachments') IS NULL
     ALTER TABLE HrRequests ADD
       Attachments NVARCHAR(MAX) NULL, CreatedBy NVARCHAR(100) NULL,
-      OtFrom CHAR(5) NULL, OtTo CHAR(5) NULL, BreakMinutes INT NULL;`;
+      OtFrom CHAR(5) NULL, OtTo CHAR(5) NULL, BreakMinutes INT NULL;
+  IF OBJECT_ID('HrStatusHistory') IS NULL
+    CREATE TABLE HrStatusHistory (
+      Id INT IDENTITY(1,1) PRIMARY KEY,
+      UserId INT NOT NULL,
+      Kind VARCHAR(10) NOT NULL,
+      EffectiveDate DATE NOT NULL,
+      Reason NVARCHAR(500) NULL,
+      PrevStartDate DATE NULL,
+      PrevEndDate DATE NULL,
+      CreatedBy NVARCHAR(100) NOT NULL,
+      CreatedAt DATETIME2 NOT NULL CONSTRAINT DF_HrStatusHistory_At DEFAULT SYSUTCDATETIME()
+    );`;
 
 /** JSON trong cột NVARCHAR → mảng số (lỗi / trống → null). */
 export function parseIdList(raw: unknown): number[] | null {

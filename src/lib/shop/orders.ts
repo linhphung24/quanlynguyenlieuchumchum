@@ -9,6 +9,7 @@ import { executeNonQuery, executeQuery, executeScalar, sql } from '@/lib/db';
 import { getShopItems } from './catalog';
 import { reserveUnits } from '@/lib/production/fgUnits';
 import { ensureWebWorkflowId, getShopSettings, ShopSettings } from './settings';
+import { buildWebPayment, effectivePayMode, ensurePaymentColumns, getBankAccount, setOrderPayMethod, PayMethod } from './payment';
 
 export const WEB_CHANNEL = 'web';
 export const WEB_ORDER_USER = 'Website';
@@ -60,6 +61,8 @@ export interface WebOrderInput {
   note?: string;
   /** Chữ viết trên bánh (bước "Viết chữ & đóng hộp") */
   cakeMessage?: string;
+  /** 'transfer' = chuyển khoản QR (khi cửa hàng cho chọn); bỏ trống = thanh toán khi nhận */
+  payMethod?: string;
   /** unitId = chọn đúng 1 chiếc bánh bán sẵn (theo ảnh) — qty luôn 1 */
   items?: { id?: number; qty?: number; unitId?: number }[];
 }
@@ -81,6 +84,10 @@ export async function placeWebOrder(input: WebOrderInput, account?: { Id: number
   validateTime(at, s);
   const note = String(input.note || '').trim().slice(0, 500);
   const cakeMessage = String(input.cakeMessage || '').trim().slice(0, 200);
+  const bank = await getBankAccount();
+  const payMode = effectivePayMode(s, bank);
+  const payMethod: PayMethod = payMode === 'transfer' || (payMode === 'both' && input.payMethod === 'transfer') ? 'transfer' : 'cod';
+  await ensurePaymentColumns();
 
   // Gộp dòng trùng món; chiếc bánh (unitId) tách riêng
   const wanted = new Map<number, number>();
@@ -158,7 +165,7 @@ export async function placeWebOrder(input: WebOrderInput, account?: { Id: number
         items: lines,
         shippingFee: delivery ? s.shippingFee : 0,
         customerId: customerId || null,
-        note: ['Đơn đặt trên web', note ? `Khách ghi chú: ${note}` : '', delivery && !s.shippingFee ? 'Phí ship: báo khách khi xác nhận' : '']
+        note: ['Đơn đặt trên web', payMethod === 'transfer' ? 'Khách chọn chuyển khoản QR' : 'Thanh toán khi nhận', note ? `Khách ghi chú: ${note}` : '', delivery && !s.shippingFee ? 'Phí ship: báo khách khi xác nhận' : '']
           .filter(Boolean)
           .join(' · '),
         cakeMessage,
@@ -169,6 +176,7 @@ export async function placeWebOrder(input: WebOrderInput, account?: { Id: number
       },
       WEB_ORDER_USER
     );
+    await setOrderPayMethod(order.id, payMethod, s.payTimeoutMinutes);
     if (wantedUnits.size) {
       try {
         await reserveUnits(Array.from(wantedUnits.keys()), order.id, WEB_ORDER_USER);
@@ -183,7 +191,13 @@ export async function placeWebOrder(input: WebOrderInput, account?: { Id: number
         O: { type: sql.Int, value: order.id },
       }).catch((e) => console.error('[shop] gắn ảnh chiếc bánh vào việc lỗi', e));
     }
-    return { id: order.id, code: order.code, total: order.total, phone };
+    const payRow = (
+      await executeQuery<any>(
+        `SELECT OrderCode, Status, Total, Deposit, PayMethod, PayDeadline, PaidAt, PaidAmount FROM ChatOrders WHERE Id = @Id`,
+        { Id: { type: sql.Int, value: order.id } }
+      )
+    )[0];
+    return { id: order.id, code: order.code, total: order.total, phone, payment: payRow ? buildWebPayment(payRow, bank) : null };
   });
 }
 
@@ -201,9 +215,11 @@ export async function trackWebOrder(codeRaw: unknown, phoneRaw: unknown) {
   const code = String(codeRaw || '').trim().toUpperCase().slice(0, 30);
   const phone = normalizePhone(phoneRaw);
   if (!code || !phone) throw new ShopError('Nhập mã đơn và số điện thoại đặt hàng');
+  await ensurePaymentColumns();
   const rows = await executeQuery<any>(
     `SELECT TOP 1 o.OrderCode, o.Status, o.CustomerName, o.CakeMessage, o.DeliveryMethod, o.DeliveryAt, o.Address, o.Items,
-            o.Subtotal, o.ShippingFee, o.Discount, o.Total, o.CreatedAt,
+            o.Subtotal, o.ShippingFee, o.Discount, o.Total, o.Deposit, o.CreatedAt,
+            o.PayMethod, o.PayDeadline, o.PaidAt, o.PaidAmount,
             t.Steps, t.StepIndex, t.Status AS TaskStatus
      FROM ChatOrders o LEFT JOIN ProductionTasks t ON t.ChatOrderId = o.Id
      WHERE o.OrderCode = @C AND o.Phone = @P AND o.Channel = @Ch`,
@@ -239,5 +255,6 @@ export async function trackWebOrder(codeRaw: unknown, phoneRaw: unknown) {
     total: Number(o.Total) || 0,
     createdAt: o.CreatedAt,
     steps: o.Status === 'cancelled' ? [] : steps,
+    payment: buildWebPayment(o, o.PayMethod === 'transfer' ? await getBankAccount() : null),
   };
 }

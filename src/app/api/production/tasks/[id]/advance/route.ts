@@ -15,12 +15,23 @@ export const runtime = 'nodejs';
  * Quyền theo nhóm người làm của bước: bếp = SỬA, cửa hàng = XEM, quản lý = THÊM (Menu_ProductionTasks).
  * Response: { task, notifyError, stockWarnings, split: { id, code, units } | null }
  */
-/** Gọi nguyên liệu: `receivedQty` = JSON mảng số lượng thực nhận theo thứ tự dòng hàng */
+/** Gọi nguyên liệu: `receivedQty` / Kiểm kê: `countedQty` = JSON mảng số lượng theo thứ tự dòng hàng */
 function parseReceived(v: unknown): number[] | null {
   if (v === undefined || v === null || v === '') return null;
   try {
     const arr = typeof v === 'string' ? JSON.parse(v) : v;
     return Array.isArray(arr) ? arr.map((x) => Number(x)) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Kiểm kê: giữ null (= chưa kiểm) để server báo đúng món còn thiếu */
+function parseCounted(v: unknown): (number | null)[] | null {
+  if (v === undefined || v === null || v === '') return null;
+  try {
+    const arr = typeof v === 'string' ? JSON.parse(v) : v;
+    return Array.isArray(arr) ? arr.map((x) => (x === null || x === '' ? null : Number(x))) : null;
   } catch {
     return null;
   }
@@ -39,6 +50,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         note: fields.note ? String(fields.note) : undefined,
         partial: fields.partial === '1' || fields.partial === 'true' || fields.partial === true,
         receivedQty: parseReceived(fields.receivedQty),
+        countedQty: parseCounted(fields.countedQty),
         photos,
         canActor,
       },

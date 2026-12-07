@@ -515,7 +515,7 @@ export function HrPayslipSetupTab({ canEdit }: { canEdit: boolean }) {
       '%',
       hint,
     );
-  const check = (k: 'prorateFixedAllowances' | 'rateIncludesAllowances' | 'showZeroLines', label: string, hint?: string) => (
+  const check = (k: 'prorateFixedAllowances' | 'rateIncludesAllowances' | 'showZeroLines' | 'autoTax' | 'prorateMealOt', label: string, hint?: string) => (
     <label className="flex items-start gap-2 text-xs">
       <input type="checkbox" className="mt-0.5" disabled={!canEdit} checked={f[k]} onChange={(e) => set(k, e.target.checked)} />
       <span>
@@ -557,7 +557,12 @@ export function HrPayslipSetupTab({ canEdit }: { canEdit: boolean }) {
             </div>
             {check('prorateFixedAllowances', 'Phụ cấp cố định (theo tháng) chia theo ngày công, gộp chung dòng lương', 'Bỏ chọn = trả đủ phụ cấp cố định, tách dòng riêng')}
             {check('rateIncludesAllowances', 'Đơn giá ngày / giờ (tăng ca, ngày lễ) tính cả phụ cấp cố định', 'Mẫu: (5.400.000 + 1.600.000) ÷ 26 = 269.231 đ / ngày')}
-            <p className="text-[11px] text-slate-500">Phụ cấp theo ngày (ăn ca...) nhân số ngày đi làm thực tế — khai báo ở hồ sơ từng nhân viên, tab Lương.</p>
+            {check(
+              'prorateMealOt',
+              'Ăn ca + tăng ca cũng chia theo ngày công (giống file Excel lương cũ)',
+              'Lương ngày công = Lương gross × công thực tế ÷ công chuẩn. Bỏ chọn = ăn ca, tăng ca trả đủ (không chia 2 lần)',
+            )}
+            <p className="text-[11px] text-slate-500">Phụ cấp theo ngày (ăn ca...) nhân số ngày đi làm thực tế — khai báo ở hồ sơ từng nhân viên, mục Lương & phụ cấp.</p>
           </div>,
         )}
         {section(
@@ -573,7 +578,21 @@ export function HrPayslipSetupTab({ canEdit }: { canEdit: boolean }) {
           <div className="grid grid-cols-2 gap-4">
             {num('insuranceRate', 'BHXH + BHYT + BHTN người lao động', '%', '10,5% × lương đóng BHXH (hồ sơ nhân viên). 0 = không trừ', 0.1)}
             <p className="text-[11px] text-slate-500 self-end">
-              Thuế TNCN, phạt vi phạm, tạm ứng, lương bổ sung / thưởng: nhập từng người ở Bảng lương → Điều chỉnh. Phạt đi muộn / về sớm theo tab Quy định.
+              Phạt vi phạm, tạm ứng, lương bổ sung, thưởng: nhập từng người ở Bảng lương → Điều chỉnh. Phạt đi muộn / về sớm theo tab Quy định.
+            </p>
+          </div>,
+        )}
+        {section(
+          'Thuế TNCN',
+          <div className="space-y-3">
+            {check('autoTax', 'Tự tính thuế TNCN theo biểu luỹ tiến 5 bậc (5% / 10% / 20% / 30% / 35%)', 'Nhập "Thuế TNCN (nhập tay)" ở Bảng lương → thay số tự tính cho người đó')}
+            <div className="grid grid-cols-2 gap-4">
+              {num('taxSelfDeduction', 'Giảm trừ bản thân', 'đ / tháng')}
+              {num('taxDependentDeduction', 'Giảm trừ mỗi người phụ thuộc', 'đ / tháng', 'Số người phụ thuộc khai ở hồ sơ nhân viên')}
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Thu nhập chịu thuế = Lương ngày công − BHXH − ăn ca và phụ cấp miễn thuế (tích ở hồ sơ) − giảm trừ gia cảnh. Lương ngày lễ, thưởng, lương bổ sung không tính
+              (giống bảng lương cũ).
             </p>
           </div>,
         )}

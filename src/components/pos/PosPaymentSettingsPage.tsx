@@ -9,6 +9,7 @@ import {
   openCustomerDisplayWindow,
 } from '@/lib/customerDisplaySync';
 import CustomerDisplaySettings from './CustomerDisplaySettings';
+import BankSmsSettings from './BankSmsSettings';
 import {
   Badge,
   Icon,
@@ -127,14 +128,16 @@ export default function PosPaymentSettingsPage() {
         }),
       });
 
+      const data = await res.json().catch(() => null);
       if (res.ok) {
         toast('Đã lưu cấu hình tài khoản VietQR thành công!', 'success');
+      } else if (res.status === 401) {
+        toast('Phiên đăng nhập đã hết hạn — tải lại trang (F5) và đăng nhập lại', 'error');
       } else {
-        const err = await res.json();
-        toast(err.error || 'Lỗi lưu cấu hình', 'error');
+        toast(data?.error || `Lỗi lưu cấu hình (HTTP ${res.status})`, 'error');
       }
     } catch (err: any) {
-      toast('Lỗi kết nối máy chủ', 'error');
+      toast('Không gửi được tới máy chủ: ' + (err?.message || 'lỗi mạng'), 'error');
     } finally {
       setSaving(false);
     }
@@ -448,6 +451,9 @@ export default function PosPaymentSettingsPage() {
               </section>
             </div>
           </div>
+
+          {/* Tự xác nhận bằng SMS ngân hàng chuyển tiếp từ iPhone */}
+          <BankSmsSettings />
 
           {/* Tự động xác nhận chuyển khoản */}
           <section className="bg-white rounded-lg border border-slate-200">

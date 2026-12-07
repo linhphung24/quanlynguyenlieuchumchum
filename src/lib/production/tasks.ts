@@ -89,6 +89,8 @@ export interface TaskItem {
   productId?: number | null;
   /** Gọi nguyên liệu: số lượng THỰC NHẬN người nhận xác nhận (ghi vào phiếu xuất kho) */
   receivedQty?: number | null;
+  /** Kiểm kê cuối ca: `qty` = tồn theo dữ liệu lúc chốt ca, `countedQty` = số đếm thực tế (null = chưa kiểm) */
+  countedQty?: number | null;
   /** Đơn vị: hộp, lốc, kg, cái... (đơn sỉ ghi "Crep sầu: 5 hộp") */
   unit?: string;
   note?: string;
@@ -164,6 +166,9 @@ export function ensureTaskSchema(): Promise<void> {
       -- Gọi nguyên liệu: phiếu xuất kho NVL sinh khi người nhận xác nhận (chờ kế toán duyệt)
       IF COL_LENGTH('ProductionTasks', 'InvoiceId') IS NULL
         ALTER TABLE ProductionTasks ADD InvoiceId INT NULL, InvoiceCode NVARCHAR(50) NULL, InvoiceError NVARCHAR(500) NULL;
+      -- Kiểm kê cuối ca: ca POS đã chốt sinh ra việc (1 việc / ca)
+      IF COL_LENGTH('ProductionTasks', 'ShiftId') IS NULL
+        ALTER TABLE ProductionTasks ADD ShiftId INT NULL;
       IF OBJECT_ID('ChatOrders') IS NOT NULL AND COL_LENGTH('ChatOrders', 'CakeMessage') IS NULL
         ALTER TABLE ChatOrders ADD CakeMessage NVARCHAR(1000) NULL;
       IF OBJECT_ID('ChatOrders') IS NOT NULL AND COL_LENGTH('ChatOrders', 'Accessories') IS NULL
@@ -172,6 +177,8 @@ export function ensureTaskSchema(): Promise<void> {
         ALTER TABLE ChatOrders ADD WorkflowId INT NULL;
       IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_ProductionTasks_Order')
         CREATE UNIQUE INDEX UX_ProductionTasks_Order ON ProductionTasks (ChatOrderId) WHERE ChatOrderId IS NOT NULL;
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_ProductionTasks_Shift')
+        EXEC('CREATE UNIQUE INDEX UX_ProductionTasks_Shift ON ProductionTasks (ShiftId) WHERE ShiftId IS NOT NULL');
       IF OBJECT_ID('ProductionTaskComments') IS NULL
       BEGIN
         CREATE TABLE ProductionTaskComments (
@@ -189,6 +196,8 @@ export function ensureTaskSchema(): Promise<void> {
       .then(() => ensureGroupSchema())
       // Quy trình: tạo mặc định + chạy di chuyển dữ liệu 1 lần (bước Giao hàng, bánh lẻ không ảnh)
       .then(() => ensureWorkflowSchema())
+      // Cột thanh toán đơn web (PayMethod, PaidAt...) — SELECT_TASK đọc qua JOIN ChatOrders
+      .then(() => import('@/lib/shop/payment').then((m) => m.ensurePaymentColumns()))
       .then(() => undefined)
       .catch((err) => {
         schemaReady = null;
@@ -250,7 +259,12 @@ function mapTask(r: any) {
       ? { ...s, requirePhoto: true, photoPerUnit: true, minPhotos: Math.max(1, units), unitPhotos: units }
       : s;
     // Gọi nguyên liệu: bước cuối = xác nhận số lượng (pop-up) → phiếu xuất kho NVL
-    const y: WorkflowStep = kind === 'material' && i === baseSteps.length - 1 ? { ...x, confirmQty: true, requirePhoto: true, minPhotos: Math.max(1, x.minPhotos || 1) } : x;
+    const y: WorkflowStep =
+      kind === 'material' && i === baseSteps.length - 1
+        ? { ...x, confirmQty: true, requirePhoto: true, minPhotos: Math.max(1, x.minPhotos || 1) }
+        : kind === 'stocktake' && i === baseSteps.length - 1
+        ? { ...x, countStock: true, stock: 'none' as const }
+        : x;
     // Bước chỉ đơn ship ở đơn lấy tại cửa hàng → không áp dụng (tự bỏ qua)
     return y.onlyDelivery && !delivery ? { ...y, notApplicable: true } : y;
   });
@@ -281,6 +295,8 @@ function mapTask(r: any) {
     Title: r.Title as string,
     /** Việc Hủy hàng: 'expired' (hết hạn, tự tạo) | 'damaged' (hỏng, tạo tay) */
     WasteType: (r.WasteType as 'expired' | 'damaged' | null) || null,
+    /** Kiểm kê cuối ca: ca POS sinh ra việc */
+    ShiftId: r.ShiftId != null ? Number(r.ShiftId) : null,
     /** Gọi nguyên liệu: phiếu xuất kho NVL đã sinh (chờ kế toán duyệt) / lỗi khi sinh phiếu */
     InvoiceId: r.InvoiceId != null ? Number(r.InvoiceId) : null,
     InvoiceCode: (r.InvoiceCode as string) || null,
@@ -329,6 +345,10 @@ function mapTask(r: any) {
             Total: Number(r.OrderTotal) || 0,
             Note: (r.OrderNote as string) || '',
             CreatedBy: (r.OrderCreatedBy as string) || null,
+            /** Đơn web: 'transfer' = chuyển khoản QR, 'cod' = trả khi nhận; null = đơn không qua web */
+            PayMethod: (r.OrderPayMethod as 'cod' | 'transfer' | null) || null,
+            PaidAt: r.OrderPaidAt || null,
+            PaidAmount: Number(r.OrderPaidAmount) || 0,
           }
         : null,
     // Khách: bánh đặt lấy từ đơn chat, đơn sỉ lấy từ cột Partner*
@@ -349,6 +369,7 @@ const SELECT_TASK = `
          o.Items AS OrderItems, o.CakeMessage AS OrderCakeMessage, o.Accessories AS OrderAccessories,
          o.ShippingFee AS OrderShippingFee, o.Deposit AS OrderDeposit, o.Discount AS OrderDiscount,
          o.PointsDiscount AS OrderPointsDiscount, o.Total AS OrderTotal, o.Note AS OrderNote, o.CreatedBy AS OrderCreatedBy,
+         o.PayMethod AS OrderPayMethod, o.PaidAt AS OrderPaidAt, o.PaidAmount AS OrderPaidAmount,
          (SELECT COUNT(*) FROM ProductionTaskComments c WHERE c.TaskId = t.Id AND c.Kind = 'comment') AS CommentCount,
          pg.Name AS AssignedGroupName,
          (SELECT ISNULL(inv.ApprovalStatus, 'approved') FROM Invoices inv WHERE inv.Id = t.InvoiceId) AS InvoiceStatus
@@ -615,6 +636,7 @@ export async function createManualTask(input: CreateTaskInput, user: string) {
   if (input.kind === 'order') return createOrderTask(input, user);
   if (input.kind === 'waste') return createWasteTask(input, user);
   if (input.kind === 'material') return createMaterialTask(input, user);
+  if (input.kind === 'stocktake') return createStocktakeTask({ shiftId: null, note: String(input.detail || '').trim() }, user);
   const kind: TaskKind = input.kind === 'wholesale' || input.kind === 'ready' ? input.kind : 'retail';
   const workflow = await resolveWorkflowForKind(kind, input.workflowId);
   const group = await parseGroupId(input.assignedGroupId);
@@ -774,6 +796,90 @@ export async function retryMaterialInvoice(id: number, user: string) {
   if (r.error) throw new Error(r.error);
   await logTaskEvent(id, user, `lập lại phiếu xuất kho ${r.code} (chờ kế toán duyệt)`);
   return getTask(id);
+}
+
+/** "kiểm 12 món: 10 khớp, 2 lệch (Bông lan 5 → 4, Su kem 3 → 4)" */
+export function stocktakeSummary(items: TaskItem[]) {
+  const fmt = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 3 });
+  const counted = items.filter((i) => i.countedQty != null);
+  const diff = counted.filter((i) => Number(i.countedQty) !== Number(i.qty));
+  return (
+    `kiểm ${counted.length} món: ${counted.length - diff.length} khớp` +
+    (diff.length ? `, ${diff.length} lệch (${diff.map((i) => `${i.name} ${fmt(Number(i.qty))} → ${fmt(Number(i.countedQty))}`).join(', ')})` : '')
+  );
+}
+
+/**
+ * Kiểm kê thành phẩm (loại 'stocktake', xem lib/production/stocktake.ts). shiftId = ca POS vừa chốt (1 việc / ca);
+ * null = quản lý tạo tay. Tồn theo dữ liệu chụp lúc tạo. Không có món theo dõi tồn → ca: bỏ qua (null), tạo tay: báo lỗi.
+ */
+export async function createStocktakeTask(input: { shiftId: number | null; note?: string }, user: string) {
+  await ensureTaskSchema();
+  const { ensureStocktakeSetup, stocktakeLines } = await import('./stocktake');
+  let shift: any = null;
+  if (input.shiftId) {
+    const exists = await executeQuery<any>('SELECT Id FROM ProductionTasks WHERE ShiftId = @S', { S: { type: sql.Int, value: input.shiftId } });
+    if (exists.length) return getTask(Number(exists[0].Id));
+    [shift] = await executeQuery<any>('SELECT Id, ShiftCode, CashierName, ClosedBy, ClosedAt FROM PosShifts WHERE Id = @S', {
+      S: { type: sql.Int, value: input.shiftId },
+    });
+    if (!shift) throw new Error('Không tìm thấy ca bán hàng');
+  }
+  const salesGroupId = await ensureStocktakeSetup(user);
+  const items = await stocktakeLines();
+  if (!items.length) {
+    if (shift) return null;
+    throw new Error('Chưa có món nào theo dõi tồn kho thành phẩm để kiểm kê');
+  }
+  const workflow = await resolveWorkflowForKind('stocktake', null);
+  const group = salesGroupId ? await parseGroupId(salesGroupId).catch(() => null) : null;
+  const closedAt = shift?.ClosedAt ? new Date(shift.ClosedAt) : null;
+  // ClosedAt lưu GETDATE() (giờ VN) → driver trả như UTC: đọc theo UTC
+  const hm = closedAt ? `${String(closedAt.getUTCHours()).padStart(2, '0')}:${String(closedAt.getUTCMinutes()).padStart(2, '0')} ${String(closedAt.getUTCDate()).padStart(2, '0')}/${String(closedAt.getUTCMonth() + 1).padStart(2, '0')}` : '';
+  const title = (shift ? `Kiểm kê cuối ca ${shift.ShiftCode}` : 'Kiểm kê thành phẩm').slice(0, 255);
+  const detail = [
+    shift ? `Ca ${shift.ShiftCode}${shift.CashierName ? ` · thu ngân ${shift.CashierName}` : ''}${hm ? ` · chốt lúc ${hm}` : ''}${shift.ClosedBy ? ` bởi ${shift.ClosedBy}` : ''}` : '',
+    `Số "Theo dữ liệu" = tồn kho thành phẩm lúc ${shift ? 'chốt ca' : 'tạo phiếu'}. Đếm thực tế từng món: khớp thì tick, lệch thì nhập số đếm được.`,
+    String(input.note || '').trim(),
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const id = await insertTask({
+    kind: 'stocktake',
+    orderId: null,
+    title,
+    detail,
+    items,
+    dueAt: new Date(),
+    assignedTo: null,
+    assignedGroupId: group?.Id ?? null,
+    priority: 2,
+    fulfillment: null,
+    workflow,
+    user,
+  });
+  if (shift) {
+    try {
+      await executeNonQuery('UPDATE ProductionTasks SET ShiftId = @S WHERE Id = @Id', {
+        Id: { type: sql.Int, value: id },
+        S: { type: sql.Int, value: shift.Id },
+      });
+    } catch (e: any) {
+      const code = e?.number ?? e?.originalError?.info?.number;
+      if (code === 2601 || code === 2627) {
+        // Máy khác vừa tạo việc cho ca này → bỏ việc trùng
+        await executeNonQuery('DELETE FROM ProductionTasks WHERE Id = @Id', { Id: { type: sql.Int, value: id } });
+        const [ex] = await executeQuery<any>('SELECT Id FROM ProductionTasks WHERE ShiftId = @S', { S: { type: sql.Int, value: shift.Id } });
+        return ex ? getTask(Number(ex.Id)) : null;
+      }
+      throw e;
+    }
+  }
+  const task = await getTask(id);
+  await logAudit(user, user, 'CREATE', 'ProductionTasks', String(id), `Tạo việc kiểm kê ${task?.Code}: ${title} (${items.length} món)`);
+  await logTaskEvent(id, user, `đã tạo phiếu kiểm kê ${items.length} món${group ? ` · giao cho ${group.Name}` : ''}`);
+  void notifyTask(id, 'new', user);
+  return task;
 }
 
 async function insertTask(t: {
@@ -1055,6 +1161,7 @@ export async function editTask(id: number, input: EditTaskInput, user: string) {
   if (!t) throw new Error('Không tìm thấy công việc');
   if (t.Status === 'cancelled') throw new Error('Việc đã huỷ, không sửa được');
   if (t.Kind === 'material') throw new Error('Phiếu gọi nguyên liệu không sửa được — huỷ và gọi lại');
+  if (t.Kind === 'stocktake') throw new Error('Phiếu kiểm kê không sửa được');
   const changes: string[] = [];
   const sets: string[] = [];
   const params: Record<string, { type: any; value: any }> = {
@@ -1390,6 +1497,8 @@ export interface AdvanceOptions {
   partial?: boolean;
   /** Gọi nguyên liệu — bước xác nhận: số lượng THỰC NHẬN từng dòng (theo thứ tự Items). Bắt buộc ở bước confirmQty. */
   receivedQty?: number[] | null;
+  /** Kiểm kê cuối ca — bước bảng kiểm kê: số ĐẾM THỰC TẾ từng dòng (theo thứ tự Items). Bắt buộc ở bước countStock. */
+  countedQty?: (number | null)[] | null;
   /** Người gọi có được làm bước của nhóm này không (route tính từ ma trận quyền) */
   canActor?: (a: StepActor) => boolean;
 }
@@ -1399,7 +1508,7 @@ export interface AdvanceOptions {
  * → bỏ tính kho cho cả việc để không sinh tồn âm (vd giao bánh đặt cũ trừ kho mà chưa từng cộng).
  */
 function stepsToPersist(t: ProductionTask): WorkflowStep[] {
-  if (t.HasStepSnapshot) return t.Steps.map(({ notApplicable: _na, confirmQty: _cq, ...s }) => s);
+  if (t.HasStepSnapshot) return t.Steps.map(({ notApplicable: _na, confirmQty: _cq, countStock: _cs, ...s }) => s);
   const passedHadStock = t.Steps.slice(0, t.StepIndex + 1).some((s) => s.stock !== 'none');
   return passedHadStock ? t.Steps.map((s) => ({ ...s, stock: 'none' as const })) : t.Steps;
 }
@@ -1533,7 +1642,7 @@ async function moveToStep(t: ProductionTask, targetIdx: number, o: MoveOptions) 
     const { createMaterialExportInvoice } = await import('./materialRequest');
     const fresh = await getTask(t.Id);
     materialInvoice = await createMaterialExportInvoice(fresh || t, user);
-  } else if (isFinal && t.Kind !== 'waste') {
+  } else if (isFinal && t.Kind !== 'waste' && t.Kind !== 'stocktake') {
     voucherCode = await createVoucherForTask(t, user);
   }
 
@@ -1554,6 +1663,7 @@ async function moveToStep(t: ProductionTask, targetIdx: number, o: MoveOptions) 
         : `· CHƯA lập được phiếu xuất kho: ${materialInvoice.error}`
     );
   }
+  if (t.Kind === 'stocktake' && target.countStock) parts.push(`· ${stocktakeSummary(t.Items)}`);
   if (o.note) parts.push(`· ${o.note}`);
   await logTaskEvent(t.Id, user, `xong bước ${parts.join(' ')}`, o.photos);
   await logAudit(user, user, 'UPDATE', 'ProductionTasks', String(t.Id), `${t.Code}: xong bước ${parts.join(' ')}`);
@@ -1633,6 +1743,21 @@ async function advanceTaskInner(id: number, o: AdvanceOptions, user: string, ori
       return { ...it, receivedQty: Math.round(q * 10000) / 10000 };
     });
     if (!receivedItems.some((i) => Number(i.receivedQty) > 0)) throw new Error('Chưa nhận nguyên liệu nào (mọi số lượng = 0)');
+  }
+  // Kiểm kê cuối ca: đủ số thực tế từng món; lệch thì bắt buộc ghi chú lý do
+  if (target.countStock) {
+    const cq = Array.isArray(o.countedQty) ? o.countedQty : null;
+    if (!cq || cq.length !== t.Items.length) throw new Error('Kiểm đủ số lượng thực tế của từng món trước khi hoàn thành');
+    receivedItems = t.Items.map((it, i) => {
+      const q = cq[i] as unknown;
+      if (q === null || q === undefined || q === '') throw new Error(`Chưa kiểm "${it.name}"`);
+      const n = Number(q);
+      if (!Number.isFinite(n) || n < 0) throw new Error(`Số thực tế của "${it.name}" không hợp lệ`);
+      return { ...it, countedQty: Math.round(n * 1000) / 1000 };
+    });
+    if (receivedItems.some((i) => i.countedQty !== Number(i.qty)) && !String(o.note || '').trim()) {
+      throw new Error('Có món lệch số — ghi chú lý do lệch trước khi hoàn thành');
+    }
   }
   const stored: StoredFile[] = [];
   for (const p of photos) {

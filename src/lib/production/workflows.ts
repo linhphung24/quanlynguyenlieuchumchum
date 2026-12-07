@@ -23,7 +23,7 @@
 import { executeQuery, executeScalar, executeNonQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 
-export const TASK_KINDS = ['order', 'retail', 'wholesale', 'ready', 'waste', 'material'] as const;
+export const TASK_KINDS = ['order', 'retail', 'wholesale', 'ready', 'waste', 'material', 'stocktake'] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 export const TASK_KIND_LABELS: Record<TaskKind, string> = {
   order: 'Bánh đặt',
@@ -32,6 +32,7 @@ export const TASK_KIND_LABELS: Record<TaskKind, string> = {
   ready: 'Bánh bán sẵn',
   waste: 'Hủy hàng',
   material: 'Gọi nguyên liệu',
+  stocktake: 'Kiểm kê cuối ca',
 };
 
 export const STEP_PHASES = ['doing', 'done', 'received', 'delivered'] as const;
@@ -70,6 +71,11 @@ export interface WorkflowStep {
    * Không lưu trong quy trình — luôn là bước cuối của loại việc 'material'.
    */
   confirmQty?: boolean;
+  /**
+   * (server tính) Kiểm kê cuối ca: bước CUỐI = bảng kiểm kê (tồn theo dữ liệu · số thực tế · tick khớp) → "Hoàn thành".
+   * Không lưu trong quy trình — luôn là bước cuối của loại việc 'stocktake'.
+   */
+  countStock?: boolean;
 }
 
 /** Bước "Giao hàng" (chỉ đơn ship): chụp ảnh lúc giao, ảnh tự gửi Zalo cho khách. */
@@ -214,6 +220,17 @@ export const DEFAULT_STEPS: Record<TaskKind, WorkflowStep[]> = {
       hint: 'Chụp ảnh nguyên liệu đã nhận, kiểm đúng số lượng rồi xác nhận — hệ thống tự lập phiếu xuất kho chờ kế toán duyệt',
     }),
   ],
+  // Kiểm kê cuối ca (tự tạo khi chốt ca POS, giao Tổ bán hàng): đếm từng món thành phẩm, so với tồn theo dữ liệu lúc chốt ca.
+  // Chỉ ghi nhận kết quả (không tự điều chỉnh kho thành phẩm).
+  stocktake: [
+    step({
+      key: 'counted',
+      label: 'Hoàn thành kiểm kê',
+      phase: 'done',
+      actor: 'store',
+      hint: 'Đếm từng món trong tủ: khớp thì tick "Khớp", lệch thì nhập số thực tế. Đủ hết các dòng mới bấm Hoàn thành',
+    }),
+  ],
   // Hủy hàng (hết hạn — tự tạo lúc ~21h, hoặc hỏng — tạo tay): bước giảm kho ghi vào sổ hủy hàng (FgMovements kind 'waste')
   waste: [
     step({
@@ -243,6 +260,7 @@ export const DEFAULT_NAMES: Record<TaskKind, string> = {
   ready: 'Bánh bán sẵn (bày tủ)',
   waste: 'Hủy hàng (hết hạn / hỏng)',
   material: 'Báo gọi nguyên liệu (bếp → kho)',
+  stocktake: 'Kiểm kê thành phẩm cuối ca',
 };
 
 export const isTaskKind = (v: unknown): v is TaskKind => TASK_KINDS.includes(v as TaskKind);
@@ -529,6 +547,15 @@ export async function saveWorkflow(input: SaveWorkflowInput, user: string) {
     last.requirePhoto = true;
     last.minPhotos = Math.max(1, last.minPhotos || 1);
     if (steps.length < 2) throw new Error('Quy trình Gọi nguyên liệu cần ít nhất 2 bước: kho bàn giao → người nhận xác nhận');
+  }
+  if (kind === 'stocktake') {
+    // Chỉ ghi nhận số đếm: không tính kho, không gửi khách; bước cuối luôn là bảng kiểm kê
+    for (const s of steps) {
+      s.stock = 'none';
+      s.notifyCustomer = false;
+      delete s.photoPerUnit;
+      delete s.onlyDelivery;
+    }
   }
   if (kind === 'waste') {
     if (steps.some((s) => s.stock === 'in')) throw new Error('Quy trình Hủy hàng không có bước tăng kho');

@@ -832,7 +832,7 @@ function CloseShiftModal({
         return;
       }
       if (!res.ok) throw new Error(data.error || 'Lỗi chốt ca');
-      toast('Đã chốt ca bán hàng', 'success');
+      toast(data.stocktake?.code ? `Đã chốt ca — giao việc kiểm kê ${data.stocktake.code} cho Tổ bán hàng` : 'Đã chốt ca bán hàng', 'success');
       onClosed(data.report);
     } catch (e) {
       toast((e as Error).message, 'error');

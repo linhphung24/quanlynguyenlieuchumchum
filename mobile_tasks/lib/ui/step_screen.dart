@@ -49,6 +49,22 @@ class _StepScreenState extends State<StepScreen> {
       .map((i) => TextEditingController(text: _num(i.receivedQty ?? i.qty)))
       .toList();
 
+  /// Kiểm kê cuối ca: số ĐẾM THỰC TẾ từng món ('' = chưa kiểm)
+  late final List<TextEditingController> _cnt = widget.task.items
+      .map((i) => TextEditingController(text: i.countedQty == null ? '' : _num(i.countedQty!)))
+      .toList();
+  num? _countAt(int i) => _cnt[i].text.trim().isEmpty ? null : _parse(_cnt[i].text);
+  int get _countLeft => _step.countStock ? _cnt.where((c) => c.text.trim().isEmpty).length : 0;
+  int get _countDiff {
+    if (!_step.countStock) return 0;
+    var n = 0;
+    for (var i = 0; i < _cnt.length; i++) {
+      final q = _countAt(i);
+      if (q != null && q != widget.task.items[i].qty) n++;
+    }
+    return n;
+  }
+
   static String _num(num v) => v == v.roundToDouble() ? v.toInt().toString() : v.toString();
   num? _parse(String s) => num.tryParse(s.trim().replaceAll(',', '.'));
 
@@ -73,6 +89,9 @@ class _StepScreenState extends State<StepScreen> {
   @override
   void dispose() {
     _note.dispose();
+    for (final c in _cnt) {
+      c.dispose();
+    }
     for (final c in _recv) {
       c.dispose();
     }
@@ -155,6 +174,66 @@ class _StepScreenState extends State<StepScreen> {
       return;
     }
     final t = widget.task;
+    // Kiểm kê cuối ca: đủ số thực tế từng món, lệch thì bắt buộc ghi lý do → pop-up xác nhận
+    List<num>? counted;
+    if (_step.countStock) {
+      if (_countLeft > 0) {
+        showSnack(context, 'Còn $_countLeft món chưa kiểm — tick "Khớp" hoặc nhập số thực tế', error: true);
+        return;
+      }
+      final vals = <num>[];
+      for (var i = 0; i < t.items.length; i++) {
+        final q = _countAt(i);
+        if (q == null || q < 0) {
+          showSnack(context, 'Số thực tế của "${t.items[i].name}" không hợp lệ', error: true);
+          return;
+        }
+        vals.add(q);
+      }
+      final diffs = [for (var i = 0; i < t.items.length; i++) if (vals[i] != t.items[i].qty) i];
+      if (diffs.isNotEmpty && _note.text.trim().isEmpty) {
+        showSnack(context, 'Có ${diffs.length} món lệch số — ghi lý do lệch ở ô Ghi chú', error: true);
+        return;
+      }
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Hoàn thành kiểm kê?'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  diffs.isEmpty ? 'Tất cả ${t.items.length} món khớp với dữ liệu.' : '${diffs.length} món LỆCH:',
+                  style: TextStyle(fontWeight: FontWeight.w600, color: diffs.isEmpty ? Colors.green.shade700 : Colors.red.shade700),
+                ),
+                for (final i in diffs)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(t.items[i].name)),
+                        Text(
+                          '${_num(t.items[i].qty)} → ${_num(vals[i])}',
+                          style: TextStyle(fontWeight: FontWeight.w700, color: Colors.red.shade700),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Kiểm lại')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Hoàn thành')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+      counted = vals;
+    }
+    if (!mounted) return;
     // Gọi nguyên liệu: pop-up xác nhận đúng số lượng nguyên liệu đã nhận → hết quy trình, tự lập phiếu xuất kho
     List<num>? received;
     if (_step.confirmQty) {
@@ -251,6 +330,7 @@ class _StepScreenState extends State<StepScreen> {
         if (note.isNotEmpty) 'note': note,
         if (partial) 'partial': '1',
         if (received != null) 'receivedQty': jsonEncode(received),
+        if (counted != null) 'countedQty': jsonEncode(counted),
         'photos': [
           for (var i = 0; i < photos.length; i++)
             MultipartFile.fromFileSync(photos[i].path, filename: _fileName(photos[i], i)),
@@ -303,7 +383,7 @@ class _StepScreenState extends State<StepScreen> {
   Widget build(BuildContext context) {
     final t = widget.task;
     final items = t.items.map(fmtItem).join(', ');
-    final enough = (_photos.length >= _step.minPhotos || _partial) && _checklistLeft == 0;
+    final enough = (_photos.length >= _step.minPhotos || _partial) && _checklistLeft == 0 && _countLeft == 0;
     return PopScope(
       canPop: !_sending,
       child: Scaffold(
@@ -351,6 +431,51 @@ class _StepScreenState extends State<StepScreen> {
                 '${_canPartial ? ' Chưa xong đủ bánh thì chụp số đã xong rồi bấm "Bàn giao trước" — phần còn lại tự tách thành việc mới.' : ''}',
                 color: _photos.length < _step.minPhotos ? const Color(Brand.orange) : Colors.green.shade700,
               ),
+            if (_step.countStock) ...[
+              Row(
+                children: [
+                  const Expanded(child: Text('Kiểm kê thành phẩm', style: TextStyle(fontWeight: FontWeight.w600))),
+                  Text(
+                    'Đã kiểm ${t.items.length - _countLeft}/${t.items.length}${_countDiff > 0 ? ' · $_countDiff lệch' : ''}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _countLeft > 0 ? const Color(Brand.orange) : Colors.green.shade700,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Khớp thì tick, lệch thì nhập số đếm được. Lệch phải ghi lý do ở ô Ghi chú.',
+                style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+              const SizedBox(height: 8),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  children: [
+                    Expanded(child: Text('Món', style: TextStyle(fontSize: 12, color: Colors.black45))),
+                    SizedBox(
+                      width: 64,
+                      child: Text('Dữ liệu', textAlign: TextAlign.right, style: TextStyle(fontSize: 12, color: Colors.black45)),
+                    ),
+                    SizedBox(width: 8),
+                    SizedBox(
+                      width: 80,
+                      child: Text('Thực tế', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black45)),
+                    ),
+                    SizedBox(
+                      width: 48,
+                      child: Text('Khớp', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black45)),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 8),
+              for (var i = 0; i < t.items.length; i++) _countRow(i),
+              const SizedBox(height: 8),
+            ],
             if (_step.confirmQty) ...[
               const Text('Số lượng thực nhận', style: TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
@@ -431,10 +556,10 @@ class _StepScreenState extends State<StepScreen> {
               enabled: !_sending,
               minLines: 1,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Ghi chú (không bắt buộc)',
-                hintText: 'vd: thiếu 2 cái, bù chiều nay',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: _step.countStock && _countDiff > 0 ? 'Lý do lệch *' : 'Ghi chú (không bắt buộc)',
+                hintText: _step.countStock ? 'vd: 1 bánh rơi vỡ chưa ghi huỷ' : 'vd: thiếu 2 cái, bù chiều nay',
+                border: const OutlineInputBorder(),
               ),
             ),
           ],
@@ -476,6 +601,8 @@ class _StepScreenState extends State<StepScreen> {
                         label: Text(
                           _partial
                               ? 'Bàn giao trước ${_photos.length}/${_step.minPhotos}'
+                              : _step.countStock
+                              ? (_countLeft > 0 ? 'Còn $_countLeft món chưa kiểm' : 'Hoàn thành')
                               : (_step.confirmQty ? 'Xác nhận đã nhận' : (_notify ? 'Xong & gửi khách' : 'Xác nhận')),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -487,6 +614,75 @@ class _StepScreenState extends State<StepScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// 1 dòng kiểm kê: tên · tồn theo dữ liệu · ô số thực tế · tick khớp (tick = điền số theo dữ liệu)
+  Widget _countRow(int i) {
+    final it = widget.task.items[i];
+    final q = _countAt(i);
+    final matched = q != null && q == it.qty;
+    final diff = q != null && !matched ? q - it.qty : null;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      decoration: BoxDecoration(
+        color: q == null ? null : (matched ? Colors.green.shade50 : Colors.red.shade50),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(it.name, style: const TextStyle(fontWeight: FontWeight.w500)),
+                if (diff != null)
+                  Text(
+                    'lệch ${diff > 0 ? '+' : ''}${_num(diff)}',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.red.shade700),
+                  ),
+              ],
+            ),
+          ),
+          SizedBox(
+            width: 64,
+            child: Text(
+              '${_num(it.qty)}${(it.unit ?? '').isEmpty ? '' : ' ${it.unit}'}',
+              textAlign: TextAlign.right,
+              style: TextStyle(fontWeight: FontWeight.w600, color: it.qty < 0 ? Colors.red.shade700 : Colors.black87),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 80,
+            child: TextField(
+              controller: _cnt[i],
+              enabled: !_sending,
+              textAlign: TextAlign.right,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: '—',
+                border: const OutlineInputBorder(),
+                enabledBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: diff != null ? Colors.red : Colors.black26),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 48,
+            child: Checkbox(
+              value: matched,
+              onChanged: _sending
+                  ? null
+                  : (v) => setState(() => _cnt[i].text = v == true ? _num(it.qty < 0 ? 0 : it.qty) : ''),
+            ),
+          ),
+        ],
       ),
     );
   }

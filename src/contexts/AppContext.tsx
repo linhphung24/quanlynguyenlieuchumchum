@@ -82,6 +82,8 @@ const PAGE_FEATURE_MAP: Record<PageName, string> = {
   'pos-web-orders': 'Menu_ProductionTasks',
   // Phiếu xuất kho thành phẩm (bếp → quầy / khách): xem được khi có quyền xem Công việc bếp
   'pos-fg-receipts': 'Menu_ProductionTasks',
+  // In tem mã vạch dán bánh: ai bán hàng tại quầy cũng in được
+  'pos-labels': 'Menu_POSTables',
   'zalo-notification': 'Menu_ZaloNotification',
   'chat-inbox': 'Menu_ChatInbox',
   'chat-customers': 'Menu_ChatInbox',
@@ -139,6 +141,7 @@ const VALID_PAGES: PageName[] = [
   'pos-customers',
   'pos-web-orders',
   'pos-fg-receipts',
+  'pos-labels',
   'zalo-notification',
   'chat-inbox',
   'chat-orders',

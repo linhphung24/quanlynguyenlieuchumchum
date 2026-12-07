@@ -33,6 +33,8 @@ const KIND_HINT: Record<TaskKind, string> = {
   ready: 'Bánh gato làm sẵn bày tủ bán.',
   material:
     'Bếp gọi nguyên liệu từ kho NVL: các bước đầu do Tổ kho làm (soạn, bàn giao); bước CUỐI luôn là người gọi chụp ảnh + xác nhận số lượng → tự lập phiếu xuất kho chờ kế toán duyệt. Không tính kho thành phẩm.',
+  stocktake:
+    'Kiểm kê thành phẩm cuối ca: tự tạo khi chốt ca POS, giao Tổ bán hàng. Bước CUỐI luôn là bảng kiểm kê (tồn theo dữ liệu · số thực tế · tick khớp) → Hoàn thành. Chỉ ghi nhận, không tự điều chỉnh kho.',
   waste: 'Hủy hàng thành phẩm: hệ thống tự tạo mỗi tối cho bánh tới hạn, hoặc nhân viên tạo khi bánh hỏng. Bước giảm kho = ghi sổ hủy hàng.',
 };
 

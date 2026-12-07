@@ -47,6 +47,13 @@ export interface HrRules {
   payslipNote: string;
   /** Tỷ lệ BHXH + BHYT + BHTN người lao động đóng (% lương đóng bảo hiểm). */
   insuranceRate: number;
+  /** Tự tính thuế TNCN theo biểu luỹ tiến (dòng "Thuế TNCN" nhập tay ở Bảng lương sẽ thay số tự tính). */
+  autoTax: boolean;
+  /** Giảm trừ gia cảnh bản thân / mỗi người phụ thuộc (đ / tháng). */
+  taxSelfDeduction: number;
+  taxDependentDeduction: number;
+  /** Ăn ca + tăng ca cũng chia theo công thực tế / công chuẩn (giống file Excel lương cũ của tiệm). */
+  prorateMealOt: boolean;
   /** Nhắc chấm công qua thông báo đẩy. */
   remindEnabled: boolean;
   remindBeforeMin: number;
@@ -76,6 +83,10 @@ export const DEFAULT_RULES: HrRules = {
   showZeroLines: true,
   payslipNote: '',
   insuranceRate: 10.5,
+  autoTax: true,
+  taxSelfDeduction: 15_500_000,
+  taxDependentDeduction: 6_200_000,
+  prorateMealOt: false,
   remindEnabled: true,
   remindBeforeMin: 10,
   remindAfterMin: 30,
@@ -86,7 +97,7 @@ const num = (v: unknown, def: number, min: number, max: number) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
 };
-const TYPES = ['fulltime', 'parttime', 'probation', 'seasonal'];
+const TYPES = ['fulltime', 'parttime', 'probation', 'seasonal', 'intern', 'collaborator', 'apprentice', 'outsourced'];
 
 export function normalizeRules(raw: any): HrRules {
   const d = DEFAULT_RULES;
@@ -113,6 +124,10 @@ export function normalizeRules(raw: any): HrRules {
     showZeroLines: r.showZeroLines === undefined ? d.showZeroLines : !!r.showZeroLines,
     payslipNote: typeof r.payslipNote === 'string' ? r.payslipNote.slice(0, 500) : d.payslipNote,
     insuranceRate: num(r.insuranceRate, d.insuranceRate, 0, 50),
+    autoTax: r.autoTax === undefined ? d.autoTax : !!r.autoTax,
+    taxSelfDeduction: num(r.taxSelfDeduction, d.taxSelfDeduction, 0, 1_000_000_000),
+    taxDependentDeduction: num(r.taxDependentDeduction, d.taxDependentDeduction, 0, 1_000_000_000),
+    prorateMealOt: !!r.prorateMealOt,
     remindEnabled: r.remindEnabled === undefined ? d.remindEnabled : !!r.remindEnabled,
     remindBeforeMin: num(r.remindBeforeMin, d.remindBeforeMin, 0, 120),
     remindAfterMin: num(r.remindAfterMin, d.remindAfterMin, 5, 240),

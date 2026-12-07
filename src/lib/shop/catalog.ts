@@ -33,7 +33,7 @@ export async function getReservedByItem(): Promise<Map<number, number>> {
   try {
     rows = await executeQuery<any>(
       // Việc Hủy hàng tính riêng (getPendingWasteByItem) — gộp chung với hàng hết hạn để không trừ 2 lần
-      `SELECT Id, Kind, Items, Steps, StepIndex, Status FROM ProductionTasks WHERE Status NOT IN ('cancelled', 'delivered') AND Kind <> 'waste'`
+      `SELECT Id, Kind, Items, Steps, StepIndex, Status FROM ProductionTasks WHERE Status NOT IN ('cancelled', 'delivered') AND Kind NOT IN ('waste', 'stocktake')`
     );
   } catch (e: any) {
     if (/ProductionTasks|StepIndex|Steps/i.test(String(e?.message))) return reserved; // chưa có bảng / cột

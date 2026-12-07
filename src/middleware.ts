@@ -19,6 +19,10 @@ const PUBLIC_EXACT = new Set([
   '/api/chat/facebook/oauth/callback',
   '/api/chat/zalo-oa/oauth/callback',
   '/api/pos/payments/webhook',
+  // SMS biến động số dư chuyển tiếp từ iPhone (xác thực bằng khoá bí mật trong route)
+  '/api/payments/bank-sms',
+  // App Windows đồng bộ máy chấm công vân tay (xác thực bằng khoá máy x-device-key trong route)
+  '/api/hr/device-sync',
   '/api/alerts/zalo/webhook',
 ]);
 // Tệp đính kèm chat phải công khai để Facebook / Zalo tải được (tên tệp ngẫu nhiên 128 bit)

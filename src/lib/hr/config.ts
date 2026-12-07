@@ -9,9 +9,11 @@ import { ensureProfileColumns } from '@/services/profileService';
 import { ensureGroupSchema } from '@/lib/production/groups';
 import { ensureHrSchema, parseIdList, parseJson } from './schema';
 import { isDateStr, isHhmm } from './time';
+import { HrProfileExt, normalizeProfile } from './profileShape';
 
-export type PunchMethod = 'gps' | 'wifi' | 'qr';
-export const PUNCH_METHODS: PunchMethod[] = ['gps', 'wifi', 'qr'];
+/** `photo` = chụp ảnh khuôn mặt ở bất cứ đâu (không cần trong vùng) — quản lý xem lại ảnh + vị trí. */
+export type PunchMethod = 'gps' | 'wifi' | 'qr' | 'photo';
+export const PUNCH_METHODS: PunchMethod[] = ['gps', 'wifi', 'qr', 'photo'];
 
 export interface WifiEntry {
   ssid: string;
@@ -59,7 +61,7 @@ export interface HrShift {
   UpdatedAt: string | null;
 }
 
-export const EMPLOYMENT_TYPES = ['fulltime', 'parttime', 'probation', 'seasonal'] as const;
+export const EMPLOYMENT_TYPES = ['fulltime', 'parttime', 'probation', 'seasonal', 'intern', 'collaborator', 'apprentice', 'outsourced'] as const;
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
 
 export interface HrEmployee {
@@ -105,6 +107,8 @@ export interface HrEmployee {
   ContractEnd: string | null;
   /** Ngày nghỉ việc (có giá trị → không tính lương các tháng sau). */
   EndDate: string | null;
+  /** Hồ sơ mở rộng (JSON `HrEmployees.Profile`). */
+  Profile: HrProfileExt;
   // ── Lương (chỉ trả khi người xem có quyền Bảng lương) ──
   Salary?: EmployeeSalary;
 }
@@ -115,6 +119,8 @@ export interface Allowance {
   amount: number;
   /** month = cố định / tháng (có đi làm), day = theo ngày công. */
   per: 'month' | 'day';
+  /** Không tính thu nhập chịu thuế TNCN (mặc định: phụ cấp theo ngày — ăn ca). */
+  taxFree?: boolean;
 }
 export interface EmployeeSalary {
   SalaryType: SalaryType;
@@ -125,6 +131,10 @@ export interface EmployeeSalary {
   Allowances: Allowance[];
   /** Lương đóng bảo hiểm (0 = không đóng). */
   InsuranceSalary: number;
+  /** Số người phụ thuộc (giảm trừ gia cảnh thuế TNCN). */
+  Dependents: number;
+  /** Đóng bảo hiểm nhân thọ / tháng (trừ vào thực lĩnh). */
+  LifeInsurance: number;
 }
 
 export function parseSalary(r: any): EmployeeSalary {
@@ -134,9 +144,19 @@ export function parseSalary(r: any): EmployeeSalary {
     BaseSalary: Number(r.BaseSalary) || 0,
     HourlyRate: Number(r.HourlyRate) || 0,
     Allowances: parseJson<Allowance[]>(r.Allowances, [])
-      .map((a) => ({ name: String(a?.name || '').slice(0, 60), amount: Math.max(0, Number(a?.amount) || 0), per: (a?.per === 'day' ? 'day' : 'month') as 'day' | 'month' }))
+      .map((a) => {
+        const per = (a?.per === 'day' ? 'day' : 'month') as 'day' | 'month';
+        return {
+          name: String(a?.name || '').slice(0, 60),
+          amount: Math.max(0, Number(a?.amount) || 0),
+          per,
+          taxFree: a?.taxFree === undefined || a?.taxFree === null ? per === 'day' : !!a.taxFree,
+        };
+      })
       .filter((a) => a.name && a.amount > 0),
     InsuranceSalary: Number(r.InsuranceSalary) || 0,
+    Dependents: Math.max(0, Math.min(20, Math.round(Number(r.Dependents) || 0))),
+    LifeInsurance: Math.max(0, Number(r.LifeInsurance) || 0),
   };
 }
 
@@ -196,7 +216,7 @@ export async function saveLocation(input: any, actor: string): Promise<HrLocatio
   const name = str(input?.Name, 100);
   if (!name) throw httpError('Nhập tên địa điểm');
   const methods = (Array.isArray(input?.Methods) ? input.Methods : []).filter((m: any) => (PUNCH_METHODS as string[]).includes(m));
-  if (!methods.length) throw httpError('Chọn ít nhất 1 cách chấm công (GPS / Wi-Fi / QR)');
+  if (!methods.length) throw httpError('Chọn ít nhất 1 cách chấm công (GPS / Wi-Fi / QR / chụp ảnh)');
   const lat = input?.Lat === '' || input?.Lat === null || input?.Lat === undefined ? null : Number(input.Lat);
   const lng = input?.Lng === '' || input?.Lng === null || input?.Lng === undefined ? null : Number(input.Lng);
   if ((lat === null) !== (lng === null) || (lat !== null && (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng!) || Math.abs(lng!) > 180))) {
@@ -430,6 +450,7 @@ function mapEmployee(r: any, groups: Map<number, string[]>): HrEmployee {
     ContractStart: d10(r.ContractStart),
     ContractEnd: d10(r.ContractEnd),
     EndDate: d10(r.EndDate),
+    Profile: normalizeProfile(parseJson(r.Profile, {})),
     Salary: parseSalary(r),
   };
 }
@@ -453,7 +474,7 @@ const EMP_SELECT = `SELECT u.Id, u.Username, u.FullName, u.Role, u.Position, u.P
     e.UserId AS HrUserId, e.Enabled, e.EmployeeCode, e.Department, e.EmploymentType, e.StartDate, e.ShiftIds, e.LocationIds, e.Note,
     e.UpdatedBy AS HrUpdatedBy, e.UpdatedAt AS HrUpdatedAt,
     e.SalaryType, e.BaseSalary, e.HourlyRate, e.Allowances, e.InsuranceSalary, e.Gender, e.IdNumber, e.IdIssueDate, e.IdIssuePlace,
-    e.TaxCode, e.BankName, e.BankAccount, e.BankHolder, e.EmergencyName, e.EmergencyPhone, e.ContractNo, e.ContractStart, e.ContractEnd, e.EndDate
+    e.TaxCode, e.BankName, e.BankAccount, e.BankHolder, e.EmergencyName, e.EmergencyPhone, e.ContractNo, e.ContractStart, e.ContractEnd, e.EndDate, e.Profile, e.Dependents, e.LifeInsurance
   FROM Users u LEFT JOIN HrEmployees e ON e.UserId = u.Id`;
 
 /** Bỏ thông tin lương khi người xem không có quyền Bảng lương. */
@@ -525,6 +546,27 @@ export async function saveEmployee(userId: number, input: any, actor: string, op
   if (JSON.stringify(before.LocationIds) !== JSON.stringify(after.LocationIds)) changes.push('đổi địa điểm');
   if (before.Department !== after.Department) changes.push(`bộ phận: ${before.Department || '—'} → ${after.Department || '—'}`);
   if (before.EmploymentType !== after.EmploymentType) changes.push(`loại: ${before.EmploymentType} → ${after.EmploymentType}`);
+  if (before.Configured && (before.StartDate !== after.StartDate || before.EndDate !== after.EndDate)) {
+    changes.push(`vào làm ${before.StartDate || '—'} → ${after.StartDate || '—'}; nghỉ việc ${before.EndDate || '—'} → ${after.EndDate || '—'}`);
+    // Sửa ngày trong form hồ sơ cũng ghi lịch sử trạng thái
+    const kind: StatusKind = after.EndDate && after.EndDate !== before.EndDate ? 'resign' : before.EndDate && !after.EndDate ? (after.StartDate !== before.StartDate ? 'rejoin' : 'cancel') : 'start';
+    const eff = kind === 'resign' ? after.EndDate : kind === 'cancel' ? before.EndDate : after.StartDate;
+    if (eff) {
+      await executeNonQuery(
+        `INSERT INTO HrStatusHistory (UserId, Kind, EffectiveDate, Reason, PrevStartDate, PrevEndDate, CreatedBy)
+         VALUES (@U, @K, @D, @R, @PS, @PE, @By)`,
+        {
+          U: { type: sql.Int, value: userId },
+          K: { type: sql.VarChar(10), value: kind },
+          D: { type: sql.Date, value: eff },
+          R: { type: sql.NVarChar(500), value: 'Sửa trong hồ sơ nhân viên' },
+          PS: { type: sql.Date, value: before.StartDate },
+          PE: { type: sql.Date, value: before.EndDate },
+          By: { type: sql.NVarChar(100), value: actor },
+        }
+      );
+    }
+  }
   await logAudit(actor, actor, before.Configured ? 'update' : 'create', 'HrEmployee', String(userId), `${after.Name}${changes.length ? ' | ' + changes.join('; ') : ''}`);
   return after;
 }
@@ -557,6 +599,23 @@ async function saveProfileAndSalary(userId: number, input: any, actor: string, c
       }
     );
   }
+  if (has('Profile')) {
+    await executeNonQuery('UPDATE HrEmployees SET Profile=@P WHERE UserId=@U', {
+      U: { type: sql.Int, value: userId },
+      P: { type: sql.NVarChar(sql.MAX), value: JSON.stringify(normalizeProfile(input.Profile)) },
+    });
+  }
+  if (has('Email') || has('Position') || has('AvatarUrl')) {
+    const avatar = has('AvatarUrl')
+      ? typeof input.AvatarUrl === 'string' && input.AvatarUrl.startsWith('/api/chat/files/') ? input.AvatarUrl.slice(0, 500) : null
+      : before.AvatarUrl;
+    await executeNonQuery('UPDATE Users SET Email=@E, Position=@Pos, AvatarUrl=@Av WHERE Id=@U', {
+      U: { type: sql.Int, value: userId },
+      E: { type: sql.NVarChar(200), value: has('Email') ? str(input.Email, 200) || null : before.Email || null },
+      Pos: { type: sql.NVarChar(100), value: has('Position') ? str(input.Position, 100) || null : before.Position || null },
+      Av: { type: sql.NVarChar(500), value: avatar },
+    });
+  }
   if (has('Birthday') || has('Phone') || has('Address')) {
     await executeNonQuery('UPDATE Users SET Birthday=@B, Phone=@P, Address=@A WHERE Id=@U', {
       U: { type: sql.Int, value: userId },
@@ -568,7 +627,7 @@ async function saveProfileAndSalary(userId: number, input: any, actor: string, c
   if (canSalary && input?.Salary && typeof input.Salary === 'object') {
     const sal = parseSalary(input.Salary);
     await executeNonQuery(
-      `UPDATE HrEmployees SET SalaryType=@T, BaseSalary=@B, HourlyRate=@H, Allowances=@A, InsuranceSalary=@I WHERE UserId=@U`,
+      `UPDATE HrEmployees SET SalaryType=@T, BaseSalary=@B, HourlyRate=@H, Allowances=@A, InsuranceSalary=@I, Dependents=@Dep, LifeInsurance=@Life WHERE UserId=@U`,
       {
         U: { type: sql.Int, value: userId },
         T: { type: sql.VarChar(10), value: sal.SalaryType },
@@ -576,6 +635,8 @@ async function saveProfileAndSalary(userId: number, input: any, actor: string, c
         H: { type: sql.Decimal(18, 0), value: Math.round(sal.HourlyRate) },
         A: { type: sql.NVarChar(sql.MAX), value: JSON.stringify(sal.Allowances) },
         I: { type: sql.Decimal(18, 0), value: Math.round(sal.InsuranceSalary) },
+        Dep: { type: sql.Int, value: sal.Dependents },
+        Life: { type: sql.Decimal(18, 0), value: Math.round(sal.LifeInsurance) },
       }
     );
     const b = before.Salary;
@@ -584,4 +645,141 @@ async function saveProfileAndSalary(userId: number, input: any, actor: string, c
         `${before.Name}: ${b.SalaryType} ${b.BaseSalary}/${b.HourlyRate} BH ${b.InsuranceSalary} → ${sal.SalaryType} ${sal.BaseSalary}/${sal.HourlyRate} BH ${sal.InsuranceSalary}`);
     }
   }
+}
+
+/**
+ * Thêm nhân viên mới = tạo tài khoản đăng nhập (`Users`) rồi lưu hồ sơ `HrEmployees`.
+ * Quyền kiểm tra ở route (Thêm `Menu_HR` + Thêm `Menu_Users`).
+ */
+export async function createEmployee(input: any, actor: string, opts: { canSalary?: boolean; actorRole: string }): Promise<HrEmployee> {
+  const acc = input?.Account || {};
+  const username = str(acc.Username, 50);
+  const fullName = str(input?.FullName, 255);
+  if (!fullName) throw httpError('Nhập họ và tên');
+  if (!/^[A-Za-z0-9._@-]{3,50}$/.test(username)) throw httpError('Tên đăng nhập 3–50 ký tự, chỉ gồm chữ không dấu, số và . _ @ -');
+  const role = str(acc.Role, 20) || 'staff';
+  if (role === 'admin' && opts.actorRole !== 'admin') throw httpError('Chỉ quản trị viên được tạo tài khoản quản trị', 403);
+  // Kiểm tra trước khi tạo tài khoản → lỗi hồ sơ không để lại tài khoản "mồ côi"
+  if (input?.Enabled !== false && !(parseIdList(Array.isArray(input?.ShiftIds) ? input.ShiftIds : []) || []).length) {
+    throw httpError('Chọn ít nhất 1 ca làm việc (hoặc tích "Không yêu cầu chấm công")');
+  }
+  const dup = await executeQuery<any>('SELECT Id FROM Users WHERE Username = @U', { U: { type: sql.NVarChar(50), value: username } });
+  if (dup.length) throw httpError(`Tên đăng nhập "${username}" đã có`);
+  const { saveUser } = await import('@/services/userService');
+  await saveUser({ Username: username, FullName: fullName, Role: role as any }, String(acc.Password || ''), actor);
+  const rows = await executeQuery<any>('SELECT Id FROM Users WHERE Username = @U', { U: { type: sql.NVarChar(50), value: username } });
+  const id = Number(rows[0]?.Id);
+  if (!id) throw httpError('Không tạo được tài khoản', 500);
+  return saveEmployee(id, input, actor, { canSalary: opts.canSalary });
+}
+
+// ───────────────────────── Trạng thái làm việc (vào làm / nghỉ việc) ─────────────────────────
+
+export type StatusKind = 'start' | 'rejoin' | 'resign' | 'cancel';
+export const STATUS_KIND_LABELS: Record<StatusKind, string> = {
+  start: 'Bắt đầu đi làm',
+  rejoin: 'Đi làm lại',
+  resign: 'Nghỉ việc',
+  cancel: 'Huỷ nghỉ việc',
+};
+
+export interface HrStatusEntry {
+  Id: number;
+  Kind: StatusKind;
+  KindLabel: string;
+  EffectiveDate: string;
+  Reason: string;
+  PrevStartDate: string | null;
+  PrevEndDate: string | null;
+  CreatedBy: string;
+  CreatedAt: string;
+}
+
+export async function listStatusHistory(userId: number): Promise<HrStatusEntry[]> {
+  await ensureHrSchema();
+  const rows = await executeQuery<any>('SELECT * FROM HrStatusHistory WHERE UserId = @U ORDER BY CreatedAt DESC, Id DESC', {
+    U: { type: sql.Int, value: userId },
+  });
+  return rows.map((r) => {
+    const kind = (r.Kind in STATUS_KIND_LABELS ? r.Kind : 'start') as StatusKind;
+    return {
+      Id: Number(r.Id),
+      Kind: kind,
+      KindLabel: STATUS_KIND_LABELS[kind],
+      EffectiveDate: d10(r.EffectiveDate) || '',
+      Reason: r.Reason || '',
+      PrevStartDate: d10(r.PrevStartDate),
+      PrevEndDate: d10(r.PrevEndDate),
+      CreatedBy: r.CreatedBy || '',
+      CreatedAt: new Date(r.CreatedAt).toISOString(),
+    };
+  });
+}
+
+/**
+ * Cập nhật trạng thái làm việc:
+ *  - `working` + `date`: đi làm từ ngày `date` (ghi `StartDate`, xoá `EndDate`). Đang nghỉ việc → ghi "Đi làm lại".
+ *  - `resign` + `date`: nghỉ việc, `date` = ngày làm việc CUỐI (`EndDate`). Sau ngày này không chấm công / gửi đơn được,
+ *    không tính lương các tháng sau, không nhắc chấm công.
+ *  - `cancel`: huỷ ngày nghỉ việc đã ghi (nhập nhầm / ở lại) — giữ nguyên ngày vào làm.
+ * Mỗi lần ghi 1 dòng `HrStatusHistory` (kèm ngày cũ) + AuditLog.
+ */
+export async function setEmployeeStatus(userId: number, input: any, actor: string): Promise<HrEmployee> {
+  await ensureHrSchema();
+  const before = await getEmployee(userId);
+  if (!before) throw httpError('Không tìm thấy tài khoản', 404);
+  if (!before.Configured) throw httpError('Nhân viên chưa có hồ sơ nhân sự — mở "Sửa hồ sơ" để thiết lập trước');
+  const action = String(input?.action || '');
+  const reason = str(input?.reason, 500);
+  const date = isDateStr(input?.date) ? String(input.date) : null;
+
+  let kind: StatusKind;
+  let start = before.StartDate;
+  let end = before.EndDate;
+  let effective: string;
+  if (action === 'working') {
+    if (!date) throw httpError('Chọn ngày bắt đầu đi làm');
+    kind = before.EndDate ? 'rejoin' : 'start';
+    if (kind === 'rejoin' && before.EndDate && date <= before.EndDate) {
+      throw httpError(`Ngày đi làm lại phải sau ngày nghỉ việc ${before.EndDate.split('-').reverse().join('/')} — nếu ghi nhầm ngày nghỉ, chọn "Huỷ nghỉ việc"`);
+    }
+    start = date;
+    end = null;
+    effective = date;
+  } else if (action === 'resign') {
+    if (!date) throw httpError('Chọn ngày nghỉ việc');
+    if (before.StartDate && date < before.StartDate) throw httpError('Ngày nghỉ việc không được trước ngày vào làm');
+    if (!reason) throw httpError('Nhập lý do nghỉ việc');
+    kind = 'resign';
+    end = date;
+    effective = date;
+  } else if (action === 'cancel') {
+    if (!before.EndDate) throw httpError('Nhân viên chưa có ngày nghỉ việc');
+    kind = 'cancel';
+    end = null;
+    effective = before.EndDate;
+  } else {
+    throw httpError('Thao tác không hợp lệ');
+  }
+
+  await executeNonQuery(
+    `UPDATE HrEmployees SET StartDate=@S, EndDate=@E, UpdatedBy=@By, UpdatedAt=SYSUTCDATETIME() WHERE UserId=@U;
+     INSERT INTO HrStatusHistory (UserId, Kind, EffectiveDate, Reason, PrevStartDate, PrevEndDate, CreatedBy)
+     VALUES (@U, @K, @D, @R, @PS, @PE, @By);`,
+    {
+      U: { type: sql.Int, value: userId },
+      S: { type: sql.Date, value: start },
+      E: { type: sql.Date, value: end },
+      K: { type: sql.VarChar(10), value: kind },
+      D: { type: sql.Date, value: effective },
+      R: { type: sql.NVarChar(500), value: reason || null },
+      PS: { type: sql.Date, value: before.StartDate },
+      PE: { type: sql.Date, value: before.EndDate },
+      By: { type: sql.NVarChar(100), value: actor },
+    }
+  );
+  const vn = (d: string | null) => (d ? d.split('-').reverse().join('/') : '—');
+  await logAudit(actor, actor, 'update', 'HrEmployee', String(userId),
+    `${before.Name} | ${STATUS_KIND_LABELS[kind]} ${vn(effective)} (vào làm ${vn(before.StartDate)} → ${vn(start)}; nghỉ việc ${vn(before.EndDate)} → ${vn(end)})${reason ? ` — ${reason}` : ''}`);
+  return (await getEmployee(userId))!;
 }

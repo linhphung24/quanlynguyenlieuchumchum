@@ -161,7 +161,7 @@ async function buildLines(t: VoucherTaskInput): Promise<FgVoucherLine[]> {
 
 /** Việc xong bước cuối → lập phiếu (hoặc dùng lại phiếu đã huỷ của việc này). Không ném lỗi. */
 export async function createVoucherForTask(t: VoucherTaskInput, completedBy: string): Promise<string | null> {
-  if (t.Kind === 'waste' || t.Kind === 'material') return null; // gọi NVL → phiếu xuất kho NVL riêng
+  if (t.Kind === 'waste' || t.Kind === 'material' || t.Kind === 'stocktake') return null; // gọi NVL → phiếu xuất kho NVL riêng
   try {
     await ensureVoucherSchema();
     const lines = await buildLines(t);
@@ -314,7 +314,7 @@ export async function backfillVouchers(from: string, to: string, user: string) {
   const rows = await executeQuery<any>(
     `SELECT TOP 500 t.Id, COALESCE(t.DeliveredAt, t.ReceivedAt, t.CompletedAt, t.UpdatedAt) AS DoneAt
      FROM ProductionTasks t
-     WHERE t.Status IN ('done', 'received', 'delivered') AND t.Kind NOT IN ('waste', 'material')
+     WHERE t.Status IN ('done', 'received', 'delivered') AND t.Kind NOT IN ('waste', 'material', 'stocktake')
        AND NOT EXISTS (SELECT 1 FROM FgVouchers v WHERE v.TaskId = t.Id)
        AND DATEADD(HOUR, 7, COALESCE(t.DeliveredAt, t.ReceivedAt, t.CompletedAt, t.UpdatedAt)) >= @From
        AND DATEADD(HOUR, 7, COALESCE(t.DeliveredAt, t.ReceivedAt, t.CompletedAt, t.UpdatedAt)) < DATEADD(DAY, 1, CAST(@To AS DATETIME))

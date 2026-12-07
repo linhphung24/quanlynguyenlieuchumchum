@@ -139,7 +139,7 @@ export async function notifyTask(taskId: number, reason: 'new' | 'assigned' | 'u
         .join(', ');
     } catch {}
     const due = t.DueAt ? fmtPickupTime(new Date(t.DueAt)) : '';
-    const kind = t.Kind === 'order' ? 'Bánh đặt' : t.Kind === 'wholesale' ? 'Đơn sỉ' : t.Kind === 'ready' ? 'Bánh bán sẵn' : t.Kind === 'waste' ? 'Hủy hàng' : t.Kind === 'material' ? 'Gọi nguyên liệu' : 'Bánh lẻ';
+    const kind = t.Kind === 'order' ? 'Bánh đặt' : t.Kind === 'wholesale' ? 'Đơn sỉ' : t.Kind === 'ready' ? 'Bánh bán sẵn' : t.Kind === 'waste' ? 'Hủy hàng' : t.Kind === 'material' ? 'Gọi nguyên liệu' : t.Kind === 'stocktake' ? 'Kiểm kê' : 'Bánh lẻ';
     const urgent = Number(t.Priority) >= 3 ? '🔴 GẤP · ' : Number(t.Priority) === 2 ? 'Ưu tiên cao · ' : '';
     const title =
       urgent +

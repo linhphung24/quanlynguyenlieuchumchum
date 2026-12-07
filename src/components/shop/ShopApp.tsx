@@ -11,6 +11,8 @@ import {
   useShopBase,
   readRecentOrders,
   RecentOrder,
+  TransferPanel,
+  WebPayment,
   vnd,
 } from './shopCommon';
 
@@ -38,6 +40,7 @@ interface Placed {
   code: string;
   total: number;
   phone: string;
+  payment?: WebPayment | null;
 }
 
 function readCart(key = CART_KEY): Cart {
@@ -533,7 +536,14 @@ export default function ShopApp() {
         <span>
           © {new Date().getFullYear()} {shop.name}
         </span>
-        <span>Thanh toán khi nhận hàng · Số lượng cập nhật theo tủ bánh tại tiệm</span>
+        <span>
+          {shop.payMode === 'transfer'
+            ? 'Thanh toán chuyển khoản QR'
+            : shop.payMode === 'both'
+              ? 'Chuyển khoản QR hoặc thanh toán khi nhận'
+              : 'Thanh toán khi nhận hàng'}{' '}
+          · Số lượng cập nhật theo tủ bánh tại tiệm
+        </span>
       </footer>
 
       {/* Thanh giỏ hàng cố định (điện thoại) */}
@@ -1101,6 +1111,8 @@ function CheckoutView({
   const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
   const [cakeMessage, setCakeMessage] = useState('');
+  const payMode = shop.payMode || 'cod';
+  const [payMethod, setPayMethod] = useState<'cod' | 'transfer'>(payMode === 'cod' ? 'cod' : 'transfer');
   const [hp, setHp] = useState(''); // ô ẩn chống bot
   const [dayKey, setDayKey] = useState('');
   const [slot, setSlot] = useState('');
@@ -1149,6 +1161,7 @@ function CheckoutView({
           deliveryAt: slot,
           note,
           cakeMessage,
+          payMethod,
           website: hp,
           items: lines.map((l) => (l.unit ? { id: l.p.id, unitId: l.unit.id } : { id: l.p.id, qty: l.qty })),
         }),
@@ -1159,7 +1172,7 @@ function CheckoutView({
       try {
         localStorage.setItem('cc_shop_customer', JSON.stringify({ name: name.trim(), phone: data.phone || phone, address: address.trim() }));
       } catch {}
-      onPlaced({ code: data.code, total: data.total, phone: data.phone || phone });
+      onPlaced({ code: data.code, total: data.total, phone: data.phone || phone, payment: data.payment || null });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -1293,14 +1306,42 @@ function CheckoutView({
             <span>Tổng cộng</span>
             <span className="tabular-nums">{vnd(total)}</span>
           </div>
-          <p className="text-xs text-[#8a7a6b]">Thanh toán khi nhận hàng.</p>
+          {payMode === 'cod' && <p className="text-xs text-[#8a7a6b]">Thanh toán khi nhận hàng.</p>}
         </div>
+
+        {payMode !== 'cod' && (
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8a7a6b] mb-3">Thanh toán</p>
+            <div className={`grid gap-2 ${payMode === 'both' ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {(payMode === 'both' ? (['transfer', 'cod'] as const) : (['transfer'] as const)).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setPayMethod(m)}
+                  className={`h-14 rounded-xl border px-3 flex items-center gap-2 text-sm text-left transition-colors ${
+                    payMethod === m ? 'border-[#1a0f07] bg-white font-medium' : 'border-[#ece4d8] bg-white/60 text-[#5c4a3a]'
+                  }`}
+                >
+                  <SIcon name={m === 'transfer' ? 'qr' : 'cash'} size={18} className={payMethod === m ? 'text-[#c8773a]' : ''} />
+                  {m === 'transfer' ? 'Chuyển khoản QR' : 'Trả khi nhận hàng'}
+                </button>
+              ))}
+            </div>
+            {payMethod === 'transfer' && (
+              <p className="mt-2 text-xs text-[#8a7a6b]">
+                Sau khi đặt, quét mã QR bằng app ngân hàng — đơn tự xác nhận khi tiệm nhận được tiền
+                {shop.payTimeoutMinutes ? ` (giữ đơn ${shop.payTimeoutMinutes} phút)` : ''}.
+                {method === 'delivery' && !shop.shippingFee ? ' Phí giao hàng trả khi nhận.' : ''}
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="border-t border-[#ece4d8] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-3 shrink-0">
         {error && <p className="text-sm text-[#b4483a]">{error}</p>}
         <button type="submit" disabled={sending || !lines.length} className="w-full h-12 rounded-full bg-[#c8773a] text-white text-sm font-semibold hover:bg-[#b0652d] disabled:opacity-50">
-          {sending ? 'Đang gửi đơn...' : `Đặt hàng · ${vnd(total)}`}
+          {sending ? 'Đang gửi đơn...' : payMethod === 'transfer' ? `Đặt hàng & thanh toán · ${vnd(total)}` : `Đặt hàng · ${vnd(total)}`}
         </button>
       </div>
     </form>
@@ -1309,18 +1350,29 @@ function CheckoutView({
 
 function DoneView({ placed, shop, onClose }: { placed: Placed; shop: ShopInfo; onClose: () => void }) {
   const base = useShopBase();
+  const [pay, setPay] = useState<WebPayment | null>(placed.payment || null);
+  const awaitingTransfer = !!pay && pay.method === 'transfer' && !pay.paid;
   const link = `${base}/don-hang?code=${encodeURIComponent(placed.code)}&phone=${encodeURIComponent(placed.phone)}`;
   return (
     <>
-      <DrawerHeader title="Đã đặt hàng" onClose={onClose} />
-      <div className="flex-1 overflow-y-auto px-6 py-12 text-center">
-        <div className="mx-auto h-16 w-16 rounded-full bg-[#1a0f07] text-white flex items-center justify-center">
-          <SIcon name="check" size={28} />
-        </div>
-        <h3 className={`${SERIF} mt-6 text-3xl font-semibold`}>Cảm ơn bạn!</h3>
-        <p className="mt-3 text-sm text-[#5c4a3a] leading-relaxed">
-          Tiệm đã nhận đơn và sẽ liên hệ số {placed.phone} để xác nhận. Bánh đã được giữ riêng cho bạn.
-        </p>
+      <DrawerHeader title={awaitingTransfer ? 'Thanh toán' : 'Đã đặt hàng'} onClose={onClose} />
+      <div className={`flex-1 overflow-y-auto px-6 text-center ${awaitingTransfer ? 'py-6' : 'py-12'}`}>
+        {!awaitingTransfer && (
+          <>
+            <div className="mx-auto h-16 w-16 rounded-full bg-[#1a0f07] text-white flex items-center justify-center">
+              <SIcon name="check" size={28} />
+            </div>
+            <h3 className={`${SERIF} mt-6 text-3xl font-semibold`}>Cảm ơn bạn!</h3>
+            <p className="mt-3 text-sm text-[#5c4a3a] leading-relaxed">
+              Tiệm đã nhận đơn và sẽ liên hệ số {placed.phone} để xác nhận. Bánh đã được giữ riêng cho bạn.
+            </p>
+          </>
+        )}
+        {pay?.method === 'transfer' && (
+          <div className={awaitingTransfer ? '' : 'mt-8'}>
+            <TransferPanel code={placed.code} phone={placed.phone} initial={pay} onChange={setPay} />
+          </div>
+        )}
         <div className="mt-8 rounded-2xl bg-white border border-[#ece4d8] p-5">
           <p className="text-xs uppercase tracking-[0.2em] text-[#8a7a6b]">Mã đơn</p>
           <p className="mt-1 text-2xl font-semibold tracking-wide tabular-nums">{placed.code}</p>

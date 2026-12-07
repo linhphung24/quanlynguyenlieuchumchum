@@ -22,6 +22,7 @@ import {
 } from '@/components/shared/ui';
 import { HrLocation, HrShift, METHOD_LABELS, PunchMethod, WEEKDAY_SHORT, fmtMinutes } from './hrTypes';
 import { HrHolidaysTab, HrPayslipSetupTab, HrRulesTab } from './HrRulesTabs';
+import { HrDevicesTab } from './HrDevicesTab';
 
 const FEATURE = 'Menu_HR';
 const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -119,7 +120,7 @@ export default function HrSettingsPage() {
   const { hasPermission, toast } = useApp();
   const api = useChatApi();
   const canEdit = hasPermission(FEATURE, 'edit');
-  const [tab, setTab] = useState<'shifts' | 'locations' | 'holidays' | 'rules' | 'payslip'>('shifts');
+  const [tab, setTab] = useState<'shifts' | 'locations' | 'devices' | 'holidays' | 'rules' | 'payslip'>('shifts');
   const [shifts, setShifts] = useState<HrShift[] | null>(null);
   const [locations, setLocations] = useState<HrLocation[] | null>(null);
   const [editShift, setEditShift] = useState<Partial<HrShift> | null>(null);
@@ -182,7 +183,7 @@ export default function HrSettingsPage() {
     <div className={pageCls}>
       <div className={toolbarCls}>
         <div className="flex items-center gap-1 text-xs">
-          {(['shifts', 'locations', 'holidays', 'rules', 'payslip'] as const).map((t) => (
+          {(['shifts', 'locations', 'devices', 'holidays', 'rules', 'payslip'] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -192,7 +193,9 @@ export default function HrSettingsPage() {
                 ? `Ca làm việc${shifts ? ` (${shifts.filter((s) => s.IsActive).length})` : ''}`
                 : t === 'locations'
                   ? `Địa điểm chấm công${locations ? ` (${locations.filter((l) => l.IsActive).length})` : ''}`
-                  : t === 'holidays'
+                  : t === 'devices'
+                    ? 'Máy chấm công'
+                    : t === 'holidays'
                     ? 'Ngày lễ'
                     : t === 'rules'
                       ? 'Quy định công & thưởng phạt'
@@ -200,7 +203,7 @@ export default function HrSettingsPage() {
             </button>
           ))}
         </div>
-        <div className={`flex items-center gap-2 ${tab === 'holidays' || tab === 'rules' || tab === 'payslip' ? 'hidden' : ''}`}>
+        <div className={`flex items-center gap-2 ${tab === 'devices' || tab === 'holidays' || tab === 'rules' || tab === 'payslip' ? 'hidden' : ''}`}>
           <button className={btnSecondary} onClick={load}>
             <Icon name="refresh" /> Nạp lại
           </button>
@@ -218,6 +221,7 @@ export default function HrSettingsPage() {
       </div>
 
       <div className="flex-1 overflow-auto bg-white">
+        {tab === 'devices' && <HrDevicesTab canEdit={canEdit} />}
         {tab === 'holidays' && <HrHolidaysTab canEdit={canEdit} />}
         {tab === 'rules' && <HrRulesTab canEdit={canEdit} />}
         {tab === 'payslip' && <HrPayslipSetupTab canEdit={canEdit} />}
@@ -638,11 +642,11 @@ function LocationModal({ value, onClose, onSaved }: { value: Partial<HrLocation>
 
           <div>
             <label className={labelCls}>Cách chấm công được chấp nhận (chỉ cần thoả 1 cách)</label>
-            <div className="flex gap-4">
-              {(['gps', 'wifi', 'qr'] as PunchMethod[]).map((m) => (
+            <div className="flex gap-4 flex-wrap">
+              {(['gps', 'wifi', 'qr', 'photo'] as PunchMethod[]).map((m) => (
                 <label key={m} className="flex items-center gap-1.5">
                   <input type="checkbox" checked={methods.includes(m)} onChange={() => toggleMethod(m)} className="accent-[#c8773a]" />
-                  {m === 'gps' ? 'GPS trong bán kính' : m === 'wifi' ? 'Wi-Fi của tiệm' : 'Quét mã QR tại quầy'}
+                  {m === 'gps' ? 'GPS trong bán kính' : m === 'wifi' ? 'Wi-Fi của tiệm' : m === 'qr' ? 'Quét mã QR tại quầy' : 'Chụp ảnh khuôn mặt (ở đâu cũng được)'}
                 </label>
               ))}
             </div>
@@ -762,9 +766,17 @@ function LocationModal({ value, onClose, onSaved }: { value: Partial<HrLocation>
             </p>
           )}
 
+          {methods.includes('photo') && (
+            <p className="text-[11px] text-slate-500 border border-slate-200 rounded-md p-3">
+              Nhân viên không ở trong vùng GPS / Wi-Fi (đi giao hàng, đi chợ, GPS lệch...) vẫn chấm được bằng cách chụp ảnh khuôn mặt. Lượt chấm ghi cách chấm
+              &quot;Chụp ảnh&quot; kèm khoảng cách tới tiệm (nếu điện thoại lấy được vị trí) — xem lại ảnh ở trang Chấm công, sai thì huỷ lượt. Chỉ bật cách
+              này mà không bật GPS / Wi-Fi / QR = mọi lượt chấm đều bằng ảnh.
+            </p>
+          )}
+
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={f.RequireSelfie !== false} onChange={(e) => set('RequireSelfie', e.target.checked)} className="accent-[#c8773a]" />
-            Bắt buộc chụp ảnh khuôn mặt (selfie) khi chấm
+            Bắt buộc chụp ảnh khuôn mặt (selfie) cả khi chấm bằng GPS / Wi-Fi / QR
           </label>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={f.IsActive !== false} onChange={(e) => set('IsActive', e.target.checked)} className="accent-[#c8773a]" />

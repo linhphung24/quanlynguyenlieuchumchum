@@ -36,6 +36,10 @@ export interface ShopSettings {
   cakeMaxDays: number;
   /** Quy trình (loại Bánh đặt) cho đơn bánh theo mẫu — null = quy trình mặc định của Bánh đặt (bếp làm mới) */
   cakeWorkflowId: number | null;
+  /** Thanh toán đơn web: cod = khi nhận hàng · both = khách chọn · transfer = bắt buộc chuyển khoản QR */
+  payMode: 'cod' | 'both' | 'transfer';
+  /** Đơn chọn chuyển khoản mà chưa nhận tiền sau N phút → tự huỷ (trả hàng giữ). 0 = không tự huỷ */
+  payTimeoutMinutes: number;
 }
 
 export const DEFAULT_SHOP_SETTINGS: ShopSettings = {
@@ -58,6 +62,8 @@ export const DEFAULT_SHOP_SETTINGS: ShopSettings = {
   cakeLeadDays: 2,
   cakeMaxDays: 60,
   cakeWorkflowId: null,
+  payMode: 'cod',
+  payTimeoutMinutes: 30,
 };
 
 const KEYS = Object.keys(DEFAULT_SHOP_SETTINGS) as (keyof ShopSettings)[];
@@ -118,6 +124,8 @@ export function normalizeShopSettings(raw: Partial<Record<keyof ShopSettings, un
     cakeLeadDays: clampInt(raw.cakeLeadDays, 0, 60, d.cakeLeadDays),
     cakeMaxDays: Math.max(clampInt(raw.cakeMaxDays, 1, 365, d.cakeMaxDays), clampInt(raw.cakeLeadDays, 0, 60, d.cakeLeadDays)),
     cakeWorkflowId: Number(raw.cakeWorkflowId) > 0 ? Number(raw.cakeWorkflowId) : null,
+    payMode: raw.payMode === 'both' || raw.payMode === 'transfer' ? raw.payMode : 'cod',
+    payTimeoutMinutes: clampInt(raw.payTimeoutMinutes, 0, 24 * 60, d.payTimeoutMinutes),
   };
 }
 

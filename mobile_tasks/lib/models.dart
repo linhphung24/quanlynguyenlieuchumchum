@@ -9,6 +9,7 @@ class TaskItem {
     this.price,
     this.productId,
     this.receivedQty,
+    this.countedQty,
   });
   final String name;
   final num qty;
@@ -27,6 +28,9 @@ class TaskItem {
   final int? productId;
   final num? receivedQty;
 
+  /// Kiểm kê cuối ca: `qty` = tồn theo dữ liệu lúc chốt ca, `countedQty` = số đếm thực tế (null = chưa kiểm)
+  final num? countedQty;
+
   factory TaskItem.fromJson(Map<String, dynamic> j) => TaskItem(
     name: '${j['name'] ?? ''}',
     qty: (j['qty'] as num?) ?? 0,
@@ -36,6 +40,7 @@ class TaskItem {
     price: j['price'] as num?,
     productId: (j['productId'] as num?)?.toInt(),
     receivedQty: j['receivedQty'] as num?,
+    countedQty: j['countedQty'] as num?,
   );
 
   Map<String, dynamic> toJson() => {
@@ -222,6 +227,9 @@ class ProductionTask {
 
   /// Gọi nguyên liệu: phiếu xuất kho NVL sinh khi người nhận xác nhận (chờ kế toán duyệt)
   bool get isMaterial => kind == 'material';
+
+  /// Kiểm kê cuối ca (tự tạo khi chốt ca POS)
+  bool get isStocktake => kind == 'stocktake';
   String? get invoiceCode => j['InvoiceCode'] as String?;
   String? get invoiceStatus => j['InvoiceStatus'] as String?; // pending | approved | rejected
   String? get invoiceError => j['InvoiceError'] as String?;
@@ -276,8 +284,11 @@ class WorkflowStep {
   /// Gọi nguyên liệu: bước cuối — người nhận chụp ảnh + xác nhận đúng số lượng (pop-up) → phiếu xuất kho NVL
   bool get confirmQty => j['confirmQty'] == true;
 
+  /// Kiểm kê cuối ca: bước cuối = bảng kiểm kê (theo dữ liệu · thực tế · tick khớp) → Hoàn thành
+  bool get countStock => j['countStock'] == true;
+
   /// Bước phải mở màn xác nhận (chụp ảnh / kiểm checklist / báo kho) thay vì bấm là xong
-  bool get needsScreen => requirePhoto || requireChecklist || stock != 'none' || confirmQty;
+  bool get needsScreen => requirePhoto || requireChecklist || stock != 'none' || confirmQty || countStock;
 }
 
 class StepLogEntry {
@@ -336,6 +347,7 @@ const taskKindLabels = {
   'ready': 'Bánh bán sẵn',
   'waste': 'Hủy hàng',
   'material': 'Gọi nguyên liệu',
+  'stocktake': 'Kiểm kê cuối ca',
 };
 const priorityLabels = ['Thấp', 'Bình thường', 'Cao', 'Gấp'];
 

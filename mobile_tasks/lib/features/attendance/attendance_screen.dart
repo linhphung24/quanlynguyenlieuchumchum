@@ -18,7 +18,7 @@ import '../sales/sales_format.dart';
 import 'hr_common.dart';
 import 'hr_timesheet_screen.dart';
 
-/// Chấm công: vào / ra bằng GPS, Wi-Fi, mã QR + selfie; lượt chấm hôm nay. Bảng công tháng ở màn Bảng công.
+/// Chấm công: vào / ra bằng GPS, Wi-Fi, mã QR, chụp ảnh khuôn mặt (ngoài vùng) + selfie; lượt chấm hôm nay. Bảng công tháng ở màn Bảng công.
 /// Server: `GET /api/hr/attendance/me`, `POST /api/hr/attendance/punch`.
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key});
@@ -78,7 +78,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   // ───────────────────────── Chấm công ─────────────────────────
 
-  Future<void> _punch({String? qr}) async {
+  /// `photo` = chấm bằng chụp ảnh khuôn mặt (địa điểm cho phép cách `photo`) — luôn chụp, vị trí chỉ để ghi lại.
+  Future<void> _punch({String? qr, bool photo = false}) async {
     if (_busy) return;
     final s = AppScope.of(context);
     setState(() {
@@ -90,7 +91,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       if (qr != null) {
         fields['qr'] = qr;
       } else {
-        final pos = await _position(required: !_anyMethod('wifi') && !_anyMethod('qr'));
+        final pos = await _position(required: !photo && !_anyMethod('wifi') && !_anyMethod('qr') && !_anyMethod('photo'));
         if (pos != null) {
           fields['lat'] = '${pos.latitude}';
           fields['lng'] = '${pos.longitude}';
@@ -105,7 +106,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       }
 
       XFile? selfie;
-      if (_needSelfie) {
+      if (_needSelfie || photo) {
         if (mounted) setState(() => _status = 'Chụp ảnh khuôn mặt...');
         selfie = await ImagePicker().pickImage(
           source: ImageSource.camera,
@@ -144,6 +145,14 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           title: const Text('Chưa chấm được công'),
           content: Text(errorMessage(e)),
           actions: [
+            if (_anyMethod('photo') && !photo && qr == null)
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(c);
+                  _punch(photo: true);
+                },
+                child: const Text('Chấm bằng chụp ảnh'),
+              ),
             if (_anyMethod('qr') && qr == null)
               TextButton(
                 onPressed: () {
@@ -378,11 +387,20 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 icon: const Icon(Icons.qr_code_scanner),
                 label: const Text('Quét mã QR tại quầy'),
               ),
+            if (_anyMethod('photo'))
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _punch(photo: true),
+                  icon: const Icon(Icons.photo_camera_front_outlined),
+                  label: const Text('Chấm bằng chụp ảnh (ngoài tiệm)'),
+                ),
+              ),
             const SizedBox(height: 6),
             Text(
               [
                 for (final l in _locations)
-                  '${l['Name']}: ${[if ((l['Methods'] as List).contains('gps')) 'GPS ${l['RadiusM']} m', if ((l['Methods'] as List).contains('wifi')) 'Wi-Fi ${(l['WifiNames'] as List? ?? const []).join('/')}', if ((l['Methods'] as List).contains('qr')) 'QR'].join(', ')}',
+                  '${l['Name']}: ${[if ((l['Methods'] as List).contains('gps')) 'GPS ${l['RadiusM']} m', if ((l['Methods'] as List).contains('wifi')) 'Wi-Fi ${(l['WifiNames'] as List? ?? const []).join('/')}', if ((l['Methods'] as List).contains('qr')) 'QR', if ((l['Methods'] as List).contains('photo')) 'chụp ảnh'].join(', ')}',
               ].join('\n'),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 12, color: Colors.black45),
@@ -439,7 +457,7 @@ class _Card extends StatelessWidget {
   );
 }
 
-const _methodLabels = {'gps': 'GPS', 'wifi': 'Wi-Fi', 'qr': 'Mã QR', 'manual': 'Thủ công'};
+const _methodLabels = {'gps': 'GPS', 'wifi': 'Wi-Fi', 'qr': 'Mã QR', 'photo': 'Chụp ảnh', 'manual': 'Thủ công', 'device': 'Máy vân tay'};
 
 class _PunchTile extends StatelessWidget {
   const _PunchTile(this.p);

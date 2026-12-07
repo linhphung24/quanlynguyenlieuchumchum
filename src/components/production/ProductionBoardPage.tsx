@@ -151,7 +151,7 @@ export default function ProductionBoardPage() {
   const runStep = useCallback(
     (t: Task, step: WorkflowStep) => {
       if (!canDoStep(rights, step)) return toast(`Bước "${step.label}" không thuộc quyền của tài khoản này`, 'error');
-      if (step.requirePhoto || step.requireChecklist || step.stock !== 'none') return setStepping({ task: t, step });
+      if (step.requirePhoto || step.requireChecklist || step.stock !== 'none' || step.countStock || step.confirmQty) return setStepping({ task: t, step });
       const final = t.Steps[t.Steps.length - 1]?.key === step.key;
       if (t.Kind === 'order' && final) {
         const msg = `Xác nhận "${step.label}" cho ${t.OrderCode || t.Code}?\nĐơn chat sẽ chuyển "Hoàn thành" và tích điểm cho khách.`;

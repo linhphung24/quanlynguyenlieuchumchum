@@ -89,6 +89,8 @@ export default function PosOrderDrawer({
   const [showQrModal, setShowQrModal] = useState(false);
   const [showCashModal, setShowCashModal] = useState(false);
   const [showPrintModal, setShowPrintModal] = useState(false);
+  /** Thanh toán QR xong (tiền về tự xác nhận) → tự in bill rồi đóng bàn, không chờ thu ngân bấm */
+  const [autoPrintPaid, setAutoPrintPaid] = useState(false);
   const [showMoveTableModal, setShowMoveTableModal] = useState(false);
   const [showCameraScanner, setShowCameraScanner] = useState(false);
   const [receiptTemplate, setReceiptTemplate] = useState<PosReceiptTemplate | null>(null);
@@ -1010,7 +1012,10 @@ export default function PosOrderDrawer({
     }
   };
 
-  const handlePaymentSuccess = (updatedOrder: PosOrder) => {
+  const handlePaymentSuccess = (updatedOrder: PosOrder, opts?: { autoFinish?: boolean }) => {
+    setAutoPrintPaid(!!opts?.autoFinish);
+    // Đơn đã thanh toán + bàn đã trả: đóng ngăn kéo không được lưu / huỷ đơn lần nữa
+    hasUserModifiedRef.current = false;
     setShowCashModal(false);
     setShowQrModal(false);
     // Giữ đơn vừa thanh toán cho phiếu in (giỏ bên dưới bị xoá) — phiếu có QR xuất hóa đơn công ty
@@ -1024,6 +1029,15 @@ export default function PosOrderDrawer({
     }
     onOrderUpdated();
   };
+
+  /** In xong bill QR → kết thúc bàn: đóng phiếu in + ngăn kéo (bàn đã trống từ lúc tiền về) */
+  const finishAfterAutoPrint = useCallback(() => {
+    setShowPrintModal(false);
+    setPaidOrder(null);
+    setAutoPrintPaid(false);
+    hasUserModifiedRef.current = false;
+    onClose();
+  }, [onClose]);
 
   const handleMoveOrMerge = async () => {
     if (!targetTableId) {
@@ -1815,7 +1829,7 @@ export default function PosOrderDrawer({
         order={activeOrder || currentOrderObject}
         isOpen={showQrModal}
         onClose={() => setShowQrModal(false)}
-        onPaymentSuccess={handlePaymentSuccess}
+        onPaymentSuccess={(o) => handlePaymentSuccess(o, { autoFinish: true })}
         receiptTemplate={receiptTemplate}
       />
 
@@ -1867,7 +1881,10 @@ export default function PosOrderDrawer({
         onClose={() => {
           setShowPrintModal(false);
           setPaidOrder(null);
+          setAutoPrintPaid(false);
         }}
+        autoPrint={autoPrintPaid}
+        onAutoPrinted={finishAfterAutoPrint}
       />
 
       {/* Move / Merge Table Modal */}

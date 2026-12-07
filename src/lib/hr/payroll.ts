@@ -16,7 +16,81 @@ import { vnDateStr } from './time';
 const httpError = (message: string, status = 400) => Object.assign(new Error(message), { status });
 const round = (n: number) => Math.round(n);
 
-export const ADJ_KINDS = { bonus: 'Thưởng / lương bổ sung', deduction: 'Phạt / khấu trừ', advance: 'Tạm ứng', tax: 'Thuế TNCN' } as const;
+export const ADJ_KINDS = {
+  bonus: 'Tiền thưởng',
+  supplement: 'Lương bổ sung tháng trước',
+  deduction: 'Phạt vi phạm / khấu trừ',
+  advance: 'Tạm ứng',
+  tax: 'Thuế TNCN (nhập tay)',
+} as const;
+
+/** Biểu thuế TNCN luỹ tiến từng phần (5 bậc, áp dụng từ 2026): [đến mức, thuế suất]. */
+export const PIT_BRACKETS: [number, number][] = [
+  [10_000_000, 0.05],
+  [30_000_000, 0.1],
+  [50_000_000, 0.2],
+  [80_000_000, 0.3],
+  [Infinity, 0.35],
+];
+export function progressiveTax(taxable: number): number {
+  let tax = 0;
+  let prev = 0;
+  for (const [cap, rate] of PIT_BRACKETS) {
+    if (taxable <= prev) break;
+    tax += (Math.min(taxable, cap) - prev) * rate;
+    prev = cap;
+  }
+  return Math.round(tax);
+}
+
+/**
+ * Số liệu từng cột của bảng lương (xuất Excel có công thức) — chụp lúc tính phiếu.
+ * Công thức tương ứng ở `src/components/hr/payrollExcel.ts` — sửa cách tính thì sửa CẢ 2.
+ */
+export interface PaySheetData {
+  bankAccount: string;
+  bankName: string;
+  probationDays: number;
+  /** Lương thành phần (cột "Lương đóng BHXH*" ở file cũ) = BaseSalary. */
+  componentSalary: number;
+  fixed: { name: string; amount: number; taxFree: boolean }[];
+  /** Ăn ca (phụ cấp theo ngày) chưa chia công. */
+  mealRaw: number;
+  mealTaxFree: number;
+  /** Lương tăng ca ngày thường chưa chia công. */
+  otRaw: number;
+  workPay: number;
+  holidayPay: number;
+  insuranceSalary: number;
+  insurance: number;
+  lateEarlyFine: number;
+  otherFine: number;
+  supplement: number;
+  bonus: number;
+  dependents: number;
+  familyDeduction: number;
+  taxFree: number;
+  taxable: number;
+  tax: number;
+  taxManual: boolean;
+  advance: number;
+  lifeInsurance: number;
+  rules: {
+    hoursPerDay: number;
+    otMultiplier: number;
+    otHolidayMultiplier: number;
+    holidayWorkMultiplier: number;
+    insuranceRate: number;
+    lateFine: number;
+    earlyFine: number;
+    taxSelfDeduction: number;
+    taxDependentDeduction: number;
+    prorateMealOt: boolean;
+    prorateFixedAllowances: boolean;
+    rateIncludesAllowances: boolean;
+    autoTax: boolean;
+  };
+}
 export type AdjKind = keyof typeof ADJ_KINDS;
 
 /** Mã dòng phiếu lương — dùng để xếp vào đúng mục khi hiển thị. */
@@ -68,6 +142,8 @@ export interface PayslipDetail {
   net: number;
   warnings: string[];
   note?: string;
+  /** Có từ bản thuế TNCN tự tính (12/2026). */
+  sheet?: PaySheetData;
 }
 
 export interface Payslip {
@@ -202,13 +278,25 @@ export function computePayslip(emp: HrEmployee, ts: TsRow, rules: HrRules, adjus
   if (!(sal.SalaryType === 'monthly' && rules.prorateFixedAllowances)) {
     for (const a of fixedAllowances) if (workedSomething) earn('allowance', `Phụ cấp ${a.name}`, a.amount);
   }
+  // Ăn ca + tăng ca: mặc định trả đủ; "chia theo công" (giống file Excel cũ) → × công thực tế / công chuẩn
+  const mealOtFactor = sal.SalaryType === 'monthly' && rules.prorateMealOt ? actualDays / rules.standardDays : 1;
+  const factorNote = mealOtFactor !== 1 ? ` × ${fmtN(actualDays)}/${rules.standardDays}` : '';
   // Phụ cấp theo ngày (ăn ca...) × số ngày đi làm thực tế
   const dayCount = t.units > 0 ? t.units + t.business : t.workDays;
-  for (const a of dayAllowances) earn('meal', `Phụ cấp ${a.name}`, a.amount * dayCount, `${fmtN(dayCount)} ngày × ${fmtN(a.amount)}`);
-
-  if (otNormalHours > 0) {
-    earn('ot', 'Lương tăng ca (OT)', otNormalHours * hourlyRate * rules.otMultiplier, `${fmtN(otNormalHours)} giờ × ${fmtN(round(hourlyRate))}${rules.otMultiplier !== 1 ? ` × ${fmtN(rules.otMultiplier * 100)}%` : ''}`);
+  let mealRaw = 0;
+  let mealTaxFree = 0;
+  for (const a of dayAllowances) {
+    const raw = a.amount * dayCount;
+    mealRaw += raw;
+    if (a.taxFree) mealTaxFree += raw;
+    earn('meal', `Phụ cấp ${a.name}`, raw * mealOtFactor, `${fmtN(dayCount)} ngày × ${fmtN(a.amount)}${factorNote}`);
   }
+
+  const otRaw = otNormalHours > 0 ? otNormalHours * hourlyRate * rules.otMultiplier : 0;
+  if (otRaw) {
+    earn('ot', 'Lương tăng ca (OT)', otRaw * mealOtFactor, `${fmtN(otNormalHours)} giờ × ${fmtN(round(hourlyRate))}${rules.otMultiplier !== 1 ? ` × ${fmtN(rules.otMultiplier * 100)}%` : ''}${factorNote}`);
+  }
+  const workPay = lines.filter((l) => l.group === 'earn' && ['base', 'allowance', 'meal', 'ot'].includes(l.code || '')).reduce((a, l) => a + l.amount, 0);
 
   // Lương ngày lễ: ngày lễ nghỉ hưởng lương (lương tháng) + công đi làm ngày lễ + tăng ca ngày lễ
   const holidayParts: string[] = [];
@@ -235,22 +323,42 @@ export function computePayslip(emp: HrEmployee, ts: TsRow, rules: HrRules, adjus
     earn('bonus', 'Thưởng sinh nhật', rules.birthdayBonus, `Sinh nhật ${emp.Birthday.slice(8, 10)}/${emp.Birthday.slice(5, 7)}`);
   }
   if (bonusOk && !emp.Birthday) warnings.push('Chưa có ngày sinh (thưởng sinh nhật)');
-  for (const a of adjustments.filter((x) => x.Kind === 'bonus')) earn('bonus', `Lương bổ sung / Thưởng: ${a.Note}`, a.Amount);
+  for (const a of adjustments.filter((x) => x.Kind === 'bonus')) earn('bonus', `Thưởng: ${a.Note}`, a.Amount);
+  const bonusTotal = lines.slice(before).reduce((a, l) => a + l.amount, 0);
+  const supplement = adjustments.filter((x) => x.Kind === 'supplement').reduce((a, x) => a + x.Amount, 0);
+  for (const a of adjustments.filter((x) => x.Kind === 'supplement')) earn('bonus', `Lương bổ sung tháng trước: ${a.Note}`, a.Amount);
   if (lines.length === before) earn('bonus', 'Lương bổ sung / Tiền thưởng', 0, undefined, true);
 
   // Giảm trừ
-  if (sal.InsuranceSalary && rules.insuranceRate) {
-    deduct('insurance', 'BHXH, BHYT, BHTN', (sal.InsuranceSalary * rules.insuranceRate) / 100, `${fmtN(rules.insuranceRate)}% × ${fmtN(sal.InsuranceSalary)}`);
-  } else deduct('insurance', 'BHXH, BHYT, BHTN', 0, sal.InsuranceSalary ? undefined : 'Chưa khai báo lương đóng bảo hiểm', true);
+  const insurance = sal.InsuranceSalary && rules.insuranceRate ? round((sal.InsuranceSalary * rules.insuranceRate) / 100) : 0;
+  if (insurance) {
+    deduct('insurance', 'BHXH, BHYT, BHTN', insurance, `${fmtN(rules.insuranceRate)}% × ${fmtN(sal.InsuranceSalary)}`);
+  } else deduct('insurance', 'BHXH, BHYT, BHTN', 0, sal.InsuranceSalary ? undefined : 'Không đóng bảo hiểm', true);
+
+  // Thuế TNCN (cách tính của bảng lương tiệm): lương ngày công (lương + phụ cấp + ăn ca + tăng ca) − BHXH
+  //   − ăn ca / phụ cấp miễn thuế (chưa chia công) − giảm trừ gia cảnh. Lương ngày lễ, thưởng, lương bổ sung không tính.
+  const fixedTaxFree = fixedAllowances.filter((a) => a.taxFree).reduce((s, a) => s + a.amount, 0);
+  const taxFree = mealTaxFree + (workedSomething ? fixedTaxFree : 0);
+  const familyDeduction = rules.taxSelfDeduction + (sal.Dependents || 0) * rules.taxDependentDeduction;
+  const taxable = round(workPay - insurance - taxFree - familyDeduction);
   const taxes = adjustments.filter((x) => x.Kind === 'tax');
-  for (const a of taxes) deduct('tax', 'Thuế TNCN', a.Amount, a.Note || undefined);
-  if (!taxes.length) deduct('tax', 'Thuế TNCN', 0, undefined, true);
+  let tax = 0;
+  if (taxes.length) {
+    for (const a of taxes) deduct('tax', 'Thuế TNCN', a.Amount, a.Note || 'Nhập tay');
+    tax = taxes.reduce((a, x) => a + x.Amount, 0);
+  } else if (rules.autoTax) {
+    tax = taxable > 0 ? progressiveTax(taxable) : 0;
+    deduct('tax', 'Thuế TNCN', tax, `Thu nhập tính thuế ${fmtN(taxable)}${sal.Dependents ? ` (${sal.Dependents} người phụ thuộc)` : ''}`, true);
+  } else deduct('tax', 'Thuế TNCN', 0, undefined, true);
   const fineStart = lines.length;
+  const lateEarlyFine = t.lateCount * rules.lateFine + t.earlyCount * rules.earlyFine;
   if (t.lateCount && rules.lateFine) deduct('fine', 'Trừ đi muộn', t.lateCount * rules.lateFine, `${t.lateCount} lần × ${fmtN(rules.lateFine)}`);
   if (t.earlyCount && rules.earlyFine) deduct('fine', 'Trừ về sớm', t.earlyCount * rules.earlyFine, `${t.earlyCount} lần × ${fmtN(rules.earlyFine)}`);
-  for (const a of adjustments.filter((x) => x.Kind === 'deduction')) deduct('fine', `Phạt / khấu trừ: ${a.Note}`, a.Amount);
+  for (const a of adjustments.filter((x) => x.Kind === 'deduction')) deduct('fine', `Phạt vi phạm: ${a.Note}`, a.Amount);
   if (lines.length === fineStart) deduct('fine', 'Trừ đi muộn / về sớm / phạt vi phạm', 0, undefined, true);
+  const otherFine = adjustments.filter((x) => x.Kind === 'deduction').reduce((a, x) => a + x.Amount, 0);
   for (const a of adjustments.filter((x) => x.Kind === 'advance')) deduct('advance', `Tạm ứng: ${a.Note}`, a.Amount);
+  if (sal.LifeInsurance) deduct('deduction', 'Đóng bảo hiểm nhân thọ', sal.LifeInsurance);
 
   if (t.missingOut) warnings.push(`${t.missingOut} ngày thiếu giờ ra (không tính công)`);
   const gross = lines.filter((l) => l.group === 'earn').reduce((s, l) => s + l.amount, 0);
@@ -291,6 +399,47 @@ export function computePayslip(emp: HrEmployee, ts: TsRow, rules: HrRules, adjus
     net: gross - deductions,
     warnings,
     note: rules.payslipNote || '',
+    sheet: {
+      bankAccount: emp.BankAccount || '',
+      bankName: emp.BankName || '',
+      probationDays: emp.EmploymentType === 'probation' ? actualDays : 0,
+      componentSalary: sal.SalaryType === 'monthly' ? sal.BaseSalary : 0,
+      fixed: fixedAllowances.map((a) => ({ name: a.name, amount: a.amount, taxFree: !!a.taxFree })),
+      mealRaw: round(mealRaw),
+      mealTaxFree: round(mealTaxFree),
+      otRaw: round(otRaw),
+      workPay,
+      holidayPay: round(holidayPay),
+      insuranceSalary: sal.InsuranceSalary,
+      insurance,
+      lateEarlyFine,
+      otherFine,
+      supplement,
+      bonus: bonusTotal,
+      dependents: sal.Dependents || 0,
+      familyDeduction,
+      taxFree: round(taxFree),
+      taxable,
+      tax,
+      taxManual: taxes.length > 0,
+      advance: adjustments.filter((x) => x.Kind === 'advance').reduce((a, x) => a + x.Amount, 0),
+      lifeInsurance: sal.LifeInsurance || 0,
+      rules: {
+        hoursPerDay: hpd,
+        otMultiplier: rules.otMultiplier,
+        otHolidayMultiplier: rules.otHolidayMultiplier,
+        holidayWorkMultiplier: rules.holidayWorkMultiplier,
+        insuranceRate: rules.insuranceRate,
+        lateFine: rules.lateFine,
+        earlyFine: rules.earlyFine,
+        taxSelfDeduction: rules.taxSelfDeduction,
+        taxDependentDeduction: rules.taxDependentDeduction,
+        prorateMealOt: rules.prorateMealOt,
+        prorateFixedAllowances: rules.prorateFixedAllowances,
+        rateIncludesAllowances: rules.rateIncludesAllowances,
+        autoTax: rules.autoTax,
+      },
+    },
   };
 }
 
@@ -551,8 +700,9 @@ export function samplePayslip(rules: HrRules, month: string): PayslipDetail {
       SalaryType: 'monthly', BaseSalary: 5_400_000, HourlyRate: 0, InsuranceSalary: 5_400_000,
       Allowances: [
         { name: 'cố định (điện thoại, xăng xe)', amount: 1_600_000, per: 'month' },
-        { name: 'ăn ca', amount: 35_000, per: 'day' },
+        { name: 'ăn ca', amount: 35_000, per: 'day', taxFree: true },
       ],
+      Dependents: 0, LifeInsurance: 0,
     },
   } as unknown as HrEmployee;
   const totals = {

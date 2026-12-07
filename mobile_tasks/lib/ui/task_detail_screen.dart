@@ -284,7 +284,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           color: Colors.black54,
         ),
       if (t.items.isNotEmpty) ...[
-        _Heading(t.isMaterial ? 'Nguyên liệu gọi' : 'Sản phẩm'),
+        _Heading(t.isMaterial ? 'Nguyên liệu gọi' : (t.isStocktake ? 'Kiểm kê (số trái = theo dữ liệu)' : 'Sản phẩm')),
         ...t.items.map(
           (i) => Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -315,6 +315,19 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
                             color: i.receivedQty != i.qty ? Colors.orange.shade800 : Colors.green.shade700,
+                          ),
+                        ),
+                      if (t.isStocktake)
+                        Text(
+                          i.countedQty == null
+                              ? 'Chưa kiểm'
+                              : 'Thực tế ${fmtQty(i.countedQty!)}'
+                                    '${i.countedQty == i.qty ? ' · Khớp' : ' · lệch ${i.countedQty! > i.qty ? '+' : ''}${fmtQty(i.countedQty! - i.qty)}'}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: i.countedQty == null
+                                ? Colors.black45
+                                : (i.countedQty == i.qty ? Colors.green.shade700 : Colors.red.shade700),
                           ),
                         ),
                     ],

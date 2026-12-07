@@ -113,6 +113,10 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
     title: 'Lịch sử nhập hàng bán',
     subtitle: 'Phiếu xuất kho thành phẩm tự lập khi công việc bếp hoàn thành quy trình — in mẫu 02-VT khổ A4',
   },
+  'pos-labels': {
+    title: 'In tem mã vạch',
+    subtitle: 'In tem dán bánh (tên, mã vạch, giá, NSX/HSD) thẳng ra máy in tem — quét tem ở POS là thêm đúng món',
+  },
   'pos-revenue-report': {
     title: 'Báo Cáo Doanh Thu Bán Hàng (POS)',
     subtitle: 'Thống kê doanh thu độc lập, cơ cấu tiền mặt vs VietQR, top món bán chạy và chi tiết đơn hàng',

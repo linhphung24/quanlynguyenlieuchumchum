@@ -13,7 +13,7 @@ import { Icon, Spinner, fmtMoney, SearchInput } from '@/components/shared/ui';
 import TaskDrawer from '@/components/production/TaskDrawer';
 import StepModal, { StepResult } from '@/components/production/StepModal';
 import { Task, TaskRights, WorkerGroup, WorkflowStep, canDoStep, currentStepLabel, fmtDue, fmtItem, fmtShort } from '@/components/production/taskTypes';
-import { tBtnPrimary, tBtnDanger, tChip, tIconBtn, tInput } from './posUi';
+import { tBtnPrimary, tBtnSecondary, tBtnDanger, tChip, tIconBtn, tInput } from './posUi';
 import DateInput from '@/components/shared/DateInput';
 
 const FEATURE = 'Menu_ProductionTasks';
@@ -198,6 +198,24 @@ export default function PosWebOrdersPage() {
     }
   };
 
+  /** Xác nhận tay đã nhận chuyển khoản (SMS ngân hàng không về, vd OCB không báo giao dịch < 50.000đ) */
+  const confirmPay = async (t: Task) => {
+    if (!t.ChatOrderId || !t.Order) return;
+    const due = Math.max(0, t.Order.Total - t.Order.Deposit);
+    if (!window.confirm(`Xác nhận đã nhận đủ ${fmtMoney(due)} đ chuyển khoản cho đơn ${t.OrderCode}?
+Kiểm tra app ngân hàng trước khi xác nhận.`)) return;
+    setBusyId(t.Id);
+    try {
+      await api(`/api/chat/orders/${t.ChatOrderId}`, { method: 'POST', body: { action: 'confirm-payment' } });
+      toast(`Đơn ${t.OrderCode}: đã ghi nhận thanh toán`, 'success');
+      load(true);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const onStepDone = (r: StepResult) => {
     setStepping(null);
     replaceTask(r.task);
@@ -276,6 +294,8 @@ export default function PosWebOrdersPage() {
                       onOpen={() => setOpenId(t.Id)}
                       onStep={(s) => runStep(t, s)}
                       onCancel={() => cancelOrder(t)}
+                      canConfirmPay={canCancel && t.Status !== 'cancelled'}
+                      onConfirmPay={() => confirmPay(t)}
                     />
                   ))}
                 </div>
@@ -310,6 +330,8 @@ function OrderCard({
   onOpen,
   onStep,
   onCancel,
+  canConfirmPay,
+  onConfirmPay,
 }: {
   t: Task;
   busy: boolean;
@@ -318,7 +340,11 @@ function OrderCard({
   onOpen: () => void;
   onStep: (s: WorkflowStep) => void;
   onCancel: () => void;
+  canConfirmPay: boolean;
+  onConfirmPay: () => void;
 }) {
+  const pay = t.Order?.PayMethod || null;
+  const awaitingPay = pay === 'transfer' && !t.Order?.PaidAt;
   const next = t.Status === 'cancelled' ? null : t.NextSteps.find((s) => canDoStep(rights, s)) || null;
   const overdue = t.Status !== 'delivered' && t.Status !== 'cancelled' && !!t.DueAt && new Date(t.DueAt).getTime() < Date.now();
   const steps = t.Steps.filter((s) => !s.notApplicable);
@@ -333,6 +359,15 @@ function OrderCard({
             <div className="flex items-center gap-2">
               <span className="font-mono text-sm font-semibold text-[#a35f2c]">{t.OrderCode || t.Code}</span>
               {t.Status === 'cancelled' && <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Đã huỷ</span>}
+              {pay === 'transfer' &&
+                (t.Order?.PaidAt ? (
+                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">Đã chuyển khoản</span>
+                ) : (
+                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">
+                    Chờ chuyển khoản{t.Order && t.Order.Deposit > 0 ? ` · thiếu ${fmtMoney(t.Order.Total - t.Order.Deposit)} đ` : ''}
+                  </span>
+                ))}
+              {pay === 'cod' && <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">Trả khi nhận</span>}
             </div>
             <div className="mt-1 font-semibold text-base text-slate-800 truncate">{t.CustomerName || 'Khách web'}</div>
             {t.Phone && (
@@ -392,11 +427,16 @@ function OrderCard({
         {t.NotifyError && <div className="mt-1 text-xs text-rose-600">Chưa gửi được ảnh cho khách: {t.NotifyError}</div>}
       </button>
 
-      {(next || canCancel) && (
-        <div className="px-4 pb-4 flex gap-2">
+      {(next || canCancel || (awaitingPay && canConfirmPay)) && (
+        <div className="px-4 pb-4 flex flex-wrap gap-2">
           {next && (
             <button className={`${tBtnPrimary} flex-1`} disabled={busy} onClick={() => onStep(next)}>
               {busy ? '...' : next.label}
+            </button>
+          )}
+          {awaitingPay && canConfirmPay && (
+            <button className={tBtnSecondary} disabled={busy} onClick={onConfirmPay}>
+              Đã nhận tiền
             </button>
           )}
           {canCancel && (

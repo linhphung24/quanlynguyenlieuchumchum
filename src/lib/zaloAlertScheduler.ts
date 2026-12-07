@@ -41,6 +41,14 @@ export function startZaloAlertScheduler() {
     } catch (err) {
       console.error('[fg-waste-auto] scheduler error', err);
     }
+    // Đơn web chọn chuyển khoản quá hạn chưa trả → tự huỷ, trả hàng đang giữ
+    try {
+      const { cancelExpiredUnpaidWebOrders } = await import('@/lib/shop/payment');
+      const n = await cancelExpiredUnpaidWebOrders();
+      if (n) console.log(`[shop-pay] tự huỷ ${n} đơn web quá hạn chuyển khoản`);
+    } catch (err) {
+      console.error('[shop-pay] scheduler error', err);
+    }
     // Nhắc chấm công vào / ra ca (thông báo đẩy app)
     try {
       const { runAttendanceReminders } = await import('@/lib/hr/reminders');

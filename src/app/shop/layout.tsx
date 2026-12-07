@@ -1,11 +1,21 @@
 import type { Metadata, Viewport } from 'next';
-import { Playfair_Display } from 'next/font/google';
+import localFont from 'next/font/local';
 
-const serif = Playfair_Display({
-  subsets: ['latin', 'vietnamese'],
-  weight: ['500', '600', '700'],
-  variable: '--font-shop-serif',
+// Font lưu sẵn trong repo (src/app/fonts) — build không phụ thuộc Google Fonts. Bộ latin + bộ tiếng Việt ghép ở --font-shop-serif.
+const serifLatin = localFont({
+  src: '../fonts/playfair-latin.woff2',
+  weight: '400 900',
+  variable: '--font-shop-serif-latin',
   display: 'swap',
+  adjustFontFallback: false,
+});
+const serifVi = localFont({
+  src: '../fonts/playfair-vietnamese.woff2',
+  weight: '400 900',
+  variable: '--font-shop-serif-vi',
+  display: 'swap',
+  adjustFontFallback: false,
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -23,5 +33,12 @@ export const viewport: Viewport = {
 };
 
 export default function ShopLayout({ children }: { children: React.ReactNode }) {
-  return <div className={`${serif.variable} min-h-[100dvh] bg-[#fbf8f3] text-[#1a0f07]`}>{children}</div>;
+  return (
+    <div
+      className={`${serifLatin.variable} ${serifVi.variable} min-h-[100dvh] bg-[#fbf8f3] text-[#1a0f07]`}
+      style={{ ['--font-shop-serif' as string]: 'var(--font-shop-serif-latin), var(--font-shop-serif-vi), Georgia, serif' }}
+    >
+      {children}
+    </div>
+  );
 }

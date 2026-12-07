@@ -1,14 +1,14 @@
 // Kiểu dữ liệu + tiện ích dùng chung cho bảng Công việc bếp (web). Khớp với src/lib/production/tasks.ts và app mobile_tasks.
 
 export type TaskStatus = 'todo' | 'doing' | 'done' | 'received' | 'delivered' | 'cancelled';
-export type TaskKind = 'order' | 'retail' | 'wholesale' | 'ready' | 'waste' | 'material';
+export type TaskKind = 'order' | 'retail' | 'wholesale' | 'ready' | 'waste' | 'material' | 'stocktake';
 /** Nhóm nhân sự (GET /api/production/workers → groups) */
 export interface WorkerGroup {
   id: number;
   name: string;
   members: string[];
 }
-export const TASK_KINDS: TaskKind[] = ['order', 'retail', 'wholesale', 'ready', 'waste', 'material'];
+export const TASK_KINDS: TaskKind[] = ['order', 'retail', 'wholesale', 'ready', 'waste', 'material', 'stocktake'];
 
 export interface TaskItem {
   name: string;
@@ -19,6 +19,8 @@ export interface TaskItem {
   /** Gọi nguyên liệu: Products.Id + số thực nhận người nhận xác nhận */
   productId?: number | null;
   receivedQty?: number | null;
+  /** Kiểm kê cuối ca: qty = tồn theo dữ liệu, countedQty = số đếm thực tế */
+  countedQty?: number | null;
 }
 
 // ── Quy trình (khớp src/lib/production/workflows.ts) ──
@@ -49,6 +51,8 @@ export interface WorkflowStep {
   notApplicable?: boolean;
   /** Server tính: Gọi nguyên liệu — bước cuối xác nhận số lượng (pop-up) → phiếu xuất kho NVL chờ duyệt */
   confirmQty?: boolean;
+  /** Server tính: Kiểm kê cuối ca — bước cuối là bảng kiểm kê (theo dữ liệu · thực tế · khớp) */
+  countStock?: boolean;
 }
 export interface Workflow {
   Id: number;
@@ -156,6 +160,9 @@ export interface Task {
     Deposit: number;
     Total: number;
     Note: string;
+    PayMethod?: 'cod' | 'transfer' | null;
+    PaidAt?: string | null;
+    PaidAmount?: number;
   } | null;
 }
 
@@ -189,8 +196,8 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
   delivered: 'Đã giao khách',
   cancelled: 'Đã huỷ',
 };
-export const KIND_LABELS: Record<TaskKind, string> = { order: 'Bánh đặt', retail: 'Bánh lẻ', wholesale: 'Đơn sỉ', ready: 'Bánh bán sẵn', waste: 'Hủy hàng', material: 'Gọi nguyên liệu' };
-export const kindTone = (k: TaskKind) => (k === 'order' ? 'amber' : k === 'wholesale' ? 'blue' : k === 'ready' ? 'green' : k === 'waste' ? 'red' : k === 'material' ? 'blue' : 'neutral') as
+export const KIND_LABELS: Record<TaskKind, string> = { order: 'Bánh đặt', retail: 'Bánh lẻ', wholesale: 'Đơn sỉ', ready: 'Bánh bán sẵn', waste: 'Hủy hàng', material: 'Gọi nguyên liệu', stocktake: 'Kiểm kê cuối ca' };
+export const kindTone = (k: TaskKind) => (k === 'order' ? 'amber' : k === 'wholesale' ? 'blue' : k === 'ready' ? 'green' : k === 'waste' ? 'red' : k === 'material' ? 'blue' : k === 'stocktake' ? 'amber' : 'neutral') as
     | 'amber'
     | 'blue'
     | 'green'

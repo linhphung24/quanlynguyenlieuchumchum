@@ -53,6 +53,8 @@ interface Settings {
   cakeLeadDays: number;
   cakeMaxDays: number;
   cakeWorkflowId: number | null;
+  payMode: 'cod' | 'both' | 'transfer';
+  payTimeoutMinutes: number;
 }
 interface Item {
   id: number;
@@ -505,6 +507,39 @@ export default function ShopAdminPage() {
                     <input type="number" min={0} step={1000} className={inputCls} value={form.shippingFee} disabled={!canEdit || !form.allowDelivery} onChange={(e) => set('shippingFee', Number(e.target.value))} />
                   </div>
                 </div>
+              </section>
+
+              <section className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+                <h3 className="text-sm font-semibold text-slate-900">Thanh toán</h3>
+                <p className="text-[11px] text-slate-500">
+                  Chuyển khoản QR dùng tài khoản ở POS → Cấu hình Ngân hàng QR (chưa cấu hình thì web chỉ nhận thanh toán khi nhận hàng). Đơn tự xác nhận khi SMS biến động số dư được
+                  iPhone chuyển về máy chủ — cài đặt ở cùng trang đó, mục &quot;Tự xác nhận bằng SMS ngân hàng&quot;.
+                </p>
+                <div className="grid sm:grid-cols-3 gap-3 items-end">
+                  <div className="sm:col-span-2">
+                    <label className={labelCls}>Cách thanh toán</label>
+                    <select className={fieldCls} value={form.payMode} disabled={!canEdit} onChange={(e) => set('payMode', e.target.value as Settings['payMode'])}>
+                      <option value="cod">Chỉ thanh toán khi nhận hàng</option>
+                      <option value="both">Khách chọn: chuyển khoản QR hoặc trả khi nhận</option>
+                      <option value="transfer">Bắt buộc chuyển khoản QR khi đặt</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Giữ đơn chờ chuyển khoản (phút)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1440}
+                      className={inputCls}
+                      value={form.payTimeoutMinutes}
+                      disabled={!canEdit || form.payMode === 'cod'}
+                      onChange={(e) => set('payTimeoutMinutes', Number(e.target.value))}
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Quá thời gian giữ mà chưa nhận đồng nào → đơn tự huỷ, trả lại hàng đang giữ. 0 = không tự huỷ.
+                </p>
               </section>
 
               <section className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">

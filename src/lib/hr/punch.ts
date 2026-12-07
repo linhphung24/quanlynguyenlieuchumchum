@@ -65,7 +65,7 @@ export interface Punch {
   ShiftName: string | null;
   LocationId: number | null;
   LocationName: string | null;
-  Method: PunchMethod | 'manual';
+  Method: PunchMethod | 'manual' | 'device';
   DistanceM: number | null;
   AccuracyM: number | null;
   WifiSsid: string | null;
@@ -192,6 +192,20 @@ async function matchLocation(input: PunchInput, allowed: HrLocation[]): Promise<
     }
   }
 
+  // 4. Chụp ảnh khuôn mặt (ngoài vùng) — địa điểm cho phép thì nhận lượt chấm kèm ảnh, ghi lại vị trí (nếu có) để quản lý xem
+  const photoLocs = allowed.filter((l) => l.Methods.includes('photo'));
+  if (photoLocs.length && input.selfie) {
+    let best: { loc: HrLocation; d: number | null } = { loc: photoLocs[0], d: null };
+    if (hasGps) {
+      for (const loc of photoLocs) {
+        if (loc.Lat === null || loc.Lng === null) continue;
+        const d = distanceM(lat, lng, loc.Lat, loc.Lng);
+        if (best.d === null || d < best.d) best = { loc, d };
+      }
+    }
+    return { location: best.loc, method: 'photo', distance: best.d === null ? null : Math.round(best.d) };
+  }
+
   const gpsLocs = allowed.filter((l) => l.Methods.includes('gps'));
   const wifiLocs = allowed.filter((l) => l.Methods.includes('wifi'));
   const hints: string[] = [];
@@ -202,6 +216,10 @@ async function matchLocation(input: PunchInput, allowed: HrLocation[]): Promise<
     hints.push(names.length ? `hoặc kết nối Wi-Fi ${names.join(' / ')}` : 'hoặc kết nối Wi-Fi của tiệm');
   }
   if (allowed.some((l) => l.Methods.includes('qr'))) hints.push('hoặc quét mã QR tại quầy');
+  if (photoLocs.length) {
+    hints.push('hoặc chấm bằng chụp ảnh khuôn mặt');
+    throw httpError(hints.join(', '), 400, { code: 'photo_required' });
+  }
   throw httpError(hints.join(', ') || 'Không xác định được vị trí chấm công', 400, { code: 'out_of_range' });
 }
 
@@ -261,12 +279,79 @@ function pickShiftForIn(
 
 const minutesBetween = (a: Date, b: Date) => Math.floor((b.getTime() - a.getTime()) / 60_000);
 
+export interface PunchClass {
+  workDate: string;
+  shift: HrShift | null;
+  late: number;
+  early: number;
+  offShift: boolean;
+  notes: string[];
+}
+
+/**
+ * Gắn ca + tính đi muộn / về sớm cho 1 lượt chấm lúc `at` (dùng chung cho app và máy chấm công).
+ * Lượt VÀO: ca cố định gần giờ vào nhất (xét cả hôm trước cho ca qua đêm), không có thì ca tính giờ.
+ * Lượt RA: theo ca của lượt vào đang mở `open`.
+ */
+export async function classifyPunch(
+  userId: number,
+  defaultShiftIds: number[],
+  kind: 'in' | 'out',
+  at: Date,
+  open: Punch | null,
+  wantedShiftId: number | null = null
+): Promise<PunchClass> {
+  const allShifts = await listShifts();
+  const day0 = vnDateStr(at);
+  const sched = await scheduledShifts(userId, [addDays(day0, -1), day0]);
+  let workDate = day0;
+  let shift: HrShift | null = null;
+  let late = 0;
+  let early = 0;
+  let offShift = false;
+  const notes: string[] = [];
+
+  if (kind === 'in') {
+    const slot = pickShiftForIn(allShifts, defaultShiftIds, sched, at, wantedShiftId);
+    if (slot) {
+      shift = slot.shift;
+      workDate = slot.workDate;
+      if (slot.start) {
+        const m = minutesBetween(slot.start, at);
+        if (m > shift.LateGraceMin) late = m;
+      }
+    } else {
+      offShift = true;
+      notes.push('Chấm vào ngoài giờ ca');
+    }
+    if (open) notes.push(`Lượt vào trước (${vnTimeStr(new Date(open.PunchAt))}) chưa chấm ra`);
+  } else if (open) {
+    workDate = open.WorkDate;
+    shift = allShifts.find((s) => s.Id === open.ShiftId) || (await listShifts({ includeInactive: true })).find((s) => s.Id === open.ShiftId) || null;
+    offShift = open.OffShift;
+    if (shift) {
+      const slot = slotOf(shift, workDate);
+      if (slot.end) {
+        const m = minutesBetween(at, slot.end);
+        if (m > shift.EarlyGraceMin) early = m;
+      }
+    }
+  } else {
+    offShift = true;
+    notes.push('Không có giờ vào');
+  }
+  return { workDate, shift, late, early, offShift, notes };
+}
+
 // ───────────────────────── Chấm công ─────────────────────────
 
 export async function punch(input: PunchInput): Promise<{ punch: Punch; message: string }> {
   await ensureHrSchema();
   const emp = await getEmployee(input.userId);
   if (!emp?.Enabled) throw httpError('Bạn chưa được thiết lập chấm công — liên hệ quản lý', 403, { code: 'not_enabled' });
+  if (emp.EndDate && vnDateStr() > emp.EndDate) {
+    throw httpError(`Bạn đã nghỉ việc từ sau ngày ${emp.EndDate.split('-').reverse().join('/')} — không chấm công được`, 403, { code: 'resigned' });
+  }
 
   const now = new Date();
   const last = await lastPunch(input.userId);
@@ -284,46 +369,21 @@ export async function punch(input: PunchInput): Promise<{ punch: Punch; message:
     throw httpError('Cần chụp ảnh khuôn mặt để chấm công', 400, { code: 'selfie_required' });
   }
 
-  const allShifts = await listShifts();
-  const today0 = vnDateStr(now);
-  const sched = await scheduledShifts(input.userId, [addDays(today0, -1), today0]);
-  let workDate = vnDateStr(now);
-  let shift: HrShift | null = null;
-  let late = 0;
-  let early = 0;
-  let offShift = false;
-  const notes: string[] = [];
+  const { workDate, shift, late, early, offShift, notes } = await classifyPunch(
+    input.userId,
+    emp.ShiftIds,
+    kind,
+    now,
+    open,
+    input.shiftId ? Number(input.shiftId) : null
+  );
 
-  if (kind === 'in') {
-    const slot = pickShiftForIn(allShifts, emp.ShiftIds, sched, now, input.shiftId ? Number(input.shiftId) : null);
-    if (slot) {
-      shift = slot.shift;
-      workDate = slot.workDate;
-      if (slot.start) {
-        const m = minutesBetween(slot.start, now);
-        if (m > shift.LateGraceMin) late = m;
-      }
-    } else {
-      offShift = true;
-      notes.push('Chấm vào ngoài giờ ca');
-    }
-    if (open) notes.push(`Lượt vào trước (${vnTimeStr(new Date(open.PunchAt))}) chưa chấm ra`);
-  } else {
-    if (open) {
-      workDate = open.WorkDate;
-      shift = allShifts.find((s) => s.Id === open.ShiftId) || (await listShifts({ includeInactive: true })).find((s) => s.Id === open.ShiftId) || null;
-      offShift = open.OffShift;
-      if (shift) {
-        const slot = slotOf(shift, workDate);
-        if (slot.end) {
-          const m = minutesBetween(now, slot.end);
-          if (m > shift.EarlyGraceMin) early = m;
-        }
-      }
-    } else {
-      offShift = true;
-      notes.push('Không có giờ vào');
-    }
+  if (match.method === 'photo') {
+    notes.push(
+      match.distance !== null
+        ? `Chấm bằng ảnh · cách ${match.location.Name} ${match.distance >= 1000 ? `${(match.distance / 1000).toFixed(1)} km` : `${match.distance} m`}`
+        : 'Chấm bằng ảnh · không có vị trí GPS'
+    );
   }
 
   await assertNotLocked([workDate]);
@@ -375,6 +435,75 @@ export async function punch(input: PunchInput): Promise<{ punch: Punch; message:
       ? `Đã chấm VÀO lúc ${time}${shift ? ` · ${shift.Name}` : ''}${late ? ` · muộn ${late} phút` : ''}`
       : `Đã chấm RA lúc ${time}${early ? ` · về sớm ${early} phút` : ''}`;
   return { punch: p, message };
+}
+
+/** Bấm vân tay nhiều lần liên tiếp trong khoảng này (trước hoặc sau) chỉ tính 1 lượt. */
+export const DEVICE_DUP_SECONDS = 180;
+
+/**
+ * Ghi 1 lượt chấm từ máy chấm công vân tay (Source 'device', Method 'device') tại thời điểm `at` (UTC).
+ * Vào / ra suy theo lượt trước đó của người này (lượt trước là VÀO trong 20 giờ → lượt này là RA).
+ * Lượt trong ±DEVICE_DUP_SECONDS của 1 lượt đã có → bỏ qua (trùng). Tháng đã khoá → ném lỗi 409.
+ */
+export async function insertDevicePunch(opts: {
+  userId: number;
+  userName: string;
+  shiftIds: number[];
+  at: Date;
+  deviceKey: string;
+  deviceName: string;
+  locationId: number | null;
+  locationName: string | null;
+  note?: string | null;
+}): Promise<{ status: 'imported' | 'duplicate'; punchId: number; kind?: 'in' | 'out' }> {
+  await ensureHrSchema();
+  const U = { type: sql.Int, value: opts.userId };
+  const At = { type: sql.DateTime2, value: opts.at };
+  const dup = await executeQuery<any>(
+    `SELECT TOP 1 Id FROM HrPunches WHERE UserId = @U AND IsVoid = 0
+       AND PunchAt BETWEEN DATEADD(SECOND, -${DEVICE_DUP_SECONDS}, @At) AND DATEADD(SECOND, ${DEVICE_DUP_SECONDS}, @At)`,
+    { U, At }
+  );
+  if (dup[0]) return { status: 'duplicate', punchId: Number(dup[0].Id) };
+
+  const prevRows = await executeQuery<any>(
+    `SELECT TOP 1 * FROM HrPunches WHERE UserId = @U AND IsVoid = 0
+       AND PunchAt < @At AND PunchAt > DATEADD(HOUR, -${OPEN_WINDOW_HOURS}, @At)
+     ORDER BY PunchAt DESC, Id DESC`,
+    { U, At }
+  );
+  const prev = prevRows[0] ? mapPunch(prevRows[0]) : null;
+  const open = prev?.Kind === 'in' ? prev : null;
+  const kind: 'in' | 'out' = open ? 'out' : 'in';
+  const c = await classifyPunch(opts.userId, opts.shiftIds, kind, opts.at, open);
+  await assertNotLocked([c.workDate]);
+
+  const note = [String(opts.note ?? '').trim().slice(0, 300), ...c.notes].filter(Boolean).join(' · ') || null;
+  const rows = await executeQuery<any>(
+    `INSERT INTO HrPunches (UserId, UserName, PunchAt, WorkDate, Kind, ShiftId, ShiftName, LocationId, LocationName, Method,
+       DeviceId, DeviceName, LateMinutes, EarlyMinutes, OffShift, Source, Note, CreatedBy)
+     OUTPUT inserted.Id
+     VALUES (@U, @Name, @At, @WD, @Kind, @ShiftId, @ShiftName, @LocId, @LocName, 'device',
+       @DevId, @DevName, @Late, @Early, @Off, 'device', @Note, N'Máy chấm công')`,
+    {
+      U,
+      At,
+      Name: { type: sql.NVarChar(100), value: opts.userName },
+      WD: { type: sql.Date, value: c.workDate },
+      Kind: { type: sql.VarChar(5), value: kind },
+      ShiftId: { type: sql.Int, value: c.shift?.Id ?? null },
+      ShiftName: { type: sql.NVarChar(100), value: c.shift ? `${c.shift.Name}${c.shift.StartTime ? ` (${c.shift.StartTime}-${c.shift.EndTime})` : ''}` : null },
+      LocId: { type: sql.Int, value: opts.locationId },
+      LocName: { type: sql.NVarChar(100), value: opts.locationName },
+      DevId: { type: sql.VarChar(64), value: opts.deviceKey.slice(0, 64) },
+      DevName: { type: sql.NVarChar(200), value: opts.deviceName.slice(0, 200) },
+      Late: { type: sql.Int, value: c.late },
+      Early: { type: sql.Int, value: c.early },
+      Off: { type: sql.Bit, value: c.offShift ? 1 : 0 },
+      Note: { type: sql.NVarChar(500), value: note },
+    }
+  );
+  return { status: 'imported', punchId: Number(rows[0].Id), kind };
 }
 
 /** Huỷ 1 lượt chấm sai (quản lý). Không xoá để còn dấu vết. */

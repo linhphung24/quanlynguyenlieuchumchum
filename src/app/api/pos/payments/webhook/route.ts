@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { executeQuery, executeNonQuery } from '@/lib/db';
-import { getOpenShiftId } from '@/lib/pos/shifts';
-import { deductFgForPosOrder } from '@/lib/pos/fgSale';
-import { autoIssueForPosOrder } from '@/lib/einvoice/store';
+import { executeQuery } from '@/lib/db';
+import { confirmPosOrderTransfer, findUnpaidPosOrder } from '@/lib/pos/transferConfirm';
 
 export async function POST(req: NextRequest) {
   try {
@@ -44,33 +42,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'Dữ liệu webhook không hợp lệ' }, { status: 400 });
     }
 
-    // Try finding order code inside content. Example: "CCB ORD-20261006-0001" or "ORD-20261006-0001" or numeric ID
-    const upperContent = content.toUpperCase();
-    const orderMatch = upperContent.match(/ORD-\d{8}-\d{4}/);
-    let matchedOrderCode = orderMatch ? orderMatch[0] : null;
+    // Mã đơn trong nội dung CK: "CCB ORD-20261006-0001" — ngân hàng có thể bỏ dấu "-" → so trên chuỗi chỉ còn chữ + số
+    const compact = content.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const m = compact.match(/ORD(\d{8})(\d{4})/);
+    let targetOrder = m ? await findUnpaidPosOrder(`ORD-${m[1]}-${m[2]}`) : null;
 
-    let targetOrder = null;
-
-    if (matchedOrderCode) {
-      const orders = await executeQuery<any>(
-        `SELECT * FROM PosOrders WHERE OrderCode = '${matchedOrderCode}' AND PaymentStatus = 'unpaid'`
-      );
-      if (orders.length > 0) {
-        targetOrder = orders[0];
-      }
-    }
-
-    // Fallback: search for Order by ID if content has e.g. "CCB 12"
+    // Dự phòng: "CCB 12" = Id đơn
     if (!targetOrder) {
-      const idMatch = upperContent.match(/CCB\s*(\d+)/);
-      if (idMatch && idMatch[1]) {
-        const orderId = parseInt(idMatch[1], 10);
-        const orders = await executeQuery<any>(
-          `SELECT * FROM PosOrders WHERE Id = ${orderId} AND PaymentStatus = 'unpaid'`
+      const idMatch = content.toUpperCase().match(/CCB\s*(\d+)/);
+      if (idMatch) {
+        const rows = await executeQuery<any>(
+          `SELECT TOP 1 * FROM PosOrders WHERE Id = ${parseInt(idMatch[1], 10)} AND PaymentStatus = 'unpaid' AND OrderStatus <> 'cancelled'`
         );
-        if (orders.length > 0) {
-          targetOrder = orders[0];
-        }
+        targetOrder = rows[0] || null;
       }
     }
 
@@ -79,54 +63,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'Không tìm thấy đơn hàng chờ thanh toán' });
     }
 
-    // Verify amount (allow >= finalAmount)
-    if (amount < targetOrder.FinalAmount) {
-      console.warn(`[POS Webhook] Số tiền chuyển ${amount} nhỏ hơn số tiền đơn ${targetOrder.FinalAmount}`);
+    const r = await confirmPosOrderTransfer(targetOrder, amount, referenceCode, 'Chuyển khoản tự động');
+    if (r.status === 'underpaid') {
+      console.warn(`[POS Webhook] Số tiền chuyển ${amount} nhỏ hơn số tiền đơn ${r.due}`);
       return NextResponse.json({ success: false, message: 'Số tiền chuyển không đủ' }, { status: 400 });
     }
-
-    const orderId = targetOrder.Id;
-
-    // Đơn thuộc ca đang mở lúc tiền về (NULL nếu không có ca mở)
-    const openShiftId = await getOpenShiftId();
-
-    // 1. Mark order as paid via qr_transfer — chỉ khi còn 'unpaid' (tránh ghi 2 lần với nút thanh toán tay)
-    const affected = await executeNonQuery(`
-      UPDATE PosOrders SET
-        PaymentMethod = 'qr_transfer',
-        CashReceived = ${amount},
-        CashChange = 0,
-        PaymentStatus = 'paid',
-        OrderStatus = 'completed',
-        TransactionRef = '${referenceCode.replace(/'/g, "''")}',
-        ShiftId = ${openShiftId ?? 'NULL'},
-        PaidAt = GETDATE(),
-        UpdatedAt = GETDATE()
-      WHERE Id = ${orderId} AND PaymentStatus = 'unpaid' AND OrderStatus <> 'cancelled'
-    `);
-    if (!affected) {
-      return NextResponse.json({ success: true, message: 'Đơn hàng đã được thanh toán trước đó', orderCode: targetOrder.OrderCode });
+    if (r.status === 'already_paid') {
+      return NextResponse.json({ success: true, message: 'Đơn hàng đã được thanh toán trước đó', orderCode: r.orderCode });
     }
-
-    // 2. Free Table
-    if (targetOrder.TableId) {
-      await executeNonQuery(`
-        UPDATE PosTables 
-        SET Status = 'available', CurrentOrderId = NULL 
-        WHERE Id = ${targetOrder.TableId} AND CurrentOrderId = ${orderId}
-      `);
-    }
-
-    // POS tách khỏi kho nguyên liệu: không trừ tồn Products khi thanh toán QR
-
-    // Trừ kho thành phẩm (bánh bán tại quầy) — lỗi không làm webhook trả lỗi
-    await deductFgForPosOrder(orderId, targetOrder.CreatedBy || 'Chuyển khoản tự động');
-
-    console.log(`[POS Webhook] Đơn hàng #${targetOrder.OrderCode} đã thanh toán tự động thành công!`);
-
-    // Hóa đơn máy tính tiền bán lẻ: phát hành nền ngay (đơn có MST công ty → chờ duyệt tay, xem lib/einvoice/review.ts)
-    void autoIssueForPosOrder(orderId, targetOrder.CreatedBy || 'Chuyển khoản tự động');
-
     return NextResponse.json({
       success: true,
       message: 'Xác nhận thanh toán tự động thành công',

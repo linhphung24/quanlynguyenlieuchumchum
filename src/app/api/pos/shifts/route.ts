@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRights, requirePermission } from '@/lib/serverAuth';
 import { logAudit } from '@/lib/audit';
+import { createStocktakeForClosedShift } from '@/lib/production/stocktake';
 import {
   ShiftError,
   buildShiftReport,
@@ -131,7 +132,16 @@ export async function POST(req: NextRequest) {
           transferDifference === null ? ', chưa đối soát chuyển khoản' : `, chênh lệch chuyển khoản ${vnd(transferDifference)}`
         }`
       );
-      return NextResponse.json({ success: true, message: 'Chốt ca bán hàng thành công!', shiftId, cashDifference: difference, report });
+      // Chốt ca → việc kiểm kê thành phẩm cho Tổ bán hàng (lỗi không ảnh hưởng chốt ca)
+      const stocktake = await createStocktakeForClosedShift(shiftId, user);
+      return NextResponse.json({
+        success: true,
+        message: 'Chốt ca bán hàng thành công!' + (stocktake.code ? ` Đã giao việc kiểm kê ${stocktake.code} cho Tổ bán hàng.` : ''),
+        shiftId,
+        cashDifference: difference,
+        report,
+        stocktake,
+      });
     }
 
     if (action === 'cash_in' || action === 'cash_out' || action === 'delete_movement') {

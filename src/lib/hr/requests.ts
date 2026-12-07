@@ -186,6 +186,9 @@ export async function createRequest(
   const to = DAY_TYPES.includes(type) ? String(input?.ToDate || from) : from;
   if (!isDateStr(from) || !isDateStr(to) || to < from) throw httpError('Ngày không hợp lệ');
   if (DAY_TYPES.includes(type) && addDays(from, 31) < to) throw httpError('Mỗi đơn tối đa 31 ngày — tách thành nhiều đơn');
+  if (emp.EndDate && to > emp.EndDate) {
+    throw httpError(`Nhân viên nghỉ việc từ sau ngày ${emp.EndDate.split('-').reverse().join('/')} — không tạo đơn cho ngày sau đó`);
+  }
   await assertNotLocked([from, to]);
 
   let days = 0;

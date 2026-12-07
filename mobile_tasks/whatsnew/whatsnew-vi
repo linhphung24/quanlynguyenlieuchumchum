@@ -1,4 +1,3 @@
-- Dashboard có ô Chấm công cho cả quản lý và người duyệt đơn
-- Công việc: việc đã xong chuyển sang màn "Đã hoàn thành" (giữ 3 ngày)
-- Tab Giao hàng: chia "Sẵn sàng đi giao" / "Dự kiến", hiện địa chỉ to, bấm mở bản đồ hoặc gọi khách
-- Bán hàng: chốt ca ngay trên app (đếm tiền theo mệnh giá, đối soát chuyển khoản), lịch sử ca có tổng lệch
+- Chấm công: thêm cách chấm bằng chụp ảnh khuôn mặt khi ở ngoài tiệm (đi giao hàng, đi chợ, GPS lệch)
+- Khi báo ngoài vùng chấm công, có nút "Chấm bằng chụp ảnh" ngay trong thông báo
+- Chốt ca xong tự giao việc "Kiểm kê cuối ca" cho Tổ bán hàng: đếm từng món, tick Khớp hoặc nhập số thực tế rồi bấm Hoàn thành

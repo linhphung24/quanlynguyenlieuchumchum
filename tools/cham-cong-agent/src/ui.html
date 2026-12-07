@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ChumChum Chấm Công</title>
+<style>
+  :root { --brand: #c8773a; --brand-dark: #b0652d; --ink: #1a0f07; --cream: #fdf6ec; --line: #e2e8f0; --muted: #64748b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; font-size: 13px; color: #1e293b; background: #f8fafc; }
+  .app { display: flex; height: 100vh; }
+  aside { width: 220px; background: #fff; border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+  .logo { display: flex; align-items: center; gap: 10px; padding: 16px; border-bottom: 1px solid var(--line); }
+  .logo .mark { width: 34px; height: 34px; border-radius: 8px; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 700; }
+  .logo b { display: block; font-size: 14px; color: var(--ink); }
+  .logo small { color: var(--muted); }
+  nav a { display: block; padding: 10px 18px; color: #334155; text-decoration: none; border-left: 3px solid transparent; cursor: pointer; }
+  nav a.on { background: var(--cream); border-left-color: var(--brand); color: var(--ink); font-weight: 600; }
+  nav a:hover { background: #f8fafc; }
+  aside .foot { margin-top: auto; padding: 12px 16px; color: var(--muted); font-size: 11px; }
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  header { background: #fff; border-bottom: 1px solid var(--line); padding: 12px 20px; display: flex; align-items: center; gap: 16px; }
+  header h1 { margin: 0; font-size: 15px; color: var(--ink); flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; background: #fff; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #cbd5e1; }
+  .dot.ok { background: #10b981; } .dot.err { background: #f43f5e; } .dot.run { background: #3b82f6; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .content { flex: 1; overflow: auto; padding: 20px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .03em; color: #475569; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  input, select { height: 34px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 10px; font: inherit; background: #fff; }
+  input:focus { outline: none; border-color: var(--brand); }
+  .field { margin-bottom: 12px; } .field input { width: 100%; }
+  button { height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  button:hover { background: #f8fafc; }
+  button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+  button.primary:hover { background: var(--brand-dark); }
+  button.danger { color: #be123c; }
+  button:disabled { opacity: .45; pointer-events: none; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; color: #475569; font-weight: 600; background: #f8fafc; padding: 8px 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; }
+  td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+  .num { text-align: right; font-family: Consolas, monospace; }
+  .tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-family: Consolas, monospace; }
+  .t-green { background: #ecfdf5; color: #047857; } .t-blue { background: #eff6ff; color: #1d4ed8; } .t-amber { background: var(--cream); color: #a35f2c; }
+  .t-red { background: #fff1f2; color: #be123c; } .t-gray { background: #f1f5f9; color: #475569; }
+  .muted { color: var(--muted); } .small { font-size: 11px; }
+  .info { background: var(--cream); border: 1px solid #f1dcc3; border-radius: 8px; padding: 12px 14px; line-height: 1.8; }
+  .hidden { display: none !important; }
+  .toast { position: fixed; right: 20px; bottom: 20px; background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 8px; max-width: 420px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+  .toast.err { background: #be123c; }
+  .scroll { max-height: calc(100vh - 230px); overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  .kv b { color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="logo"><div class="mark">CC</div><div><b>ChumChum</b><small>Chấm Công</small></div></div>
+    <nav>
+      <a data-tab="sync" class="on">Đồng bộ</a>
+      <a data-tab="users">Mã chấm công</a>
+      <a data-tab="logs">Lượt chấm trên máy</a>
+      <a data-tab="settings">Cài đặt</a>
+    </nav>
+    <div class="foot" id="foot">—</div>
+  </aside>
+  <main>
+    <header>
+      <h1 id="title">Đồng bộ</h1>
+      <span class="pill"><span class="dot" id="devDot"></span><span id="devText">Máy chấm công</span></span>
+      <span class="pill"><span class="dot" id="srvDot"></span><span id="srvText">Máy chủ</span></span>
+    </header>
+    <div class="content">
+      <!-- ĐỒNG BỘ -->
+      <section id="tab-sync">
+        <div class="card">
+          <h2>Đồng bộ dữ liệu chấm công</h2>
+          <div class="row">
+            <button class="primary" id="btnSync">Đồng bộ ngay</button>
+            <span class="muted">hoặc gửi lại theo khoảng ngày:</span>
+            <input id="from" class="dmy" placeholder="dd/mm/yyyy" maxlength="10" style="width:120px" /> → <input id="to" class="dmy" placeholder="dd/mm/yyyy" maxlength="10" style="width:120px" />
+            <button id="btnSyncRange">Đồng bộ khoảng ngày</button>
+            <span id="progress" class="muted"></span>
+          </div>
+          <p class="small muted" id="schedText" style="margin:10px 0 0"></p>
+        </div>
+        <div class="card">
+          <h2>Các lần đồng bộ gần nhất</h2>
+          <p class="small muted" style="margin-top:-6px">
+            <span class="tag t-green">mới</span> lượt mới máy chủ nhận ·
+            <span class="tag t-blue">gửi</span> lượt gửi trong khoảng đồng bộ ·
+            <span class="tag t-gray">trên máy</span> tổng lượt đang lưu trên máy chấm công
+          </p>
+          <table>
+            <thead><tr><th>Thời gian</th><th>Nội dung</th><th>Số lượng bản ghi</th><th>Thời gian đọc/ghi</th><th>Kết quả</th></tr></thead>
+            <tbody id="history"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- MÃ CHẤM CÔNG -->
+      <section id="tab-users" class="hidden">
+        <div class="card">
+          <div class="row" style="margin-bottom:12px">
+            <input id="qUser" placeholder="Tìm tên, mã chấm công, mã thẻ…" style="width:320px" />
+            <span class="muted small">Danh sách lấy ở lần đọc máy gần nhất. Gắn mã chấm công với nhân viên trên web: Nhân sự → Ca làm &amp; Quy định → Máy chấm công.</span>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>STT</th><th>Mã chấm công</th><th>Tên trên máy</th><th>Vai trò</th><th>Mã thẻ</th><th>Mật khẩu</th></tr></thead>
+              <tbody id="users"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- LƯỢT CHẤM -->
+      <section id="tab-logs" class="hidden">
+        <div class="card">
+          <div class="row" style="margin-bottom:12px">
+            <input id="qLog" placeholder="Lọc theo mã chấm công…" style="width:220px" />
+            <span class="muted small">300 lượt mới nhất trên máy (lần đọc gần nhất).</span>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>Giờ chấm (trên máy)</th><th>Mã chấm công</th><th>Tên trên máy</th><th>Kiểu xác thực</th></tr></thead>
+              <tbody id="logs"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- CÀI ĐẶT -->
+      <section id="tab-settings" class="hidden">
+        <div class="grid2">
+          <div class="card">
+            <h2>Kết nối máy chấm công</h2>
+            <div class="field"><label>Địa chỉ IP / tên miền máy chấm công</label><input id="deviceIp" placeholder="192.168.88.119" /></div>
+            <div class="field"><label>Cổng kết nối (máy ở tiệm: 8818 · mặc định ZKTeco: 4370)</label><input id="devicePort" type="number" /></div>
+            <div class="field"><label>Thời gian chờ (mili giây)</label><input id="timeoutMs" type="number" /></div>
+            <div class="row">
+              <button id="btnTestDevice">Kiểm tra máy chấm công</button>
+              <button id="btnVoice">Test loa</button>
+              <button id="btnClock" title="Đặt giờ máy chấm công = giờ Việt Nam của máy tính này">Chỉnh giờ máy</button>
+            </div>
+            <div id="devInfo" class="info" style="margin-top:14px">Chưa đọc máy.</div>
+          </div>
+          <div class="card">
+            <h2>Kết nối hệ thống Chum Chum</h2>
+            <div class="field"><label>Địa chỉ máy chủ</label><input id="serverUrl" placeholder="https://kho.chumchumbakery.com" /></div>
+            <div class="field"><label>Khoá kết nối (lấy trên web: Nhân sự → Ca làm &amp; Quy định → Máy chấm công)</label><input id="deviceKey" placeholder="ccd_…" autocomplete="off" /></div>
+            <div class="field"><label>Tự đồng bộ mỗi (phút)</label><input id="intervalMinutes" type="number" min="1" /></div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#1e293b;margin-bottom:12px"><input type="checkbox" id="autoSync" style="height:auto" /> Tự động đồng bộ</label>
+            <div class="row">
+              <button class="primary" id="btnSave">Lưu cài đặt</button>
+              <button id="btnTestServer">Kiểm tra máy chủ</button>
+            </div>
+            <div id="srvInfo" class="info" style="margin-top:14px">—</div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Nâng cao</h2>
+          <div class="row">
+            <button class="danger" id="btnResend">Gửi lại toàn bộ dữ liệu trên máy</button>
+            <span class="small muted">Máy chủ tự bỏ lượt trùng. Dùng khi đổi máy chủ hoặc nghi thiếu dữ liệu.</span>
+          </div>
+          <p class="small muted" id="paths"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div id="toast" class="toast hidden"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const TITLES = { sync: 'Đồng bộ', users: 'Mã chấm công', logs: 'Lượt chấm trên máy', settings: 'Cài đặt' };
+const VERIFY = { 0: 'Mật khẩu', 1: 'Vân tay', 2: 'Thẻ', 3: 'Mật khẩu', 4: 'Thẻ', 15: 'Khuôn mặt', 25: 'Lòng bàn tay' };
+let status = null, users = [], logs = [];
+
+function toast(msg, err) {
+  const t = $('toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : '');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 5000);
+}
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json', 'x-cc-agent': '1' }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Lỗi ' + r.status);
+  return d;
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtIso = (iso) => { if (!iso) return '—'; const d = new Date(iso); const p = (n) => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
+const fmtWall = (s) => s ? `${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(0,4)} ${s.slice(11)}` : '—';
+
+document.querySelectorAll('nav a').forEach((a) => a.onclick = () => {
+  document.querySelectorAll('nav a').forEach((x) => x.classList.toggle('on', x === a));
+  for (const k of Object.keys(TITLES)) $('tab-' + k).classList.toggle('hidden', k !== a.dataset.tab);
+  $('title').textContent = TITLES[a.dataset.tab];
+  if (a.dataset.tab === 'users') loadUsers();
+  if (a.dataset.tab === 'logs') loadLogs();
+});
+
+function render() {
+  const s = status; if (!s) return;
+  $('foot').innerHTML = `Phiên bản ${esc(s.version)}<br>${esc(s.host)}`;
+  const last = s.history[0];
+  const dev = $('devDot'); dev.className = 'dot ' + (s.running ? 'run' : last ? (last.ok || !/máy chấm công/i.test(last.message) ? 'ok' : 'err') : '');
+  $('devText').textContent = s.running ? (s.progress || 'Đang đồng bộ…') : `Máy chấm công ${s.config.deviceIp}:${s.config.devicePort}`;
+  $('srvDot').className = 'dot ' + (s.server ? (s.server.ok ? 'ok' : 'err') : '');
+  $('srvText').textContent = s.server?.deviceName ? `Máy chủ · ${s.server.deviceName}` : 'Máy chủ';
+  $('progress').textContent = s.running ? s.progress : '';
+  $('btnSync').disabled = $('btnSyncRange').disabled = $('btnResend').disabled = s.running;
+  $('schedText').textContent = s.config.autoSync
+    ? `Tự đồng bộ mỗi ${s.config.intervalMinutes} phút${s.nextRunAt ? ' · lần tới ' + fmtIso(s.nextRunAt) : ''}${s.lastLogTime ? ' · lượt mới nhất đã gửi: ' + fmtWall(s.lastLogTime) : ''}`
+    : 'Đang TẮT tự đồng bộ (bật ở Cài đặt).';
+  $('history').innerHTML = s.history.length ? s.history.map((h) => `<tr>
+      <td>${fmtIso(h.at)}${h.manual ? '<br><span class="small muted">bấm tay</span>' : ''}</td>
+      <td>${esc(h.content || '')}</td>
+      <td><span class="tag t-green" title="Lượt mới máy chủ nhận">${h.inserted}</span> <span class="tag t-blue" title="Lượt gửi">${h.sent}</span> <span class="tag t-gray" title="Tổng trên máy">${h.total}</span></td>
+      <td>${(h.durationMs / 1000).toFixed(2)}s</td>
+      <td>${h.ok ? '<span class="tag t-green">Thành công</span>' : '<span class="tag t-red">Lỗi</span>'}<div class="small muted" style="margin-top:4px;max-width:360px">${esc(h.message)}</div></td>
+    </tr>`).join('') : '<tr><td colspan="5" class="muted">Chưa đồng bộ lần nào.</td></tr>';
+  const d = s.device;
+  $('devInfo').innerHTML = d ? `<div class="kv">
+      Kiểu máy: <b>${esc(d.model || '—')}</b><br>Số serial: <b>${esc(d.serial || '—')}</b><br>Firmware: <b>${esc(d.firmware || '—')}</b><br>
+      Giờ trên máy: <b>${fmtWall(d.deviceTime)}</b><br>Số mã chấm công: <b>${d.userCount ?? '—'}</b><br>
+      Lượt chấm công: <b>${d.logCount ?? '—'}</b>${d.logCapacity ? ` / tối đa <b>${d.logCapacity}</b>` : ''}<br>
+      <span class="small muted">Đọc lúc ${fmtIso(d.readAt)}</span></div>` : 'Chưa đọc máy.';
+  const sv = s.server;
+  $('srvInfo').innerHTML = !sv ? 'Chưa kiểm tra.' : sv.ok
+    ? `<div class="kv">Đã kết nối · máy trên web: <b>${esc(sv.deviceName || '—')}</b><br>Ghi công từ ngày: <b>${sv.importFrom ? sv.importFrom.split('-').reverse().join('/') : '—'}</b><br><span class="small muted">Kiểm tra lúc ${fmtIso(sv.at)}</span></div>`
+    : `<span style="color:#be123c">${esc(sv.error || 'Lỗi')}</span>`;
+  $('paths').textContent = `Thư mục dữ liệu & nhật ký: ${s.dataDir}`;
+}
+
+function fillSettings() {
+  const c = status.config;
+  $('deviceIp').value = c.deviceIp || ''; $('devicePort').value = c.devicePort || 8818; $('timeoutMs').value = c.timeoutMs || 10000;
+  $('serverUrl').value = c.serverUrl || ''; $('deviceKey').value = c.deviceKey || ''; $('intervalMinutes').value = c.intervalMinutes || 5;
+  $('autoSync').checked = !!c.autoSync;
+}
+
+async function refresh(first) {
+  try {
+    status = await api('/api/status');
+    render();
+    if (first) fillSettings();
+  } catch (e) { $('devText').textContent = 'Mất kết nối với app'; }
+}
+
+async function loadUsers() {
+  users = (await api('/api/users')).users; renderUsers();
+}
+function renderUsers() {
+  const q = $('qUser').value.trim().toLowerCase();
+  const list = users.filter((u) => !q || `${u.userId} ${u.name} ${u.cardno}`.toLowerCase().includes(q));
+  $('users').innerHTML = list.map((u, i) => `<tr><td>${i + 1}</td><td><b>${esc(u.userId)}</b></td><td>${esc(u.name)}</td><td>${u.role ? (u.role === 14 ? 'Quản trị máy' : u.role) : 'Nhân viên'}</td><td>${u.cardno || ''}</td><td>${u.hasPassword ? 'Có' : ''}</td></tr>`).join('')
+    || '<tr><td colspan="6" class="muted">Chưa có dữ liệu — bấm Đồng bộ ngay.</td></tr>';
+}
+async function loadLogs() {
+  if (!users.length) users = (await api('/api/users')).users;
+  logs = (await api('/api/logs')).logs; renderLogs();
+}
+function renderLogs() {
+  const q = $('qLog').value.trim();
+  const names = new Map(users.map((u) => [u.userId, u.name]));
+  const list = logs.filter((l) => !q || l.userId === q);
+  $('logs').innerHTML = list.map((l) => `<tr><td>${fmtWall(l.time)}</td><td><b>${esc(l.userId)}</b></td><td>${esc(names.get(l.userId) || '')}</td><td>${VERIFY[l.state] || l.state}</td></tr>`).join('')
+    || '<tr><td colspan="4" class="muted">Chưa có dữ liệu.</td></tr>';
+}
+$('qUser').oninput = renderUsers; $('qLog').oninput = renderLogs;
+
+function deviceForm() { return { deviceIp: $('deviceIp').value, devicePort: Number($('devicePort').value) }; }
+async function run(btn, fn) {
+  btn.disabled = true;
+  try { await fn(); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; refresh(); }
+}
+$('btnSync').onclick = () => run($('btnSync'), async () => { await api('/api/sync', {}); toast('Bắt đầu đồng bộ…'); });
+// Ô ngày dd/mm/yyyy: gõ số tự chèn "/"; gửi đi dạng yyyy-mm-dd
+document.querySelectorAll('.dmy').forEach((el) => el.oninput = () => {
+  const d = el.value.replace(/\D/g, '').slice(0, 8);
+  el.value = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/');
+});
+function isoOf(id) {
+  const v = $(id).value.trim();
+  if (!v) return '';
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v);
+  if (!m) throw new Error('Ngày phải dạng dd/mm/yyyy: ' + v);
+  return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+}
+$('btnSyncRange').onclick = () => run($('btnSyncRange'), async () => {
+  const from = isoOf('from'), to = isoOf('to');
+  if (!from && !to) throw new Error('Nhập từ ngày / đến ngày (dd/mm/yyyy)');
+  await api('/api/sync', { from, to }); toast('Bắt đầu đồng bộ khoảng ngày…');
+});
+$('btnResend').onclick = () => run($('btnResend'), async () => {
+  if (!confirm('Gửi lại toàn bộ lượt chấm đang lưu trên máy lên máy chủ?')) return;
+  await api('/api/resend-all', {}); toast('Bắt đầu gửi lại toàn bộ…');
+});
+$('btnTestDevice').onclick = () => run($('btnTestDevice'), async () => {
+  const r = await api('/api/test-device', deviceForm());
+  toast(`Kết nối máy OK · ${r.info.model || ''} · ${r.info.userCount ?? '?'} mã · ${r.info.logCount ?? '?'} lượt · giờ máy ${fmtWall(r.info.deviceTime)}`);
+});
+$('btnVoice').onclick = () => run($('btnVoice'), async () => { await api('/api/voice', {}); toast('Đã gửi lệnh test loa'); });
+$('btnClock').onclick = () => run($('btnClock'), async () => {
+  if (!confirm('Đặt giờ máy chấm công theo giờ Việt Nam của máy tính này?')) return;
+  const r = await api('/api/set-clock', {}); toast('Giờ máy chấm công: ' + fmtWall(r.deviceTime));
+});
+$('btnSave').onclick = () => run($('btnSave'), async () => {
+  status = await api('/api/config', {
+    ...deviceForm(), timeoutMs: Number($('timeoutMs').value), serverUrl: $('serverUrl').value, deviceKey: $('deviceKey').value,
+    intervalMinutes: Number($('intervalMinutes').value), autoSync: $('autoSync').checked,
+  });
+  fillSettings(); toast('Đã lưu cài đặt — sẽ đồng bộ sau ít giây');
+});
+$('btnTestServer').onclick = () => run($('btnTestServer'), async () => {
+  const r = await api('/api/test-server', {});
+  toast(`Kết nối máy chủ OK · ${r.deviceName}`);
+});
+
+refresh(true);
+setInterval(() => refresh(false), 2000);
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { RecentOrder, SERIF, SIcon, fmtVnDateTime, readRecentOrders, useShopBase, vnd } from './shopCommon';
+import { RecentOrder, SERIF, SIcon, TransferPanel, WebPayment, fmtVnDateTime, readRecentOrders, useShopBase, vnd } from './shopCommon';
 
 interface TrackedOrder {
   code: string;
@@ -18,6 +18,7 @@ interface TrackedOrder {
   total: number;
   createdAt: string;
   steps: { label: string; done: boolean }[];
+  payment?: WebPayment | null;
 }
 
 /** Khách tra cứu đơn web bằng mã đơn + SĐT (/shop/don-hang?code=&phone=). */
@@ -148,6 +149,16 @@ export default function TrackOrder() {
               </button>
             </div>
 
+            {order.payment?.method === 'transfer' && (
+              <TransferPanel
+                key={order.code}
+                code={order.code}
+                phone={phone}
+                initial={order.payment}
+                onChange={(p) => setOrder((o) => (o ? { ...o, payment: p } : o))}
+              />
+            )}
+
             {order.steps.length > 0 && (
               <ol className="rounded-2xl bg-white border border-[#ece4d8] p-5 space-y-0">
                 <Step label="Tiệm đã nhận đơn" done last={false} />
@@ -193,6 +204,15 @@ export default function TrackOrder() {
                 <span>Tổng cộng</span>
                 <span className="tabular-nums">{vnd(order.total)}</span>
               </div>
+              {order.payment && (
+                <p className="text-xs text-[#8a7a6b]">
+                  {order.payment.method === 'cod'
+                    ? 'Thanh toán khi nhận hàng'
+                    : order.payment.paid
+                      ? `Đã chuyển khoản ${vnd(order.payment.paidAmount)}`
+                      : 'Chuyển khoản QR — chưa nhận đủ tiền'}
+                </p>
+              )}
             </div>
             <p className="text-xs text-[#8a7a6b]">Đặt lúc {fmtVnDateTime(order.createdAt)}</p>
           </section>

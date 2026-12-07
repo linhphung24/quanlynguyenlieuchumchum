@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { publicCatalog } from '@/lib/shop/catalog';
 import { getShopSettings } from '@/lib/shop/settings';
+import { effectivePayMode, getBankAccount } from '@/lib/shop/payment';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -8,7 +9,7 @@ export const runtime = 'nodejs';
 /** CÔNG KHAI — thông tin tiệm + món đang bán online kèm số lượng còn đặt được. */
 export async function GET() {
   try {
-    const s = await getShopSettings();
+    const [s, bank] = await Promise.all([getShopSettings(), getBankAccount()]);
     const shop = {
       enabled: s.enabled,
       name: s.name,
@@ -24,6 +25,9 @@ export async function GET() {
       shippingFee: s.shippingFee,
       maxQtyPerItem: s.maxQtyPerItem,
       cakeCategory: s.cakeCategory,
+      // Chưa cấu hình tài khoản ngân hàng ở POS → chỉ thanh toán khi nhận
+      payMode: effectivePayMode(s, bank),
+      payTimeoutMinutes: s.payTimeoutMinutes,
     };
     const items = s.enabled ? await publicCatalog() : [];
     return NextResponse.json({ shop, items, serverTime: new Date().toISOString() }, { headers: { 'Cache-Control': 'no-store' } });

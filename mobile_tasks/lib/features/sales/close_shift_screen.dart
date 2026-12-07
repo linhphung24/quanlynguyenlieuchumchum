@@ -141,7 +141,11 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
       );
       if (!mounted) return;
       final id = asNum(d['shiftId'] ?? s['Id']).toInt();
-      _snack('Đã chốt ca ${s['ShiftCode'] ?? ''}');
+      final st = d['stocktake'] is Map ? d['stocktake'] as Map : null;
+      _snack(
+        'Đã chốt ca ${s['ShiftCode'] ?? ''}'
+        '${st?['code'] != null ? ' — giao việc kiểm kê ${st!['code']} cho Tổ bán hàng' : ''}',
+      );
       Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => ShiftReportScreen(shiftId: id)));
     } catch (e) {
       final msg = errorMessage(e);
