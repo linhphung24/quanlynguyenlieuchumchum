@@ -1,0 +1,66 @@
+# Chụp ảnh màn hình app cho App Store trên máy ảo iPhone (6.9" = 1320×2868), không cần ký app.
+# Đăng nhập server THỬ NGHIỆM (dữ liệu demo). Chạy tay: tab Actions → "iOS screenshots" → Run workflow.
+# Kịch bản chụp: mobile_tasks/integration_test/screenshots_test.dart. Ảnh ở mục Artifacts.
+name: iOS screenshots
+
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: 'Máy ảo (để trống = iPhone Pro Max mới nhất)'
+        type: string
+        default: ''
+
+jobs:
+  shots:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile_tasks
+    env:
+      FLUTTER_VERSION: '3.47.2'
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Bật máy ảo iPhone
+        run: |
+          WANT="${{ inputs.device }}"
+          if [ -z "$WANT" ]; then
+            WANT=$(xcrun simctl list devices available | grep -o 'iPhone [0-9]* Pro Max' | sort -t' ' -k2 -n | tail -1)
+          fi
+          UDID=$(xcrun simctl list devices available | grep "$WANT (" | head -1 | grep -oE '[0-9A-F-]{36}')
+          [ -z "$UDID" ] && { echo "::error::Không thấy máy ảo $WANT"; xcrun simctl list devices available; exit 1; }
+          echo "Máy ảo: $WANT ($UDID)"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Chạy kịch bản chụp
+        run: |
+          flutter pub get
+          flutter drive -d "$SIM_UDID" \
+            --driver=test_driver/integration_test.dart \
+            --target=integration_test/screenshots_test.dart \
+            --dart-define=SHOT_SERVER=https://test.chumchumbakery.com \
+            --dart-define=SHOT_USER=test1 \
+            --dart-define=SHOT_PASS=Test@2026
+          for f in build/screenshots/*.png; do echo "$f: $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/{printf "%s ", $2}')"; done
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: app-store-screenshots
+          path: mobile_tasks/build/screenshots/*.png
+          if-no-files-found: warn

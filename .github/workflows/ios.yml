@@ -115,7 +115,7 @@ jobs:
             --export-options-plist="$RUNNER_TEMP/ExportOptions.plist"
           ls -la build/ios/ipa
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: chumchum-ios-${{ github.run_number }}
           path: mobile_tasks/build/ios/ipa/*.ipa
