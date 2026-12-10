@@ -117,9 +117,13 @@ async function taskSummary(me: string) {
               SUM(CASE WHEN t.Status = 'done' THEN 1 ELSE 0 END) AS Done,
               SUM(CASE WHEN t.Status IN ('todo','doing') AND t.DueAt < SYSUTCDATETIME() THEN 1 ELSE 0 END) AS Overdue,
               SUM(CASE WHEN t.Status IN ('todo','doing') AND CAST(DATEADD(HOUR, 7, t.DueAt) AS DATE) = ${todayVn} THEN 1 ELSE 0 END) AS DueToday,
-              SUM(CASE WHEN t.Status IN ('todo','doing') AND ${mineSql} THEN 1 ELSE 0 END) AS Mine
-       FROM ProductionTasks t
-       WHERE t.Status IN ('todo','doing','done')`,
+              SUM(CASE WHEN t.Status IN ('todo','doing') AND t.IsMine = 1 THEN 1 ELSE 0 END) AS Mine
+       FROM (
+         -- SQL Server không cho SUM() bọc biểu thức có truy vấn con → tính cờ "của tôi" ở bảng con trước
+         SELECT t.Status, t.DueAt, CASE WHEN ${mineSql} THEN 1 ELSE 0 END AS IsMine
+         FROM ProductionTasks t
+         WHERE t.Status IN ('todo','doing','done')
+       ) t`,
       P
     ),
     // Việc cần chú ý: chưa xong, quá hạn hoặc tới hạn trong 24 giờ, hoặc ưu tiên Gấp
