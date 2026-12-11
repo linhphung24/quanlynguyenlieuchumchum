@@ -7,7 +7,7 @@
  * chưa giao ai → gửi mọi thiết bị (trừ người vừa tạo).
  */
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
-import { isFcmConfigured, sendFcm } from '@/lib/chat/fcm';
+import { isFcmConfigured, sendFcm, type AppPlatform } from '@/lib/chat/fcm';
 import { fmtPickupTime } from '@/lib/chat/orderText';
 import { groupMemberNames } from './groups';
 
@@ -39,7 +39,7 @@ function ensureTable(): Promise<void> {
 
 export { isFcmConfigured };
 
-export async function saveProductionDevice(token: string, platform: 'android' | 'ios', userName: string, deviceName: string | null) {
+export async function saveProductionDevice(token: string, platform: AppPlatform, userName: string, deviceName: string | null) {
   if (!token || token.length > 700) throw new Error('FCM token không hợp lệ');
   await ensureTable();
   await executeNonQuery(

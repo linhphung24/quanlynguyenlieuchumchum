@@ -175,6 +175,9 @@ export function ensureTaskSchema(): Promise<void> {
         ALTER TABLE ChatOrders ADD Accessories NVARCHAR(2000) NULL;
       IF OBJECT_ID('ChatOrders') IS NOT NULL AND COL_LENGTH('ChatOrders', 'WorkflowId') IS NULL
         ALTER TABLE ChatOrders ADD WorkflowId INT NULL;
+      -- Đơn web: 'design' = bánh đặt theo mẫu (bếp làm mới), NULL = bánh có sẵn
+      IF OBJECT_ID('ChatOrders') IS NOT NULL AND COL_LENGTH('ChatOrders', 'ShopKind') IS NULL
+        ALTER TABLE ChatOrders ADD ShopKind VARCHAR(20) NULL;
       IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_ProductionTasks_Order')
         CREATE UNIQUE INDEX UX_ProductionTasks_Order ON ProductionTasks (ChatOrderId) WHERE ChatOrderId IS NOT NULL;
       IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_ProductionTasks_Shift')
@@ -349,6 +352,8 @@ function mapTask(r: any) {
             PayMethod: (r.OrderPayMethod as 'cod' | 'transfer' | null) || null,
             PaidAt: r.OrderPaidAt || null,
             PaidAmount: Number(r.OrderPaidAmount) || 0,
+            /** Đơn web: 'design' = bánh đặt theo mẫu (bếp làm mới); null = bánh có sẵn / đơn chat */
+            ShopKind: (r.OrderShopKind as string) || null,
           }
         : null,
     // Khách: bánh đặt lấy từ đơn chat, đơn sỉ lấy từ cột Partner*
@@ -369,7 +374,7 @@ const SELECT_TASK = `
          o.Items AS OrderItems, o.CakeMessage AS OrderCakeMessage, o.Accessories AS OrderAccessories,
          o.ShippingFee AS OrderShippingFee, o.Deposit AS OrderDeposit, o.Discount AS OrderDiscount,
          o.PointsDiscount AS OrderPointsDiscount, o.Total AS OrderTotal, o.Note AS OrderNote, o.CreatedBy AS OrderCreatedBy,
-         o.PayMethod AS OrderPayMethod, o.PaidAt AS OrderPaidAt, o.PaidAmount AS OrderPaidAmount,
+         o.PayMethod AS OrderPayMethod, o.PaidAt AS OrderPaidAt, o.PaidAmount AS OrderPaidAmount, o.ShopKind AS OrderShopKind,
          (SELECT COUNT(*) FROM ProductionTaskComments c WHERE c.TaskId = t.Id AND c.Kind = 'comment') AS CommentCount,
          pg.Name AS AssignedGroupName,
          (SELECT ISNULL(inv.ApprovalStatus, 'approved') FROM Invoices inv WHERE inv.Id = t.InvoiceId) AS InvoiceStatus
@@ -947,7 +952,7 @@ async function insertTask(t: {
  * Bảo đảm đơn chat có 1 việc làm bánh (idempotent). Gọi khi đơn chuyển "Đã xác nhận"/"Đang làm".
  * Việc đã huỷ trước đó (đơn bị huỷ rồi mở lại) được mở lại về "Chưa làm".
  */
-export async function ensureTaskForOrder(orderId: number, user: string) {
+export async function ensureTaskForOrder(orderId: number, user: string, opts?: { priority?: number; groupId?: number | null }) {
   await ensureTaskSchema();
   const rows = await executeQuery<any>('SELECT * FROM ChatOrders WHERE Id = @Id', { Id: { type: sql.Int, value: orderId } });
   const o = rows[0];
@@ -981,6 +986,8 @@ export async function ensureTaskForOrder(orderId: number, user: string) {
     items: await orderTaskItems(o),
     dueAt: deliveryAt,
     assignedTo: null,
+    assignedGroupId: opts?.groupId ?? null,
+    priority: opts?.priority != null ? Math.min(3, Math.max(0, Math.round(opts.priority))) : undefined,
     workflow,
     user,
   });

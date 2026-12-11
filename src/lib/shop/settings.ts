@@ -30,8 +30,21 @@ export interface ShopSettings {
   cakeCategory: string;
   /** Đặt bánh theo mẫu (/dat-banh): bật/tắt riêng, vẫn cần `enabled` */
   cakeEnabled: boolean;
-  /** Đặt trước tối thiểu (ngày) cho mẫu không khai báo riêng */
+  /** Đặt trước thêm tối thiểu (ngày) cho mẫu không khai báo riêng — 0 = chỉ theo số giờ chuẩn bị bên dưới */
   cakeLeadDays: number;
+  /** Khung giờ khách nhận bánh theo mẫu trong ngày (giờ VN) — cũng là giờ bếp nhận làm */
+  cakePickupFrom: string;
+  cakePickupTo: string;
+  /** Thời gian chuẩn bị tối thiểu (giờ): bánh giá ≤ cakePriceThreshold / bánh giá cao hơn */
+  cakeLeadHoursSmall: number;
+  cakeLeadHoursLarge: number;
+  cakePriceThreshold: number;
+  /** Đặt ngoài khung giờ (hoặc không kịp trong ngày) → sớm nhất giờ này của ngày làm kế tiếp */
+  cakeNextDayTime: string;
+  /** Link nhắn tin Fanpage / Messenger cho khách cần gấp ngoài giờ */
+  cakeContactUrl: string;
+  /** Tổ sản xuất nhận việc bánh theo mẫu — null = tự dùng / tạo tổ "Sản xuất tầng 2" */
+  cakeGroupId: number | null;
   /** Đặt trước tối đa (ngày) cho bánh đặt theo mẫu */
   cakeMaxDays: number;
   /** Quy trình (loại Bánh đặt) cho đơn bánh theo mẫu — null = quy trình mặc định của Bánh đặt (bếp làm mới) */
@@ -59,7 +72,15 @@ export const DEFAULT_SHOP_SETTINGS: ShopSettings = {
   maxQtyPerItem: 20,
   cakeCategory: 'Gato',
   cakeEnabled: true,
-  cakeLeadDays: 2,
+  cakeLeadDays: 0,
+  cakePickupFrom: '08:00',
+  cakePickupTo: '16:00',
+  cakeLeadHoursSmall: 4,
+  cakeLeadHoursLarge: 6,
+  cakePriceThreshold: 300000,
+  cakeNextDayTime: '12:00',
+  cakeContactUrl: '',
+  cakeGroupId: null,
   cakeMaxDays: 60,
   cakeWorkflowId: null,
   payMode: 'cod',
@@ -104,6 +125,9 @@ export function normalizeShopSettings(raw: Partial<Record<keyof ShopSettings, un
   const openTime = TIME_RE.test(String(raw.openTime)) ? String(raw.openTime) : d.openTime;
   let closeTime = TIME_RE.test(String(raw.closeTime)) ? String(raw.closeTime) : d.closeTime;
   if (closeTime <= openTime) closeTime = d.closeTime > openTime ? d.closeTime : '23:30';
+  const cakePickupFrom = TIME_RE.test(String(raw.cakePickupFrom)) ? String(raw.cakePickupFrom) : d.cakePickupFrom;
+  let cakePickupTo = TIME_RE.test(String(raw.cakePickupTo)) ? String(raw.cakePickupTo) : d.cakePickupTo;
+  if (cakePickupTo <= cakePickupFrom) cakePickupTo = d.cakePickupTo > cakePickupFrom ? d.cakePickupTo : '23:30';
   return {
     enabled: bool(raw.enabled, d.enabled),
     name: str(raw.name, d.name, 100) || d.name,
@@ -122,6 +146,14 @@ export function normalizeShopSettings(raw: Partial<Record<keyof ShopSettings, un
     cakeCategory: str(raw.cakeCategory, d.cakeCategory, 100),
     cakeEnabled: bool(raw.cakeEnabled, d.cakeEnabled),
     cakeLeadDays: clampInt(raw.cakeLeadDays, 0, 60, d.cakeLeadDays),
+    cakePickupFrom,
+    cakePickupTo,
+    cakeLeadHoursSmall: clampInt(raw.cakeLeadHoursSmall, 0, 72, d.cakeLeadHoursSmall),
+    cakeLeadHoursLarge: clampInt(raw.cakeLeadHoursLarge, 0, 72, d.cakeLeadHoursLarge),
+    cakePriceThreshold: clampInt(raw.cakePriceThreshold, 0, 100_000_000, d.cakePriceThreshold),
+    cakeNextDayTime: TIME_RE.test(String(raw.cakeNextDayTime)) ? String(raw.cakeNextDayTime) : d.cakeNextDayTime,
+    cakeContactUrl: /^https?:\/\//i.test(String(raw.cakeContactUrl || '').trim()) ? String(raw.cakeContactUrl).trim().slice(0, 300) : '',
+    cakeGroupId: Number(raw.cakeGroupId) > 0 ? Number(raw.cakeGroupId) : null,
     cakeMaxDays: Math.max(clampInt(raw.cakeMaxDays, 1, 365, d.cakeMaxDays), clampInt(raw.cakeLeadDays, 0, 60, d.cakeLeadDays)),
     cakeWorkflowId: Number(raw.cakeWorkflowId) > 0 ? Number(raw.cakeWorkflowId) : null,
     payMode: raw.payMode === 'both' || raw.payMode === 'transfer' ? raw.payMode : 'cod',

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -38,6 +37,16 @@ class PushService {
 
   bool available = false;
   bool serverConfigured = true;
+
+  /// Bản web: trình duyệt chưa được hỏi quyền thông báo → phải bấm nút "Bật thông báo"
+  /// (iPhone chỉ cho xin quyền khi người dùng bấm).
+  bool webNeedsPermission = false;
+
+  /// Bản web: trình duyệt không hỗ trợ thông báo (iPhone mở bằng Safari, chưa "Thêm vào MH chính").
+  bool webUnsupported = false;
+
+  void Function(PushTarget target)? _onOpen;
+  void Function(String title, String body, PushTarget? target)? _onForeground;
   String? token;
 
   /// Chế độ thông báo tin nhắn chat: all = mọi hội thoại, mine = chỉ hội thoại tôi phụ trách / chưa ai nhận.
@@ -59,6 +68,9 @@ class PushService {
     _tasks = tasks;
     _hr = hr;
     if (!chat && !tasks && !hr) return; // chỉ có phân hệ Bán hàng → chưa có thông báo
+    _onOpen = onOpen;
+    _onForeground = onForeground;
+    if (kIsWeb) _openFromUrl(onOpen);
     try {
       if (Firebase.apps.isEmpty) await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
     } catch (e) {
@@ -66,16 +78,75 @@ class PushService {
       return;
     }
     final fm = FirebaseMessaging.instance;
-    final perm = await fm.requestPermission(alert: true, badge: true, sound: true);
-    if (perm.authorizationStatus == AuthorizationStatus.denied) return;
+    if (kIsWeb) {
+      // Web: KHÔNG tự hỏi quyền (iPhone từ chối khi không do người dùng bấm) — chỉ dùng tiếp nếu đã cho phép
+      AuthorizationStatus st;
+      try {
+        if (!await fm.isSupported()) {
+          webUnsupported = true;
+          return;
+        }
+        st = (await fm.getNotificationSettings()).authorizationStatus;
+      } catch (e) {
+        debugPrint('[push] trình duyệt không hỗ trợ thông báo: $e');
+        webUnsupported = true;
+        return;
+      }
+      if (st == AuthorizationStatus.denied) return;
+      if (st != AuthorizationStatus.authorized) {
+        webNeedsPermission = true;
+        return;
+      }
+    } else {
+      final perm = await fm.requestPermission(alert: true, badge: true, sound: true);
+      if (perm.authorizationStatus == AuthorizationStatus.denied) return;
+    }
+    await _setup(fm);
+  }
+
+  /// Bản web: gọi TRỰC TIẾP từ thao tác bấm của người dùng (requestPermission phải chạy trước mọi await).
+  Future<void> enableWeb() async {
+    final perm = await FirebaseMessaging.instance.requestPermission(alert: true, badge: true, sound: true);
+    if (perm.authorizationStatus != AuthorizationStatus.authorized) {
+      throw ApiException('Chưa được cho phép thông báo. Vào Cài đặt iPhone → Thông báo → Chum Chum để bật.');
+    }
+    webNeedsPermission = false;
+    await _setup(FirebaseMessaging.instance);
+    if (token == null) throw ApiException('Không lấy được mã thông báo của trình duyệt');
+  }
+
+  /// Bản web: bấm thông báo → mở /app/?taskId=… | threadId=… | hr=… (server đặt link trong `webpush.fcm_options`).
+  void _openFromUrl(void Function(PushTarget target) onOpen) {
+    final q = Uri.base.queryParameters;
+    final task = int.tryParse(q['taskId'] ?? '');
+    final thread = int.tryParse(q['threadId'] ?? '');
+    final hr = (q['hr'] ?? '').isEmpty ? null : q['hr'];
+    if (task == null && thread == null && hr == null) return;
+    // Đợi khung app dựng xong rồi mới mở
+    Future<void>.delayed(
+      const Duration(milliseconds: 600),
+      () => onOpen(PushTarget(taskId: task, threadId: thread, hr: hr)),
+    );
+  }
+
+  Future<void> _setup(FirebaseMessaging fm) async {
+    if (available) return;
     available = true;
+    final onOpen = _onOpen!;
+    final onForeground = _onForeground!;
 
     try {
+      // iOS: FCM cần APNs token trước, gọi getToken sớm sẽ lỗi 'apns-token-not-set' → chờ tối đa ~10 giây.
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        for (var i = 0; i < 20 && await fm.getAPNSToken() == null; i++) {
+          await Future.delayed(const Duration(milliseconds: 500));
+        }
+      }
       token = await fm.getToken();
     } catch (e) {
       debugPrint('[push] getToken lỗi: $e');
     }
-    if (token != null && chat) await _loadChatMode();
+    if (token != null && _chat) await _loadChatMode();
     await register();
 
     _subs.add(
@@ -95,6 +166,7 @@ class PushService {
         if (t != null) onOpen(t);
       }),
     );
+    if (kIsWeb) return; // web: mở từ link (xem _openFromUrl)
     final initial = await fm.getInitialMessage();
     final t = initial == null ? null : PushTarget.of(initial);
     if (t != null) onOpen(t);
@@ -111,11 +183,15 @@ class PushService {
   /// Đăng ký / cập nhật thiết bị trên server (gọi lại khi đổi chế độ chat).
   Future<void> register() async {
     if (token == null) return;
-    final platform = Platform.isIOS ? 'ios' : 'android';
+    // 'pwa' = bản web (FCM qua trình duyệt) — khác 'web' của bảng ChatPushSubscriptions (Web Push VAPID của trang web)
+    final platform = kIsWeb ? 'pwa' : (defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android');
     var configured = true;
     if (_tasks) {
       try {
-        final d = await api.post('/api/production/push/device', data: {'token': token, 'platform': platform, 'deviceName': deviceName()});
+        final d = await api.post(
+          '/api/production/push/device',
+          data: {'token': token, 'platform': platform, 'deviceName': deviceName()},
+        );
         configured = configured && d['fcmConfigured'] == true;
       } catch (e) {
         debugPrint('[push] đăng ký thiết bị (công việc) lỗi: $e');
@@ -134,7 +210,10 @@ class PushService {
     }
     if (_hr) {
       try {
-        final d = await api.post('/api/hr/push/device', data: {'token': token, 'platform': platform, 'deviceName': deviceName()});
+        final d = await api.post(
+          '/api/hr/push/device',
+          data: {'token': token, 'platform': platform, 'deviceName': deviceName()},
+        );
         configured = configured && d['fcmConfigured'] == true;
       } catch (e) {
         debugPrint('[push] đăng ký thiết bị (nhân sự) lỗi: $e');
@@ -174,5 +253,6 @@ class PushService {
     }
     token = null;
     available = false;
+    webNeedsPermission = false;
   }
 }

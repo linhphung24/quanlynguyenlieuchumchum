@@ -8,6 +8,8 @@
 import { executeQuery, sql } from '@/lib/db';
 import { getShopItems } from '@/lib/shop/catalog';
 import { getOpenShift } from '@/lib/pos/shifts';
+import { getUnitsInfo } from '@/lib/production/fgUnits';
+import { parseUnitBarcode, unitTagsIn } from '@/lib/production/unitCode';
 
 export interface PosStock {
   onHand: number;
@@ -66,12 +68,48 @@ export function shortageMessage(sh: Shortage[]): string {
   );
 }
 
-/** Kiểm tra trước khi thanh toán: có ca mở + đủ hàng. */
+export interface UnitConflict {
+  code: string;
+  itemName: string;
+  status: string;
+  orderCode: string | null;
+  customerName: string | null;
+}
+
+/**
+ * Tem chiếc bánh đã quét vào đơn POS (ghi trong ghi chú dòng "Tem U0000123") mà KHÔNG còn bày bán:
+ * đã có khách đặt trên web (reserved) / đã bán / đã gỡ → không cho thanh toán.
+ */
+export async function getOrderUnitConflicts(orderId: number): Promise<UnitConflict[]> {
+  const rows = await executeQuery<{ Note: string | null }>(
+    `SELECT Note FROM PosOrderDetails WHERE OrderId = @OrderId AND ISNULL(Status, '') <> 'cancelled' AND Note LIKE '%U[0-9]%'`,
+    { OrderId: { type: sql.Int, value: orderId } }
+  );
+  const ids = rows.flatMap((r) => unitTagsIn(r.Note)).map((c) => parseUnitBarcode(c)!).filter(Boolean);
+  if (!ids.length) return [];
+  const units = await getUnitsInfo(ids);
+  return units
+    .filter((u) => u.status !== 'available')
+    .map((u) => ({ code: u.code, itemName: u.itemName, status: u.status, orderCode: u.orderCode, customerName: u.customerName }));
+}
+
+export function unitConflictMessage(c: UnitConflict[]): string {
+  return c
+    .map((x) =>
+      x.status === 'reserved'
+        ? `Bánh ${x.itemName} (tem ${x.code}) đã được khách đặt trên web — đơn ${x.orderCode || '?'}${x.customerName ? ` (${x.customerName})` : ''}. Muốn bán phải huỷ đơn web trước`
+        : `Bánh ${x.itemName} (tem ${x.code}) ${x.status === 'sold' ? 'đã bán' : 'đã gỡ khỏi quầy'}`
+    )
+    .join('; ');
+}
+
+/** Kiểm tra trước khi thanh toán: có ca mở + đủ hàng + tem chiếc bánh còn bày bán. */
 export async function checkPosOrderSellable(orderId: number) {
-  const [shift, shortages] = await Promise.all([getOpenShift(), getOrderShortages(orderId)]);
+  const [shift, shortages, unitConflicts] = await Promise.all([getOpenShift(), getOrderShortages(orderId), getOrderUnitConflicts(orderId)]);
   return {
     shiftOpen: !!shift,
     shiftCode: shift?.ShiftCode ?? null,
     shortages,
+    unitConflicts,
   };
 }

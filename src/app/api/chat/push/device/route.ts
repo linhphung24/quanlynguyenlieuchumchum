@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requestUser } from '@/lib/chat/common';
-import { isFcmConfigured } from '@/lib/chat/fcm';
+import { appPlatform, isFcmConfigured } from '@/lib/chat/fcm';
 import {
   deletePushSubscription,
   fcmEndpoint,
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
       if (!r.sent) return NextResponse.json({ error: 'Không gửi được — kiểm tra cấu hình FCM trên server' }, { status: 410 });
       return NextResponse.json({ success: true });
     }
-    const platform = body?.platform === 'ios' ? 'ios' : 'android';
+    const platform = appPlatform(body?.platform);
     const mode: PushMode = body?.mode === 'mine' ? 'mine' : 'all';
     await savePushDevice(token, platform, user, mode, body?.deviceName ? String(body.deviceName) : null);
     startPushListener();

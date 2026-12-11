@@ -98,13 +98,14 @@ class _AccountScreenState extends State<AccountScreen> {
     }
     final files = await pickPhotos(context, max: 1);
     if (files.isEmpty || !mounted) return;
-    final path = files.first.path;
+    final photo = files.first;
+    await preloadFiles([photo]);
     await _run(
       () async => _apply(
         s,
         await s.api.postForm(
           '/api/me/avatar',
-          () => FormData.fromMap({'photo': MultipartFile.fromFileSync(path, filename: 'avatar.jpg')}),
+          () => FormData.fromMap({'photo': xfilePart(photo, filename: 'avatar.jpg')}),
         ),
       ),
       'Đã đổi ảnh đại diện',

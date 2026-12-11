@@ -5,6 +5,7 @@
  *
  * Kiểm tra tồn + tạo đơn chạy tuần tự trong process (PM2 1 instance) → 2 khách đặt cùng lúc không bán quá số còn.
  */
+import { unitBarcode } from '@/lib/production/unitCode';
 import { executeNonQuery, executeQuery, executeScalar, sql } from '@/lib/db';
 import { getShopItems } from './catalog';
 import { reserveUnits } from '@/lib/production/fgUnits';
@@ -120,8 +121,8 @@ export async function placeWebOrder(input: WebOrderInput, account?: { Id: number
         shortages.push({ id, name: `${it?.name || 'Bánh'} (chiếc bạn chọn vừa được đặt / không còn)`, available: it?.units.length || 0 });
         continue;
       }
-      lines.push({ menuItemId: id, name: it.name, qty: 1, price: it.price, note: `Chiếc #${unitId} (khách chọn theo ảnh)` });
-      unitPhotos.push({ id: `unit-${unitId}`, url: u.photoUrl, name: `${it.name} #${unitId}` });
+      lines.push({ menuItemId: id, name: it.name, qty: 1, price: it.price, note: `Tem ${unitBarcode(unitId)} (khách chọn theo ảnh)` });
+      unitPhotos.push({ id: `unit-${unitId}`, url: u.photoUrl, name: `${it.name} · tem ${unitBarcode(unitId)}` });
     }
     for (const [id, qty] of Array.from(wanted)) {
       const it = all.get(id);

@@ -15,20 +15,12 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, Tar
 /// ```
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
-    if (kIsWeb) {
-      throw UnsupportedError(
-        'DefaultFirebaseOptions have not been configured for web - '
-        'you can reconfigure this by running the FlutterFire CLI again.',
-      );
-    }
+    if (kIsWeb) return web;
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for ios - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return ios;
       case TargetPlatform.macOS:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for macos - '
@@ -54,6 +46,25 @@ class DefaultFirebaseOptions {
     appId: '1:1065599082017:android:5193b04d8189e396d48d60',
     messagingSenderId: '1065599082017',
     projectId: 'chumchum-app',
+    storageBucket: 'chumchum-app.firebasestorage.app',
+  );
+
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyBguJWHWI_afzShorZKmeDllRb5MnOxKLw',
+    appId: '1:1065599082017:ios:39fce19c21177d9cd48d60',
+    messagingSenderId: '1065599082017',
+    projectId: 'chumchum-app',
+    storageBucket: 'chumchum-app.firebasestorage.app',
+    iosBundleId: 'com.chumchumbakery.chumchumBep',
+  );
+
+  /// Bản web (PWA cho iPhone, phục vụ tại /app/) — app Web "chumchum_staff (web)" trong project chumchum-app.
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyBPYNnv6lX5LhG23Yp72huONBBuWB5RAO4',
+    appId: '1:1065599082017:web:c2dbaf660a9bb871d48d60',
+    messagingSenderId: '1065599082017',
+    projectId: 'chumchum-app',
+    authDomain: 'chumchum-app.firebaseapp.com',
     storageBucket: 'chumchum-app.firebasestorage.app',
   );
 }

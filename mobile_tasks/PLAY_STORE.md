@@ -13,7 +13,7 @@ https://play.google.com/console/signup
 
 | Loại | Điều kiện để lên **Production** (ai cũng tải được) |
 |---|---|
-| Cá nhân (tạo sau 11/2023) | Phải chạy **Closed testing ≥ 12 người thử liên tục 14 ngày** rồi mới xin được quyền Production |
+| Cá nhân (tạo sau 11/2023) | Phải chạy **Closed testing ≥ 12 người thử liên tục 14 ngày** rồi mới xin được quyền Production — người thử dùng server riêng, xem [TEST_ENV.md](TEST_ENV.md) |
 | Tổ chức | Cần số **D-U-N-S** của công ty (miễn phí, chờ vài ngày đến 2 tuần). Không bị luật 12 người |
 
 **Khuyên dùng cho app nội bộ:** phát hành ở **Internal testing** (tối đa 100 người, KHÔNG cần Google duyệt, cài từ Play như app thường, tự cập nhật). Nhân viên nhận link mời → bấm "Tham gia" → cài. Đủ dùng cho tiệm, không vướng luật 12 người. Lên Production sau nếu cần.

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -70,7 +71,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
               padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: Text('Thông báo', style: TextStyle(fontWeight: FontWeight.w600)),
             ),
-            if (!push.available)
+            if (kIsWeb && push.webUnsupported)
+              const ListTile(
+                leading: Icon(Icons.notifications_off_outlined),
+                title: Text('Trình duyệt này chưa nhận được thông báo'),
+                subtitle: Text(
+                  'iPhone: mở bằng Safari → nút Chia sẻ → "Thêm vào MH chính", rồi mở app từ biểu tượng ngoài màn hình chính.',
+                ),
+              )
+            else if (kIsWeb && push.webNeedsPermission)
+              ListTile(
+                leading: const Icon(Icons.notifications_active_outlined),
+                title: const Text('Bật thông báo'),
+                subtitle: const Text('Nhận thông báo việc bếp, tin nhắn, nhắc chấm công'),
+                enabled: !_busy,
+                onTap: () => _run(push.enableWeb, 'Đã bật thông báo'),
+              )
+            else if (!push.available)
               const ListTile(
                 leading: Icon(Icons.notifications_off_outlined),
                 title: Text('Chưa bật được thông báo'),

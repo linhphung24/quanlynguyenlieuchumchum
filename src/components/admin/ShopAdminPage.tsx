@@ -52,6 +52,14 @@ interface Settings {
   cakeEnabled: boolean;
   cakeLeadDays: number;
   cakeMaxDays: number;
+  cakePickupFrom: string;
+  cakePickupTo: string;
+  cakeLeadHoursSmall: number;
+  cakeLeadHoursLarge: number;
+  cakePriceThreshold: number;
+  cakeNextDayTime: string;
+  cakeContactUrl: string;
+  cakeGroupId: number | null;
   cakeWorkflowId: number | null;
   payMode: 'cod' | 'both' | 'transfer';
   payTimeoutMinutes: number;
@@ -103,6 +111,7 @@ export default function ShopAdminPage() {
   const [form, setForm] = useState<Settings | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [workflows, setWorkflows] = useState<WorkflowLite[]>([]);
+  const [groups, setGroups] = useState<{ Id: number; Name: string }[]>([]);
   const [publicUrl, setPublicUrl] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
@@ -118,7 +127,15 @@ export default function ShopAdminPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await api<{ settings: Settings; items: Item[]; workflows: WorkflowLite[]; shopUrl: string | null; categoryOrder: string[] }>('/api/shop-admin');
+      const r = await api<{
+        settings: Settings;
+        items: Item[];
+        workflows: WorkflowLite[];
+        groups?: { Id: number; Name: string }[];
+        shopUrl: string | null;
+        categoryOrder: string[];
+      }>('/api/shop-admin');
+      setGroups(r.groups || []);
       setPublicUrl(r.shopUrl);
       setCategoryOrder(r.categoryOrder || []);
       setSettings(r.settings);
@@ -592,13 +609,56 @@ export default function ShopAdminPage() {
                     Nhận đặt bánh theo mẫu
                   </label>
                   <div>
-                    <label className={labelCls}>Đặt trước tối thiểu (ngày, mặc định)</label>
+                    <label className={labelCls}>Đặt trước thêm (ngày, 0 = chỉ theo giờ)</label>
                     <input type="number" min={0} max={60} className={inputCls} value={form.cakeLeadDays} disabled={!canEdit} onChange={(e) => set('cakeLeadDays', Number(e.target.value))} />
                   </div>
                   <div>
                     <label className={labelCls}>Đặt trước tối đa (ngày)</label>
                     <input type="number" min={1} max={365} className={inputCls} value={form.cakeMaxDays} disabled={!canEdit} onChange={(e) => set('cakeMaxDays', Number(e.target.value))} />
                   </div>
+                  <div>
+                    <label className={labelCls}>Nhận bánh từ</label>
+                    <input type="time" className={inputCls} value={form.cakePickupFrom} disabled={!canEdit} onChange={(e) => set('cakePickupFrom', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Nhận bánh đến</label>
+                    <input type="time" className={inputCls} value={form.cakePickupTo} disabled={!canEdit} onChange={(e) => set('cakePickupTo', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Đặt ngoài giờ → nhận sớm nhất lúc</label>
+                    <input type="time" className={inputCls} value={form.cakeNextDayTime} disabled={!canEdit} onChange={(e) => set('cakeNextDayTime', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Mốc giá (đ)</label>
+                    <input type="number" min={0} step={10000} className={inputCls} value={form.cakePriceThreshold} disabled={!canEdit} onChange={(e) => set('cakePriceThreshold', Number(e.target.value))} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Chuẩn bị (giờ) — bánh ≤ mốc giá</label>
+                    <input type="number" min={0} max={72} className={inputCls} value={form.cakeLeadHoursSmall} disabled={!canEdit} onChange={(e) => set('cakeLeadHoursSmall', Number(e.target.value))} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Chuẩn bị (giờ) — bánh trên mốc giá</label>
+                    <input type="number" min={0} max={72} className={inputCls} value={form.cakeLeadHoursLarge} disabled={!canEdit} onChange={(e) => set('cakeLeadHoursLarge', Number(e.target.value))} />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={labelCls}>Link nhắn tin Fanpage (khách cần gấp ngoài giờ)</label>
+                    <input className={inputCls} placeholder="https://m.me/..." value={form.cakeContactUrl} disabled={!canEdit} onChange={(e) => set('cakeContactUrl', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Tổ làm bánh theo mẫu</label>
+                    <select className={fieldCls} value={form.cakeGroupId ?? ''} disabled={!canEdit} onChange={(e) => set('cakeGroupId', Number(e.target.value) || null)}>
+                      <option value="">— Sản xuất tầng 2 (tự tạo nếu chưa có) —</option>
+                      {groups.map((g) => (
+                        <option key={g.Id} value={g.Id}>
+                          {g.Name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <p className="sm:col-span-3 text-[11px] text-slate-500">
+                    Đơn bánh theo mẫu tự lên việc cho tổ trên, ưu tiên Cao. Khách đặt ngoài khung giờ nhận / không kịp trong ngày sẽ thấy cảnh báo nhắn tin Fanpage hoặc
+                    nhận bánh từ giờ đã đặt ở ô &quot;Đặt ngoài giờ&quot; của ngày hôm sau.
+                  </p>
                   <div className="sm:col-span-3">
                     <label className={labelCls}>Quy trình làm bánh cho đơn đặt theo mẫu</label>
                     <select className={fieldCls} value={form.cakeWorkflowId ?? ''} disabled={!canEdit} onChange={(e) => set('cakeWorkflowId', Number(e.target.value) || null)}>

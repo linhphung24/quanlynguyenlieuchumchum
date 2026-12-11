@@ -4,6 +4,7 @@ import { logAudit } from '@/lib/audit';
 import { getShopItems } from '@/lib/shop/catalog';
 import { ensureWebWorkflowId, getCategoryOrder, getShopSettings, saveShopSettings } from '@/lib/shop/settings';
 import { listWorkflows } from '@/lib/production/workflows';
+import { listGroups } from '@/lib/production/groups';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -20,7 +21,12 @@ export async function GET(req: NextRequest) {
       await ensureWebWorkflowId(settings, a.user);
       settings = await getShopSettings();
     }
-    const [items, workflows, categoryOrder] = await Promise.all([getShopItems(), listWorkflows({ kind: 'order', activeOnly: true }), getCategoryOrder()]);
+    const [items, workflows, categoryOrder, groups] = await Promise.all([
+      getShopItems(),
+      listWorkflows({ kind: 'order', activeOnly: true }),
+      getCategoryOrder(),
+      listGroups().catch(() => []),
+    ]);
     const shopHost = (process.env.SHOP_HOST || '').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
     return NextResponse.json({
       settings,
@@ -28,6 +34,7 @@ export async function GET(req: NextRequest) {
       shopUrl: shopHost ? `https://${shopHost}` : null,
       items,
       categoryOrder,
+      groups: groups.map((g) => ({ Id: g.Id, Name: g.Name })),
       workflows: workflows.map((w) => ({
         Id: w.Id,
         Name: w.Name,

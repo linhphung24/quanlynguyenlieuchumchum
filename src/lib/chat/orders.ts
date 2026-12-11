@@ -49,6 +49,8 @@ export interface CreateOrderInput {
   workflowId?: number | null;
   /** Nguồn đơn khi không gắn hội thoại, vd 'web' (cửa hàng online) */
   channel?: string | null;
+  /** Việc bếp tự sinh: mức ưu tiên (0–3) + tổ được giao (vd đơn bánh theo mẫu trên web → tổ sản xuất, ưu tiên Cao) */
+  task?: { priority?: number; groupId?: number | null } | null;
 }
 
 const vnd = (n: number) => Math.round(n).toLocaleString('vi-VN') + 'đ';
@@ -237,7 +239,7 @@ export async function createChatOrder(input: CreateOrderInput, user: string) {
   // Đơn mới lên ngay bảng công việc bếp (thay cho thẻ Trello). Lỗi không làm hỏng đơn.
   try {
     const tasks = await import('@/lib/production/tasks');
-    await tasks.ensureTaskForOrder(orderId, user);
+    await tasks.ensureTaskForOrder(orderId, user, input.task || undefined);
   } catch (e) {
     console.error('[chat-orders] giao việc sản xuất lỗi', e);
   }

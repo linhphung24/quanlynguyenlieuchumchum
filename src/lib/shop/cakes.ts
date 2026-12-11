@@ -12,6 +12,7 @@ import { executeNonQuery, executeQuery, executeScalar, sql } from '@/lib/db';
 import { getShopSettings } from './settings';
 import { normalizePhone, ShopError, WEB_CHANNEL, WEB_ORDER_USER } from './orders';
 import type { ShopAccount } from './customerAuth';
+import { cakeTimingRules, validateCakePickup, vnDayStart } from './cakeTiming';
 
 export interface CakeSize {
   /** Mã ổn định (đơn đặt tham chiếu theo id, đổi tên / giá không ảnh hưởng) */
@@ -346,9 +347,24 @@ export async function publicCakeCatalog() {
   };
 }
 
-const VN_OFFSET = 7 * 3600_000;
-const vnDayIndex = (t: number) => Math.floor((t + VN_OFFSET) / 86_400_000);
-const vnClock = (t: number) => new Date(t + VN_OFFSET).toISOString().slice(11, 16);
+export const CAKE_GROUP_NAME = 'Sản xuất tầng 2';
+
+/** Tổ nhận việc bánh theo mẫu: tổ chọn ở Cài đặt (còn dùng) → tổ có tên chứa "tầng 2" → tự tạo "Sản xuất tầng 2". */
+export async function ensureCakeGroupId(configured: number | null, user = 'system'): Promise<number | null> {
+  try {
+    const { listGroups, saveGroup } = await import('@/lib/production/groups');
+    const groups = await listGroups();
+    if (configured && groups.some((g) => g.Id === configured)) return configured;
+    const plain = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+    const found = groups.find((g) => /\btang 2\b/.test(plain(g.Name)));
+    if (found) return found.Id;
+    const created = await saveGroup(null, { name: CAKE_GROUP_NAME, description: 'Làm bánh đặt theo mẫu từ web (ưu tiên Cao)' }, user);
+    return (created as { Id?: number } | null)?.Id ?? null;
+  } catch (e) {
+    console.error('[shop-cake] không tạo được tổ sản xuất tầng 2', e);
+    return null;
+  }
+}
 
 export interface CakeOrderInput {
   designId?: unknown;
@@ -366,7 +382,7 @@ export interface CakeOrderInput {
 
 /**
  * Khách (đã đăng nhập) đặt 1 mẫu bánh. Giá lấy theo size phía server. `photos` = ảnh khách gửi kèm (URL đã lưu).
- * Ngày nhận: từ hôm nay + số ngày đặt trước của mẫu đến hôm nay + cakeMaxDays, trong giờ nhận hàng của tiệm.
+ * Giờ nhận: theo `cakeTiming` (chuẩn bị 4 tiếng bánh ≤ 300k / 6 tiếng bánh đắt hơn, nhận 08:00 – 16:00) + đặt trước tối đa cakeMaxDays.
  */
 export async function placeCakeOrder(account: ShopAccount, input: CakeOrderInput, photos: { url: string; name: string }[]) {
   const s = await getShopSettings();
@@ -397,15 +413,12 @@ export async function placeCakeOrder(account: ShopAccount, input: CakeOrderInput
 
   const at = new Date(String(input.deliveryAt || ''));
   if (isNaN(at.getTime())) throw new ShopError('Vui lòng chọn ngày giờ nhận bánh');
-  const lead = design.LeadDays ?? s.cakeLeadDays;
   const now = Date.now();
-  const dayDiff = vnDayIndex(at.getTime()) - vnDayIndex(now);
-  if (dayDiff < lead || at.getTime() < now + 60 * 60_000) {
-    throw new ShopError(lead > 0 ? `Mẫu này cần đặt trước ít nhất ${lead} ngày` : 'Vui lòng chọn giờ nhận sau ít nhất 1 giờ');
-  }
+  const rules = cakeTimingRules(s);
+  const timeErr = validateCakePickup(at.getTime(), now, size.price, rules, design.LeadDays ?? s.cakeLeadDays);
+  if (timeErr) throw new ShopError(timeErr);
+  const dayDiff = Math.round((vnDayStart(at.getTime()) - vnDayStart(now)) / 86_400_000);
   if (dayDiff > s.cakeMaxDays) throw new ShopError(`Chỉ nhận đặt trước tối đa ${s.cakeMaxDays} ngày`);
-  const hm = vnClock(at.getTime());
-  if (hm < s.openTime || hm > s.closeTime) throw new ShopError(`Giờ nhận bánh trong khoảng ${s.openTime} – ${s.closeTime}`);
 
   const cakeMessage = design.AllowMessage ? String(input.cakeMessage || '').trim().slice(0, 200) : '';
   const note = String(input.note || '').trim().slice(0, 1000);
@@ -437,10 +450,15 @@ export async function placeCakeOrder(account: ShopAccount, input: CakeOrderInput
       sendConfirmation: false,
       workflowId: s.cakeWorkflowId || null,
       channel: WEB_CHANNEL,
+      // Bánh theo mẫu = bếp làm mới → giao tổ sản xuất (mặc định "Sản xuất tầng 2"), ưu tiên Cao
+      task: { priority: 2, groupId: await ensureCakeGroupId(s.cakeGroupId) },
     },
     WEB_ORDER_USER
   );
 
+  await executeNonQuery(`UPDATE ChatOrders SET ShopKind = 'design' WHERE Id = @O`, { O: { type: sql.Int, value: order.id } }).catch((e) =>
+    console.error('[shop-cake] đánh dấu đơn bánh theo mẫu lỗi', e)
+  );
   const { attachOrderToAccount } = await import('./customerAuth');
   await attachOrderToAccount(order.id, account.Id).catch((e) => console.error('[shop-cake] gắn đơn vào tài khoản lỗi', e));
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -25,7 +26,8 @@ class _LoginScreenState extends State<LoginScreen> {
     super.didChangeDependencies();
     if (_server.text.isEmpty) {
       final saved = AppScope.of(context).baseUrl;
-      _server.text = saved.isNotEmpty ? saved : kDefaultServerUrl;
+      // Bản web luôn gọi server của chính tên miền đang mở (kho. / test.) — không gọi chéo tên miền
+      _server.text = kIsWeb ? Uri.base.origin : (saved.isNotEmpty ? saved : kDefaultServerUrl);
     }
   }
 
@@ -94,6 +96,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: TextStyle(color: Colors.black54),
                     ),
                     const SizedBox(height: 28),
+                    if (kIsTestBuild || (kIsWeb && Uri.base.host.startsWith('test.'))) ...[
+                      const _Banner(
+                        text: 'Bản thử nghiệm — dữ liệu demo, không phải dữ liệu thật của tiệm.',
+                        color: Color(Brand.orange),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     if (notice != null) ...[
                       _Banner(text: notice, color: Colors.amber.shade800),
                       const SizedBox(height: 12),
@@ -143,10 +152,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             )
                           : const Text('Đăng nhập', style: TextStyle(fontSize: 16)),
                     ),
-                    TextButton(
-                      onPressed: () => setState(() => _showServer = !_showServer),
-                      child: Text(_showServer ? 'Ẩn địa chỉ server' : 'Đổi địa chỉ server'),
-                    ),
+                    if (!kIsWeb)
+                      TextButton(
+                        onPressed: () => setState(() => _showServer = !_showServer),
+                        child: Text(_showServer ? 'Ẩn địa chỉ server' : 'Đổi địa chỉ server'),
+                      ),
                   ],
                 ),
               ),

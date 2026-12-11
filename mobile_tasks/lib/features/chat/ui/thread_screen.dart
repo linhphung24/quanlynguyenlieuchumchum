@@ -131,7 +131,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
   }
 
   void _onEvent(ChatEvent e) {
-    if (e.type == 'ready') {
+    if (e.type == 'ready' || e.type == 'poll') {
       _fetchNew();
     } else if (e.type == 'message' && e.threadId == widget.threadId) {
       _fetchNew();
@@ -205,7 +205,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
       final text = _text.text.trim();
       if (text.isNotEmpty) form.fields.add(MapEntry('text', text));
       for (final f in files) {
-        form.files.add(MapEntry('files', await MultipartFile.fromFile(f.path, filename: f.name)));
+        form.files.add(MapEntry('files', MultipartFile.fromBytes(await f.readAsBytes(), filename: f.name.isEmpty ? 'anh.jpg' : f.name)));
       }
       await _api.post('$_base/send', data: form);
       if (text.isNotEmpty) _text.clear();

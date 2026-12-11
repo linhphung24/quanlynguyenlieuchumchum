@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../api.dart';
 
@@ -43,6 +44,15 @@ class ChatRealtime {
 
   Future<void> _loop(int gen) async {
     bool alive() => _running && gen == _gen;
+    if (kIsWeb) {
+      // Bản web: trình duyệt (XHR của dio) nhận hết phản hồi rồi mới trả → không đọc SSE được.
+      // Thay bằng phát `poll` định kỳ → hộp thư + hội thoại tự tải lại (Dashboard bỏ qua, đã tự tải mỗi 60 giây).
+      while (alive()) {
+        _ctl.add(ChatEvent('poll', const {}));
+        await Future<void>.delayed(const Duration(seconds: 8));
+      }
+      return;
+    }
     while (alive()) {
       try {
         _cancel = CancelToken();

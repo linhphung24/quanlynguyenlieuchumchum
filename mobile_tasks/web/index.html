@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <!-- Bản web của app điện thoại (cho iPhone khi app chưa có trên App Store). Phục vụ tại /app/ (build --base-href /app/) -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Ứng dụng nhân viên Chum Chum Bakery">
+  <meta name="theme-color" content="#351500">
+
+  <!-- iPhone: "Thêm vào MH chính" → mở như app (bắt buộc để nhận thông báo đẩy, iOS 16.4+) -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ChumChum">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <link rel="icon" type="image/png" href="favicon.png"/>
+  <title>ChumChumBakery</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    html, body { margin: 0; height: 100%; background: #351500; }
+    #cc-loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: #fdf6ec; font: 15px -apple-system, system-ui, sans-serif; gap: 18px; }
+    #cc-loading img { width: 96px; height: 96px; border-radius: 22px; }
+  </style>
+</head>
+<body>
+  <div id="cc-loading"><img src="icons/Icon-192.png" alt=""><div>Đang tải ChumChumBakery…</div></div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('cc-loading');
+      if (el) el.remove();
+    });
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

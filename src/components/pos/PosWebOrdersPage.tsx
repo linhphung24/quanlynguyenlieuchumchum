@@ -4,6 +4,8 @@
  * POS → Đơn đặt hàng web: đơn khách đặt trên cửa hàng online (ChatOrders.Channel = 'web'), chia 2 tab
  * "Lấy tại cửa hàng" / "Đi ship". Mỗi đơn là 1 việc theo quy trình đơn web (lib/shop/settings.ts → webWorkflowSteps):
  *   Lấy bánh cất tủ cho khách (trừ kho thành phẩm) → Viết chữ & đóng hộp → [Đi ship — chỉ đơn ship] → Đã giao khách.
+ * Đơn bánh đặt theo mẫu (ChatOrders.ShopKind = 'design') đi theo quy trình làm bánh của bếp (tổ "Sản xuất tầng 2", ưu tiên
+ * Cao) → khi bếp chưa xong nằm ở nhóm "Chờ hoàn thành" đầu danh sách.
  * Bấm bước dùng chung engine Công việc bếp (/api/production/tasks/:id PATCH advance, StepModal khi cần ảnh / tính kho).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -22,6 +24,10 @@ type View = 'active' | 'delivered' | 'cancelled';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/** Đơn bánh đặt theo mẫu mà bếp CHƯA làm xong (việc còn todo / doing) → nhóm "Chờ hoàn thành" riêng */
+const isDesignMaking = (t: Task) => t.Order?.ShopKind === 'design' && (t.Status === 'todo' || t.Status === 'doing');
+const MAKING_KEY = '_design_making';
 
 /** Việc đang chờ làm bước nào — để nhóm đơn theo bước trong tab */
 function waitingStep(t: Task): WorkflowStep | null {
@@ -141,15 +147,21 @@ export default function PosWebOrdersPage() {
     const map = new Map<string, { key: string; label: string; tasks: Task[] }>();
     for (const t of list) {
       const s = waitingStep(t);
-      const key = s?.key || '_done';
+      const making = isDesignMaking(t);
+      const key = making ? MAKING_KEY : s?.key || '_done';
       if (!map.has(key)) {
-        map.set(key, { key, label: s ? `Chờ: ${s.label}` : 'Xong các bước', tasks: [] });
+        map.set(key, {
+          key,
+          label: making ? 'Chờ hoàn thành — bánh theo mẫu bếp đang làm' : s ? `Chờ: ${s.label}` : 'Xong các bước',
+          tasks: [],
+        });
         order.push(key);
       }
       map.get(key)!.tasks.push(t);
     }
-    // Xếp nhóm theo thứ tự bước trong quy trình
+    // Xếp nhóm theo thứ tự bước trong quy trình; "Chờ hoàn thành" (bánh theo mẫu) đứng đầu
     const rank = (key: string) => {
+      if (key === MAKING_KEY) return -1;
       const t = map.get(key)!.tasks[0];
       const i = t.Steps.findIndex((s) => s.key === key);
       return i < 0 ? 99 : i;
@@ -368,6 +380,9 @@ function OrderCard({
                   </span>
                 ))}
               {pay === 'cod' && <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">Trả khi nhận</span>}
+              {t.Order?.ShopKind === 'design' && (
+                <span className="text-[11px] px-1.5 py-0.5 rounded bg-[#fdf6ec] text-[#a35f2c] border border-[#f0dcc6]">Bánh theo mẫu</span>
+              )}
             </div>
             <div className="mt-1 font-semibold text-base text-slate-800 truncate">{t.CustomerName || 'Khách web'}</div>
             {t.Phone && (
@@ -395,7 +410,10 @@ function OrderCard({
 
         <ul className="mt-2 text-sm text-slate-700 space-y-0.5">
           {t.Items.map((i, k) => (
-            <li key={k}>{fmtItem(i)}</li>
+            <li key={k}>
+              {fmtItem(i)}
+              {i.note && <span className="text-xs text-slate-500"> — {i.note}</span>}
+            </li>
           ))}
         </ul>
 
@@ -423,6 +441,7 @@ function OrderCard({
         </div>
         <div className="mt-1 text-xs text-slate-500">
           {currentStepLabel(t)} · {doneCount}/{steps.length} bước
+          {isDesignMaking(t) && ` · ${t.AssignedGroupName || 'bếp'} đang làm${t.Priority >= 2 ? ' · ưu tiên Cao' : ''}`}
         </div>
         {t.NotifyError && <div className="mt-1 text-xs text-rose-600">Chưa gửi được ảnh cho khách: {t.NotifyError}</div>}
       </button>

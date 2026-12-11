@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authedUser } from '@/lib/serverAuth';
+import { appPlatform } from '@/lib/chat/fcm';
 import { deleteHrDevice, isFcmConfigured, saveHrDevice } from '@/lib/hr/push';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +14,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const token = String(body?.token || '');
     if (!token) return NextResponse.json({ error: 'Thiếu token' }, { status: 400 });
-    await saveHrDevice(token, body?.platform === 'ios' ? 'ios' : 'android', a.userId, body?.deviceName ? String(body.deviceName) : null);
+    await saveHrDevice(token, appPlatform(body?.platform), a.userId, body?.deviceName ? String(body.deviceName) : null);
     return NextResponse.json({ success: true, fcmConfigured: isFcmConfigured() });
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 400 });

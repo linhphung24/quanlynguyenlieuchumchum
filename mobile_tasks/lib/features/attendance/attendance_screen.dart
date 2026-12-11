@@ -121,9 +121,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       }
 
       if (mounted) setState(() => _status = 'Đang gửi...');
+      if (selfie != null) await preloadFiles([selfie]);
       final res = await s.api.postForm(
         '/api/hr/attendance/punch',
-        () => FormData.fromMap({...fields, if (selfie != null) 'selfie': MultipartFile.fromFileSync(selfie.path, filename: 'selfie.jpg')}),
+        () => FormData.fromMap({...fields, if (selfie != null) 'selfie': xfilePart(selfie, filename: 'selfie.jpg')}),
       );
       if (!mounted) return;
       final msg = '${(res as Map)['message'] ?? 'Đã chấm công'}';

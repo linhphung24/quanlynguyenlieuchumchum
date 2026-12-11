@@ -10,6 +10,7 @@ import PosCameraScannerModal from './PosCameraScannerModal';
 import { Icon, Modal, btnPrimary, btnSecondary } from '@/components/shared/ui';
 import { Buyer, BuyerFields } from '@/components/einvoices/common';
 import { playBarcodeBeep, playBarcodeErrorBeep } from './sound';
+import { addUnitTag, parseUnitBarcode, unitBarcode, unitTagsIn } from '@/lib/production/unitCode';
 import { calcLine, normalizePercent, sumLines } from '@/lib/pos/orderLines';
 import { tBtnDanger, tBtnPrimary, tBtnSecondary, tChip, tIconBtn, tInput } from './posUi';
 
@@ -372,7 +373,8 @@ export default function PosOrderDrawer({
   }, [products, selectedCategory, searchQuery]);
 
   // Item handlers
-  const handleAddItem = useCallback((prod: any) => {
+  /** `unitTag` = mã tem chiếc bánh vừa quét (U0000123) → ghi vào ghi chú dòng để trừ đúng chiếc khi thanh toán */
+  const handleAddItem = useCallback((prod: any, unitTag?: string) => {
     const cur = orderItems.find((i) => (i.MenuItemId && i.MenuItemId === prod.Id) || i.ProductId === prod.Id)?.Quantity || 0;
     if (!confirmFgStock(prod.Id, prod.Name, cur + 1)) return false;
     hasUserModifiedRef.current = true;
@@ -382,7 +384,11 @@ export default function PosOrderDrawer({
       );
       if (existingIdx > -1) {
         const next = [...prev];
-        next[existingIdx] = recalcLine({ ...next[existingIdx], Quantity: next[existingIdx].Quantity + 1 });
+        next[existingIdx] = recalcLine({
+          ...next[existingIdx],
+          Quantity: next[existingIdx].Quantity + 1,
+          ...(unitTag ? { Note: addUnitTag(next[existingIdx].Note, unitTag) } : {}),
+        });
         return next;
       }
       return [
@@ -400,7 +406,7 @@ export default function PosOrderDrawer({
           Discount: 0,
           DiscountPercent: null,
           Subtotal: prod.SellPrice || prod.CostPrice || 0,
-          Note: '',
+          Note: unitTag ? addUnitTag('', unitTag) : '',
           Status: 'served',
         },
       ];
@@ -418,6 +424,63 @@ export default function PosOrderDrawer({
   }, []);
 
   // Process barcode string from scanner or input
+  /** Quét tem TỪNG CHIẾC bánh (U0000123): chiếc đã có khách đặt trên web → chặn, phải huỷ đơn web trước */
+  const handleUnitBarcode = useCallback(
+    async (unitId: number) => {
+      const code = unitBarcode(unitId);
+      if (orderItems.some((i) => unitTagsIn(i.Note).includes(code))) {
+        playBarcodeErrorBeep();
+        triggerScanFeedback(`Tem ${code} đã quét vào đơn này rồi`, 'error');
+        return;
+      }
+      try {
+        const r = await fetch(`/api/pos/fg-units?code=${encodeURIComponent(code)}`);
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || 'Không đọc được tem bánh');
+        const u = d.unit as {
+          menuItemId: number;
+          itemName: string;
+          status: string;
+          orderCode: string | null;
+          customerName: string | null;
+          deliveryAt: string | null;
+        };
+        if (u.status === 'reserved') {
+          playBarcodeErrorBeep();
+          const at = u.deliveryAt ? new Date(u.deliveryAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
+          triggerScanFeedback(`Bánh ${code} ĐÃ ĐƯỢC ĐẶT TRÊN WEB (${u.orderCode || ''}) — không bán được`, 'error');
+          window.alert(
+            `BÁNH NÀY ĐÃ ĐƯỢC KHÁCH ĐẶT TRÊN WEB\n\n${u.itemName} · tem ${code}\nĐơn ${u.orderCode || '?'}${u.customerName ? ` · ${u.customerName}` : ''}${at ? ` · nhận ${at}` : ''}\n\n` +
+              'Hãy để lại chiếc bánh này cho khách đặt và lấy chiếc khác.\nNếu khách tại quầy vẫn muốn lấy chiếc này, phải HUỶ đơn web trước (POS → Đơn đặt hàng web) rồi quét lại.'
+          );
+          return;
+        }
+        if (u.status !== 'available') {
+          playBarcodeErrorBeep();
+          triggerScanFeedback(`Tem ${code} ${u.status === 'sold' ? 'đã bán rồi' : 'đã gỡ khỏi quầy'} — kiểm tra lại bánh`, 'error');
+          return;
+        }
+        const prod = products.find((p) => p.Id === u.menuItemId);
+        if (!prod) {
+          playBarcodeErrorBeep();
+          triggerScanFeedback(`Món "${u.itemName}" của tem ${code} không có trong Menu bán`, 'error');
+          return;
+        }
+        if (!handleAddItem(prod, code)) {
+          playBarcodeErrorBeep();
+          return;
+        }
+        playBarcodeBeep();
+        triggerScanFeedback(`Đã quét: ${prod.Name} · tem ${code} (+1)`, 'success');
+      } catch (e) {
+        playBarcodeErrorBeep();
+        triggerScanFeedback((e as Error).message, 'error');
+      }
+    },
+    [orderItems, products, handleAddItem, triggerScanFeedback]
+  );
+
+  // Process barcode string from scanner or input
   const handleProcessBarcode = useCallback((scannedCode: string) => {
     const raw = (scannedCode || '').trim();
     if (!raw) return;
@@ -429,8 +492,11 @@ export default function PosOrderDrawer({
         (p.Barcode && p.Barcode.toLowerCase() === clean) ||
         (p.Code && p.Code.toLowerCase() === clean)
     );
+    const unitId = matched ? null : parseUnitBarcode(raw);
 
-    if (matched) {
+    if (unitId) {
+      void handleUnitBarcode(unitId);
+    } else if (matched) {
       if (!handleAddItem(matched)) {
         playBarcodeErrorBeep();
         setBarcodeInput('');
@@ -449,7 +515,7 @@ export default function PosOrderDrawer({
         barcodeInputRef.current?.focus();
       }, 50);
     }
-  }, [products, handleAddItem, autoFocusScanner, triggerScanFeedback]);
+  }, [products, handleAddItem, handleUnitBarcode, autoFocusScanner, triggerScanFeedback]);
 
   // Global Keydown Listener for Hardware Barcode Scanners (USB/Bluetooth HID) & F2 hotkey
   useEffect(() => {
@@ -987,6 +1053,20 @@ export default function PosOrderDrawer({
             .then((x) => x.json())
             .then((d) => d.stock && setFgStock(d.stock))
             .catch(() => {});
+          return;
+        }
+        if (chk.unitConflicts?.length) {
+          alert(
+            'Có chiếc bánh không bán được:\n' +
+              chk.unitConflicts
+                .map((x: any) =>
+                  x.status === 'reserved'
+                    ? `• ${x.itemName} (tem ${x.code}): ĐÃ ĐƯỢC ĐẶT TRÊN WEB — đơn ${x.orderCode || '?'}${x.customerName ? ` (${x.customerName})` : ''}`
+                    : `• ${x.itemName} (tem ${x.code}): ${x.status === 'sold' ? 'đã bán' : 'đã gỡ khỏi quầy'}`
+                )
+                .join('\n') +
+              '\n\nBỏ chiếc đó khỏi đơn và lấy chiếc khác. Khách muốn lấy đúng chiếc đã đặt web thì phải huỷ đơn web trước.'
+          );
           return;
         }
       }

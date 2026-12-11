@@ -7,6 +7,8 @@
  * - Giá lấy từ Menu bán; HSD tự tính từ NSX + số ngày hạn dùng của món (Kho thành phẩm → Cài đặt hạn dùng).
  * - "Lấy số bánh nhập hôm nay": số tem = số bánh bếp nhập kho thành phẩm hôm nay còn tồn.
  * - Mẫu tem (khổ, cỡ chữ, phần hiện) lưu trên máy này (lib/labelPrint.ts).
+ * - Tab "Từng chiếc (gato bày tủ)" (PosUnitLabelsView): tem riêng cho từng chiếc bánh đã chụp ảnh — chiếc khách đặt web
+ *   bị chặn bán khi quét ở POS.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
@@ -29,6 +31,7 @@ import {
   toolbarCls,
 } from '@/components/shared/ui';
 import DateInput from '@/components/shared/DateInput';
+import PosUnitLabelsView from './PosUnitLabelsView';
 import { todayStr } from '@/lib/utils';
 import { isEncodable128 } from '@/lib/barcode128';
 import {
@@ -82,6 +85,8 @@ export default function PosLabelPrintPage() {
   const [tpl, setTpl] = useState<LabelTemplate>(DEFAULT_LABEL_TEMPLATE);
   const [showTpl, setShowTpl] = useState(false);
   const [focusId, setFocusId] = useState<number | null>(null);
+  // 'item' = tem theo món (in hàng loạt) · 'unit' = tem RIÊNG từng chiếc bánh bày tủ (mã chiếc U0000123)
+  const [mode, setMode] = useState<'item' | 'unit'>('item');
 
   useEffect(() => {
     setTpl(loadLabelTemplate());
@@ -203,14 +208,37 @@ export default function PosLabelPrintPage() {
         tpl,
       )
     : '';
+  const modeSwitch = (
+    <div className="inline-flex rounded-md border border-slate-300 overflow-hidden text-xs">
+      {(
+        [
+          ['item', 'Theo món'],
+          ['unit', 'Từng chiếc (gato bày tủ)'],
+        ] as const
+      ).map(([k, label]) => (
+        <button
+          key={k}
+          className={`h-8 px-3 ${mode === k ? 'bg-[#c8773a] text-white font-medium' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+          onClick={() => setMode(k)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
   // Xem trước phóng to vừa khung 260px
   const scale = Math.min(3, 260 / ((tpl.widthMm * 96) / 25.4));
 
   return (
     <div className={pageCls}>
       <style>{labelPreviewCss(tpl)}</style>
+      {mode === 'unit' ? (
+        <PosUnitLabelsView items={items} tpl={tpl} modeSwitch={modeSwitch} onTemplate={() => setShowTpl(true)} />
+      ) : (
+      <>
       <div className={toolbarCls}>
         <div className="flex flex-wrap items-center gap-2">
+          {modeSwitch}
           <button className={btnPrimary} onClick={doPrint} disabled={!totalLabels}>
             <Icon name="print" /> In {totalLabels ? `${totalLabels} tem` : 'tem'}
           </button>
@@ -404,6 +432,8 @@ export default function PosLabelPrintPage() {
           </div>
         </aside>
       </div>
+      </>
+      )}
 
       {showTpl && (
         <TemplateModal

@@ -1,9 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'platform/platform.dart';
+
+// deviceName(), xfilePart(), preloadFiles(), xfileImage(): khác nhau giữa app điện thoại và bản web
+export 'platform/platform.dart';
 
 /// App "Chum Chum" (gộp Chat + Công việc + Bán hàng) đăng nhập với `app: 'hub'`:
 /// server chỉ cần tài khoản có ít nhất 1 phân hệ và trả danh sách phân hệ trong `user.modules`.
@@ -85,7 +89,6 @@ class AuthStore {
   }
 }
 
-String deviceName() => '${Platform.operatingSystem} ${Platform.operatingSystemVersion}'.trim();
 
 /// Gọi API server: gắn `Authorization: Bearer`, gặp 401 `token_invalid` thì tự đổi refresh token 1 lần rồi gửi lại.
 class ApiClient {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/serverAuth';
+import { appPlatform } from '@/lib/chat/fcm';
 import { deleteProductionDevice, isFcmConfigured, saveProductionDevice, sendProductionTestPush } from '@/lib/production/push';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest) {
       if (!sent) return NextResponse.json({ error: 'Không gửi được — kiểm tra cấu hình FCM trên server' }, { status: 410 });
       return NextResponse.json({ success: true });
     }
-    await saveProductionDevice(token, body?.platform === 'ios' ? 'ios' : 'android', a.user, body?.deviceName ? String(body.deviceName) : null);
+    await saveProductionDevice(token, appPlatform(body?.platform), a.user, body?.deviceName ? String(body.deviceName) : null);
     return NextResponse.json({ success: true, fcmConfigured: isFcmConfigured() });
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 400 });

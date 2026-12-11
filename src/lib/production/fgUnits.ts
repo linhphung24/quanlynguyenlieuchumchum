@@ -288,3 +288,49 @@ export async function closeUnit(id: number, outcome: 'sold' | 'removed', user: s
     `${outcome === 'sold' ? 'Bán tại quầy' : 'Gỡ khỏi web'} chiếc #${id} ${u.ItemName}`
   );
 }
+
+export interface PosUnitInfo {
+  id: number;
+  code: string;
+  menuItemId: number;
+  itemName: string;
+  status: UnitStatus;
+  photoUrl: string;
+  createdAt: Date;
+  orderId: number | null;
+  orderCode: string | null;
+  orderStatus: string | null;
+  customerName: string | null;
+  deliveryAt: Date | null;
+}
+
+/** Quét tem chiếc bánh ở POS: trạng thái chiếc + đơn web đang giữ (nếu có). */
+export async function getUnitsInfo(ids: number[]): Promise<PosUnitInfo[]> {
+  const clean = Array.from(new Set(ids.filter((x) => Number.isInteger(x) && x > 0))).slice(0, 200);
+  if (!clean.length) return [];
+  await ensureUnitSchema();
+  const params: Record<string, any> = {};
+  clean.forEach((id, i) => (params[`I${i}`] = { type: sql.Int, value: id }));
+  const rows = await executeQuery<any>(
+    `SELECT u.Id, u.MenuItemId, u.ItemName, u.Status, u.PhotoUrl, u.CreatedAt, u.ChatOrderId,
+            o.OrderCode, o.Status AS OrderStatus, o.CustomerName, o.DeliveryAt
+     FROM FgUnits u LEFT JOIN ChatOrders o ON o.Id = u.ChatOrderId
+     WHERE u.Id IN (${clean.map((_, i) => `@I${i}`).join(',')})`,
+    params
+  );
+  const { unitBarcode } = await import('./unitCode');
+  return rows.map((r) => ({
+    id: Number(r.Id),
+    code: unitBarcode(Number(r.Id)),
+    menuItemId: Number(r.MenuItemId),
+    itemName: r.ItemName,
+    status: r.Status,
+    photoUrl: r.PhotoUrl,
+    createdAt: r.CreatedAt,
+    orderId: r.ChatOrderId != null ? Number(r.ChatOrderId) : null,
+    orderCode: r.OrderCode || null,
+    orderStatus: r.OrderStatus || null,
+    customerName: r.CustomerName || null,
+    deliveryAt: r.DeliveryAt || null,
+  }));
+}

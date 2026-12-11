@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getShopSettings } from '@/lib/shop/settings';
 import { publicCakeCatalog } from '@/lib/shop/cakes';
+import { cakeTimingRules } from '@/lib/shop/cakeTiming';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -21,6 +22,8 @@ export async function GET() {
       shippingFee: s.shippingFee,
       leadDays: s.cakeLeadDays,
       maxDays: s.cakeMaxDays,
+      timing: cakeTimingRules(s),
+      contactUrl: s.cakeContactUrl,
     };
     const catalog = shop.enabled ? await publicCakeCatalog() : { categories: [], designs: [], hasUncategorized: false };
     return NextResponse.json({ shop, ...catalog, serverTime: new Date().toISOString() }, { headers: { 'Cache-Control': 'no-store' } });

@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -126,6 +125,7 @@ class _CreateExpenseScreenState extends State<CreateExpenseScreen> {
       _progress = 0;
     });
     try {
+      await preloadFiles([..._goods, ..._receipts]);
       FormData build() => FormData.fromMap({
         'amount': '$amount',
         'content': content,
@@ -133,11 +133,11 @@ class _CreateExpenseScreenState extends State<CreateExpenseScreen> {
         'note': _note.text.trim(),
         'goodsPhotos': [
           for (var i = 0; i < _goods.length; i++)
-            MultipartFile.fromFileSync(_goods[i].path, filename: 'hang_${DateTime.now().millisecondsSinceEpoch}_$i.jpg'),
+            xfilePart(_goods[i], filename: 'hang_${DateTime.now().millisecondsSinceEpoch}_$i.jpg'),
         ],
         'receiptPhotos': [
           for (var i = 0; i < _receipts.length; i++)
-            MultipartFile.fromFileSync(_receipts[i].path, filename: 'biennhan_${DateTime.now().millisecondsSinceEpoch}_$i.jpg'),
+            xfilePart(_receipts[i], filename: 'biennhan_${DateTime.now().millisecondsSinceEpoch}_$i.jpg'),
         ],
       });
       final r = await api.postForm(
@@ -172,7 +172,7 @@ class _CreateExpenseScreenState extends State<CreateExpenseScreen> {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: Image.file(File(list[i].path), width: 88, height: 88, fit: BoxFit.cover),
+                  child: xfileImage(list[i], width: 88, height: 88, fit: BoxFit.cover),
                 ),
                 Positioned(
                   right: 0,

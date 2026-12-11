@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SERIF, SIcon, pushRecentOrder, useShopBase, vnd } from './shopCommon';
 import { AuthPanel, ShopAccountInfo, ShopTopBar, VerifyPhonePanel, shopInputCls, useShopAccount } from './shopAccount';
 import DateInput from '@/components/shared/DateInput';
+import { CakeTimingRules, cakePickupSlots, earliestCakePickup, fmtHm, vnDayStart, vnMinuteOfDay } from '@/lib/shop/cakeTiming';
 
 /**
  * Đặt bánh theo mẫu (/dat-banh): danh mục → mẫu → size (giá) → vị → ngày giờ nhận → đặt.
@@ -22,6 +23,8 @@ interface CakeShop {
   shippingFee: number;
   leadDays: number;
   maxDays: number;
+  timing: CakeTimingRules;
+  contactUrl: string;
 }
 interface Size {
   id: string;
@@ -151,7 +154,8 @@ export default function CakeOrderApp() {
         <p className="text-[11px] uppercase tracking-[0.25em] text-[#c8773a] font-semibold mb-3">Đặt bánh theo mẫu</p>
         <h1 className={`${SERIF} text-3xl sm:text-5xl font-semibold leading-[1.08] tracking-tight max-w-3xl`}>Chọn mẫu, chọn size — tiệm làm riêng cho bạn</h1>
         <p className="mt-4 text-sm text-[#5c4a3a] max-w-2xl leading-relaxed">
-          Bánh làm mới theo đơn. Đặt trước ít nhất {shop.leadDays} ngày (tuỳ mẫu), nhận bánh {shop.openTime} – {shop.closeTime}
+          Bánh làm mới theo đơn. Cần chuẩn bị ít nhất {shop.timing.leadHoursSmall} tiếng với bánh từ {kPrice(shop.timing.priceThreshold)} trở xuống,{' '}
+          {shop.timing.leadHoursLarge} tiếng với bánh trên {kPrice(shop.timing.priceThreshold)}; nhận bánh {shop.timing.from} – {shop.timing.to}
           {shop.allowDelivery ? ', đến lấy tại tiệm hoặc giao tận nơi' : ' tại tiệm'}. Cần đăng nhập bằng số điện thoại để đặt và xem lại lịch sử đơn.
         </p>
         {shop.notice && <div className="mt-6 max-w-3xl rounded-2xl bg-[#f3ebdf] px-5 py-3 text-sm text-[#5c4a3a]">{shop.notice}</div>}
@@ -319,7 +323,11 @@ function DesignDrawer({
                 <div>
                   <h2 className={`${SERIF} text-2xl font-semibold leading-tight`}>{design.name}</h2>
                   {design.description && <p className="mt-2 text-sm text-[#5c4a3a] leading-relaxed whitespace-pre-line">{design.description}</p>}
-                  <p className="mt-2 text-xs text-[#8a7a6b]">Đặt trước ít nhất {design.leadDays} ngày</p>
+                  <p className="mt-2 text-xs text-[#8a7a6b]">
+                    {design.leadDays > 0
+                      ? `Đặt trước ít nhất ${design.leadDays} ngày`
+                      : `Chuẩn bị ít nhất ${shop.timing.leadHoursSmall} tiếng (bánh ≤ ${kPrice(shop.timing.priceThreshold)}) / ${shop.timing.leadHoursLarge} tiếng (bánh đắt hơn) · nhận ${shop.timing.from} – ${shop.timing.to}`}
+                  </p>
                 </div>
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8a7a6b] mb-3">Size</p>
@@ -447,11 +455,21 @@ function OrderForm({
   const [phone, setPhone] = useState(account.phone);
   const [method, setMethod] = useState<'pickup' | 'delivery'>('pickup');
   const [address, setAddress] = useState(account.address);
-  const today = vnDateStr(Date.now());
-  const minDate = addDays(today, design.leadDays);
+  // Giờ sớm nhất tính lại mỗi phút (khách để trang mở lâu)
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  const earliest = useMemo(() => earliestCakePickup(now, size.price, shop.timing, design.leadDays), [now, size.price, shop.timing, design.leadDays]);
+  const today = vnDateStr(now);
+  const minDate = vnDateStr(earliest.at);
   const maxDate = addDays(today, Math.max(shop.maxDays, design.leadDays));
   const [date, setDate] = useState(minDate);
   const [slot, setSlot] = useState('');
+  useEffect(() => {
+    if (date < minDate) setDate(minDate);
+  }, [date, minDate]);
   const [message, setMessage] = useState('');
   const [note, setNote] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
@@ -463,18 +481,9 @@ function OrderForm({
 
   const slots = useMemo(() => {
     if (!date) return [];
-    const [oh, om] = shop.openTime.split(':').map(Number);
-    const [ch, cm] = shop.closeTime.split(':').map(Number);
-    const base = Date.parse(date + 'T00:00:00Z') - VN_OFFSET;
-    const earliest = Date.now() + 60 * 60_000;
-    const out: { iso: string; label: string }[] = [];
-    for (let m = oh * 60 + om; m <= ch * 60 + cm; m += 30) {
-      const t = base + m * 60_000;
-      if (t < earliest) continue;
-      out.push({ iso: new Date(t).toISOString(), label: `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` });
-    }
-    return out;
-  }, [date, shop.openTime, shop.closeTime]);
+    const day = vnDayStart(Date.parse(date + 'T12:00:00Z'));
+    return cakePickupSlots(day, earliest.at, shop.timing).map((x) => ({ iso: new Date(x.at).toISOString(), label: x.label }));
+  }, [date, earliest.at, shop.timing]);
   useEffect(() => {
     if (!slots.some((s) => s.iso === slot)) setSlot('');
   }, [slots, slot]);
@@ -587,7 +596,25 @@ function OrderForm({
         <div>
           <p className={label}>{method === 'delivery' ? 'Ngày giờ giao' : 'Ngày giờ đến lấy'}</p>
           <DateInput className={shopInputCls} value={date} min={minDate} max={maxDate} onChange={(e) => setDate(e.target.value)} />
-          {date && <p className="mt-2 text-xs text-[#8a7a6b]">{fmtDay(date)} · sớm nhất {fmtDay(minDate)}</p>}
+          {date && (
+            <p className="mt-2 text-xs text-[#8a7a6b]">
+              {fmtDay(date)} · sớm nhất {fmtHm(vnMinuteOfDay(earliest.at))} {fmtDay(minDate)} · bánh này cần chuẩn bị {earliest.leadHours} tiếng
+            </p>
+          )}
+          {earliest.afterHours && (
+            <div className="mt-3 rounded-xl border border-[#e8c9a5] bg-[#fdf3e6] px-4 py-3 text-sm text-[#5c4a3a] leading-relaxed">
+              Đặt lúc này không kịp nhận bánh trong hôm nay (tiệm nhận bánh {shop.timing.from} – {shop.timing.to}, bánh này cần chuẩn bị {earliest.leadHours}{' '}
+              tiếng).{' '}
+              {shop.contactUrl ? (
+                <a href={shop.contactUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#c8773a] underline">
+                  Cần gấp, vui lòng nhắn tin qua Fanpage
+                </a>
+              ) : (
+                <b>Cần gấp, vui lòng nhắn tin qua Fanpage của tiệm{shop.phone ? ` hoặc gọi ${shop.phone}` : ''}</b>
+              )}
+              , hoặc nhận bánh sớm nhất lúc <b>{fmtHm(vnMinuteOfDay(earliest.at))}</b> {fmtDay(minDate)}.
+            </div>
+          )}
           <div className="mt-3 grid grid-cols-4 gap-2">
             {slots.map((s) => (
               <button

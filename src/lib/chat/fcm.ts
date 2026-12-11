@@ -55,6 +55,23 @@ async function getAccessToken(sa: ServiceAccount): Promise<string> {
   return cachedToken.token;
 }
 
+/** Thiết bị app: Android, iPhone, hoặc 'pwa' = bản web của app (/app/, FCM qua trình duyệt — iPhone chưa có app). */
+export type AppPlatform = 'android' | 'ios' | 'pwa';
+
+export function appPlatform(v: unknown): AppPlatform {
+  return v === 'ios' ? 'ios' : v === 'pwa' ? 'pwa' : 'android';
+}
+
+/** Bấm thông báo trên bản web → mở /app/ kèm việc / hội thoại / tab Nhân sự cần mở (app đọc query lúc khởi động). */
+function webLink(data: Record<string, string>): string | null {
+  const base = (process.env.PUBLIC_BASE_URL || 'https://kho.chumchumbakery.com').trim().replace(/\/+$/, '');
+  if (!base.startsWith('https://')) return null; // FCM chỉ nhận link https
+  const q = new URLSearchParams();
+  for (const k of ['taskId', 'threadId', 'hr']) if (data[k]) q.set(k, data[k]);
+  const qs = q.toString();
+  return `${base}/app/${qs ? `?${qs}` : ''}`;
+}
+
 export interface FcmMessage {
   title: string;
   body: string;
@@ -80,6 +97,12 @@ export async function sendFcm(deviceToken: string, m: FcmMessage): Promise<'ok' 
           apns: {
             headers: { 'apns-collapse-id': m.tag.slice(0, 64), 'apns-priority': '10' },
             payload: { aps: { sound: 'default', 'thread-id': m.tag } },
+          },
+          // Bản web (PWA): Android/iOS bỏ qua khối này
+          webpush: {
+            headers: { Urgency: 'high' },
+            notification: { tag: m.tag, icon: '/app/icons/Icon-192.png', badge: '/app/icons/Icon-192.png' },
+            ...(webLink(m.data) ? { fcm_options: { link: webLink(m.data) } } : {}),
           },
         },
       }),

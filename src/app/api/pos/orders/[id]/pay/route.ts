@@ -4,7 +4,7 @@ import { getSafeHeaderUser } from '@/lib/serverUtils';
 import { getOpenShiftId } from '@/lib/pos/shifts';
 import { deductFgForPosOrder } from '@/lib/pos/fgSale';
 import { autoIssueForPosOrder } from '@/lib/einvoice/store';
-import { checkPosOrderSellable, getOrderShortages, shortageMessage } from '@/lib/pos/sellCheck';
+import { checkPosOrderSellable, getOrderShortages, getOrderUnitConflicts, shortageMessage, unitConflictMessage } from '@/lib/pos/sellCheck';
 
 /** GET — kiểm tra trước khi mở popup thanh toán: có ca mở + đủ hàng kho thành phẩm. */
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
@@ -64,6 +64,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const shortages = await getOrderShortages(orderId);
     if (shortages.length) {
       return NextResponse.json({ error: shortageMessage(shortages), code: 'out_of_stock', shortages }, { status: 409 });
+    }
+    // Chiếc bánh đã quét tem mà vừa có khách đặt trên web / đã bán → chặn (khách quầy muốn lấy thì huỷ đơn web trước)
+    const unitConflicts = await getOrderUnitConflicts(orderId);
+    if (unitConflicts.length) {
+      return NextResponse.json({ error: unitConflictMessage(unitConflicts), code: 'unit_reserved', unitConflicts }, { status: 409 });
     }
 
     // 1. Update Order status — "giành" bằng điều kiện PaymentStatus để webhook QR + nút thanh toán

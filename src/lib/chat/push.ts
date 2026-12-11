@@ -10,7 +10,7 @@ import webpush from 'web-push';
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { getSettings, setSettings, previewOf, CHANNEL_LABELS, ChatChannel, MsgType } from './store';
 import { getChatBus, ChatEvent } from './bus';
-import { sendFcm } from './fcm';
+import { sendFcm, type AppPlatform } from './fcm';
 import { canAccessAccount, getChatAccessByUserName } from './access';
 
 export type PushMode = 'all' | 'mine';
@@ -103,7 +103,7 @@ const FCM_PREFIX = 'fcm:';
 export const fcmEndpoint = (token: string) => FCM_PREFIX + token;
 
 /** Đăng ký thiết bị app điện thoại (FCM token). */
-export async function savePushDevice(token: string, platform: 'android' | 'ios', userName: string, mode: PushMode, deviceName: string | null) {
+export async function savePushDevice(token: string, platform: AppPlatform, userName: string, mode: PushMode, deviceName: string | null) {
   if (!token || token.length > 700) throw new Error('FCM token không hợp lệ');
   await ensureTable();
   await executeNonQuery(

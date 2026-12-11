@@ -12,7 +12,7 @@ import { randomUUID } from 'crypto';
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { buildInvoiceData, EInvoiceLineInput, OPTION_USER_DEFINED } from './build';
-import { getMeInvoiceConfig, getStatus, MeInvoiceError, previewInvoice, publishInvoices, viewLink } from './meinvoice';
+import { getMeInvoiceConfig, getStatus, isSandboxTaxCode, MeInvoiceError, previewInvoice, publishInvoices, viewLink } from './meinvoice';
 
 export type EInvoiceSource = 'pos' | 'chat' | 'manual';
 export type EInvoiceStatus = 'pending' | 'publishing' | 'published' | 'error' | 'replaced';
@@ -359,7 +359,7 @@ async function insertRecord(input: CreateInput, settings: EInvoiceSettings, user
       Vat: { type: sql.Decimal(18, 2), value: built.totals.TotalVATAmountOC },
       Total: { type: sql.Decimal(18, 2), value: built.totals.TotalAmountOC },
       Lines: { type: sql.NVarChar(sql.MAX), value: JSON.stringify({ lines: input.lines, total: input.total }) },
-      Sandbox: { type: sql.Bit, value: cfg ? cfg.taxCode === '0101243150-733' : false },
+      Sandbox: { type: sql.Bit, value: cfg ? isSandboxTaxCode(cfg.taxCode) : false },
       User: { type: sql.NVarChar(100), value: user },
     }
   );

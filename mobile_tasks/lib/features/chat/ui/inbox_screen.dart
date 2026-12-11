@@ -56,7 +56,7 @@ class _InboxScreenState extends State<InboxScreen> {
 
   void _onEvent(ChatEvent e) {
     if (e.type == 'account') _loadAccounts();
-    if (e.type == 'message' || e.type == 'thread' || e.type == 'ready') {
+    if (e.type == 'message' || e.type == 'thread' || e.type == 'ready' || e.type == 'poll') {
       _reloadTimer?.cancel();
       _reloadTimer = Timer(const Duration(milliseconds: 400), _load);
     }

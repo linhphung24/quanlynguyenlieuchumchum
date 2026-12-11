@@ -34,8 +34,8 @@ export function getMeInvoiceConfig(): MeInvoiceConfig | null {
   return cfg.clientId && cfg.clientSecret && cfg.taxCode && cfg.username && cfg.password ? cfg : null;
 }
 
-/** Tài khoản thử của MISA (không gửi thuế) */
-export const isSandboxTaxCode = (taxCode: string) => taxCode === '0101243150-733';
+/** Tài khoản thử của MISA (không gửi thuế): MST 0101243150 với mọi đuôi MISA cấp cho sandbox (-731, -733...) */
+export const isSandboxTaxCode = (taxCode: string) => /^0101243150(-|$)/.test((taxCode || '').trim());
 
 export class MeInvoiceError extends Error {
   constructor(message: string, public code: string | null = null, public status = 0) {

@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -100,7 +100,7 @@ class _StepScreenState extends State<StepScreen> {
 
   /// Android có thể tắt app khi mở camera (máy yếu) → lấy lại ảnh vừa chụp.
   Future<void> _recoverLost() async {
-    if (!Platform.isAndroid) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
       final r = await _picker.retrieveLostData();
       if (!r.isEmpty && r.files != null && mounted) setState(() => _photos.addAll(r.files!));
@@ -325,6 +325,7 @@ class _StepScreenState extends State<StepScreen> {
     final photos = List<XFile>.from(_photos);
     final note = _note.text.trim();
     try {
+      await preloadFiles(photos);
       FormData build() => FormData.fromMap({
         'stepKey': _step.key,
         if (note.isNotEmpty) 'note': note,
@@ -333,7 +334,7 @@ class _StepScreenState extends State<StepScreen> {
         if (counted != null) 'countedQty': jsonEncode(counted),
         'photos': [
           for (var i = 0; i < photos.length; i++)
-            MultipartFile.fromFileSync(photos[i].path, filename: _fileName(photos[i], i)),
+            xfilePart(photos[i], filename: _fileName(photos[i], i)),
         ],
       });
       final d = await api.postForm(
@@ -692,7 +693,7 @@ class _StepScreenState extends State<StepScreen> {
     children: [
       ClipRRect(
         borderRadius: BorderRadius.circular(8),
-        child: Image.file(File(_photos[i].path), fit: BoxFit.cover),
+        child: xfileImage(_photos[i], fit: BoxFit.cover),
       ),
       if (_step.photoPerUnit)
         Positioned(

@@ -4,12 +4,12 @@
  * Data gửi kèm: `hr` = requests | approvals | payslip | attendance → app mở đúng màn.
  */
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
-import { isFcmConfigured, sendFcm } from '@/lib/chat/fcm';
+import { isFcmConfigured, sendFcm, type AppPlatform } from '@/lib/chat/fcm';
 import { ensureHrSchema } from './schema';
 
 export { isFcmConfigured };
 
-export async function saveHrDevice(token: string, platform: 'android' | 'ios', userId: number, deviceName: string | null) {
+export async function saveHrDevice(token: string, platform: AppPlatform, userId: number, deviceName: string | null) {
   if (!token || token.length > 700) throw new Error('FCM token không hợp lệ');
   await ensureHrSchema();
   await executeNonQuery(

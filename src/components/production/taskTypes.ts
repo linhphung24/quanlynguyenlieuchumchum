@@ -163,6 +163,8 @@ export interface Task {
     PayMethod?: 'cod' | 'transfer' | null;
     PaidAt?: string | null;
     PaidAmount?: number;
+    /** Đơn web: 'design' = bánh đặt theo mẫu (bếp làm mới) */
+    ShopKind?: string | null;
   } | null;
 }
 

@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -58,7 +57,7 @@ FormData photoForm(List<XFile> files, {Map<String, String> fields = const {}}) =
   ...fields,
   'photos': [
     for (var i = 0; i < files.length; i++)
-      MultipartFile.fromFileSync(files[i].path, filename: 'anh_${DateTime.now().millisecondsSinceEpoch}_$i.jpg'),
+      xfilePart(files[i], filename: 'anh_${DateTime.now().millisecondsSinceEpoch}_$i.jpg'),
   ],
 });
 
@@ -109,8 +108,9 @@ class _RefPhotosSectionState extends State<RefPhotosSection> {
     if (files.isEmpty || !mounted) return;
     setState(() => _uploading = true);
     try {
-      final d = await AppScope.of(context).api
-          .postForm('/api/production/tasks/${t.id}/ref-photos', () => photoForm(files));
+      final api = AppScope.of(context).api;
+      await preloadFiles(files);
+      final d = await api.postForm('/api/production/tasks/${t.id}/ref-photos', () => photoForm(files));
       widget.onChanged(ProductionTask((d['task'] as Map).cast<String, dynamic>()));
       if (mounted) showSnack(context, 'Đã thêm ảnh mẫu');
     } catch (e) {
@@ -356,6 +356,7 @@ class _CommentsSectionState extends State<CommentsSection> {
         await api.post(path, data: {'body': text});
       } else {
         final files = List<XFile>.from(_files);
+        await preloadFiles(files);
         await api.postForm(path, () => photoForm(files, fields: {'body': text}));
       }
       _ctl.clear();
@@ -452,7 +453,7 @@ class _CommentsSectionState extends State<CommentsSection> {
                             children: [
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(6),
-                                child: Image.file(File(_files[i].path), width: 58, height: 58, fit: BoxFit.cover),
+                                child: xfileImage(_files[i], width: 58, height: 58, fit: BoxFit.cover),
                               ),
                               Positioned(
                                 right: 0,

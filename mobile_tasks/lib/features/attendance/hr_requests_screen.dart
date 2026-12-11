@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -924,11 +923,12 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
       if (_photos.isEmpty) {
         await api.post('/api/hr/requests', data: body);
       } else {
+        await preloadFiles(_photos);
         await api.postForm(
           '/api/hr/requests',
           () => FormData.fromMap({
             'data': jsonEncode(body),
-            'photos': [for (final p in _photos) MultipartFile.fromFileSync(p.path, filename: p.name)],
+            'photos': [for (final p in _photos) xfilePart(p)],
           }),
         );
       }
@@ -1250,7 +1250,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                         children: [
                           ClipRRect(
                             borderRadius: BorderRadius.circular(10),
-                            child: Image.file(File(p.path), width: 84, height: 84, fit: BoxFit.cover),
+                            child: xfileImage(p, width: 84, height: 84, fit: BoxFit.cover),
                           ),
                           Positioned(
                             right: 0,

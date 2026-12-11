@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../api.dart';
 import '../features/attendance/hr_common.dart';
 import '../features/attendance/hr_home_screen.dart';
 import '../features/chat/ui/inbox_screen.dart';
@@ -32,13 +34,15 @@ class _HubShellState extends State<HubShell> with WidgetsBindingObserver {
     _s = AppScope.of(context);
     WidgetsBinding.instance.addObserver(this);
     if (_s.has(AppModule.chat)) _s.chat.realtime.start();
-    _s.push.start(
-      chat: _s.has(AppModule.chat),
-      tasks: _s.has(AppModule.tasks),
-      hr: _s.has(AppModule.attendance),
-      onOpen: _open,
-      onForeground: _onForeground,
-    );
+    _s.push
+        .start(
+          chat: _s.has(AppModule.chat),
+          tasks: _s.has(AppModule.tasks),
+          hr: _s.has(AppModule.attendance),
+          onOpen: _open,
+          onForeground: _onForeground,
+        )
+        .then((_) => _askWebPermission());
   }
 
   @override
@@ -57,6 +61,33 @@ class _HubShellState extends State<HubShell> with WidgetsBindingObserver {
     } else if (state == AppLifecycleState.paused) {
       _s.chat.realtime.stop();
     }
+  }
+
+  /// Bản web: trình duyệt chưa được hỏi quyền → nhắc bằng thanh dưới, bấm "Bật" (thao tác của người dùng) mới hỏi.
+  void _askWebPermission() {
+    if (!kIsWeb || !_s.push.webNeedsPermission) return;
+    final ctx = _s.navigatorKey.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(ctx);
+    messenger?.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 20),
+        content: const Text('Bật thông báo để nhận việc bếp, tin nhắn, nhắc chấm công'),
+        action: SnackBarAction(
+          label: 'Bật',
+          onPressed: () {
+            _s.push
+                .enableWeb()
+                .then((_) {
+                  messenger.showSnackBar(const SnackBar(content: Text('Đã bật thông báo')));
+                })
+                .catchError((Object e) {
+                  messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
+                });
+          },
+        ),
+      ),
+    );
   }
 
   void _open(PushTarget t) {

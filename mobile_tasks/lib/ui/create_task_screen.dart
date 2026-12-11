@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -374,7 +373,9 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       if (task != null && _refPhotos.isNotEmpty) {
         try {
           final files = List<XFile>.from(_refPhotos);
-          await AppScope.of(context).api.postForm('/api/production/tasks/${task.id}/ref-photos', () => photoForm(files));
+          final api = AppScope.of(context).api;
+          await preloadFiles(files);
+          await api.postForm('/api/production/tasks/${task.id}/ref-photos', () => photoForm(files));
         } catch (e) {
           if (mounted) showSnack(context, 'Đã lên việc nhưng chưa tải được ảnh mẫu: ${errorMessage(e)}', error: true);
         }
@@ -834,7 +835,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8),
-                          child: Image.file(File(_refPhotos[i].path), width: 76, height: 76, fit: BoxFit.cover),
+                          child: xfileImage(_refPhotos[i], width: 76, height: 76, fit: BoxFit.cover),
                         ),
                         Positioned(
                           right: 2,
