@@ -375,6 +375,7 @@ export type PageName =
   | 'admin-workflows'
   | 'admin-kitchen-app'
   | 'admin-shop'
+  | 'admin-delivery'
   | 'einvoices'
   | 'sales-review'
   | 'expense-review'

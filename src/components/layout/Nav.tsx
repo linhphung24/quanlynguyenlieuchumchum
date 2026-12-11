@@ -120,7 +120,10 @@ export default function Nav() {
     },
     {
       title: 'Bán hàng online',
-      items: [{ id: 'admin-shop', label: 'Cửa hàng online', icon: 'store' }],
+      items: [
+        { id: 'admin-shop', label: 'Cửa hàng online', icon: 'store' },
+        { id: 'admin-delivery', label: 'Vận chuyển (gọi ship)', icon: 'truck' },
+      ],
     },
     {
       title: 'Hệ thống & Phân quyền',

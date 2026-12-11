@@ -28,7 +28,8 @@ const PUBLIC_EXACT = new Set([
 // Tệp đính kèm chat phải công khai để Facebook / Zalo tải được (tên tệp ngẫu nhiên 128 bit)
 // Cửa hàng online cho khách (/shop): xem món, đặt hàng, tra cứu đơn — không đăng nhập (giới hạn tần suất trong route)
 // /api/hoa-don/: khách quét QR trên phiếu POS tự xuất hóa đơn công ty (link có chữ ký HMAC, hạn 3 giờ)
-const PUBLIC_PREFIX = ['/api/chat/files/', '/api/shop/', '/api/hoa-don/'];
+// /api/delivery/webhook/: Ahamove / Lalamove báo trạng thái chuyến ship (xác thực bằng khoá ?key= trong route)
+const PUBLIC_PREFIX = ['/api/chat/files/', '/api/shop/', '/api/hoa-don/', '/api/delivery/webhook/'];
 
 function isPublic(req: NextRequest) {
   const p = req.nextUrl.pathname.replace(/\/+$/, '');

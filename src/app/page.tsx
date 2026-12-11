@@ -59,6 +59,7 @@ const ProductionBoardPage = dynamic(() => import('@/components/production/Produc
 const ChatCustomersPage = dynamic(() => import('@/components/chat/ChatCustomersPage'), { loading: () => <PageLoading /> });
 const FinishedGoodsPage = dynamic(() => import('@/components/production/FinishedGoodsPage'), { loading: () => <PageLoading /> });
 const WorkflowsPage = dynamic(() => import('@/components/admin/WorkflowsPage'), { loading: () => <PageLoading /> });
+const DeliverySettingsPage = dynamic(() => import('@/components/admin/DeliverySettingsPage'), { loading: () => <PageLoading /> });
 const KitchenAppPage = dynamic(() => import('@/components/admin/KitchenAppPage'), { loading: () => <PageLoading /> });
 const HrAttendancePage = dynamic(() => import('@/components/hr/HrAttendancePage'), { loading: () => <PageLoading /> });
 const HrEmployeesPage = dynamic(() => import('@/components/hr/HrEmployeesPage'), { loading: () => <PageLoading /> });
@@ -227,6 +228,8 @@ export default function Home() {
         return <HrPayrollPage />;
       case 'admin-shop':
         return <ShopAdminPage />;
+      case 'admin-delivery':
+        return <DeliverySettingsPage />;
       case 'einvoices':
         return <EInvoicesPage />;
       case 'sales-review':

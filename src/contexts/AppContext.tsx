@@ -94,6 +94,7 @@ const PAGE_FEATURE_MAP: Record<PageName, string> = {
   'admin-workflows': 'Menu_Workflows',
   'admin-kitchen-app': 'Menu_Workflows',
   'admin-shop': 'Menu_OnlineShop',
+  'admin-delivery': 'Menu_OnlineShop',
   einvoices: 'Menu_EInvoices',
   // Quyền thật theo VAI TRÒ (canReviewSales) — xem canAccess
   'sales-review': 'Menu_EInvoices',
@@ -152,6 +153,7 @@ const VALID_PAGES: PageName[] = [
   'admin-workflows',
   'admin-kitchen-app',
   'admin-shop',
+  'admin-delivery',
   'einvoices',
   'sales-review',
   'expense-review',
@@ -193,7 +195,7 @@ function getInitialTabFromStorage(): PageName | null {
 }
 
 /** Trang của phân hệ Quản trị (hệ thống, phân quyền, quy trình). */
-const ADMIN_PAGES: PageName[] = ['users', 'permissions', 'audit-log', 'admin-workflows', 'admin-kitchen-app', 'admin-shop'];
+const ADMIN_PAGES: PageName[] = ['users', 'permissions', 'audit-log', 'admin-workflows', 'admin-kitchen-app', 'admin-shop', 'admin-delivery'];
 
 function getModuleForPage(page: PageName, preferredModule?: AppModule): AppModule {
   if (ADMIN_PAGES.includes(page)) return 'admin';

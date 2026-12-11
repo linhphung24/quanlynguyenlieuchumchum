@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../config.dart';
+import '../features/delivery/call_ship_screen.dart';
 import '../models.dart';
 import '../session.dart';
 import 'create_task_screen.dart';
@@ -80,11 +81,7 @@ String _sectionOf(ProductionTask t) {
   return 'open';
 }
 
-const _sectionLabels = {
-  'open': 'Cần làm · giờ lấy sớm trước',
-  'finished': 'Đã xong',
-  'delivered': 'Đã giao',
-};
+const _sectionLabels = {'open': 'Cần làm · giờ lấy sớm trước', 'finished': 'Đã xong', 'delivered': 'Đã giao'};
 const otherColumn = BoardColumn(otherTabId, 'Khác', Icons.more_horiz);
 
 /// Server cũ (chưa trả cấu hình tab). Không còn tab "Đã giao": việc xong nằm ở màn "Đã hoàn thành".
@@ -293,16 +290,14 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
   }
 
   Future<void> _create({bool wasteOnly = false}) async {
-    final created = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => CreateTaskScreen(wasteOnly: wasteOnly), fullscreenDialog: true),
-    );
+    final created = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => CreateTaskScreen(wasteOnly: wasteOnly), fullscreenDialog: true));
     if (created == true) _load();
   }
 
   Future<void> _requestMaterial() async {
-    final created = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const MaterialRequestScreen(), fullscreenDialog: true),
-    );
+    final created = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const MaterialRequestScreen(), fullscreenDialog: true));
     if (created == true) _load();
   }
 
@@ -482,6 +477,7 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
             ),
     );
   }
+
   /// Tab Giao hàng chia 2 phần:
   ///  - Sẵn sàng đi giao = hàng ship đã làm xong, chưa giao (việc của tab)
   ///  - Dự kiến = đơn ship còn đang chờ làm / đang làm (để shipper biết trước sắp đi đâu)
@@ -533,6 +529,9 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
                           rights: AppScope.of(context).effectiveRights,
                           onTap: () => _openTask(t),
                           onQuick: (s) => _quick(t, s),
+                          onCallShip: () async {
+                            if (await openCallShip(context, t)) _load(silent: true);
+                          },
                         ),
                     ],
                   ),
@@ -551,10 +550,12 @@ class _ShipCard extends StatelessWidget {
     required this.onTap,
     required this.onQuick,
     required this.rights,
+    required this.onCallShip,
     this.busy = false,
   });
   final ProductionTask task;
   final bool expected;
+  final VoidCallback onCallShip;
   final VoidCallback onTap;
   final void Function(WorkflowStep step) onQuick;
   final TaskRights rights;
@@ -574,7 +575,9 @@ class _ShipCard extends StatelessWidget {
     final phone = (t.phone ?? '').replaceAll(RegExp(r'[^0-9+]'), '');
     final name = (t.customerName ?? '').trim();
     final items = t.items.map(fmtItem).join(' · ');
-    final quickSteps = expected || t.status == 'todo' ? <WorkflowStep>[] : t.nextSteps.where(rights.canDo).take(2).toList();
+    final quickSteps = expected || t.status == 'todo'
+        ? <WorkflowStep>[]
+        : t.nextSteps.where(rights.canDo).take(2).toList();
     final due = t.dueAt;
     final late = due != null && due.isBefore(DateTime.now());
 
@@ -600,7 +603,11 @@ class _ShipCard extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Icon(Icons.location_on, size: 22, color: address.isEmpty ? Colors.red.shade400 : const Color(Brand.orange)),
+                    child: Icon(
+                      Icons.location_on,
+                      size: 22,
+                      color: address.isEmpty ? Colors.red.shade400 : const Color(Brand.orange),
+                    ),
                   ),
                   const SizedBox(width: 6),
                   Expanded(
@@ -686,6 +693,18 @@ class _ShipCard extends StatelessWidget {
                 Text(items, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
               ],
               if (expected && t.steps.isNotEmpty) ...[const SizedBox(height: 8), StepProgress(t)],
+              if (t.ship != null) ShipStatusBox(task: t, onChanged: () {}, compact: true),
+              if (!expected && t.canCallShip) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: busy ? null : onCallShip,
+                    icon: const Icon(Icons.local_shipping_outlined, size: 18),
+                    label: const Text('Gọi ship (Ahamove / Lalamove)'),
+                  ),
+                ),
+              ],
               if (quickSteps.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Row(

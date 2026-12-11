@@ -223,7 +223,19 @@ class ProductionTask {
     final log = stepLog;
     return log.isNotEmpty ? log.last.at : (deliveredAt ?? receivedAt ?? completedAt);
   }
+
   bool get hasThread => j['HasThread'] == true;
+
+  /// Chuyến ship gần nhất qua Ahamove / Lalamove (null = chưa gọi ship / server cũ)
+  ShipInfo? get ship => j['Ship'] is Map ? ShipInfo((j['Ship'] as Map).cast<String, dynamic>()) : null;
+
+  /// Gọi ship được: đơn đi ship (bánh đặt / đơn sỉ), bánh đã xong, chưa có chuyến đang chạy
+  bool get canCallShip =>
+      (isOrder || isWholesale) &&
+      isShip &&
+      !isFinished &&
+      (status == 'done' || status == 'received') &&
+      !(ship?.active ?? false);
 
   /// Gọi nguyên liệu: phiếu xuất kho NVL sinh khi người nhận xác nhận (chờ kế toán duyệt)
   bool get isMaterial => kind == 'material';
@@ -243,6 +255,43 @@ class ProductionTask {
 
   bool isFinalStep(WorkflowStep s) => steps.isNotEmpty && steps.last.key == s.key;
 }
+
+/// Chuyến ship qua hãng vận chuyển — khớp Ship ở server (mapTask, src/lib/production/tasks.ts).
+class ShipInfo {
+  ShipInfo(this.j);
+  final Map<String, dynamic> j;
+  int get id => (j['Id'] as num).toInt();
+  String get provider => '${j['Provider'] ?? ''}';
+  String get providerLabel => provider == 'ahamove'
+      ? 'Ahamove'
+      : provider == 'lalamove'
+      ? 'Lalamove'
+      : provider;
+
+  /// booking | assigning | accepted | picked_up | completed | cancelled | failed
+  String get status => '${j['Status'] ?? ''}';
+  bool get active => const ['booking', 'assigning', 'accepted', 'picked_up'].contains(status);
+  String get statusLabel => shipStatusLabel(status);
+  String? get shareLink => j['ShareLink'] as String?;
+  String? get driverName => j['DriverName'] as String?;
+  String? get driverPhone => j['DriverPhone'] as String?;
+  String? get driverPlate => j['DriverPlate'] as String?;
+  int? get fee => (j['Fee'] as num?)?.toInt();
+  bool get recipientPays => j['FeePayer'] == 'recipient';
+  int get cod => (j['Cod'] as num?)?.toInt() ?? 0;
+}
+
+String shipStatusLabel(String s) =>
+    const {
+      'booking': 'Đang gửi yêu cầu',
+      'assigning': 'Đang tìm tài xế',
+      'accepted': 'Tài xế đang tới lấy hàng',
+      'picked_up': 'Đang giao',
+      'completed': 'Đã giao xong',
+      'cancelled': 'Đã huỷ',
+      'failed': 'Không giao được',
+    }[s] ??
+    s;
 
 List<WorkflowStep> _steps(dynamic v) =>
     ((v as List?) ?? const []).map((e) => WorkflowStep((e as Map).cast<String, dynamic>())).toList();

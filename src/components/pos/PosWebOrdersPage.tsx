@@ -13,6 +13,8 @@ import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { Icon, Spinner, fmtMoney, SearchInput } from '@/components/shared/ui';
 import TaskDrawer from '@/components/production/TaskDrawer';
+import CallShipModal from '@/components/delivery/CallShipModal';
+import { SHIP_STATUS_LABELS } from '@/components/delivery/DeliverySection';
 import StepModal, { StepResult } from '@/components/production/StepModal';
 import { Task, TaskRights, WorkerGroup, WorkflowStep, canDoStep, currentStepLabel, fmtDue, fmtItem, fmtShort } from '@/components/production/taskTypes';
 import { tBtnPrimary, tBtnSecondary, tBtnDanger, tChip, tIconBtn, tInput } from './posUi';
@@ -57,6 +59,7 @@ export default function PosWebOrdersPage() {
   const [openId, setOpenId] = useState<number | null>(null);
   const [stepping, setStepping] = useState<{ task: Task; step: WorkflowStep } | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [shipId, setShipId] = useState<number | null>(null);
   const [workers, setWorkers] = useState<string[]>([]);
   const [groups, setGroups] = useState<WorkerGroup[]>([]);
   const seq = useRef(0);
@@ -308,6 +311,7 @@ Kiểm tra app ngân hàng trước khi xác nhận.`)) return;
                       onCancel={() => cancelOrder(t)}
                       canConfirmPay={canCancel && t.Status !== 'cancelled'}
                       onConfirmPay={() => confirmPay(t)}
+                      onCallShip={() => setShipId(t.Id)}
                     />
                   ))}
                 </div>
@@ -330,6 +334,16 @@ Kiểm tra app ngân hàng trước khi xác nhận.`)) return;
         />
       )}
       {stepping && <StepModal task={stepping.task} step={stepping.step} onClose={() => setStepping(null)} onDone={onStepDone} />}
+      {shipId != null && (
+        <CallShipModal
+          taskId={shipId}
+          onClose={() => setShipId(null)}
+          onDone={() => {
+            setShipId(null);
+            load(true);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -344,6 +358,7 @@ function OrderCard({
   onCancel,
   canConfirmPay,
   onConfirmPay,
+  onCallShip,
 }: {
   t: Task;
   busy: boolean;
@@ -354,6 +369,7 @@ function OrderCard({
   onCancel: () => void;
   canConfirmPay: boolean;
   onConfirmPay: () => void;
+  onCallShip: () => void;
 }) {
   const pay = t.Order?.PayMethod || null;
   const awaitingPay = pay === 'transfer' && !t.Order?.PaidAt;
@@ -362,6 +378,10 @@ function OrderCard({
   const steps = t.Steps.filter((s) => !s.notApplicable);
   const doneCount = steps.filter((s) => t.Steps.indexOf(s) <= t.StepIndex).length;
   const cake = t.Order?.CakeMessage?.trim();
+  const ship = t.Ship || null;
+  const shipActive = !!ship && ['booking', 'assigning', 'accepted', 'picked_up'].includes(ship.Status);
+  // Gọi ship khi bánh đã làm xong (bước "Đã xong" trở đi), đơn ship chưa có chuyến đang chạy
+  const canShip = t.DeliveryMethod === 'delivery' && t.Status !== 'cancelled' && !t.IsFinished && !shipActive && ['done', 'received'].includes(t.Status);
 
   return (
     <div className={`bg-white rounded-xl border ${overdue ? 'border-rose-300' : 'border-slate-200'} flex flex-col`}>
@@ -444,10 +464,28 @@ function OrderCard({
           {isDesignMaking(t) && ` · ${t.AssignedGroupName || 'bếp'} đang làm${t.Priority >= 2 ? ' · ưu tiên Cao' : ''}`}
         </div>
         {t.NotifyError && <div className="mt-1 text-xs text-rose-600">Chưa gửi được ảnh cho khách: {t.NotifyError}</div>}
+        {ship && (
+          <div
+            className={`mt-2 text-xs rounded-lg px-2.5 py-1.5 border ${
+              shipActive ? 'border-blue-200 bg-blue-50 text-blue-800' : ship.Status === 'completed' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-600'
+            }`}
+          >
+            <b>{ship.Provider === 'ahamove' ? 'Ahamove' : 'Lalamove'}</b> · {SHIP_STATUS_LABELS[ship.Status] || ship.Status}
+            {ship.DriverName && ` · ${ship.DriverName}`}
+            {ship.DriverPhone && ` · ${ship.DriverPhone}`}
+            {ship.DriverPlate && ` · ${ship.DriverPlate}`}
+            {ship.Fee != null && ` · phí ${fmtMoney(ship.Fee)}đ`}
+          </div>
+        )}
       </button>
 
-      {(next || canCancel || (awaitingPay && canConfirmPay)) && (
+      {(next || canCancel || canShip || (awaitingPay && canConfirmPay)) && (
         <div className="px-4 pb-4 flex flex-wrap gap-2">
+          {canShip && (
+            <button className={tBtnSecondary} disabled={busy} onClick={onCallShip}>
+              Gọi ship
+            </button>
+          )}
           {next && (
             <button className={`${tBtnPrimary} flex-1`} disabled={busy} onClick={() => onStep(next)}>
               {busy ? '...' : next.label}

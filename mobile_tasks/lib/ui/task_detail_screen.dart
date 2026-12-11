@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../config.dart';
+import '../features/delivery/call_ship_screen.dart';
 import '../models.dart';
 import '../session.dart';
 import 'create_task_screen.dart';
@@ -360,7 +361,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           ),
           child: Text(
             t.invoiceCode != null
-                ? 'Phiếu xuất kho ${t.invoiceCode} — ${t.invoiceStatus == 'approved' ? 'kế toán đã duyệt' : t.invoiceStatus == 'rejected' ? 'kế toán từ chối' : t.invoiceStatus == null ? 'phiếu đã bị xoá' : 'chờ kế toán duyệt'}'
+                ? 'Phiếu xuất kho ${t.invoiceCode} — ${t.invoiceStatus == 'approved'
+                      ? 'kế toán đã duyệt'
+                      : t.invoiceStatus == 'rejected'
+                      ? 'kế toán từ chối'
+                      : t.invoiceStatus == null
+                      ? 'phiếu đã bị xoá'
+                      : 'chờ kế toán duyệt'}'
                 : 'Chưa lập được phiếu xuất kho: ${t.invoiceError} — báo quản lý lập lại trên web',
             style: const TextStyle(fontWeight: FontWeight.w500),
           ),
@@ -369,6 +376,29 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       RefPhotosSection(task: t, onChanged: _taskChanged),
       ChecklistSection(task: t, onChanged: _taskChanged),
       ..._workflow(t, api),
+      if ((t.isOrder || t.isWholesale) && t.isShip && t.status != 'cancelled') ...[
+        const _Heading('Giao hàng qua hãng (Ahamove / Lalamove)'),
+        if (t.ship != null) ShipStatusBox(task: t, onChanged: () => _load()),
+        if (t.canCallShip)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: FilledButton.tonalIcon(
+              onPressed: () async {
+                if (await openCallShip(context, t)) _load();
+              },
+              icon: const Icon(Icons.local_shipping_outlined),
+              label: Text(t.ship == null ? 'Gọi ship' : 'Gọi ship lại'),
+            ),
+          )
+        else if (t.ship == null && !t.isFinished)
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text(
+              'Gọi ship được khi bánh đã xong (bước "Đã xong" trở đi).',
+              style: TextStyle(color: Colors.black54),
+            ),
+          ),
+      ],
       if (t.photos.isNotEmpty) ...[
         const _Heading('Ảnh thành phẩm'),
         Wrap(
@@ -377,8 +407,11 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           children: t.photos.map((p) => NetPhoto(url: api.absoluteUrl(p.url), size: 104)).toList(),
         ),
       ],
-      if ((t.isOrder || (t.isWholesale && (t.customerNotifiedAt != null || t.notifyError != null))) && t.completedAt != null)
-        ...[const SizedBox(height: 12), _notifyBox(t)],
+      if ((t.isOrder || (t.isWholesale && (t.customerNotifiedAt != null || t.notifyError != null))) &&
+          t.completedAt != null) ...[
+        const SizedBox(height: 12),
+        _notifyBox(t),
+      ],
       CommentsSection(taskId: t.id, comments: _comments, onChanged: _loadComments),
     ];
   }
@@ -465,16 +498,16 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       _Heading('Quy trình${t.workflowName != null ? ' · ${t.workflowName}' : ''}'),
       for (var i = 0; i < steps.length; i++)
         if (!steps[i].notApplicable)
-        _StepTile(
-          index: i,
-          step: steps[i],
-          done: i <= t.stepIndex,
-          isNext: nextKeys.contains(steps[i].key),
-          last: i == steps.length - 1,
-          entry: log[steps[i].key],
-          skipped: i <= t.stepIndex && log[steps[i].key] == null && t.stepLog.isNotEmpty,
-          api: api,
-        ),
+          _StepTile(
+            index: i,
+            step: steps[i],
+            done: i <= t.stepIndex,
+            isNext: nextKeys.contains(steps[i].key),
+            last: i == steps.length - 1,
+            entry: log[steps[i].key],
+            skipped: i <= t.stepIndex && log[steps[i].key] == null && t.stepLog.isNotEmpty,
+            api: api,
+          ),
     ];
   }
 }

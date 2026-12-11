@@ -185,6 +185,10 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
     title: 'Bảng lương',
     subtitle: 'Tính lương từ bảng công + quy định, thưởng / khấu trừ / tạm ứng, công bố phiếu lương lên app, chi lương',
   },
+  'admin-delivery': {
+    title: 'Vận chuyển (gọi ship)',
+    subtitle: 'Kết nối Ahamove / Lalamove: điểm lấy hàng, khoá API, webhook — nhân viên bấm Gọi ship ở đơn đi ship',
+  },
   'admin-shop': {
     title: 'Cửa hàng online',
     subtitle: 'Web đặt bánh cho khách — món lấy từ Menu bán, số lượng theo kho thành phẩm, đơn chạy theo quy trình',

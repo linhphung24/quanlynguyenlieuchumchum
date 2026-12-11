@@ -100,6 +100,20 @@ export interface ChecklistItem {
   doneAt?: string | null;
 }
 
+export interface TaskShip {
+  Id: number;
+  Provider: 'ahamove' | 'lalamove';
+  /** booking | assigning | accepted | picked_up | completed | cancelled | failed */
+  Status: string;
+  ShareLink: string | null;
+  DriverName: string | null;
+  DriverPhone: string | null;
+  DriverPlate: string | null;
+  Fee: number | null;
+  FeePayer: string | null;
+  Cod: number;
+}
+
 export interface Task {
   Id: number;
   Code: string;
@@ -152,6 +166,8 @@ export interface Task {
   Address: string | null;
   DeliveryMethod: 'pickup' | 'delivery';
   HasThread: boolean;
+  /** Chuyến ship gần nhất qua Ahamove / Lalamove (null = chưa gọi ship) */
+  Ship?: TaskShip | null;
   /** Thông tin đơn chat (bánh đặt / đơn web): chữ trên bánh, tổng tiền, ghi chú */
   Order?: {
     CakeMessage: string;

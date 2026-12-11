@@ -49,6 +49,13 @@ export function startZaloAlertScheduler() {
     } catch (err) {
       console.error('[shop-pay] scheduler error', err);
     }
+    // Chuyến ship Ahamove / Lalamove đang chạy: đọc lại trạng thái (phòng webhook không tới)
+    try {
+      const { pollActiveDeliveries } = await import('@/lib/delivery/bookings');
+      await pollActiveDeliveries();
+    } catch (err) {
+      console.error('[delivery] scheduler error', err);
+    }
     // Nhắc chấm công vào / ra ca (thông báo đẩy app)
     try {
       const { runAttendanceReminders } = await import('@/lib/hr/reminders');

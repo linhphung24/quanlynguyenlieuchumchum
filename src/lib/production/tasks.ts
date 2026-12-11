@@ -201,6 +201,8 @@ export function ensureTaskSchema(): Promise<void> {
       .then(() => ensureWorkflowSchema())
       // Cột thanh toán đơn web (PayMethod, PaidAt...) — SELECT_TASK đọc qua JOIN ChatOrders
       .then(() => import('@/lib/shop/payment').then((m) => m.ensurePaymentColumns()))
+      // Chuyến ship qua hãng vận chuyển — SELECT_TASK đọc chuyến gần nhất (OUTER APPLY DeliveryBookings)
+      .then(() => import('@/lib/delivery/schema').then((m) => m.ensureDeliverySchema()))
       .then(() => undefined)
       .catch((err) => {
         schemaReady = null;
@@ -364,6 +366,22 @@ function mapTask(r: any) {
     Address: r.OrderAddress || r.PartnerAddress || null,
     DeliveryMethod: (r.OrderDeliveryMethod || r.Fulfillment || 'pickup') as 'pickup' | 'delivery',
     HasThread: r.ThreadId != null,
+    /** Chuyến ship gần nhất qua hãng vận chuyển (Ahamove / Lalamove) — null = chưa gọi ship */
+    Ship:
+      r.ShipId != null
+        ? {
+            Id: Number(r.ShipId),
+            Provider: r.ShipProvider as 'ahamove' | 'lalamove',
+            Status: r.ShipStatus as string,
+            ShareLink: (r.ShipLink as string) || null,
+            DriverName: (r.ShipDriverName as string) || null,
+            DriverPhone: (r.ShipDriverPhone as string) || null,
+            DriverPlate: (r.ShipDriverPlate as string) || null,
+            Fee: r.ShipFee != null ? Number(r.ShipFee) : null,
+            FeePayer: (r.ShipFeePayer as string) || null,
+            Cod: Number(r.ShipCod) || 0,
+          }
+        : null,
   };
 }
 export type ProductionTask = ReturnType<typeof mapTask>;
@@ -377,10 +395,18 @@ const SELECT_TASK = `
          o.PayMethod AS OrderPayMethod, o.PaidAt AS OrderPaidAt, o.PaidAmount AS OrderPaidAmount, o.ShopKind AS OrderShopKind,
          (SELECT COUNT(*) FROM ProductionTaskComments c WHERE c.TaskId = t.Id AND c.Kind = 'comment') AS CommentCount,
          pg.Name AS AssignedGroupName,
-         (SELECT ISNULL(inv.ApprovalStatus, 'approved') FROM Invoices inv WHERE inv.Id = t.InvoiceId) AS InvoiceStatus
+         (SELECT ISNULL(inv.ApprovalStatus, 'approved') FROM Invoices inv WHERE inv.Id = t.InvoiceId) AS InvoiceStatus,
+         sb.ShipId, sb.ShipProvider, sb.ShipStatus, sb.ShipLink, sb.ShipDriverName, sb.ShipDriverPhone, sb.ShipDriverPlate,
+         sb.ShipFee, sb.ShipFeePayer, sb.ShipCod
   FROM ProductionTasks t
   LEFT JOIN ChatOrders o ON o.Id = t.ChatOrderId
-  LEFT JOIN ProductionGroups pg ON pg.Id = t.AssignedGroupId`;
+  LEFT JOIN ProductionGroups pg ON pg.Id = t.AssignedGroupId
+  OUTER APPLY (
+    SELECT TOP 1 b.Id AS ShipId, b.Provider AS ShipProvider, b.Status AS ShipStatus, b.ShareLink AS ShipLink,
+           b.DriverName AS ShipDriverName, b.DriverPhone AS ShipDriverPhone, b.DriverPlate AS ShipDriverPlate,
+           b.Fee AS ShipFee, b.FeePayer AS ShipFeePayer, b.Cod AS ShipCod
+    FROM DeliveryBookings b WHERE b.TaskId = t.Id ORDER BY b.Id DESC
+  ) sb`;
 
 async function nextTaskCode() {
   const vn = new Date(Date.now() + 7 * 3600 * 1000);
@@ -1051,6 +1077,25 @@ export async function deliverTaskForOrder(orderId: number, user: string) {
   const t = await getTask(Number(id));
   if (!t || t.Status === 'cancelled' || t.IsFinished || (PHASE_RANK[t.Status] ?? 0) < PHASE_RANK.done) return;
   await moveToStep(t, t.Steps.length - 1, { user, forced: true, note: 'đơn chat chuyển "Hoàn thành"' });
+}
+
+/**
+ * Hãng vận chuyển (Ahamove / Lalamove) báo giao thành công → đưa việc tới bước CUỐI (không đòi ảnh, ghi kho các bước
+ * còn lại như "Hoàn thành" đơn chat). Bánh đặt: đơn chat → "Hoàn thành" (tích điểm), việc chạy theo deliverTaskForOrder.
+ * Trả true nếu việc được đưa tới bước cuối. Không làm gì với việc đã huỷ / đã xong.
+ */
+export async function finishTaskByCarrier(taskId: number, user: string, note: string) {
+  await ensureTaskSchema();
+  const t = await getTask(taskId);
+  if (!t || t.Status === 'cancelled' || t.IsFinished) return false;
+  if (t.ChatOrderId && t.OrderStatus !== 'done' && t.OrderStatus !== 'cancelled') {
+    const { updateChatOrderStatus } = await import('@/lib/chat/orders');
+    await updateChatOrderStatus(t.ChatOrderId, 'done', user);
+  }
+  const again = await getTask(taskId);
+  if (!again || again.Status === 'cancelled' || again.IsFinished) return !!again?.IsFinished;
+  await moveToStep(again, lastApplicableIndex(again.Steps), { user, forced: true, note });
+  return true;
 }
 
 /** Nhận việc / bắt đầu làm (API cũ) = bước kế tiếp có trạng thái "Đang làm". */

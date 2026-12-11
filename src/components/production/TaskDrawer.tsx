@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { printStocktake } from './stocktakePrint';
+import DeliverySection from '@/components/delivery/DeliverySection';
 import { Badge, Icon, Spinner, btnDanger, btnPrimary, btnSecondary, fieldCls, rowIconBtnDanger, textareaCls } from '@/components/shared/ui';
 import {
   ACTOR_LABELS,
@@ -141,6 +142,18 @@ export default function TaskDrawer({
               </Section>
 
               <WorkflowSection t={t} onView={setViewer} />
+
+              {(t.Kind === 'order' || t.Kind === 'wholesale') && t.DeliveryMethod === 'delivery' && (
+                <DeliverySection
+                  taskId={t.Id}
+                  canBook={t.Status !== 'cancelled' && !t.IsFinished}
+                  onChanged={() => {
+                    api<{ task: Task }>(`/api/production/tasks/${t.Id}`)
+                      .then((r) => applied(r.task))
+                      .catch(() => {});
+                  }}
+                />
+              )}
 
               {t.Kind === 'material' && (
                 <Section title="Nguyên liệu gọi & phiếu xuất kho">
