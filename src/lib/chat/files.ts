@@ -8,6 +8,7 @@
 import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
+import { compressImage, type CompressOptions } from '@/lib/imageCompress';
 
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 export const MAX_FILES_PER_SEND = 10;
@@ -101,8 +102,21 @@ function safeName(name: string) {
   return n || 'tep';
 }
 
-/** Kiểm tra + lưu 1 tệp tải lên. Ném lỗi tiếng Việt nếu không hợp lệ. */
-export async function saveUpload(data: Buffer, originalName: string, mimeHint?: string): Promise<StoredFile> {
+export interface SaveUploadOptions {
+  /**
+   * Nén ảnh JPG/PNG/WebP trước khi lưu (mặc định BẬT, cạnh dài 1920px, chất lượng 80).
+   * false = lưu nguyên. Xem `lib/imageCompress.ts`.
+   */
+  compress?: boolean | CompressOptions;
+}
+
+/** Kiểm tra + lưu 1 tệp tải lên. Ném lỗi tiếng Việt nếu không hợp lệ. Ảnh được nén (xem SaveUploadOptions). */
+export async function saveUpload(
+  data: Buffer,
+  originalName: string,
+  mimeHint?: string,
+  options: SaveUploadOptions = {}
+): Promise<StoredFile> {
   let name = safeName(originalName);
   let ext = extOf(name);
   if (!ext && mimeHint) {
@@ -113,6 +127,17 @@ export async function saveUpload(data: Buffer, originalName: string, mimeHint?: 
   if (BLOCKED_EXT.has(ext)) throw new Error(`Không cho phép gửi tệp .${ext}`);
   if (!data.length) throw new Error(`Tệp "${name}" rỗng`);
   if (data.length > MAX_FILE_BYTES) throw new Error(`Tệp "${name}" vượt quá 25 MB`);
+
+  if (options.compress !== false && kindOf(mimeOfExt(ext), ext) === 'image') {
+    const r = await compressImage(data, ext, typeof options.compress === 'object' ? options.compress : {});
+    if (r.changed) {
+      data = r.data;
+      if (r.ext !== ext) {
+        name = name.replace(/\.[a-z0-9]{1,8}$/i, '') + `.${r.ext}`;
+        ext = r.ext;
+      }
+    }
+  }
 
   const mime = mimeOfExt(ext);
   const kind = kindOf(mime, ext);

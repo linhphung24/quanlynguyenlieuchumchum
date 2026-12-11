@@ -24,6 +24,14 @@ rm -rf /var/www/chumchum-web/*
 tar -xzf /tmp/chumchum_web_deploy.tar.gz -C /var/www/chumchum-web
 chown -R root:root /var/www/chumchum-web
 
+echo "==> 2b. Thư viện nén ảnh (sharp bản Linux, /opt/chumchum-tools)..."
+# Bản build làm trên Windows → sharp trong gói là bản win32. Không cài được thì server vẫn chạy, chỉ không nén ảnh.
+if [ ! -d /opt/chumchum-tools/node_modules/sharp ]; then
+    mkdir -p /opt/chumchum-tools
+    (cd /opt/chumchum-tools && { [ -f package.json ] || npm init -y >/dev/null; } && npm i sharp@0.33.5 --no-audit --no-fund) \
+        || echo "⚠ Không cài được sharp — ảnh tải lên sẽ lưu nguyên (không nén)"
+fi
+
 echo "==> 3. Khởi động Quản lý kho trên PM2 (Port 3005)..."
 cd /var/www/chumchum-web
 pm2 delete chumchum-warehouse-web 2>/dev/null || true

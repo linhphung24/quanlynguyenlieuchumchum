@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
     }
     const data = Buffer.from(await f.arrayBuffer());
     if (!imageSize(data)) return NextResponse.json({ error: 'Tệp không phải ảnh JPG/PNG/GIF/WebP' }, { status: 400 });
-    const stored = await saveUpload(data, f.name || 'avatar.jpg', f.type);
+    const stored = await saveUpload(data, f.name || 'avatar.jpg', f.type, { compress: { maxSide: 512 } });
     if (stored.kind !== 'image') return NextResponse.json({ error: 'Tệp không phải ảnh' }, { status: 400 });
     const profile = await setAvatar(a.userId, `/api/chat/files/${stored.id}`, a.user);
     return NextResponse.json({ profile });

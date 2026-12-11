@@ -391,7 +391,10 @@ export async function punch(input: PunchInput): Promise<{ punch: Punch; message:
   if (input.selfie) {
     if (input.selfie.data.length > MAX_FILE_BYTES) throw httpError('Ảnh quá lớn');
     if (!imageSize(input.selfie.data)) throw httpError('Ảnh selfie không hợp lệ');
-    const stored = await saveUpload(input.selfie.data, input.selfie.name || 'selfie.jpg', input.selfie.mime);
+    // Selfie chỉ để soát mặt → 800px là đủ (~80 KB / ảnh)
+    const stored = await saveUpload(input.selfie.data, input.selfie.name || 'selfie.jpg', input.selfie.mime, {
+      compress: { maxSide: 800, quality: 75 },
+    });
     selfieUrl = `/api/chat/files/${stored.id}`;
   }
 

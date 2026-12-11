@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "deploy_vps.sh": {
-    "mtime": 1795661286.184396,
-    "seen": 1795661369.720905,
-    "ast_hash": "0a96ba9ef30189339f01b12f0493ddea",
+    "mtime": 1796985234.342076,
+    "seen": 1796985505.626304,
+    "ast_hash": "dd85b094db2bf746e06577cdf95cce13",
     "semantic_hash": ""
   },
   "ecosystem.config.js": {
@@ -222,9 +222,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1795754084.8730898,
-    "seen": 1795754278.5969543,
-    "ast_hash": "69cccf79b9f8beb78b8a9bb5e17d1444",
+    "mtime": 1796985117.4639564,
+    "seen": 1796985505.6511185,
+    "ast_hash": "a0ef502bd23a72b3dc2d283815978bd2",
     "semantic_hash": ""
   },
   "postcss.config.js": {
@@ -1374,9 +1374,9 @@
     "semantic_hash": ""
   },
   "src/lib/chat/files.ts": {
-    "mtime": 1793173773.547938,
-    "seen": 1794793255.727389,
-    "ast_hash": "cfbef85a72bfd625ab64536643f5917d",
+    "mtime": 1796985195.1609066,
+    "seen": 1796985505.7321224,
+    "ast_hash": "80583de3225d95b25c15769540a17c26",
     "semantic_hash": ""
   },
   "src/lib/chat/loyalty.ts": {
@@ -3174,9 +3174,9 @@
     "semantic_hash": ""
   },
   "src/app/api/me/avatar/route.ts": {
-    "mtime": 1796098584.1127274,
-    "seen": 1796098777.2037928,
-    "ast_hash": "68336720a185d12d432ad2c839651f9a",
+    "mtime": 1796985201.3862183,
+    "seen": 1796985505.678025,
+    "ast_hash": "8a57e84e76dd2fea06ec638ed089df7e",
     "semantic_hash": ""
   },
   "src/app/api/me/password/route.ts": {
@@ -3594,9 +3594,9 @@
     "semantic_hash": ""
   },
   "src/lib/hr/punch.ts": {
-    "mtime": 1796574717.6983836,
-    "seen": 1796574830.2091196,
-    "ast_hash": "b69ff415de0659d5cb6cf68a74b3b3ee",
+    "mtime": 1796985201.3461154,
+    "seen": 1796985505.7400138,
+    "ast_hash": "9957672255f67ad5597207f1f0357100",
     "semantic_hash": ""
   },
   "src/lib/hr/schema.ts": {
@@ -4062,9 +4062,9 @@
     "semantic_hash": ""
   },
   "deploy_test_vps.sh": {
-    "mtime": 1796826523.420513,
-    "seen": 1796959206.7005527,
-    "ast_hash": "9ea67ccf0b866ddbdb010ef6e57bd13a",
+    "mtime": 1796985234.3430812,
+    "seen": 1796985505.626304,
+    "ast_hash": "bd37d91caab408446389d2433c1fba6c",
     "semantic_hash": ""
   },
   "scripts/create_test_db.js": {
@@ -4283,10 +4283,22 @@
     "ast_hash": "96ace5e4e16a1e1d280af1596e0801d5",
     "semantic_hash": ""
   },
+  "scripts/compress_uploads.js": {
+    "mtime": 1796985233.9397533,
+    "seen": 1796985505.6521184,
+    "ast_hash": "42d80dcf62394be662330a4496097211",
+    "semantic_hash": ""
+  },
+  "src/lib/imageCompress.ts": {
+    "mtime": 1796985428.9018743,
+    "seen": 1796985505.7415185,
+    "ast_hash": "c743ceed6f9e6c2b0861afd3795ca312",
+    "semantic_hash": ""
+  },
   "package-lock.json": {
-    "mtime": 1795754084.977257,
-    "seen": 1795754278.7027273,
-    "ast_hash": "5843799cba5da60fe1e4889ee8aa7b01",
+    "mtime": 1796985117.5834353,
+    "seen": 1796985505.7923145,
+    "ast_hash": "900447d91f036825e43e6cd66f51a837",
     "semantic_hash": ""
   },
   "tools/cham-cong-agent/package-lock.json": {

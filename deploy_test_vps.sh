@@ -105,6 +105,13 @@ if [ "$CREATE_DB" = "1" ]; then
   fi
 fi
 
+if [ ! -d "$TOOLS_DIR/node_modules/sharp" ]; then
+  echo "==> Cài thư viện nén ảnh (sharp bản Linux) vào $TOOLS_DIR..."
+  mkdir -p "$TOOLS_DIR"
+  (cd "$TOOLS_DIR" && { [ -f package.json ] || npm init -y >/dev/null; } && npm i sharp@0.33.5 --no-audit --no-fund) \
+    || echo "⚠ Không cài được sharp — ảnh tải lên sẽ lưu nguyên (không nén)"
+fi
+
 echo "==> 3. Khởi động $PM2_NAME (cổng $PORT, chỉ nghe nội bộ)..."
 cd "$APP_DIR"
 pm2 delete "$PM2_NAME" 2>/dev/null || true
