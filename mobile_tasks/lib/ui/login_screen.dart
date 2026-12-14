@@ -96,7 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: TextStyle(color: Colors.black54),
                     ),
                     const SizedBox(height: 28),
-                    if (kIsTestBuild || (kIsWeb && Uri.base.host.startsWith('test.'))) ...[
+                    if (kShowTestLabel || (kIsWeb && Uri.base.host.startsWith('test.'))) ...[
                       const _Banner(
                         text: 'Bản thử nghiệm — dữ liệu demo, không phải dữ liệu thật của tiệm.',
                         color: Color(Brand.orange),

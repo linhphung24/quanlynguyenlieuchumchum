@@ -1,4 +1,5 @@
 import { executeQuery, executeNonQuery, sql } from '@/lib/db';
+import { ensureStoresTable, parseStoreAccess, serializeStoreAccess } from '@/lib/stores';
 import {
   hashPassword,
   isHashedPassword,
@@ -74,6 +75,7 @@ export async function getAllUsers(): Promise<User[]> {
   await ensureChatAccessColumn();
   await ensureMobileTilesColumn();
   await ensureProfileColumns();
+  await ensureStoresTable();
   const rows = await executeQuery<any>('SELECT * FROM Users ORDER BY Id');
   return rows.map((r) => ({
     Id: Number(r.Id),
@@ -82,6 +84,7 @@ export async function getAllUsers(): Promise<User[]> {
     Role: r.Role || 'staff',
     ChatAccountIds: parseChatAccess(r.ChatAccountIds),
     MobileModules: parseMobileTiles(r.MobileModules),
+    StoreIds: parseStoreAccess(r.StoreIds),
     Position: r.Position || '',
     Phone: r.Phone || '',
     Email: r.Email || '',
@@ -180,6 +183,26 @@ export async function saveUser(
       'User',
       String(user.Id || user.Username),
       `Ô app điện thoại của ${user.Username}: ${tiles === null ? 'theo vai trò' : tiles.length ? tiles.join(', ') : 'không có'}`
+    );
+  }
+
+  // Cửa hàng được làm việc: chỉ ghi khi client gửi field (undefined = giữ nguyên; null = mọi cửa hàng)
+  if (user.StoreIds !== undefined) {
+    await ensureStoresTable();
+    const access = user.StoreIds === null ? null : parseStoreAccess(user.StoreIds) || [];
+    const where = user.Id ? 'Id = @Id' : 'Username = @User';
+    await executeNonQuery(`UPDATE Users SET StoreIds = @S WHERE ${where}`, {
+      S: { type: sql.NVarChar(200), value: serializeStoreAccess(access) },
+      Id: { type: sql.Int, value: user.Id || 0 },
+      User: { type: sql.NVarChar(50), value: user.Username || '' },
+    });
+    await logAudit(
+      currentUser,
+      currentUser,
+      'UPDATE',
+      'User',
+      String(user.Id || user.Username),
+      `Cửa hàng được làm việc của ${user.Username}: ${access === null ? 'tất cả' : access.length ? access.join(', ') : 'không có'}`
     );
   }
 

@@ -10,6 +10,7 @@ import {
   listExpenseVouchers,
   readExpenseForm,
 } from '@/lib/pos/expenseVouchers';
+import { resolveStoreId } from '@/lib/stores';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,6 +76,7 @@ export async function POST(req: NextRequest) {
     await ensureExpenseSchema();
     const { goods, receipts, fields } = await readExpenseForm(await req.formData());
     const v = await createExpenseVoucher({
+      storeId: await resolveStoreId(req, { sales: true }),
       amount: Number(fields.amount) || 0,
       content: fields.content || '',
       payee: fields.payee || '',

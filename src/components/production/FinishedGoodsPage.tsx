@@ -30,6 +30,7 @@ import {
 import { fmtShort } from "./taskTypes";
 import FgOpeningTab from "./FgOpeningTab";
 import FgVouchersView from "./FgVouchersView";
+import TransfersView from "./TransfersView";
 import DateInput from '@/components/shared/DateInput';
 
 const FEATURE = "Menu_FinishedGoods";
@@ -162,12 +163,13 @@ function ExpiryBadge({ item }: { item?: ExpiryItem }) {
  * Tồn tự tăng/giảm khi việc bếp qua bước quy trình có tính kho; kiểm kê / huỷ hàng ghi tay. Tách hẳn kho nguyên liệu.
  */
 export default function FinishedGoodsPage() {
-  const { toast, hasPermission, user } = useApp();
+  const { toast, hasPermission, user, stores, storeId } = useApp();
   const api = useChatApi();
   const canEdit = user?.Role === "admin" || hasPermission(FEATURE, "edit");
+  const storeName = stores.find((s) => s.Id === storeId)?.Name || "";
 
   const [tab, setTab] = useState<
-    "stock" | "opening" | "vouchers" | "expiry" | "waste"
+    "stock" | "opening" | "vouchers" | "expiry" | "waste" | "transfers"
   >("stock");
   const [rows, setRows] = useState<StockRow[]>([]);
   const [expiry, setExpiry] = useState<ExpiryData | null>(null);
@@ -310,6 +312,12 @@ export default function FinishedGoodsPage() {
           {tabBtn("vouchers", "Lịch sử nhập hàng bán")}
           {tabBtn("expiry", "Hạn dùng", stats.expiredItems)}
           {tabBtn("waste", "Huỷ hàng")}
+          {stores.length > 1 && tabBtn("transfers", "Chuyển hàng")}
+          {stores.length > 1 && (
+            <span className="ml-2 text-xs text-slate-500" title="Đổi kho ở ô chọn cửa hàng góc trên màn hình">
+              Kho: <b className="text-slate-800">{storeName}</b>
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {tab === "stock" && (
@@ -639,6 +647,8 @@ export default function FinishedGoodsPage() {
       )}
 
       {tab === "vouchers" && <FgVouchersView />}
+
+      {tab === "transfers" && <TransfersView />}
 
       {tab === "expiry" && (
         <ExpiryTab

@@ -9,6 +9,7 @@ import {
   getTask,
   receiveTask,
   resendCustomerPhotos,
+  resolveTransferTask,
   retryMaterialInvoice,
   startTask,
   undoTaskStep,
@@ -43,6 +44,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
  *  - resend                 : gửi lại ảnh bánh cho khách khi lần trước lỗi — quyền sửa
  *  - undo                   : quản lý lùi 1 bước (hoàn kho thành phẩm của bước đó) — quyền create
  *  - checklist { op: add|toggle|rename|remove, text?, itemId?, done? } — quyền sửa
+ *  - resolve_discrepancy { shortage?: loss|return|found, surplus?: source|dest, note } : quản lý xử lý báo cáo lệch chuyển hàng — quyền create
  *  - material_invoice       : Gọi nguyên liệu — lập lại phiếu xuất kho NVL khi lần tự lập lỗi — quyền create
  */
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
@@ -98,11 +100,18 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         let ok = rights.create;
         if (!ok) {
           const t = await getTask(id);
-          ok = !!t && t.Kind === 'material' && t.CreatedBy === a.user;
+          // Gọi NVL / chuyển hàng: người tạo tự huỷ được khi chưa làm bước nào (chuyển hàng: chưa xuất kho)
+          ok = !!t && (t.Kind === 'material' || (t.Kind === 'transfer' && t.StepIndex < 0)) && t.CreatedBy === a.user;
         }
         const d = need(ok);
         if (d) return d;
         task = await cancelTask(id, a.user);
+        break;
+      }
+      case 'resolve_discrepancy': {
+        const d = need(rights.create);
+        if (d) return d;
+        task = await resolveTransferTask(id, { shortage: body.shortage, surplus: body.surplus, note: body.note }, a.user);
         break;
       }
       case 'material_invoice': {

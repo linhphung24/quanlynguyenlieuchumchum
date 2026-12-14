@@ -65,6 +65,17 @@ class _StepScreenState extends State<StepScreen> {
     return n;
   }
 
+  /// Nhận hàng chuyển: số dòng có số nhận khác số gửi
+  int get _recvDiff {
+    if (!_step.receiveQty) return 0;
+    var n = 0;
+    for (var i = 0; i < _recv.length; i++) {
+      final q = _parse(_recv[i].text);
+      if (q != null && q != widget.task.items[i].qty) n++;
+    }
+    return n;
+  }
+
   static String _num(num v) => v == v.roundToDouble() ? v.toInt().toString() : v.toString();
   num? _parse(String s) => num.tryParse(s.trim().replaceAll(',', '.'));
 
@@ -247,14 +258,23 @@ class _StepScreenState extends State<StepScreen> {
         }
         vals.add(q);
       }
-      if (!vals.any((q) => q > 0)) {
+      final transfer = _step.receiveQty;
+      final mismatch = List.generate(items.length, (i) => vals[i] != items[i].qty).any((x) => x);
+      if (!transfer && !vals.any((q) => q > 0)) {
         showSnack(context, 'Chưa nhận nguyên liệu nào', error: true);
+        return;
+      }
+      // Chuyển hàng: nhận khác số gửi = báo cáo lệch gửi quản lý → bắt buộc lý do
+      if (transfer && mismatch && _note.text.trim().isEmpty) {
+        showSnack(context, 'Số nhận khác số gửi — ghi lý do lệch ở ô ghi chú (báo cáo gửi quản lý)', error: true);
         return;
       }
       final ok = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: const Text('Xác nhận đã nhận đúng số lượng?'),
+          title: Text(
+            transfer ? (mismatch ? 'Báo cáo lệch & nhận hàng?' : 'Xác nhận nhận đủ hàng?') : 'Xác nhận đã nhận đúng số lượng?',
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -279,12 +299,16 @@ class _StepScreenState extends State<StepScreen> {
                 if (List.generate(items.length, (i) => vals[i] != items[i].qty).any((x) => x))
                   const Padding(
                     padding: EdgeInsets.only(top: 6),
-                    child: Text('Số màu cam: khác số đã gọi', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                    child: Text('Số màu cam: khác số đã gửi / gọi', style: TextStyle(fontSize: 12, color: Colors.black54)),
                   ),
                 const SizedBox(height: 10),
-                const Text(
-                  'Bấm Xác nhận là hoàn tất — hệ thống tự lập phiếu xuất kho nguyên liệu, chờ kế toán duyệt.',
-                  style: TextStyle(fontSize: 13, color: Colors.black54),
+                Text(
+                  transfer
+                      ? (mismatch
+                            ? 'Kho cửa hàng được cộng đúng số thực nhận. Phiếu được đánh dấu LỆCH và báo quản lý xử lý.'
+                            : 'Kho cửa hàng được cộng đúng số đã nhận.')
+                      : 'Bấm Xác nhận là hoàn tất — hệ thống tự lập phiếu xuất kho nguyên liệu, chờ kế toán duyệt.',
+                  style: const TextStyle(fontSize: 13, color: Colors.black54),
                 ),
               ],
             ),
@@ -480,9 +504,11 @@ class _StepScreenState extends State<StepScreen> {
             if (_step.confirmQty) ...[
               const Text('Số lượng thực nhận', style: TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
-              const Text(
-                'Kiểm từng nguyên liệu kho đã giao. Giao khác số gọi thì sửa lại số thực nhận.',
-                style: TextStyle(fontSize: 12, color: Colors.black54),
+              Text(
+                _step.receiveQty
+                    ? 'Đếm từng món nhận được từ ${t.fromStoreName.isEmpty ? 'kho đi' : t.fromStoreName}. Khác số gửi thì sửa lại và ghi lý do.'
+                    : 'Kiểm từng nguyên liệu kho đã giao. Giao khác số gọi thì sửa lại số thực nhận.',
+                style: const TextStyle(fontSize: 12, color: Colors.black54),
               ),
               const SizedBox(height: 8),
               for (var i = 0; i < t.items.length; i++)
@@ -496,7 +522,7 @@ class _StepScreenState extends State<StepScreen> {
                           children: [
                             Text(t.items[i].name, style: const TextStyle(fontWeight: FontWeight.w500)),
                             Text(
-                              'Gọi ${_num(t.items[i].qty)} ${t.items[i].unit ?? ''}',
+                              '${_step.receiveQty ? 'Gửi' : 'Gọi'} ${_num(t.items[i].qty)} ${t.items[i].unit ?? ''}',
                               style: const TextStyle(fontSize: 12, color: Colors.black45),
                             ),
                           ],
@@ -558,7 +584,9 @@ class _StepScreenState extends State<StepScreen> {
               minLines: 1,
               maxLines: 3,
               decoration: InputDecoration(
-                labelText: _step.countStock && _countDiff > 0 ? 'Lý do lệch *' : 'Ghi chú (không bắt buộc)',
+                labelText: (_step.countStock && _countDiff > 0) || (_step.receiveQty && _recvDiff > 0)
+                    ? 'Lý do lệch *'
+                    : 'Ghi chú (không bắt buộc)',
                 hintText: _step.countStock ? 'vd: 1 bánh rơi vỡ chưa ghi huỷ' : 'vd: thiếu 2 cái, bù chiều nay',
                 border: const OutlineInputBorder(),
               ),
@@ -604,7 +632,7 @@ class _StepScreenState extends State<StepScreen> {
                               ? 'Bàn giao trước ${_photos.length}/${_step.minPhotos}'
                               : _step.countStock
                               ? (_countLeft > 0 ? 'Còn $_countLeft món chưa kiểm' : 'Hoàn thành')
-                              : (_step.confirmQty ? 'Xác nhận đã nhận' : (_notify ? 'Xong & gửi khách' : 'Xác nhận')),
+                              : (_step.receiveQty ? 'Xác nhận nhận hàng' : _step.confirmQty ? 'Xác nhận đã nhận' : (_notify ? 'Xong & gửi khách' : 'Xác nhận')),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),

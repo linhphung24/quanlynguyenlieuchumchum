@@ -11,6 +11,7 @@ import {
   broadcastCustomerOrder,
   broadcastClearCustomerDisplay,
   subscribeCustomerDisplay,
+  rebroadcastLatestCustomerDisplay,
   isSecondaryDisplayEnabled,
   setSecondaryDisplayEnabled,
   openCustomerDisplayWindow,
@@ -120,9 +121,10 @@ export default function PosTablesPage() {
       () => {},
       () => {
         // Màn hình phụ vừa mở xin dữ liệu: chỉ trả đơn khi đang mở bàn, không thì để nó hiện hình nền
-        if (drawerOpen && selectedTable?.CurrentOrder) {
-          broadcastCustomerOrder(selectedTable.CurrentOrder);
-        }
+        // (phát lại trạng thái gần nhất — đang mở QR / tiền mặt thì giữ nguyên, không đè thành hóa đơn)
+        if (!drawerOpen) return;
+        if (rebroadcastLatestCustomerDisplay()) return;
+        if (selectedTable?.CurrentOrder) broadcastCustomerOrder(selectedTable.CurrentOrder);
       }
     );
     return () => unsub();
@@ -159,7 +161,7 @@ export default function PosTablesPage() {
   return (
     <div className="flex flex-col h-full bg-slate-50 select-none overflow-hidden">
       {/* Toolbar */}
-      <div className="bg-white border-b border-slate-200 px-4 md:px-6 py-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div className="bg-white border-b border-slate-200 px-4 xl:px-6 py-3 short:py-2 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         {/* Left: Quick Stats */}
         <div className="flex items-center gap-4 text-xs">
           <div className="flex items-center gap-1.5">
@@ -174,7 +176,7 @@ export default function PosTablesPage() {
             <strong className="text-slate-700 font-semibold">{occupiedCount}</strong>
           </div>
 
-          <div className="hidden sm:flex items-center gap-2 pl-3 border-l border-slate-200">
+          <div className="hidden xl:flex items-center gap-2 pl-3 border-l border-slate-200">
             <span className="text-slate-400">Tạm tính tại bàn:</span>
             <strong className="text-slate-900 font-bold font-mono">
               {fmtPrice(liveTotalAmount)} đ
@@ -199,7 +201,8 @@ export default function PosTablesPage() {
                 title="Tắt tính năng màn hình phụ"
               >
                 <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span>Màn hình phụ: bật</span>
+                <span className="hidden xl:inline">Màn hình phụ: bật</span>
+                <span className="xl:hidden">Màn phụ</span>
               </button>
               <button
                 type="button"
@@ -208,7 +211,7 @@ export default function PosTablesPage() {
                 title="Mở hoặc đưa màn hình phụ lên trước"
               >
                 <Icon name="maximize" size={16} />
-                <span>Mở màn 2</span>
+                <span className="hidden xl:inline">Mở màn 2</span>
               </button>
             </div>
           ) : (
@@ -219,7 +222,8 @@ export default function PosTablesPage() {
               title="Bật tính năng màn hình phụ đối với máy có 2 màn hình"
             >
               <Icon name="monitor" size={16} />
-              <span>Màn hình phụ: tắt</span>
+              <span className="hidden xl:inline">Màn hình phụ: tắt</span>
+              <span className="xl:hidden">Màn phụ: tắt</span>
             </button>
           )}
 
@@ -247,7 +251,7 @@ export default function PosTablesPage() {
       </div>
 
       {/* Floor Filter Tabs & Status Chips */}
-      <div className="bg-white border-b border-slate-200 px-4 md:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white border-b border-slate-200 px-4 xl:px-6 py-2.5 short:py-2 flex flex-wrap items-center justify-between gap-3">
         {/* Floors */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
@@ -307,7 +311,7 @@ export default function PosTablesPage() {
       </div>
 
       {/* Main Content: Tables Grid */}
-      <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+      <div className="flex-1 overflow-y-auto p-4 xl:p-6 custom-scrollbar">
         {loading ? (
           <div className="h-64 flex items-center justify-center text-sm">
             <Spinner label="Đang tải sơ đồ bàn..." />
@@ -320,7 +324,7 @@ export default function PosTablesPage() {
             <span>Không tìm thấy bàn nào theo bộ lọc</span>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 xl:gap-4">
             {filteredTables.map((tbl) => {
               const isOccupied = tbl.Status === 'occupied' || tbl.Status === 'billing';
               const order = tbl.CurrentOrder;
@@ -331,7 +335,7 @@ export default function PosTablesPage() {
                 <div
                   key={tbl.Id}
                   onClick={() => handleSelectTable(tbl)}
-                  className={`relative min-h-32 rounded-xl p-4 border bg-white transition-colors cursor-pointer select-none touch-manipulation active:scale-[0.98] flex flex-col justify-between hover:border-slate-400 ${
+                  className={`relative min-h-32 short:min-h-28 rounded-xl p-4 short:p-3 border bg-white transition-colors cursor-pointer select-none touch-manipulation active:scale-[0.98] flex flex-col justify-between hover:border-slate-400 ${
                     isOccupied ? 'border-[#e0b48c] shadow-[inset_3px_0_0_#c8773a]' : 'border-slate-200'
                   }`}
                 >

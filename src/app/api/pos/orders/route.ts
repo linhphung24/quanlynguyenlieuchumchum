@@ -2,10 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { executeQuery, executeNonQuery, executeScalar, sql } from '@/lib/db';
 import { calcLine } from '@/lib/pos/orderLines';
 import { ensurePosOrderSchema } from '@/lib/pos/orderSchema';
+import { ensureShiftSchema } from '@/lib/pos/shifts';
+import { resolveStoreId, storeErrorResponse } from '@/lib/stores';
 
 export async function POST(req: NextRequest) {
   try {
     await ensurePosOrderSchema();
+    await ensureShiftSchema();
     const body = await req.json();
     const {
       tableId,
@@ -24,9 +27,21 @@ export async function POST(req: NextRequest) {
       createdBy = 'Thu ngân',
     } = body;
 
-    // 1. Get current open shift if available
+    // 0. Cửa hàng của đơn: bàn thuộc tầng của cửa hàng nào thì đơn thuộc cửa hàng đó; mang về = cửa hàng đang chọn
+    let storeId: number | null = null;
+    if (tableId) {
+      const st = await executeScalar<number>(
+        `SELECT f.StoreId FROM PosTables t JOIN PosFloors f ON f.Id = t.FloorId WHERE t.Id = @T`,
+        { T: { type: sql.Int, value: Number(tableId) } }
+      ).catch(() => null);
+      storeId = st ? Number(st) : null;
+    }
+    if (!storeId) storeId = await resolveStoreId(req, { sales: true });
+
+    // 1. Ca đang mở của cửa hàng (giá trị tạm — ca thật gán lúc thanh toán)
     const openShift = await executeQuery<any>(
-      `SELECT TOP 1 Id FROM PosShifts WHERE Status = 'open' ORDER BY Id DESC`
+      `SELECT TOP 1 Id FROM PosShifts WHERE Status = 'open' AND StoreId = @St ORDER BY Id DESC`,
+      { St: { type: sql.Int, value: storeId } }
     );
     const shiftId = openShift[0]?.Id || null;
 
@@ -159,7 +174,7 @@ export async function POST(req: NextRequest) {
           CustomerId, CustomerCode, CustomerName, CustomerPhone,
           PointsEarned, PointsUsed, PointsDiscount, Note,
           Subtotal, DiscountAmount, VatAmount, FinalAmount, PaymentStatus, OrderStatus,
-          CreatedBy, CreatedAt
+          CreatedBy, CreatedAt, StoreId
         )
         OUTPUT INSERTED.Id
         VALUES (
@@ -167,9 +182,10 @@ export async function POST(req: NextRequest) {
           @CustomerId, @CustomerCode, @CustomerName, @CustomerPhone,
           @PointsEarned, @PointsUsed, @PointsDiscount, @Note,
           @Subtotal, @DiscountAmount, @VatAmount, @FinalAmount, 'unpaid', 'serving',
-          @CreatedBy, GETDATE()
+          @CreatedBy, GETDATE(), @StoreId
         )`,
         {
+          StoreId: { type: sql.Int, value: storeId },
           OrderCode: { type: sql.NVarChar(50), value: orderCode },
           ShiftId: { type: sql.Int, value: shiftId },
           TableId: { type: sql.Int, value: tableId ? Number(tableId) : null },
@@ -307,6 +323,8 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (error: any) {
+    const se = storeErrorResponse(error);
+    if (se) return se;
     console.error('Error saving POS order:', error);
     return NextResponse.json({ error: error.message || 'Lỗi lưu đơn hàng' }, { status: 500 });
   }

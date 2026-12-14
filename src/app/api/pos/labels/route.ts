@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { resolveStoreId } from '@/lib/stores';
 import { executeQuery } from '@/lib/db';
 import { computeFgExpiry } from '@/lib/production/fgExpiry';
 
@@ -11,7 +12,7 @@ export const runtime = 'nodejs';
  * hoặc mặc định ở Kho thành phẩm) + số bánh bếp nhập kho thành phẩm HÔM NAY còn tồn (gợi ý số tem).
  * Chỉ đọc. Cần đăng nhập (middleware).
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const [menu, fg] = await Promise.all([
       executeQuery<any>(
@@ -19,7 +20,7 @@ export async function GET() {
            FROM PosMenuItems WHERE IsActive = 1
           ORDER BY Category, SortOrder, Name`,
       ),
-      computeFgExpiry(),
+      resolveStoreId(req).then((s) => computeFgExpiry(s)),
     ]);
     const days = new Map<number, number>();
     const onHand = new Map<number, number>();

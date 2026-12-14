@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeQuery, sql } from '@/lib/db';
+import { ensurePosOrderSchema } from '@/lib/pos/orderSchema';
+import { listStores } from '@/lib/stores';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +22,10 @@ export async function GET(req: NextRequest) {
     const orderType = searchParams.get('orderType') || 'all';
     const cashier = searchParams.get('cashier') || 'all';
     const status = searchParams.get('status') || 'completed'; // 'completed' | 'all' | 'cancelled'
+    // Cửa hàng: 'all' (mặc định — kèm bảng tách theo cửa hàng) hoặc Id cửa hàng
+    const storeParam = searchParams.get('store') || 'all';
+    const storeFilter = storeParam !== 'all' && Number(storeParam) > 0 ? Number(storeParam) : null;
+    await ensurePosOrderSchema();
 
     // Base conditions for orders
     let filterClause = `WHERE CAST(COALESCE(o.PaidAt, o.CreatedAt) AS DATE) >= @FromDate 
@@ -43,6 +49,11 @@ export async function GET(req: NextRequest) {
     if (cashier !== 'all') {
       filterClause += ` AND o.CreatedBy = @Cashier`;
       params.Cashier = { type: sql.NVarChar(100), value: cashier };
+    }
+
+    if (storeFilter) {
+      filterClause += ` AND o.StoreId = @StoreId`;
+      params.StoreId = { type: sql.Int, value: storeFilter };
     }
 
     // 1. Overall Summary
@@ -255,9 +266,34 @@ export async function GET(req: NextRequest) {
     `);
     const cashiers = cashiersRows.map((r) => r.CreatedBy).filter(Boolean);
 
+    // 6. Doanh thu tách theo cửa hàng (đơn đã thanh toán trong kỳ, theo các bộ lọc khác)
+    const [stores, byStoreRows] = await Promise.all([
+      listStores({ includeInactive: true }),
+      executeQuery<any>(
+        `SELECT o.StoreId, COUNT(*) AS Orders, ISNULL(SUM(o.FinalAmount), 0) AS Revenue,
+                ISNULL(SUM(CASE WHEN o.PaymentMethod = 'cash' THEN o.FinalAmount ELSE 0 END), 0) AS Cash,
+                ISNULL(SUM(CASE WHEN o.PaymentMethod <> 'cash' THEN o.FinalAmount ELSE 0 END), 0) AS NonCash
+         FROM PosOrders o
+         ${filterClause} AND o.PaymentStatus = 'paid'
+         GROUP BY o.StoreId`,
+        params
+      ),
+    ]);
+    const storeName = new Map(stores.map((st) => [st.Id, st.Name]));
+    const byStore = byStoreRows.map((r) => ({
+      storeId: Number(r.StoreId) || 1,
+      storeName: storeName.get(Number(r.StoreId) || 1) || `Cửa hàng #${r.StoreId}`,
+      orders: Number(r.Orders) || 0,
+      revenue: Number(r.Revenue) || 0,
+      cash: Number(r.Cash) || 0,
+      nonCash: Number(r.NonCash) || 0,
+    }));
+
     return NextResponse.json({
       period: { fromDate, toDate, isSingleDay },
-      filters: { paymentMethod, orderType, cashier, status },
+      filters: { paymentMethod, orderType, cashier, status, store: storeFilter ? String(storeFilter) : 'all' },
+      stores: stores.filter((st) => st.Kind === 'store').map((st) => ({ Id: st.Id, Name: st.Name })),
+      byStore,
       summary,
       timeline,
       topItems,

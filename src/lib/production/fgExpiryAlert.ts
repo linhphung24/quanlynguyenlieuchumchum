@@ -122,9 +122,18 @@ const baseUrl = () => (process.env.PUBLIC_BASE_URL || 'https://kho.chumchumbaker
 
 /** Gửi ngay. force = gửi cả khi không có gì cần báo (nút "Gửi thử"). */
 export async function sendFgExpiryAlert(opts: { force?: boolean; by?: string } = {}): Promise<FgAlertStatus & { success: boolean }> {
-  const { lots, settings } = await computeFgExpiry();
-  const messages = buildFgExpiryMessages(lots, { warnDays: settings.warnDays, baseUrl: baseUrl(), force: opts.force });
-  const count = new Set(lots.filter((l) => l.Status !== 'ok').map((l) => l.MenuItemId)).size;
+  // Mỗi cửa hàng / kho 1 phần tin riêng (bánh nằm ở kho nào thì kho đó xử lý)
+  const { listStores } = await import('@/lib/stores');
+  const stores = await listStores();
+  const messages: string[] = [];
+  let count = 0;
+  for (const st of stores) {
+    const { lots, settings } = await computeFgExpiry(st.Id);
+    const msgs = buildFgExpiryMessages(lots, { warnDays: settings.warnDays, baseUrl: baseUrl(), force: opts.force && st === stores[0] });
+    if (msgs.length && stores.length > 1) msgs[0] = `[${st.Name}]\n${msgs[0]}`;
+    messages.push(...msgs);
+    count += new Set(lots.filter((l) => l.Status !== 'ok').map((l) => l.MenuItemId)).size;
+  }
   let status: FgAlertStatus;
 
   if (!messages.length) {

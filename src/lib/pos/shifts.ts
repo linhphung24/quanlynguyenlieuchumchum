@@ -12,6 +12,7 @@
  */
 import { executeNonQuery, executeQuery, executeScalar, sql } from '@/lib/db';
 import { ensurePosOrderSchema } from '@/lib/pos/orderSchema';
+import { ensureStoreColumns } from '@/lib/stores';
 
 /** TransactionRef của đơn chuyển khoản do thu ngân bấm "Xác nhận thủ công" (không có giao dịch ngân hàng đối chiếu). */
 export const MANUAL_TRANSFER_REF = 'Thu ngân xác nhận thủ công';
@@ -73,15 +74,8 @@ export function ensureShiftSchema(): Promise<void> {
           ALTER TABLE PosShifts ADD TransferDifference DECIMAL(18,2) NULL;
       `);
       await ensurePosOrderSchema();
-      // Chỉ 1 ca mở tại 1 thời điểm (chặn 2 máy cùng bấm Mở ca). Dữ liệu cũ đang có 2 ca mở → bỏ qua.
-      try {
-        await executeNonQuery(`
-          IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'UX_PosShifts_Open')
-            CREATE UNIQUE INDEX UX_PosShifts_Open ON PosShifts(Status) WHERE Status = 'open';
-        `);
-      } catch (e) {
-        console.warn('[pos-shifts] Không tạo được UX_PosShifts_Open (đang có > 1 ca mở?):', (e as Error).message);
-      }
+      // Mỗi cửa hàng chỉ 1 ca mở (index UX_PosShifts_OpenStore thay UX_PosShifts_Open cũ) — lib/stores.ts
+      await ensureStoreColumns('PosShifts', 'PosShiftsIndex', 'PosFloors', 'PosOrders');
     })().catch((e) => {
       schemaReady = null;
       throw e;
@@ -92,13 +86,24 @@ export function ensureShiftSchema(): Promise<void> {
 
 const num = (v: unknown) => Number(v) || 0;
 
-export async function getOpenShift(): Promise<any | null> {
-  const rows = await executeQuery<any>(`SELECT TOP 1 * FROM PosShifts WHERE Status = 'open' ORDER BY Id DESC`);
+const storeParam = (storeId: number) => ({ St: { type: sql.Int, value: Number(storeId) || 1 } });
+
+/** Ca đang mở của 1 cửa hàng (mỗi cửa hàng 1 ca riêng, 1 két riêng). */
+export async function getOpenShift(storeId: number): Promise<any | null> {
+  await ensureShiftSchema();
+  const rows = await executeQuery<any>(
+    `SELECT TOP 1 * FROM PosShifts WHERE Status = 'open' AND StoreId = @St ORDER BY Id DESC`,
+    storeParam(storeId)
+  );
   return rows[0] || null;
 }
 
-export async function getOpenShiftId(): Promise<number | null> {
-  const id = await executeScalar<number>(`SELECT TOP 1 Id FROM PosShifts WHERE Status = 'open' ORDER BY Id DESC`);
+export async function getOpenShiftId(storeId: number): Promise<number | null> {
+  await ensureShiftSchema();
+  const id = await executeScalar<number>(
+    `SELECT TOP 1 Id FROM PosShifts WHERE Status = 'open' AND StoreId = @St ORDER BY Id DESC`,
+    storeParam(storeId)
+  );
   return id ? Number(id) : null;
 }
 
@@ -213,22 +218,24 @@ export function expectedCashOf(openingCash: number, cashSales: number, paidIn: n
 }
 
 /** Đơn còn đang phục vụ, chưa thanh toán (cảnh báo trước khi chốt ca). */
-export async function getPendingOrders(): Promise<any[]> {
+export async function getPendingOrders(storeId: number): Promise<any[]> {
   return executeQuery<any>(
     `SELECT TOP 50 Id, OrderCode, TableName, FinalAmount, CreatedAt
      FROM PosOrders
-     WHERE OrderStatus = 'serving' AND PaymentStatus = 'unpaid' AND FinalAmount > 0
-     ORDER BY Id ASC`
+     WHERE OrderStatus = 'serving' AND PaymentStatus = 'unpaid' AND FinalAmount > 0 AND StoreId = @St
+     ORDER BY Id ASC`,
+    storeParam(storeId)
   );
 }
 
 /** Số đơn đã thanh toán hôm nay khi không có ca nào mở (không thuộc ca nào). */
-export async function countPaidOutsideShiftToday(): Promise<{ count: number; amount: number }> {
+export async function countPaidOutsideShiftToday(storeId: number): Promise<{ count: number; amount: number }> {
   const [r] = await executeQuery<any>(
     `SELECT COUNT(*) AS Cnt, ISNULL(SUM(FinalAmount), 0) AS Amount
      FROM PosOrders
-     WHERE ShiftId IS NULL AND OrderStatus = 'completed'
-       AND PaidAt >= CAST(GETDATE() AS DATE)`
+     WHERE ShiftId IS NULL AND OrderStatus = 'completed' AND StoreId = @St
+       AND PaidAt >= CAST(GETDATE() AS DATE)`,
+    storeParam(storeId)
   );
   return { count: num(r?.Cnt), amount: num(r?.Amount) };
 }
@@ -262,14 +269,17 @@ export class ShiftError extends Error {
 }
 
 /** Tiền mặt thực tế ca trước (gợi ý tiền đầu ca). */
-export async function getLastClosingCash(): Promise<number | null> {
+export async function getLastClosingCash(storeId: number): Promise<number | null> {
   const v = await executeScalar<number>(
-    `SELECT TOP 1 ClosingCashActual FROM PosShifts WHERE Status = 'closed' AND ClosingCashActual IS NOT NULL ORDER BY Id DESC`
+    `SELECT TOP 1 ClosingCashActual FROM PosShifts WHERE Status = 'closed' AND ClosingCashActual IS NOT NULL AND StoreId = @St ORDER BY Id DESC`,
+    storeParam(storeId)
   );
   return v === null || v === undefined ? null : num(v);
 }
 
 export async function openShift(opts: {
+  /** Cửa hàng mở ca (mỗi cửa hàng 1 ca riêng) */
+  storeId: number;
   openingCash: number;
   cashierId: number;
   cashierName: string;
@@ -277,8 +287,8 @@ export async function openShift(opts: {
 }): Promise<any> {
   const openingCash = Math.round(num(opts.openingCash));
   if (openingCash < 0) throw new ShiftError('Tiền đầu ca không hợp lệ');
-  if (await getOpenShiftId()) {
-    throw new ShiftError('Hiện đang có một ca đang mở. Vui lòng chốt ca cũ trước khi mở ca mới.');
+  if (await getOpenShiftId(opts.storeId)) {
+    throw new ShiftError('Cửa hàng này đang có một ca đang mở. Vui lòng chốt ca cũ trước khi mở ca mới.');
   }
 
   // Mã ca SHIFT-YYYYMMDD-XX theo giờ SQL Server (cùng nguồn với OpenedAt). Thử lại khi trùng mã / trùng ca mở.
@@ -292,15 +302,16 @@ export async function openShift(opts: {
          INSERT INTO PosShifts (
            ShiftCode, CashierId, CashierName, OpenedAt, OpeningCash,
            TotalCashSales, TotalQRSales, TotalOtherSales, TotalPaidIn, TotalPaidOut,
-           Status, Notes, OpeningNotes
+           Status, Notes, OpeningNotes, StoreId
          )
          OUTPUT INSERTED.*
          VALUES (
            @Prefix + '-' + RIGHT('0' + CAST(@Seq AS VARCHAR(10)), CASE WHEN @Seq < 100 THEN 2 ELSE LEN(@Seq) END),
            @CashierId, @CashierName, GETDATE(), @OpeningCash,
-           0, 0, 0, 0, 0, 'open', NULL, @Notes
+           0, 0, 0, 0, 0, 'open', NULL, @Notes, @St
          )`,
         {
+          ...storeParam(opts.storeId),
           CashierId: { type: sql.Int, value: opts.cashierId },
           CashierName: { type: sql.NVarChar(100), value: opts.cashierName.slice(0, 100) },
           OpeningCash: { type: sql.Decimal(18, 2), value: openingCash },
@@ -311,7 +322,7 @@ export async function openShift(opts: {
     } catch (e: any) {
       const code = e?.number ?? e?.originalError?.info?.number;
       if (code === 2601 || code === 2627) {
-        if (await getOpenShiftId()) {
+        if (await getOpenShiftId(opts.storeId)) {
           throw new ShiftError('Một máy khác vừa mở ca. Vui lòng tải lại trang.');
         }
         continue; // trùng mã ca → sinh lại
@@ -323,6 +334,8 @@ export async function openShift(opts: {
 }
 
 export async function closeShift(opts: {
+  /** Cửa hàng chốt ca */
+  storeId: number;
   denominations: Record<string, number> | null;
   closingCashActual: number;
   /** Tiền chuyển khoản thực nhận theo app / sao kê ngân hàng (null = không đối soát) */
@@ -331,11 +344,11 @@ export async function closeShift(opts: {
   user: string;
   confirmPending: boolean;
 }): Promise<{ shiftId: number; difference: number; transferDifference: number | null }> {
-  const shift = await getOpenShift();
+  const shift = await getOpenShift(opts.storeId);
   if (!shift) throw new ShiftError('Không có ca bán hàng nào đang mở');
 
   if (!opts.confirmPending) {
-    const pending = await getPendingOrders();
+    const pending = await getPendingOrders(opts.storeId);
     if (pending.length > 0) {
       throw new ShiftError(`Còn ${pending.length} đơn chưa thanh toán`, 409, { pendingOrders: pending });
     }
@@ -481,9 +494,13 @@ export async function buildShiftReport(shiftId: number) {
   };
 }
 
-export async function listClosedShifts(from?: string | null, to?: string | null) {
+export async function listClosedShifts(from?: string | null, to?: string | null, storeId?: number | null) {
   const where: string[] = [`Status = 'closed'`];
   const params: Record<string, { type: any; value: any }> = {};
+  if (storeId) {
+    where.push('StoreId = @St');
+    params.St = { type: sql.Int, value: storeId };
+  }
   // Ca thuộc kỳ lọc nếu khoảng [mở ca, chốt ca] GIAO với kỳ — ca mở 29/11 chốt 02/12 phải hiện khi lọc tháng 12
   // (trước đây lọc theo ngày mở ca → ca kéo dài qua đầu tháng bị mất khỏi lịch sử).
   if (from && /^\d{4}-\d{2}-\d{2}$/.test(from)) {
@@ -495,7 +512,8 @@ export async function listClosedShifts(from?: string | null, to?: string | null)
     params.To = { type: sql.Date, value: to };
   }
   return executeQuery<any>(
-    `SELECT TOP 200 Id, ShiftCode, CashierName, ClosedBy, OpenedAt, ClosedAt, OpeningCash,
+    `SELECT TOP 200 Id, ShiftCode, CashierName, ClosedBy, StoreId,
+       (SELECT Name FROM Stores s WHERE s.Id = PosShifts.StoreId) AS StoreName, OpenedAt, ClosedAt, OpeningCash,
        TotalCashSales, TotalQRSales, TotalOtherSales, TotalPaidIn, TotalPaidOut,
        ClosingCashActual, CashDifference, ClosingTransferActual, TransferDifference,
        OpeningCash + TotalCashSales + TotalPaidIn - TotalPaidOut AS ExpectedCash,

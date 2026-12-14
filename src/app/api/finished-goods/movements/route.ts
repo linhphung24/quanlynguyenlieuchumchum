@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/serverAuth';
+import { resolveStoreId, storeErrorResponse } from '@/lib/stores';
 import { listFgMovements, type FgKind } from '@/lib/production/finishedGoods';
 
 export const dynamic = 'force-dynamic';
@@ -12,6 +13,7 @@ export async function GET(req: NextRequest) {
   try {
     const q = req.nextUrl.searchParams;
     const movements = await listFgMovements({
+      storeId: await resolveStoreId(req),
       menuItemId: Number(q.get('menuItemId')) || undefined,
       from: q.get('from') || undefined,
       to: q.get('to') || undefined,
@@ -20,6 +22,8 @@ export async function GET(req: NextRequest) {
     });
     return NextResponse.json({ movements });
   } catch (e: any) {
+    const se = storeErrorResponse(e);
+    if (se) return se;
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 }

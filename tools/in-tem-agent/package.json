@@ -1,0 +1,15 @@
+{
+  "name": "chumchum-in-tem",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App Windows nhận lệnh in tem mã vạch từ web Chum Chum và in thẳng ra máy in tem (TSPL / driver)",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "node src/main.js",
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "postject": "^1.0.0-alpha.6"
+  }
+}

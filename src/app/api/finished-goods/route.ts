@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/serverAuth';
+import { resolveStoreId, storeErrorResponse } from '@/lib/stores';
 import { getFgStock } from '@/lib/production/finishedGoods';
 
 export const dynamic = 'force-dynamic';
@@ -12,12 +13,15 @@ export async function GET(req: NextRequest) {
   try {
     const q = req.nextUrl.searchParams;
     const items = await getFgStock({
+      storeId: await resolveStoreId(req),
       search: q.get('search') || undefined,
       category: q.get('category') || undefined,
       onlyInStock: q.get('inStock') === '1',
     });
     return NextResponse.json({ items });
   } catch (e: any) {
+    const se = storeErrorResponse(e);
+    if (se) return se;
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 }

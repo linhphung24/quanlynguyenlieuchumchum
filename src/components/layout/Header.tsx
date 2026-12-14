@@ -193,6 +193,10 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
     title: 'Cửa hàng online',
     subtitle: 'Web đặt bánh cho khách — món lấy từ Menu bán, số lượng theo kho thành phẩm, đơn chạy theo quy trình',
   },
+  'admin-stores': {
+    title: 'Cửa hàng & kho',
+    subtitle: 'Các địa điểm kinh doanh + xưởng sản xuất: mỗi cửa hàng có kho thành phẩm, ca bán hàng, sơ đồ bàn và tổ bán hàng riêng',
+  },
   'admin-kitchen-app': {
     title: 'App Bếp: tab & nhóm',
     subtitle: 'Sắp xếp các tab trên điện thoại (lọc theo trạng thái, hạn, hình thức nhận, loại việc) và nhóm nhân sự để giao việc theo nhóm',
@@ -217,7 +221,8 @@ const MODULE_META: Record<string, { label: string; short: string; icon: IconName
 };
 
 export default function Header() {
-  const { activePage, user, logout, loading, currentModule, setCurrentModule, canSwitchModule, availableModules, setNavOpen } = useApp();
+  const { activePage, user, logout, loading, currentModule, setCurrentModule, canSwitchModule, availableModules, setNavOpen, stores, storeId, selectStore, toast } =
+    useApp();
   const pageInfo = PAGE_TITLES[activePage] || {
     title: 'Quản lý Chum Chum Bakery',
     subtitle: 'Hệ thống quản lý tiệm bánh Chum Chum',
@@ -226,7 +231,11 @@ export default function Header() {
   return (
     <header className="h-14 md:h-16 shrink-0 bg-white border-b border-slate-200/70 px-2 md:px-6 flex items-center justify-between gap-2 select-none shadow-2xs print:hidden no-print pt-[env(safe-area-inset-top)] box-content md:box-border">
       <div className="flex items-center gap-1 md:gap-4 min-w-0">
-        <button onClick={() => setNavOpen(true)} className="md:hidden p-2 text-slate-600 shrink-0" aria-label="Mở menu">
+        <button
+          onClick={() => setNavOpen(true)}
+          className={`${currentModule === 'pos' ? 'xl:hidden' : 'md:hidden'} p-2 text-slate-600 shrink-0`}
+          aria-label="Mở menu"
+        >
           <Icon name="list" size={20} />
         </button>
         <div className="min-w-0">
@@ -277,6 +286,30 @@ export default function Header() {
       </div>
 
       <div className="flex items-center gap-1 md:gap-3 shrink-0">
+        {/* Cửa hàng của máy này (mỗi máy POS 1 cửa hàng) — chỉ hiện khi tài khoản dùng được > 1 cửa hàng / kho */}
+        {stores.length > 1 && (
+          <label
+            className="flex items-center gap-1.5 px-2 py-1 rounded-xl border border-slate-200/80 bg-white text-xs text-slate-700 shadow-2xs"
+            title="Cửa hàng / kho máy này đang làm việc"
+          >
+            <Icon name="store" size={13} />
+            <select
+              value={storeId ?? ''}
+              onChange={(e) => {
+                const id = Number(e.target.value);
+                if (!id || id === storeId) return;
+                selectStore(id).catch((err) => toast((err as Error).message, 'error'));
+              }}
+              className="bg-transparent outline-none font-medium max-w-[9rem] md:max-w-[12rem] truncate"
+            >
+              {stores.map((st) => (
+                <option key={st.Id} value={st.Id}>
+                  {st.Name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="hidden lg:flex px-3 py-1 rounded-full bg-emerald-50/80 border border-emerald-200/60 text-xs text-emerald-800 items-center gap-2 font-medium">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
           <span className="font-mono text-[11px]">103.163.214.101</span>

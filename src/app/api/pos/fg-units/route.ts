@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUnitsInfo, listUnits } from '@/lib/production/fgUnits';
 import { parseUnitBarcode, unitBarcode } from '@/lib/production/unitCode';
+import { getStore, resolveStoreId, storeErrorResponse } from '@/lib/stores';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -18,9 +19,12 @@ export async function GET(req: NextRequest) {
       if (!id) return NextResponse.json({ error: 'Không phải tem chiếc bánh' }, { status: 400 });
       const [unit] = await getUnitsInfo([id]);
       if (!unit) return NextResponse.json({ error: `Không tìm thấy chiếc bánh có tem ${unitBarcode(id)}` }, { status: 404 });
-      return NextResponse.json({ unit });
+      // Chiếc bánh đang ở kho khác (chưa chuyển đến cửa hàng này) → khung bán hàng báo, không thêm
+      const here = await resolveStoreId(req, { sales: true });
+      const otherStore = unit.storeId && unit.storeId !== here ? (await getStore(unit.storeId))?.Name || 'kho khác' : null;
+      return NextResponse.json({ unit, otherStore });
     }
-    const units = await listUnits({ status: 'open' });
+    const units = await listUnits({ status: 'open', storeId: await resolveStoreId(req, { sales: true }) });
     return NextResponse.json({
       units: units.map((u) => ({
         id: u.Id,
@@ -35,6 +39,8 @@ export async function GET(req: NextRequest) {
       })),
     });
   } catch (e: any) {
+    const se = storeErrorResponse(e);
+    if (se) return se;
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 }

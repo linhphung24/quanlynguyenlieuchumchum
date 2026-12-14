@@ -18,10 +18,13 @@ export interface PosStock {
 }
 
 /** Tồn còn bán được của các món đang theo dõi tồn (key = PosMenuItems.Id). */
-export async function getPosStock(): Promise<Record<number, PosStock>> {
+export async function getPosStock(storeId: number): Promise<Record<number, PosStock>> {
   const [items, tracked] = await Promise.all([
-    getShopItems(),
-    executeQuery<{ MenuItemId: number }>('SELECT DISTINCT MenuItemId FROM FgMovements WHERE Qty > 0'),
+    getShopItems(storeId),
+    // Món đang theo dõi tồn TẠI CỬA HÀNG NÀY (đã từng nhập / nhận chuyển đến). Chưa từng có hàng ở đây → bán tự do
+    executeQuery<{ MenuItemId: number }>('SELECT DISTINCT MenuItemId FROM FgMovements WHERE Qty > 0 AND StoreId = @St', {
+      St: { type: sql.Int, value: storeId },
+    }),
   ]);
   const ids = new Set(tracked.map((r) => Number(r.MenuItemId)));
   const stock: Record<number, PosStock> = {};
@@ -40,8 +43,14 @@ export interface Shortage {
 }
 
 /** Món trong đơn vượt số còn bán được (đơn chưa thanh toán → chưa bị trừ trong "còn bán được"). */
+/** Cửa hàng của đơn POS (đơn cũ / chưa gắn = cửa hàng chính). */
+export async function orderStoreId(orderId: number): Promise<number> {
+  const rows = await executeQuery<any>('SELECT StoreId FROM PosOrders WHERE Id = @Id', { Id: { type: sql.Int, value: orderId } }).catch(() => []);
+  return Number(rows[0]?.StoreId) || 1;
+}
+
 export async function getOrderShortages(orderId: number, stock?: Record<number, PosStock>): Promise<Shortage[]> {
-  const s = stock ?? (await getPosStock());
+  const s = stock ?? (await getPosStock(await orderStoreId(orderId)));
   const lines = await executeQuery<any>(
     `SELECT d.MenuItemId, MAX(d.ProductName) AS Name, SUM(d.Quantity) AS Qty
      FROM PosOrderDetails d
@@ -87,9 +96,11 @@ export async function getOrderUnitConflicts(orderId: number): Promise<UnitConfli
   );
   const ids = rows.flatMap((r) => unitTagsIn(r.Note)).map((c) => parseUnitBarcode(c)!).filter(Boolean);
   if (!ids.length) return [];
-  const units = await getUnitsInfo(ids);
+  const [units, storeId] = await Promise.all([getUnitsInfo(ids), orderStoreId(orderId)]);
   return units
-    .filter((u) => u.status !== 'available')
+    // Chiếc bánh đang nằm ở cửa hàng khác (chưa chuyển đến) cũng không bán được ở đây
+    .filter((u) => u.status !== 'available' || (u.storeId && u.storeId !== storeId))
+    .map((u) => (u.status === 'available' ? { ...u, status: 'other_store' } : u))
     .map((u) => ({ code: u.code, itemName: u.itemName, status: u.status, orderCode: u.orderCode, customerName: u.customerName }));
 }
 
@@ -98,6 +109,8 @@ export function unitConflictMessage(c: UnitConflict[]): string {
     .map((x) =>
       x.status === 'reserved'
         ? `Bánh ${x.itemName} (tem ${x.code}) đã được khách đặt trên web — đơn ${x.orderCode || '?'}${x.customerName ? ` (${x.customerName})` : ''}. Muốn bán phải huỷ đơn web trước`
+        : x.status === 'other_store'
+        ? `Bánh ${x.itemName} (tem ${x.code}) đang ở cửa hàng khác — chưa chuyển đến cửa hàng này`
         : `Bánh ${x.itemName} (tem ${x.code}) ${x.status === 'sold' ? 'đã bán' : 'đã gỡ khỏi quầy'}`
     )
     .join('; ');
@@ -105,7 +118,12 @@ export function unitConflictMessage(c: UnitConflict[]): string {
 
 /** Kiểm tra trước khi thanh toán: có ca mở + đủ hàng + tem chiếc bánh còn bày bán. */
 export async function checkPosOrderSellable(orderId: number) {
-  const [shift, shortages, unitConflicts] = await Promise.all([getOpenShift(), getOrderShortages(orderId), getOrderUnitConflicts(orderId)]);
+  const storeId = await orderStoreId(orderId);
+  const [shift, shortages, unitConflicts] = await Promise.all([
+    getOpenShift(storeId),
+    getOrderShortages(orderId),
+    getOrderUnitConflicts(orderId),
+  ]);
   return {
     shiftOpen: !!shift,
     shiftCode: shift?.ShiftCode ?? null,

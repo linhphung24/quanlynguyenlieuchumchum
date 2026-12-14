@@ -25,6 +25,8 @@ export default function PosReceiptTemplatePage() {
     ShowCustomer: false,
     ShowItemNote: true,
     ShowQrCode: true,
+    ShowPaymentQr: true,
+    ShowEInvoiceQr: true,
     QrType: 'vietqr',
     CustomQrUrl: 'https://facebook.com/chumchumbakery',
     IsDefault: true,
@@ -307,6 +309,36 @@ export default function PosReceiptTemplatePage() {
                   className="w-4 h-4 rounded accent-[#c8773a]"
                 />
               </label>
+
+              <label className="flex items-center justify-between gap-3 px-3 py-2 rounded-md border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                <span>
+                  In QR thanh toán (chuyển khoản)
+                  <span className="block text-[11px] text-slate-500">
+                    Chỉ trên hóa đơn tạm tính — đúng số tiền + nội dung mã đơn, tiền về tự xác nhận
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={template.ShowPaymentQr !== false}
+                  onChange={(e) => setTemplate({ ...template, ShowPaymentQr: e.target.checked })}
+                  className="w-4 h-4 rounded accent-[#c8773a] shrink-0"
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 px-3 py-2 rounded-md border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                <span>
+                  In QR xuất hóa đơn VAT
+                  <span className="block text-[11px] text-slate-500">
+                    Chỉ trên phiếu đã thanh toán, khi đã bật hóa đơn điện tử — khách quét để nhập MST
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={template.ShowEInvoiceQr !== false}
+                  onChange={(e) => setTemplate({ ...template, ShowEInvoiceQr: e.target.checked })}
+                  className="w-4 h-4 rounded accent-[#c8773a] shrink-0"
+                />
+              </label>
             </div>
           </div>
 
@@ -454,15 +486,15 @@ export default function PosReceiptTemplatePage() {
             <div className="py-2.5 border-b border-dashed border-slate-400 space-y-1.5 text-[11px]">
               <div className="flex justify-between text-slate-600">
                 <span>Tạm tính:</span>
-                <span>{fmtPrice(demoSubtotal)} đ</span>
+                <span>{fmtPrice(demoSubtotal)}</span>
               </div>
               <div className="flex justify-between text-rose-600">
                 <span>Chiết khấu / Giảm giá:</span>
-                <span>-{fmtPrice(demoDiscount)} đ</span>
+                <span>-{fmtPrice(demoDiscount)}</span>
               </div>
               <div className="flex justify-between text-sm font-bold text-slate-900 pt-1 border-t border-slate-300">
                 <span>TỔNG CỘNG:</span>
-                <span className="text-base">{fmtPrice(demoFinal)} đ</span>
+                <span className="text-base">{fmtPrice(demoFinal)}</span>
               </div>
 
               <div className="pt-1.5 border-t border-dotted border-slate-200 space-y-1 text-[11px] text-slate-600">
@@ -478,6 +510,42 @@ export default function PosReceiptTemplatePage() {
               <p className="font-semibold text-[11px] italic text-slate-800">
                 {template.FooterMessage}
               </p>
+
+              {template.ShowPaymentQr !== false && (
+                <div className="flex flex-col items-center pt-1 pb-1 border-t border-dashed border-slate-400">
+                  <span className="text-[11px] font-bold uppercase pt-2">Quét mã để chuyển khoản</span>
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent('VIETQR-MAU')}`}
+                    alt="QR thanh toán"
+                    className="w-28 h-28 object-contain bg-white"
+                  />
+                  <span className="text-[10px] text-slate-700 leading-snug">
+                    Ngân hàng · Số tài khoản
+                    <br />
+                    Số tiền: <b>{fmtPrice(demoFinal)}</b>
+                    <br />
+                    Nội dung: <b>CCB ORD-...</b>
+                  </span>
+                  <span className="text-[9px] text-slate-400 italic">(chỉ in trên hóa đơn tạm tính)</span>
+                </div>
+              )}
+
+              {template.ShowEInvoiceQr !== false && (
+                <div className="flex flex-col items-center pt-1 pb-1 border-t border-dashed border-slate-400">
+                  <span className="text-[11px] font-bold uppercase pt-2">Xuất hóa đơn công ty</span>
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent('HOA-DON-MAU')}`}
+                    alt="QR xuất hóa đơn"
+                    className="w-28 h-28 object-contain bg-white"
+                  />
+                  <span className="text-[10px] text-slate-600 leading-snug">
+                    Quét mã, nhập MST để nhận hóa đơn qua email
+                    <br />
+                    trong vòng 3 giờ sau thanh toán
+                  </span>
+                  <span className="text-[9px] text-slate-400 italic">(chỉ in trên phiếu đã thanh toán)</span>
+                </div>
+              )}
 
               {template.ShowQrCode && (
                 <div className="flex flex-col items-center pt-1">

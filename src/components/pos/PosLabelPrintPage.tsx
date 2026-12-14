@@ -41,7 +41,9 @@ import {
   hsdFor,
   labelHtml,
   labelPreviewCss,
+  LabelAgentStatus,
   loadLabelTemplate,
+  pingLabelAgent,
   printLabels,
   saveLabelTemplate,
 } from '@/lib/labelPrint';
@@ -91,6 +93,31 @@ export default function PosLabelPrintPage() {
   useEffect(() => {
     setTpl(loadLabelTemplate());
   }, []);
+
+  // Trạng thái app "ChumChum In Tem" trên máy này (chỉ khi in qua app)
+  const [agent, setAgent] = useState<LabelAgentStatus | null>(null);
+  const [printing, setPrinting] = useState(false);
+  const checkAgent = useCallback(async () => setAgent(await pingLabelAgent()), []);
+  useEffect(() => {
+    if (tpl.printVia !== 'app') return;
+    checkAgent();
+    const id = setInterval(checkAgent, 15000);
+    return () => clearInterval(id);
+  }, [tpl.printVia, checkAgent]);
+
+  const runPrint = async (labels: LabelData[]) => {
+    if (printing) return;
+    setPrinting(true);
+    try {
+      const msg = await printLabels(labels, tpl);
+      if (msg) toast(msg);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+      if (tpl.printVia === 'app') checkAgent();
+    } finally {
+      setPrinting(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -192,13 +219,13 @@ export default function PosLabelPrintPage() {
       toast(`${noCodeSelected.length} món chưa có mã vạch — đặt mã ở Menu bán trước khi in`, 'error');
       return;
     }
-    printLabels(buildLabels(), tpl);
+    runPrint(buildLabels());
   };
 
   const printTest = () => {
     const it = items.find((i) => i.Id === focusId) || selected[0] || items.find((i) => codeOf(i));
     if (!it) return;
-    printLabels([{ name: it.Name, code: codeOf(it), price: it.Price, nsx: nsxOf(it), hsd: hsdOf(it) }], tpl);
+    runPrint([{ name: it.Name, code: codeOf(it), price: it.Price, nsx: nsxOf(it), hsd: hsdOf(it) }]);
   };
 
   const previewItem = items.find((i) => i.Id === focusId) || selected[0] || null;
@@ -239,7 +266,7 @@ export default function PosLabelPrintPage() {
       <div className={toolbarCls}>
         <div className="flex flex-wrap items-center gap-2">
           {modeSwitch}
-          <button className={btnPrimary} onClick={doPrint} disabled={!totalLabels}>
+          <button className={btnPrimary} onClick={doPrint} disabled={!totalLabels || printing}>
             <Icon name="print" /> In {totalLabels ? `${totalLabels} tem` : 'tem'}
           </button>
           <button className={btnSecondary} onClick={fillToday} title="Số tem = số bánh bếp nhập kho thành phẩm hôm nay còn tồn">
@@ -404,6 +431,22 @@ export default function PosLabelPrintPage() {
             <div className="text-[11px] text-slate-500">
               Tem {tpl.widthMm} × {tpl.heightMm} mm · {tpl.dpi} dpi
             </div>
+            {tpl.printVia === 'app' ? (
+              <div className={`mt-1.5 text-[11px] ${agent?.ok ? 'text-emerald-700' : 'text-red-600'}`}>
+                {agent === null
+                  ? 'Đang kiểm tra app in tem…'
+                  : agent.ok
+                    ? `App in tem: sẵn sàng · ${agent.printer}`
+                    : `App in tem: ${agent.error}`}
+                {agent && !agent.ok && (
+                  <button className="ml-1 underline text-slate-600" onClick={checkAgent}>
+                    Kiểm tra lại
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="mt-1.5 text-[11px] text-amber-700">In qua hộp thoại của trình duyệt</div>
+            )}
           </div>
           <div className="p-4 flex flex-col items-center gap-3">
             {previewItem ? (
@@ -416,15 +459,44 @@ export default function PosLabelPrintPage() {
             ) : (
               <div className="text-xs text-slate-400 py-10">Bấm 1 món để xem trước tem</div>
             )}
-            <button className={`${btnSecondary} w-full justify-center`} onClick={printTest} disabled={!items.length}>
+            <button className={`${btnSecondary} w-full justify-center`} onClick={printTest} disabled={!items.length || printing}>
               <Icon name="print" /> In thử 1 tem
             </button>
           </div>
           <div className="px-4 pb-4 text-[11px] text-slate-500 space-y-1.5 overflow-y-auto">
+            {tpl.printVia === 'app' ? (
+              <>
+                <p>
+                  Tem gửi thẳng tới app <b>ChumChum In Tem</b> trên máy này → app in ra máy tem, không qua hộp thoại in của trình duyệt.
+                </p>
+                <p>
+                  Lần đầu: cài app (chạy <b>cai-dat.bat</b>), trong cửa sổ app chọn máy in tem → Lưu → <b>In tem thử</b> để căn chỉnh. Trình
+                  duyệt hỏi “truy cập thiết bị trên mạng cục bộ” thì bấm <b>Cho phép</b>.
+                </p>
+              </>
+            ) : (
+              <>
+            <p className="font-semibold text-slate-600">Lần đầu in — hộp thoại in của Chrome bấm “Tùy chọn khác”:</p>
+            <ol className="list-decimal pl-4 space-y-0.5">
+              <li>Máy in: chọn đúng <b>máy in tem</b> (vd iTP3300).</li>
+              <li>
+                Khổ giấy: đúng khổ tem ({tpl.widthMm} × {tpl.heightMm} mm). Chưa có thì vào Windows → Máy in → máy in tem → Tùy chọn
+                in (Printing Preferences) → tạo khổ giấy mới đúng kích thước tem.
+              </li>
+              <li>
+                Lề: <b>Không</b> · Tỉ lệ: <b>100%</b> (hoặc Mặc định).
+              </li>
+              <li>
+                <b>Bỏ tích “Đầu trang và chân trang”</b> — nếu tem in ra có chữ “Tem mã vạch”, ngày giờ hay about:blank là đang bật mục
+                này.
+              </li>
+            </ol>
             <p>
-              Lần đầu in: trong hộp thoại in chọn đúng <b>máy in tem</b>, khổ giấy = khổ tem, lề <b>Không</b>, tỉ lệ <b>100%</b>. Tem
-              lệch thì chỉnh “Dịch ngang / dọc” ở Mẫu tem.
+              Tem bị cắt mất một bên / chỉ in được góc tem = khổ giấy trong driver to hơn tem. Đúng khổ mà vẫn lệch vài mm thì chỉnh
+              “Dịch ngang / dọc” ở Mẫu tem.
             </p>
+              </>
+            )}
             <p>Quét tem ở khung bán hàng POS sẽ thêm đúng món (khớp Mã vạch, rồi Mã món).</p>
             {noCodeSelected.length > 0 && (
               <p className="text-amber-700">{noCodeSelected.length} món đã chọn chưa có mã vạch.</p>
@@ -518,6 +590,13 @@ function TemplateModal({ value, onClose, onSave }: { value: LabelTemplate; onClo
       <div className="p-5 space-y-5">
         <section>
           <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Khổ tem & máy in</div>
+          <div className="mb-3">
+            <label className={labelCls}>Cách in</label>
+            <select className={`${inputCls} w-full`} value={t.printVia} onChange={(e) => set('printVia', e.target.value as LabelTemplate['printVia'])}>
+              <option value="app">Qua app “ChumChum In Tem” trên máy này — in thẳng, không hộp thoại (khuyên dùng)</option>
+              <option value="browser">Qua hộp thoại in của trình duyệt</option>
+            </select>
+          </div>
           <div className="grid grid-cols-3 gap-3">
             {numField('widthMm', 'Rộng (mm)')}
             {numField('heightMm', 'Cao (mm)')}

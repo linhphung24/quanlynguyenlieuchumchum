@@ -184,6 +184,8 @@ export interface User {
   ChatAccountIds?: number[] | null;
   /** Ô hiện trên Dashboard app điện thoại (chat/tasks/sales). null/undefined = theo quyền vai trò */
   MobileModules?: ('chat' | 'tasks' | 'sales')[] | null;
+  /** Cửa hàng được làm việc: null = mọi cửa hàng (Users.StoreIds — lib/stores.ts) */
+  StoreIds?: number[] | null;
   /** Chức vụ hiển thị (vd "Tổ trưởng bếp"). Trống = theo vai trò */
   Position?: string;
   /** Hồ sơ người dùng tự cập nhật trên app (chỉ đọc ở trang Người dùng) */
@@ -374,6 +376,7 @@ export type PageName =
   | 'fg-stock'
   | 'admin-workflows'
   | 'admin-kitchen-app'
+  | 'admin-stores'
   | 'admin-shop'
   | 'admin-delivery'
   | 'einvoices'
@@ -395,6 +398,8 @@ export interface PosFloor {
   IsActive: boolean;
   CreatedAt?: string;
   TableCount?: number;
+  /** Cửa hàng của tầng (nhiều cửa hàng — lib/stores.ts) */
+  StoreId?: number;
 }
 
 export interface PosTable {
@@ -567,6 +572,10 @@ export interface PosReceiptTemplate {
   ShowCustomer: boolean;
   ShowItemNote: boolean;
   ShowQrCode: boolean;
+  /** QR chuyển khoản (VietQR, đúng số tiền + nội dung mã đơn) trên hóa đơn TẠM TÍNH — mặc định bật */
+  ShowPaymentQr?: boolean;
+  /** QR mở trang khách tự nhập thông tin xuất hóa đơn VAT trên phiếu ĐÃ thanh toán — mặc định bật */
+  ShowEInvoiceQr?: boolean;
   QrType: 'vietqr' | 'custom_url';
   CustomQrUrl?: string | null;
   IsDefault: boolean;

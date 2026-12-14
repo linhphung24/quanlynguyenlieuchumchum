@@ -91,6 +91,54 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Cửa hàng được làm việc (server trả ở dashboard `stores`). Rỗng = 1 cửa hàng / server cũ.
+  List<StoreBrief> stores = const [];
+
+  int? get storeId => store.storeId;
+
+  StoreBrief? get currentStore {
+    for (final s in stores) {
+      if (s.id == storeId) return s;
+    }
+    return null;
+  }
+
+  /// Dashboard trả danh sách cửa hàng + cửa hàng server đang dùng cho request này.
+  Future<void> updateStores(List<StoreBrief> list, int? serverStoreId) async {
+    stores = list;
+    final cur = store.storeId;
+    if (list.isEmpty) {
+      notifyListeners();
+      return;
+    }
+    // Chưa chọn / cửa hàng đã chọn không còn được phép → theo server
+    if (cur == null || !list.any((s) => s.id == cur)) {
+      await store.saveStoreId(serverStoreId ?? list.first.id);
+    }
+    notifyListeners();
+  }
+
+  /// Tải danh sách cửa hàng khi chưa qua Dashboard (vào thẳng màn Công việc). Server cũ / lỗi → bỏ qua.
+  Future<void> loadStores() async {
+    if (stores.isNotEmpty) return;
+    try {
+      final d = await api.get('/api/stores');
+      final raw = d is Map ? d['stores'] : null;
+      if (raw is! List) return;
+      await updateStores(
+        [for (final e in raw) if (e is Map) StoreBrief.fromJson(e.cast<String, dynamic>())],
+        (d['storeId'] as num?)?.toInt(),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> selectStore(int id) async {
+    if (id == store.storeId) return;
+    await store.saveStoreId(id);
+    taskPushTick.value++;
+    notifyListeners();
+  }
+
   /// Có ô Bán hàng: xem ca hoặc duyệt đơn bán.
   bool get hasSales => has(AppModule.sales) || has(AppModule.salesReview);
 
@@ -136,6 +184,7 @@ class Session extends ChangeNotifier {
   Future<void> _signOutLocal({String? message}) async {
     notice = message;
     await store.clear();
+    stores = const [];
     notifyListeners();
   }
 }

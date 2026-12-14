@@ -1,14 +1,14 @@
 // Kiểu dữ liệu + tiện ích dùng chung cho bảng Công việc bếp (web). Khớp với src/lib/production/tasks.ts và app mobile_tasks.
 
 export type TaskStatus = 'todo' | 'doing' | 'done' | 'received' | 'delivered' | 'cancelled';
-export type TaskKind = 'order' | 'retail' | 'wholesale' | 'ready' | 'waste' | 'material' | 'stocktake';
+export type TaskKind = 'order' | 'retail' | 'wholesale' | 'ready' | 'waste' | 'material' | 'stocktake' | 'transfer';
 /** Nhóm nhân sự (GET /api/production/workers → groups) */
 export interface WorkerGroup {
   id: number;
   name: string;
   members: string[];
 }
-export const TASK_KINDS: TaskKind[] = ['order', 'retail', 'wholesale', 'ready', 'waste', 'material', 'stocktake'];
+export const TASK_KINDS: TaskKind[] = ['order', 'retail', 'wholesale', 'ready', 'waste', 'material', 'stocktake', 'transfer'];
 
 export interface TaskItem {
   name: string;
@@ -21,7 +21,28 @@ export interface TaskItem {
   receivedQty?: number | null;
   /** Kiểm kê cuối ca: qty = tồn theo dữ liệu, countedQty = số đếm thực tế */
   countedQty?: number | null;
+  /** Chuyển hàng: các lô (ngày làm) đã xuất + chiếc bày đã chuyển */
+  lots?: { at: string; qty: number }[];
+  unitIds?: number[];
 }
+
+/** Chuyển hàng: báo cáo lệch khi nhận (+ quản lý xử lý) — khớp src/lib/production/transfers.ts */
+export interface TransferDiscrepancy {
+  reportedBy: string;
+  reportedAt: string;
+  note: string;
+  lines: { name: string; unit?: string; menuItemId?: number | null; sent: number; received: number }[];
+  resolved?: { by: string; at: string; shortage?: string; surplus?: string; note: string } | null;
+}
+export const SHORTAGE_LABELS: Record<string, string> = {
+  loss: 'Hao hụt / hỏng khi vận chuyển (ghi sổ hủy ở kho đi)',
+  return: 'Kho đi chưa gửi đủ — số thiếu trả lại kho đi',
+  found: 'Cửa hàng đếm sót — cộng thêm vào kho đến',
+};
+export const SURPLUS_LABELS: Record<string, string> = {
+  source: 'Kho đi gửi thừa — trừ thêm kho đi',
+  dest: 'Cửa hàng đếm nhầm — trừ lại kho đến',
+};
 
 // ── Quy trình (khớp src/lib/production/workflows.ts) ──
 export type StepPhase = 'doing' | 'done' | 'received' | 'delivered';
@@ -53,6 +74,8 @@ export interface WorkflowStep {
   confirmQty?: boolean;
   /** Server tính: Kiểm kê cuối ca — bước cuối là bảng kiểm kê (theo dữ liệu · thực tế · khớp) */
   countStock?: boolean;
+  /** Server tính: Chuyển hàng — bước cuối cửa hàng đếm số thực nhận (cho phép 0, lệch phải ghi lý do) */
+  receiveQty?: boolean;
 }
 export interface Workflow {
   Id: number;
@@ -157,6 +180,14 @@ export interface Task {
   InvoiceCode?: string | null;
   InvoiceStatus?: string | null;
   InvoiceError?: string | null;
+  /** Cửa hàng / kho của việc (chuyển hàng: kho ĐẾN) */
+  StoreId?: number;
+  StoreName?: string | null;
+  /** Chuyển hàng: kho ĐI */
+  FromStoreId?: number | null;
+  FromStoreName?: string | null;
+  /** Chuyển hàng: báo cáo lệch khi nhận */
+  Discrepancy?: TransferDiscrepancy | null;
   CreatedBy: string;
   CreatedAt: string;
   OrderCode: string | null;
@@ -214,8 +245,8 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
   delivered: 'Đã giao khách',
   cancelled: 'Đã huỷ',
 };
-export const KIND_LABELS: Record<TaskKind, string> = { order: 'Bánh đặt', retail: 'Bánh lẻ', wholesale: 'Đơn sỉ', ready: 'Bánh bán sẵn', waste: 'Hủy hàng', material: 'Gọi nguyên liệu', stocktake: 'Kiểm kê cuối ca' };
-export const kindTone = (k: TaskKind) => (k === 'order' ? 'amber' : k === 'wholesale' ? 'blue' : k === 'ready' ? 'green' : k === 'waste' ? 'red' : k === 'material' ? 'blue' : k === 'stocktake' ? 'amber' : 'neutral') as
+export const KIND_LABELS: Record<TaskKind, string> = { order: 'Bánh đặt', retail: 'Bánh lẻ', wholesale: 'Đơn sỉ', ready: 'Bánh bán sẵn', waste: 'Hủy hàng', material: 'Gọi nguyên liệu', stocktake: 'Kiểm kê cuối ca', transfer: 'Chuyển hàng' };
+export const kindTone = (k: TaskKind) => (k === 'order' ? 'amber' : k === 'wholesale' ? 'blue' : k === 'ready' ? 'green' : k === 'waste' ? 'red' : k === 'material' ? 'blue' : k === 'stocktake' ? 'amber' : k === 'transfer' ? 'blue' : 'neutral') as
     | 'amber'
     | 'blue'
     | 'green'

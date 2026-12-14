@@ -8,6 +8,10 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      screens: {
+        // Màn thấp (vd màn POS vuông 1024×768): dùng `short:` để thu gọn khoảng trống theo CHIỀU CAO
+        short: { raw: '(max-height: 820px)' },
+      },
       colors: {
         cream: '#fdf6ec',
         warm: '#f5e6cc',

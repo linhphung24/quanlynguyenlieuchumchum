@@ -28,7 +28,7 @@ const MOBILE_TILE_OPTIONS: { id: MobileTile; label: string; hint: string }[] = [
 ];
 
 export default function UsersPage() {
-  const { hasPermission, toast, user: currentUser } = useApp();
+  const { hasPermission, toast, user: currentUser, stores: myStores } = useApp();
   const [users, setUsers] = useState<User[]>([]);
 
   // Modal
@@ -44,6 +44,9 @@ export default function UsersPage() {
   /** Ô Dashboard app điện thoại: null = theo quyền vai trò */
   const [mobileTiles, setMobileTiles] = useState<MobileTile[] | null>(null);
   const [chatAccounts, setChatAccounts] = useState<ChatAccountOpt[]>([]);
+  /** Cửa hàng được làm việc: null = mọi cửa hàng */
+  const [storeAccess, setStoreAccess] = useState<number[] | null>(null);
+  const [allStores, setAllStores] = useState<{ Id: number; Name: string; IsActive: boolean }[]>([]);
 
   const loadUsers = useCallback(async () => {
     try {
@@ -70,7 +73,13 @@ export default function UsersPage() {
   useEffect(() => {
     loadUsers();
     loadChatAccounts();
+    fetch('/api/stores?manage=1')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setAllStores(d.stores || []))
+      .catch(() => {});
   }, [loadUsers, loadChatAccounts]);
+
+  const storeLabel = (id: number) => allStores.find((s) => s.Id === id)?.Name || myStores.find((s) => s.Id === id)?.Name || `#${id}`;
 
   const accountName = (id: number) => chatAccounts.find((a) => a.Id === id)?.Name || `#${id}`;
 
@@ -90,6 +99,7 @@ export default function UsersPage() {
     setRole('staff');
     setChatAccess(null);
     setMobileTiles(null);
+    setStoreAccess(null);
     setModalOpen(true);
   };
 
@@ -102,6 +112,7 @@ export default function UsersPage() {
     setRole(u.Role);
     setChatAccess(u.ChatAccountIds ?? null);
     setMobileTiles(u.MobileModules ?? null);
+    setStoreAccess(u.StoreIds ?? null);
     setModalOpen(true);
   };
 
@@ -132,6 +143,8 @@ export default function UsersPage() {
             ChatAccountIds:
               chatAccess === null ? null : chatAccess.filter((id) => chatAccounts.some((a) => a.Id === id)),
             MobileModules: mobileTiles,
+            // Chỉ gửi khi đã tải được danh sách cửa hàng (không thì giữ nguyên)
+            ...(allStores.length ? { StoreIds: storeAccess } : {}),
           },
           password,
         }),
@@ -205,6 +218,7 @@ export default function UsersPage() {
                 <th className="px-3 py-2 font-medium w-52">Họ và tên</th>
                 <th className="px-3 py-2 font-medium w-36 text-center">Vai trò</th>
                 <th className="px-3 py-2 font-medium">Tài khoản chat</th>
+                {allStores.length > 1 && <th className="px-3 py-2 font-medium">Cửa hàng</th>}
                 <th className="px-3 py-2 font-medium w-36">Ngày tạo</th>
                 <th className="px-3 py-2 font-medium w-36">Người tạo</th>
                 <th className="px-3 py-2 font-medium w-24 text-center">Thao tác</th>
@@ -257,6 +271,17 @@ export default function UsersPage() {
                         </span>
                       )}
                     </td>
+                    {allStores.length > 1 && (
+                      <td className="px-3 py-2 text-slate-600">
+                        {u.Role === 'admin' || u.StoreIds == null ? (
+                          <span className="text-slate-400">Tất cả</span>
+                        ) : u.StoreIds.length === 0 ? (
+                          <span className="text-rose-700">Không có</span>
+                        ) : (
+                          u.StoreIds.map(storeLabel).join(', ')
+                        )}
+                      </td>
+                    )}
                     <td className="px-3 py-2 text-slate-500">
                       {u.CreatedAt ? u.CreatedAt.split('T')[0] : '—'}
                     </td>
@@ -411,6 +436,49 @@ export default function UsersPage() {
                   <p className="mt-1 text-[11px] text-rose-700">Không chọn tài khoản nào → không xem được hội thoại chat.</p>
                 )}
               </div>
+
+              {allStores.length > 1 && (
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Cửa hàng được làm việc</label>
+                  <div className="border border-slate-200 rounded-md">
+                    <label className="flex items-center gap-2 px-2.5 py-1.5 text-xs border-b border-slate-100 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={storeAccess === null}
+                        onChange={(e) => setStoreAccess(e.target.checked ? null : [])}
+                        className="accent-[#c8773a]"
+                      />
+                      <span className="font-medium">Mọi cửa hàng / kho</span>
+                    </label>
+                    {allStores
+                      .filter((st) => st.IsActive)
+                      .map((st) => (
+                        <label
+                          key={st.Id}
+                          className={`flex items-center gap-2 px-2.5 py-1.5 text-xs cursor-pointer ${
+                            storeAccess === null ? 'opacity-50' : 'hover:bg-slate-50'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            disabled={storeAccess === null}
+                            checked={storeAccess === null || storeAccess.includes(st.Id)}
+                            onChange={() =>
+                              setStoreAccess((prev) =>
+                                prev === null ? prev : prev.includes(st.Id) ? prev.filter((x) => x !== st.Id) : [...prev, st.Id]
+                              )
+                            }
+                            className="accent-[#c8773a]"
+                          />
+                          <span>{st.Name}</span>
+                        </label>
+                      ))}
+                  </div>
+                  {role !== 'admin' && storeAccess !== null && storeAccess.length === 0 && (
+                    <p className="mt-1 text-[11px] text-rose-700">Không chọn cửa hàng nào → không bán hàng / không xem kho được.</p>
+                  )}
+                </div>
+              )}
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">

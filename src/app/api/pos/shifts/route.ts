@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getRights, requirePermission } from '@/lib/serverAuth';
 import { logAudit } from '@/lib/audit';
 import { createStocktakeForClosedShift } from '@/lib/production/stocktake';
+import { getStore, resolveStoreId, storeErrorResponse } from '@/lib/stores';
 import {
   ShiftError,
   buildShiftReport,
@@ -34,24 +35,29 @@ export async function GET(req: NextRequest) {
     await ensureShiftSchema();
     const sp = req.nextUrl.searchParams;
 
+    // Lịch sử: ?store=all → mọi cửa hàng (báo cáo tổng); mặc định cửa hàng đang chọn
     if (sp.get('history')) {
-      const shifts = await listClosedShifts(sp.get('from'), sp.get('to'));
+      const all = sp.get('store') === 'all';
+      const shifts = await listClosedShifts(sp.get('from'), sp.get('to'), all ? null : await resolveStoreId(req, { sales: true }));
       return NextResponse.json({ shifts });
     }
 
-    const shift = await getOpenShift();
+    const storeId = await resolveStoreId(req, { sales: true });
+    const store = await getStore(storeId);
+    const storeInfo = { storeId, storeName: store?.Name || '' };
+    const shift = await getOpenShift(storeId);
     // App điện thoại: hiện nút "Lập phiếu chi" + "Chốt ca" khi có quyền Thêm ca bán hàng
     const canCreateExpense = (await getRights(req, FEATURE)).create;
     const canClose = canCreateExpense;
     if (!shift) {
-      const [lastClosingCash, outside] = await Promise.all([getLastClosingCash(), countPaidOutsideShiftToday()]);
-      return NextResponse.json({ activeShift: null, lastClosingCash, paidOutsideShift: outside, canCreateExpense, canClose });
+      const [lastClosingCash, outside] = await Promise.all([getLastClosingCash(storeId), countPaidOutsideShiftToday(storeId)]);
+      return NextResponse.json({ activeShift: null, lastClosingCash, paidOutsideShift: outside, canCreateExpense, canClose, ...storeInfo });
     }
 
     const [stats, movements, pendingOrders] = await Promise.all([
       computeShiftStats(shift.Id),
       getMovements(shift.Id),
-      getPendingOrders(),
+      getPendingOrders(storeId),
     ]);
 
     return NextResponse.json({
@@ -77,8 +83,11 @@ export async function GET(req: NextRequest) {
       pendingOrders,
       canCreateExpense,
       canClose,
+      ...storeInfo,
     });
   } catch (error: any) {
+    const se = storeErrorResponse(error);
+    if (se) return se;
     console.error('Error getting shift status:', error);
     return NextResponse.json({ error: error.message || 'Lỗi lấy thông tin ca bán hàng' }, { status: 500 });
   }
@@ -101,19 +110,24 @@ export async function POST(req: NextRequest) {
     const action = String(body?.action || '');
     const user = auth.user;
 
+    const storeId = await resolveStoreId(req, { sales: true });
+    const storeLabel = (await getStore(storeId))?.Name || '';
+
     if (action === 'open') {
       const shift = await openShift({
+        storeId,
         openingCash: Number(body.openingCash) || 0,
         cashierId: auth.userId,
         cashierName: user,
         notes: String(body.notes || '').trim(),
       });
-      await logAudit(user, user, 'CREATE', 'PosShifts', String(shift.Id), `Mở ca ${shift.ShiftCode} — tiền đầu ca ${vnd(shift.OpeningCash)}`);
+      await logAudit(user, user, 'CREATE', 'PosShifts', String(shift.Id), `Mở ca ${shift.ShiftCode} (${storeLabel}) — tiền đầu ca ${vnd(shift.OpeningCash)}`);
       return NextResponse.json({ success: true, message: 'Mở ca bán hàng thành công!', shift });
     }
 
     if (action === 'close') {
       const { shiftId, difference, transferDifference } = await closeShift({
+        storeId,
         denominations: body.denominations && typeof body.denominations === 'object' ? body.denominations : null,
         closingCashActual: Number(body.closingCashActual) || 0,
         transferActual: body.transferActual === '' || body.transferActual === undefined ? null : body.transferActual,
@@ -128,7 +142,7 @@ export async function POST(req: NextRequest) {
         'UPDATE',
         'PosShifts',
         String(shiftId),
-        `Chốt ca ${report?.shift.ShiftCode} — tiền thực tế ${vnd(report?.summary.closingCashActual || 0)}, chênh lệch ${vnd(difference)}${
+        `Chốt ca ${report?.shift.ShiftCode} (${storeLabel}) — tiền thực tế ${vnd(report?.summary.closingCashActual || 0)}, chênh lệch ${vnd(difference)}${
           transferDifference === null ? ', chưa đối soát chuyển khoản' : `, chênh lệch chuyển khoản ${vnd(transferDifference)}`
         }`
       );
@@ -153,6 +167,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: 'Hành động không hợp lệ' }, { status: 400 });
   } catch (error: any) {
+    const se = storeErrorResponse(error);
+    if (se) return se;
     if (error instanceof ShiftError) {
       return NextResponse.json({ error: error.message, ...(error.data || {}) }, { status: error.status });
     }

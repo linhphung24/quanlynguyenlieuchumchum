@@ -6,10 +6,13 @@
  *             → sold (đơn hoàn thành / bán tại quầy) | removed (gỡ: hỏng, hoàn tác bước, huỷ việc).
  * Số chiếc hiện trên web KHÔNG vượt "còn bán được" của món (tồn kho thành phẩm − đang giữ) → bán ở quầy mà chưa gỡ
  * chiếc nào thì kiểm kê / huỷ hàng vẫn làm web bớt đi (chiếc cũ nhất hiện trước).
+ * NHIỀU CỬA HÀNG: chiếc nằm ở kho nào = cột StoreId. Chuyển hàng (lib/production/transfers.ts) chuyển các chiếc cũ nhất
+ * sang kho đến lúc xuất đi; POS chỉ bán chiếc của cửa hàng mình.
  */
 import { executeQuery, executeNonQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { resolveMenuItemIds } from './finishedGoods';
+import { ensureStoreColumns } from '@/lib/stores';
 
 export const UNIT_STATUSES = ['available', 'reserved', 'sold', 'removed'] as const;
 export type UnitStatus = (typeof UNIT_STATUSES)[number];
@@ -40,6 +43,7 @@ export function ensureUnitSchema(): Promise<void> {
         CREATE INDEX IX_FgUnits_Item ON FgUnits (MenuItemId, Status, CreatedAt);
         CREATE INDEX IX_FgUnits_Order ON FgUnits (ChatOrderId) WHERE ChatOrderId IS NOT NULL;
       END`)
+      .then(() => ensureStoreColumns('FgUnits'))
       .then(() => undefined)
       .catch((e) => {
         ready = null;
@@ -51,6 +55,7 @@ export function ensureUnitSchema(): Promise<void> {
 
 export interface UnitRow {
   Id: number;
+  StoreId: number;
   MenuItemId: number;
   ItemName: string;
   TaskId: number | null;
@@ -67,6 +72,7 @@ export interface UnitRow {
 
 const mapUnit = (r: any): UnitRow => ({
   Id: Number(r.Id),
+  StoreId: Number(r.StoreId) || 1,
   MenuItemId: Number(r.MenuItemId),
   ItemName: r.ItemName,
   TaskId: r.TaskId != null ? Number(r.TaskId) : null,
@@ -94,7 +100,8 @@ export async function createUnitsForStep(
   task: { Id: number; Code: string; Items: { name: string; qty: number; menuItemId?: number | null }[] },
   stepKey: string,
   photos: { id: string; url: string }[],
-  user: string
+  user: string,
+  storeId: number
 ): Promise<number> {
   await ensureUnitSchema();
   const items = await resolveMenuItemIds(task.Items.filter((i) => Number(i.qty) > 0));
@@ -105,9 +112,10 @@ export async function createUnitsForStep(
     const s = slots[p];
     if (!s.menuItemId) continue;
     await executeNonQuery(
-      `INSERT INTO FgUnits (MenuItemId, ItemName, TaskId, TaskCode, StepKey, PhotoId, PhotoUrl, CreatedBy)
-       VALUES (@M, @N, @T, @C, @S, @PI, @PU, @U)`,
+      `INSERT INTO FgUnits (StoreId, MenuItemId, ItemName, TaskId, TaskCode, StepKey, PhotoId, PhotoUrl, CreatedBy)
+       VALUES (@St, @M, @N, @T, @C, @S, @PI, @PU, @U)`,
       {
+        St: { type: sql.Int, value: storeId },
         M: { type: sql.Int, value: s.menuItemId },
         N: { type: sql.NVarChar(255), value: s.name.slice(0, 255) },
         T: { type: sql.Int, value: task.Id },
@@ -146,7 +154,8 @@ export async function removeUnitsOfTask(taskId: number, user: string, stepKey?: 
 export async function removeUnitsForWaste(
   items: { menuItemId?: number | null; qty: number }[],
   note: string,
-  user: string
+  user: string,
+  storeId: number
 ): Promise<number> {
   await ensureUnitSchema();
   let n = 0;
@@ -155,11 +164,12 @@ export async function removeUnitsForWaste(
     if (!i.menuItemId || qty <= 0) continue;
     const r = await executeQuery<any>(
       `WITH c AS (
-         SELECT TOP (@N) * FROM FgUnits WHERE MenuItemId = @M AND Status = 'available' ORDER BY CreatedAt, Id
+         SELECT TOP (@N) * FROM FgUnits WHERE MenuItemId = @M AND StoreId = @St AND Status = 'available' ORDER BY CreatedAt, Id
        )
        UPDATE c SET Status = 'removed', Note = @Note, UpdatedBy = @U, UpdatedAt = SYSUTCDATETIME()
        OUTPUT INSERTED.Id`,
       {
+        St: { type: sql.Int, value: storeId },
         N: { type: sql.Int, value: qty },
         M: { type: sql.Int, value: i.menuItemId },
         Note: { type: sql.NVarChar(300), value: note.slice(0, 300) },
@@ -171,12 +181,15 @@ export async function removeUnitsForWaste(
   return n;
 }
 
-/** Các chiếc đang bày theo món (cũ nhất trước). */
-export async function availableUnitsByItem(): Promise<Map<number, { id: number; photoUrl: string }[]>> {
+/** Các chiếc đang bày của 1 kho theo món (cũ nhất trước). */
+export async function availableUnitsByItem(storeId: number): Promise<Map<number, { id: number; photoUrl: string }[]>> {
   const m = new Map<number, { id: number; photoUrl: string }[]>();
   try {
     await ensureUnitSchema();
-    const rows = await executeQuery<any>(`SELECT Id, MenuItemId, PhotoUrl FROM FgUnits WHERE Status = 'available' ORDER BY CreatedAt, Id`);
+    const rows = await executeQuery<any>(
+      `SELECT Id, MenuItemId, PhotoUrl FROM FgUnits WHERE Status = 'available' AND StoreId = @St ORDER BY CreatedAt, Id`,
+      { St: { type: sql.Int, value: storeId } }
+    );
     for (const r of rows) {
       const k = Number(r.MenuItemId);
       if (!m.has(k)) m.set(k, []);
@@ -226,10 +239,14 @@ export async function getUnits(ids: number[]): Promise<UnitRow[]> {
 }
 
 /** Quản trị: danh sách chiếc (mặc định đang bày + đang giữ). */
-export async function listUnits(f: { status?: 'open' | UnitStatus; menuItemId?: number } = {}): Promise<UnitRow[]> {
+export async function listUnits(f: { status?: 'open' | UnitStatus; menuItemId?: number; storeId?: number } = {}): Promise<UnitRow[]> {
   await ensureUnitSchema();
   const where: string[] = [];
   const params: Record<string, any> = {};
+  if (f.storeId) {
+    where.push('u.StoreId = @St');
+    params.St = { type: sql.Int, value: f.storeId };
+  }
   if (!f.status || f.status === 'open') where.push(`u.Status IN ('available','reserved')`);
   else {
     where.push('u.Status = @S');
@@ -255,7 +272,7 @@ export async function closeUnit(id: number, outcome: 'sold' | 'removed', user: s
   await ensureUnitSchema();
   const r = await executeQuery<any>(
     `UPDATE FgUnits SET Status = @St, Note = @N, UpdatedBy = @U, UpdatedAt = SYSUTCDATETIME()
-     OUTPUT INSERTED.MenuItemId, INSERTED.ItemName
+     OUTPUT INSERTED.MenuItemId, INSERTED.ItemName, INSERTED.StoreId
      WHERE Id = @Id AND Status = 'available'`,
     {
       Id: { type: sql.Int, value: id },
@@ -268,9 +285,10 @@ export async function closeUnit(id: number, outcome: 'sold' | 'removed', user: s
   if (!u) throw new Error('Chiếc bánh không còn ở trạng thái đang bày (đã có khách đặt hoặc đã gỡ)');
   if (outcome === 'sold') {
     await executeNonQuery(
-      `INSERT INTO FgMovements (MenuItemId, ItemName, Qty, Kind, RefType, RefId, Note, CreatedBy)
-       VALUES (@M, @N, -1, 'adjust', 'unit', @R, @Note, @U)`,
+      `INSERT INTO FgMovements (StoreId, MenuItemId, ItemName, Qty, Kind, RefType, RefId, Note, CreatedBy)
+       VALUES (@St, @M, @N, -1, 'adjust', 'unit', @R, @Note, @U)`,
       {
+        St: { type: sql.Int, value: Number(u.StoreId) || 1 },
         M: { type: sql.Int, value: Number(u.MenuItemId) },
         N: { type: sql.NVarChar(255), value: u.ItemName },
         R: { type: sql.Int, value: id },
@@ -291,6 +309,7 @@ export async function closeUnit(id: number, outcome: 'sold' | 'removed', user: s
 
 export interface PosUnitInfo {
   id: number;
+  storeId: number;
   code: string;
   menuItemId: number;
   itemName: string;
@@ -312,7 +331,7 @@ export async function getUnitsInfo(ids: number[]): Promise<PosUnitInfo[]> {
   const params: Record<string, any> = {};
   clean.forEach((id, i) => (params[`I${i}`] = { type: sql.Int, value: id }));
   const rows = await executeQuery<any>(
-    `SELECT u.Id, u.MenuItemId, u.ItemName, u.Status, u.PhotoUrl, u.CreatedAt, u.ChatOrderId,
+    `SELECT u.Id, u.StoreId, u.MenuItemId, u.ItemName, u.Status, u.PhotoUrl, u.CreatedAt, u.ChatOrderId,
             o.OrderCode, o.Status AS OrderStatus, o.CustomerName, o.DeliveryAt
      FROM FgUnits u LEFT JOIN ChatOrders o ON o.Id = u.ChatOrderId
      WHERE u.Id IN (${clean.map((_, i) => `@I${i}`).join(',')})`,
@@ -321,6 +340,7 @@ export async function getUnitsInfo(ids: number[]): Promise<PosUnitInfo[]> {
   const { unitBarcode } = await import('./unitCode');
   return rows.map((r) => ({
     id: Number(r.Id),
+    storeId: Number(r.StoreId) || 1,
     code: unitBarcode(Number(r.Id)),
     menuItemId: Number(r.MenuItemId),
     itemName: r.ItemName,
@@ -333,4 +353,49 @@ export async function getUnitsInfo(ids: number[]): Promise<PosUnitInfo[]> {
     customerName: r.CustomerName || null,
     deliveryAt: r.DeliveryAt || null,
   }));
+}
+
+/**
+ * Chuyển hàng: các chiếc đang bày (CHƯA có khách đặt) của món ở kho đi → kho đến, chiếc CŨ NHẤT trước, tối đa `qty` chiếc.
+ * Trả Id các chiếc đã chuyển (lưu vào việc chuyển hàng để hoàn tác).
+ */
+export async function moveUnitsBetweenStores(
+  menuItemId: number,
+  qty: number,
+  fromStoreId: number,
+  toStoreId: number,
+  note: string,
+  user: string
+): Promise<number[]> {
+  const n = Math.floor(Number(qty) || 0);
+  if (!menuItemId || n <= 0 || fromStoreId === toStoreId) return [];
+  await ensureUnitSchema();
+  const r = await executeQuery<any>(
+    `WITH c AS (
+       SELECT TOP (@N) * FROM FgUnits WHERE MenuItemId = @M AND StoreId = @From AND Status = 'available' ORDER BY CreatedAt, Id
+     )
+     UPDATE c SET StoreId = @To, Note = @Note, UpdatedBy = @U, UpdatedAt = SYSUTCDATETIME()
+     OUTPUT INSERTED.Id`,
+    {
+      N: { type: sql.Int, value: n },
+      M: { type: sql.Int, value: menuItemId },
+      From: { type: sql.Int, value: fromStoreId },
+      To: { type: sql.Int, value: toStoreId },
+      Note: { type: sql.NVarChar(300), value: note.slice(0, 300) },
+      U: { type: sql.NVarChar(100), value: user },
+    }
+  );
+  return r.map((x) => Number(x.Id));
+}
+
+/** Hoàn tác chuyển hàng: đưa các chiếc (còn đang bày) về lại kho đi. */
+export async function returnUnitsToStore(unitIds: number[], storeId: number, user: string): Promise<number> {
+  const ids = unitIds.map(Number).filter((x) => Number.isInteger(x) && x > 0);
+  if (!ids.length) return 0;
+  await ensureUnitSchema();
+  return executeNonQuery(
+    `UPDATE FgUnits SET StoreId = @St, UpdatedBy = @U, UpdatedAt = SYSUTCDATETIME()
+     WHERE Status = 'available' AND Id IN (${ids.join(',')})`,
+    { St: { type: sql.Int, value: storeId }, U: { type: sql.NVarChar(100), value: user } }
+  );
 }

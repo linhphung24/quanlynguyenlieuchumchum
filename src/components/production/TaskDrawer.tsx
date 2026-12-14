@@ -4,12 +4,15 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { printStocktake } from './stocktakePrint';
+import { printTransfer, transferFromTask } from './transferPrint';
 import DeliverySection from '@/components/delivery/DeliverySection';
 import { Badge, Icon, Spinner, btnDanger, btnPrimary, btnSecondary, fieldCls, rowIconBtnDanger, textareaCls } from '@/components/shared/ui';
 import {
   ACTOR_LABELS,
   KIND_LABELS,
   PRIORITY_LABELS,
+  SHORTAGE_LABELS,
+  SURPLUS_LABELS,
   Task,
   TaskComment,
   TaskPhoto,
@@ -204,6 +207,12 @@ export default function TaskDrawer({
                 </Section>
               )}
 
+              {t.Kind === 'transfer' && (
+                <Section title={`Chuyển hàng: ${t.FromStoreName || '?'} → ${t.StoreName || '?'}`}>
+                  <TransferSection t={t} canResolve={canCreate} busy={busy} patch={patch} />
+                </Section>
+              )}
+
               {t.Kind === 'stocktake' && (
                 <Section title="Bảng kiểm kê thành phẩm">
                   {t.Detail && <div className="mb-2 whitespace-pre-wrap text-slate-600">{t.Detail}</div>}
@@ -247,7 +256,7 @@ export default function TaskDrawer({
                 </Section>
               )}
 
-              {t.Kind !== 'material' && t.Kind !== 'stocktake' && (t.Items.length > 0 || t.Detail) && (
+              {t.Kind !== 'material' && t.Kind !== 'stocktake' && t.Kind !== 'transfer' && (t.Items.length > 0 || t.Detail) && (
                 <Section title={t.Kind === 'order' ? 'Nội dung đơn' : 'Món / ghi chú'}>
                   {t.Kind !== 'order' && t.Items.length > 0 && (
                     <ul className="list-disc pl-4 space-y-0.5 mb-2">
@@ -861,5 +870,149 @@ function WorkflowSection({ t, onView }: { t: Task; onView: (u: string) => void }
         })}
       </ol>
     </Section>
+  );
+}
+
+/** Chuyển hàng: bảng gửi / nhận theo lô, báo cáo lệch + quản lý xử lý, in biên bản giao nhận. */
+function TransferSection({
+  t,
+  canResolve,
+  busy,
+  patch,
+}: {
+  t: Task;
+  canResolve: boolean;
+  busy: boolean;
+  patch: (body: Record<string, unknown>, success?: string) => Promise<void>;
+}) {
+  const { toast } = useApp();
+  const d = t.Discrepancy;
+  const short = d?.lines.some((l) => l.received < l.sent) ?? false;
+  const surplus = d?.lines.some((l) => l.received > l.sent) ?? false;
+  const [shortage, setShortage] = useState('loss');
+  const [surplusMode, setSurplusMode] = useState('source');
+  const [note, setNote] = useState('');
+  const fmtLot = (at: string) => {
+    const x = new Date(at);
+    return Number.isNaN(x.getTime()) ? at : `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}`;
+  };
+  return (
+    <>
+      <table className="w-full mb-2">
+        <thead className="text-slate-400">
+          <tr>
+            <th className="text-left font-normal py-1">Món</th>
+            <th className="text-right font-normal">Gửi</th>
+            <th className="text-right font-normal">Nhận</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {t.Items.map((i, k) => {
+            const diff = i.receivedQty != null && Number(i.receivedQty) !== Number(i.qty);
+            return (
+              <tr key={k}>
+                <td className="py-1">
+                  {i.name}
+                  {i.lots && i.lots.length > 0 && (
+                    <div className="text-[11px] text-slate-400">Lô: {i.lots.map((l) => `${l.qty} làm ${fmtLot(l.at)}`).join(', ')}</div>
+                  )}
+                </td>
+                <td className="text-right font-mono align-top py-1">
+                  {i.qty} {i.unit || ''}
+                </td>
+                <td className={`text-right font-mono align-top py-1 ${diff ? 'text-rose-700 font-semibold' : ''}`}>
+                  {i.receivedQty != null ? `${i.receivedQty} ${i.unit || ''}` : '—'}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {t.Detail && <div className="mb-2 whitespace-pre-wrap text-slate-700 bg-slate-50 rounded p-2.5 border border-slate-100">{t.Detail}</div>}
+
+      {d && (
+        <div className={`rounded p-2.5 border mb-2 ${d.resolved ? 'border-slate-200 bg-slate-50' : 'border-rose-200 bg-rose-50'}`}>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <b className={d.resolved ? 'text-slate-700' : 'text-rose-700'}>Báo cáo lệch</b>
+            <Badge tone={d.resolved ? 'green' : 'red'}>{d.resolved ? 'Đã xử lý' : 'Chờ quản lý xử lý'}</Badge>
+          </div>
+          <ul className="list-disc pl-4">
+            {d.lines.map((l, k) => (
+              <li key={k}>
+                {l.name}: gửi {l.sent} → nhận {l.received} ({l.received > l.sent ? '+' : ''}
+                {Math.round((l.received - l.sent) * 1000) / 1000})
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-slate-600">
+            {d.reportedBy} · {fmtShort(d.reportedAt)}
+            {d.note ? ` — ${d.note}` : ''}
+          </p>
+          {d.resolved ? (
+            <p className="mt-1 text-slate-700">
+              Xử lý: {d.resolved.by} · {fmtShort(d.resolved.at)}
+              {d.resolved.shortage ? ` · thiếu: ${SHORTAGE_LABELS[d.resolved.shortage] || d.resolved.shortage}` : ''}
+              {d.resolved.surplus ? ` · thừa: ${SURPLUS_LABELS[d.resolved.surplus] || d.resolved.surplus}` : ''}
+              {d.resolved.note ? ` — ${d.resolved.note}` : ''}
+            </p>
+          ) : canResolve ? (
+            <div className="mt-2 space-y-2">
+              {short && (
+                <label className="block">
+                  <span className="text-slate-500">Phần thiếu</span>
+                  <select className={fieldCls} value={shortage} onChange={(e) => setShortage(e.target.value)}>
+                    {Object.entries(SHORTAGE_LABELS).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {surplus && (
+                <label className="block">
+                  <span className="text-slate-500">Phần thừa</span>
+                  <select className={fieldCls} value={surplusMode} onChange={(e) => setSurplusMode(e.target.value)}>
+                    {Object.entries(SURPLUS_LABELS).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <textarea
+                className={textareaCls}
+                rows={2}
+                placeholder="Kết luận / người chịu trách nhiệm (bắt buộc)"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <button
+                className={btnPrimary}
+                disabled={busy || !note.trim()}
+                onClick={() =>
+                  patch(
+                    { action: 'resolve_discrepancy', shortage: short ? shortage : undefined, surplus: surplus ? surplusMode : undefined, note: note.trim() },
+                    'Đã xử lý báo cáo lệch'
+                  )
+                }
+              >
+                <Icon name="check" /> Xử lý lệch
+              </button>
+            </div>
+          ) : (
+            <p className="mt-1 text-slate-500">Quản lý sẽ xem và xử lý.</p>
+          )}
+        </div>
+      )}
+
+      <button
+        className={btnSecondary}
+        onClick={() => !printTransfer(transferFromTask(t)) && toast('Trình duyệt chặn cửa sổ in — hãy cho phép pop-up', 'error')}
+      >
+        <Icon name="print" /> In biên bản giao nhận
+      </button>
+    </>
   );
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/serverAuth';
+import { resolveStoreId, storeErrorResponse } from '@/lib/stores';
 import { saveOpeningStock } from '@/lib/production/finishedGoods';
 
 export const dynamic = 'force-dynamic';
@@ -11,9 +12,11 @@ export async function POST(req: NextRequest) {
   if (a instanceof NextResponse) return a;
   try {
     const b = await req.json();
-    const r = await saveOpeningStock(Array.isArray(b.lines) ? b.lines : [], b.note || '', a.user);
+    const r = await saveOpeningStock(Array.isArray(b.lines) ? b.lines : [], b.note || '', a.user, await resolveStoreId(req));
     return NextResponse.json({ success: true, ...r });
   } catch (e: any) {
+    const se = storeErrorResponse(e);
+    if (se) return se;
     return NextResponse.json({ error: e.message }, { status: 400 });
   }
 }

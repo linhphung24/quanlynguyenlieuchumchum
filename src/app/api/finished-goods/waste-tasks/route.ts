@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/serverAuth';
 import { listWasteTasks } from '@/lib/production/wasteTasks';
+import { resolveStoreId } from '@/lib/stores';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -13,6 +14,7 @@ export async function GET(req: NextRequest) {
     const sp = req.nextUrl.searchParams;
     const st = sp.get('status');
     const tasks = await listWasteTasks({
+      storeId: await resolveStoreId(req),
       from: sp.get('from'),
       to: sp.get('to'),
       status: st === 'pending' || st === 'done' || st === 'cancelled' ? st : null,

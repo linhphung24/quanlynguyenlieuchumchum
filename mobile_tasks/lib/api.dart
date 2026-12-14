@@ -47,8 +47,12 @@ class AuthStore {
   String? refreshToken;
   Map<String, dynamic>? user;
 
+  /// Cửa hàng đang làm việc (nhiều cửa hàng) — gửi kèm mọi request qua header `x-store-id`.
+  int? storeId;
+
   Future<void> load() async {
     baseUrl = await _s.read(key: 'baseUrl') ?? '';
+    storeId = int.tryParse(await _s.read(key: 'storeId') ?? '');
     accessToken = await _s.read(key: 'accessToken');
     refreshToken = await _s.read(key: 'refreshToken');
     final u = await _s.read(key: 'user');
@@ -79,6 +83,15 @@ class AuthStore {
     await _s.write(key: 'user', value: jsonEncode(user));
   }
 
+  Future<void> saveStoreId(int? id) async {
+    storeId = id;
+    if (id == null) {
+      await _s.delete(key: 'storeId');
+    } else {
+      await _s.write(key: 'storeId', value: '$id');
+    }
+  }
+
   Future<void> clear() async {
     accessToken = null;
     refreshToken = null;
@@ -99,6 +112,8 @@ class ApiClient {
           options.baseUrl = store.baseUrl;
           final t = store.accessToken;
           if (t != null) options.headers['Authorization'] = 'Bearer $t';
+          final st = store.storeId;
+          if (st != null && !options.headers.containsKey('x-store-id')) options.headers['x-store-id'] = '$st';
           handler.next(options);
         },
         onError: (e, handler) async {

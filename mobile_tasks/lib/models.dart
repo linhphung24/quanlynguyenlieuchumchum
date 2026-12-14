@@ -242,6 +242,20 @@ class ProductionTask {
 
   /// Kiểm kê cuối ca (tự tạo khi chốt ca POS)
   bool get isStocktake => kind == 'stocktake';
+
+  /// Chuyển hàng thành phẩm giữa các kho (xưởng → cửa hàng) — không giấy tờ
+  bool get isTransfer => kind == 'transfer';
+
+  /// Cửa hàng / kho của việc (chuyển hàng: kho ĐẾN)
+  int get storeId => (j['StoreId'] as num?)?.toInt() ?? 1;
+  String get storeName => '${j['StoreName'] ?? ''}';
+
+  /// Chuyển hàng: kho ĐI
+  String get fromStoreName => '${j['FromStoreName'] ?? ''}';
+
+  /// Chuyển hàng: báo cáo lệch khi nhận (+ quản lý xử lý)
+  TransferDiscrepancy? get discrepancy =>
+      j['Discrepancy'] is Map ? TransferDiscrepancy((j['Discrepancy'] as Map).cast<String, dynamic>()) : null;
   String? get invoiceCode => j['InvoiceCode'] as String?;
   String? get invoiceStatus => j['InvoiceStatus'] as String?; // pending | approved | rejected
   String? get invoiceError => j['InvoiceError'] as String?;
@@ -336,6 +350,9 @@ class WorkflowStep {
   /// Kiểm kê cuối ca: bước cuối = bảng kiểm kê (theo dữ liệu · thực tế · tick khớp) → Hoàn thành
   bool get countStock => j['countStock'] == true;
 
+  /// Chuyển hàng: bước cuối — cửa hàng nhận đếm số thực nhận (cho phép 0; lệch phải ghi lý do → báo quản lý)
+  bool get receiveQty => j['receiveQty'] == true;
+
   /// Bước phải mở màn xác nhận (chụp ảnh / kiểm checklist / báo kho) thay vì bấm là xong
   bool get needsScreen => requirePhoto || requireChecklist || stock != 'none' || confirmQty || countStock;
 }
@@ -397,8 +414,51 @@ const taskKindLabels = {
   'waste': 'Hủy hàng',
   'material': 'Gọi nguyên liệu',
   'stocktake': 'Kiểm kê cuối ca',
+  'transfer': 'Chuyển hàng',
+};
+
+/// Báo cáo lệch khi nhận hàng chuyển — khớp TransferDiscrepancy (src/lib/production/transfers.ts).
+class TransferDiscrepancy {
+  TransferDiscrepancy(this.j);
+  final Map<String, dynamic> j;
+  String get reportedBy => '${j['reportedBy'] ?? ''}';
+  String get reportedAt => '${j['reportedAt'] ?? ''}';
+  String get note => '${j['note'] ?? ''}';
+  List<Map<String, dynamic>> get lines => [for (final e in (j['lines'] as List? ?? const [])) (e as Map).cast<String, dynamic>()];
+  Map<String, dynamic>? get resolved => j['resolved'] is Map ? (j['resolved'] as Map).cast<String, dynamic>() : null;
+  bool get isResolved => resolved != null;
+  bool get hasShortage => lines.any((l) => (l['received'] as num? ?? 0) < (l['sent'] as num? ?? 0));
+  bool get hasSurplus => lines.any((l) => (l['received'] as num? ?? 0) > (l['sent'] as num? ?? 0));
+}
+
+const shortageLabels = {
+  'loss': 'Ghi hao hụt (mất / hỏng khi vận chuyển)',
+  'return': 'Trả lại kho đi (chưa gửi / để quên)',
+  'found': 'Cửa hàng đếm sót — nhận thêm vào kho đến',
+};
+const surplusLabels = {
+  'source': 'Kho đi gửi thừa — trừ thêm kho đi',
+  'dest': 'Cửa hàng đếm nhầm — trừ lại kho đến',
 };
 const priorityLabels = ['Thấp', 'Bình thường', 'Cao', 'Gấp'];
 
 /// Đơn vị gợi ý khi nhập món (giống cách ghi trên Trello: 5h = 5 hộp, 15 lốc).
 const unitSuggestions = ['hộp', 'lốc', 'cái', 'kg', 'khay', 'túi', 'set'];
+
+/// Cửa hàng / xưởng (nhiều cửa hàng). `kind`: store | production.
+class StoreBrief {
+  StoreBrief({required this.id, required this.code, required this.name, required this.kind});
+  final int id;
+  final String code;
+  final String name;
+  final String kind;
+
+  bool get isProduction => kind == 'production';
+
+  factory StoreBrief.fromJson(Map<String, dynamic> j) => StoreBrief(
+    id: (j['Id'] as num).toInt(),
+    code: '${j['Code'] ?? ''}',
+    name: '${j['Name'] ?? ''}',
+    kind: '${j['Kind'] ?? 'store'}',
+  );
+}

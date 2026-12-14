@@ -44,6 +44,20 @@ interface AppContextValue {
   /** Menu trái dạng ngăn kéo trên màn hình nhỏ (< md) */
   navOpen: boolean;
   setNavOpen: (open: boolean) => void;
+  /** Cửa hàng / kho tài khoản được dùng (nhiều địa điểm — lib/stores.ts) */
+  stores: StoreBrief[];
+  /** Cửa hàng máy / trình duyệt này đang làm việc (cookie cc_store). null = chưa tải */
+  storeId: number | null;
+  /** Đổi cửa hàng của máy này rồi tải lại trang (mọi màn hình đọc lại theo cửa hàng mới) */
+  selectStore: (id: number) => Promise<void>;
+}
+
+export interface StoreBrief {
+  Id: number;
+  Code: string;
+  Name: string;
+  Kind: 'store' | 'production';
+  AtWorkshop?: boolean;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -93,6 +107,7 @@ const PAGE_FEATURE_MAP: Record<PageName, string> = {
   'fg-stock': 'Menu_FinishedGoods',
   'admin-workflows': 'Menu_Workflows',
   'admin-kitchen-app': 'Menu_Workflows',
+  'admin-stores': 'Menu_Users',
   'admin-shop': 'Menu_OnlineShop',
   'admin-delivery': 'Menu_OnlineShop',
   einvoices: 'Menu_EInvoices',
@@ -152,6 +167,7 @@ const VALID_PAGES: PageName[] = [
   'fg-stock',
   'admin-workflows',
   'admin-kitchen-app',
+  'admin-stores',
   'admin-shop',
   'admin-delivery',
   'einvoices',
@@ -195,7 +211,7 @@ function getInitialTabFromStorage(): PageName | null {
 }
 
 /** Trang của phân hệ Quản trị (hệ thống, phân quyền, quy trình). */
-const ADMIN_PAGES: PageName[] = ['users', 'permissions', 'audit-log', 'admin-workflows', 'admin-kitchen-app', 'admin-shop', 'admin-delivery'];
+const ADMIN_PAGES: PageName[] = ['users', 'permissions', 'audit-log', 'admin-workflows', 'admin-kitchen-app', 'admin-stores', 'admin-shop', 'admin-delivery'];
 
 function getModuleForPage(page: PageName, preferredModule?: AppModule): AppModule {
   if (ADMIN_PAGES.includes(page)) return 'admin';
@@ -263,6 +279,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [loadingCount, setLoadingCount] = useState(0);
   const [initialized, setInitialized] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [stores, setStores] = useState<StoreBrief[]>([]);
+  const [storeId, setStoreId] = useState<number | null>(null);
 
   const availableModules = useMemo<AppModule[]>(() => {
     if (!user) return [];
@@ -398,6 +416,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
     []
   );
+
+  // Cửa hàng được dùng + cửa hàng của máy này (tải lại khi đổi người đăng nhập)
+  useEffect(() => {
+    if (!user) {
+      setStores([]);
+      setStoreId(null);
+      return;
+    }
+    let alive = true;
+    fetch('/api/stores')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!alive || !d) return;
+        setStores(d.stores || []);
+        setStoreId(d.storeId ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [user]);
+
+  const selectStore = useCallback(async (id: number) => {
+    const r = await fetch('/api/stores', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'select', storeId: id }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Không đổi được cửa hàng');
+    window.location.reload();
+  }, []);
 
   const startLoading = useCallback(() => setLoadingCount((c) => c + 1), []);
   const stopLoading = useCallback(() => setLoadingCount((c) => Math.max(0, c - 1)), []);
@@ -663,6 +713,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         initialized,
         navOpen,
         setNavOpen,
+        stores,
+        storeId,
+        selectStore,
       }}
     >
       {children}

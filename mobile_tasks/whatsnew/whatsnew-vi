@@ -1,2 +1,3 @@
-- Gọi ship Ahamove / Lalamove ngay trong app: đơn đi ship đã xong bánh có nút "Gọi ship", xem báo giá các hãng rồi đặt tài xế
-- Theo dõi chuyến ship: tài xế, biển số, nút gọi tài xế, link theo dõi; giao xong việc tự hoàn thành
+- Nhiều cửa hàng: chọn cửa hàng đang làm việc ở góc Dashboard
+- Chuyển hàng xưởng → cửa hàng không cần giấy tờ: kho đi soạn giao, cửa hàng chụp ảnh + đếm số thực nhận
+- Nhận lệch: báo cáo lệch gửi quản lý, quản lý xử lý ngay trên app

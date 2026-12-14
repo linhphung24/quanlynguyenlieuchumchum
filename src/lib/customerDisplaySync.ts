@@ -130,6 +130,19 @@ function post(type: string, payload: CustomerDisplayPayload) {
 }
 
 /**
+ * Màn hình phụ vừa mở / tải lại xin dữ liệu: phát lại ĐÚNG trạng thái gửi gần nhất (QR, tiền mặt...)
+ * thay vì dựng lại hóa đơn — nếu không, mở popup Chuyển khoản sẽ bị đè thành màn hóa đơn.
+ * Trả false nếu không có trạng thái đơn để phát lại.
+ */
+export function rebroadcastLatestCustomerDisplay(): boolean {
+  if (typeof window === 'undefined') return false;
+  const p = getActiveOrderFromStorage();
+  if (!p || !p.order || p.mode === 'idle' || p.mode === 'paid' || p.isPaidSuccess) return false;
+  post('SYNC_ORDER', { ...p, timestamp: Date.now() });
+  return true;
+}
+
+/**
  * Broadcast payment success event
  */
 export function broadcastPaymentSuccess(order: PosOrder) {
@@ -190,10 +203,9 @@ export async function openCustomerDisplayWindow(orderId?: number): Promise<Windo
     ? `/customer-display?orderId=${orderId}&autoFullscreen=1`
     : `/customer-display?autoFullscreen=1`;
 
-  // If already open and not closed, reuse and focus
+  // Đang mở sẵn: chỉ focus, KHÔNG tải lại trang (tải lại làm mất QR / nháy màn — dữ liệu đã đi qua BroadcastChannel)
   if (customerDisplayWindowRef && !customerDisplayWindowRef.closed) {
     try {
-      customerDisplayWindowRef.location.href = targetUrl;
       customerDisplayWindowRef.focus();
       broadcastRequestFullscreen();
       return customerDisplayWindowRef;

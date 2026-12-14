@@ -237,7 +237,7 @@ export default function PosQrPaymentModal({
         </div>
 
         {/* Content */}
-        <div className="p-5 flex flex-col items-center overflow-y-auto">
+        <div className="p-5 short:p-4 flex flex-col items-center overflow-y-auto">
           {showQuickSettings ? (
             <form onSubmit={handleSaveQuickSettings} className="w-full space-y-4 text-left">
               <div className="flex items-center justify-between border-b border-slate-200 pb-2">
@@ -327,7 +327,7 @@ export default function PosQrPaymentModal({
           ) : (
             <>
               {/* Amount badge */}
-              <div className="w-full bg-[#fdf6ec] border border-[#f0dcc6] rounded-xl p-3.5 text-center mb-3">
+              <div className="w-full bg-[#fdf6ec] border border-[#f0dcc6] rounded-xl p-3.5 short:p-2.5 text-center mb-3 short:mb-2">
                 <span className="text-xs text-slate-500 block mb-0.5">Số tiền cần thanh toán</span>
                 <span className="text-3xl font-bold font-mono text-slate-900">
                   {fmtPrice(order.FinalAmount)} <span className="text-lg font-semibold text-slate-500">đ</span>
@@ -337,14 +337,14 @@ export default function PosQrPaymentModal({
               {/* QR Image Frame */}
               <div className="relative p-2.5 bg-white rounded-xl border border-slate-200 flex flex-col items-center">
                 {loadingSettings ? (
-                  <div className="w-60 h-60 flex items-center justify-center text-slate-400">
+                  <div className="w-60 h-60 short:w-52 short:h-52 flex items-center justify-center text-slate-400">
                     <span className="w-8 h-8 border-2 border-slate-300 border-t-[#c8773a] rounded-full animate-spin" />
                   </div>
                 ) : (
                   <img
                     src={vietQrUrl}
                     alt="Mã VietQR"
-                    className="w-60 h-60 object-contain rounded-xl"
+                    className="w-60 h-60 short:w-52 short:h-52 object-contain rounded-xl"
                   />
                 )}
 

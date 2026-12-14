@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/serverAuth';
+import { resolveStoreId, storeErrorResponse } from '@/lib/stores';
 import { computeFgExpiry, saveExpirySettings, setShelfLife, wasteExpired } from '@/lib/production/fgExpiry';
 import { getFgAlertStatus, sendFgExpiryAlert } from '@/lib/production/fgExpiryAlert';
 import { getWasteScanStatus, scanAndCreateWasteTask } from '@/lib/production/wasteTasks';
@@ -14,9 +15,11 @@ export async function GET(req: NextRequest) {
   const a = await requirePermission(req, FEATURE, 'view');
   if (a instanceof NextResponse) return a;
   try {
-    const [data, zaloStatus, wasteStatus] = await Promise.all([computeFgExpiry(), getFgAlertStatus(), getWasteScanStatus().catch(() => null)]);
+    const [data, zaloStatus, wasteStatus] = await Promise.all([computeFgExpiry(await resolveStoreId(req)), getFgAlertStatus(), getWasteScanStatus().catch(() => null)]);
     return NextResponse.json({ ...data, zaloStatus, wasteStatus });
   } catch (e: any) {
+    const se = storeErrorResponse(e);
+    if (se) return se;
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 }
@@ -53,6 +56,8 @@ export async function PUT(req: NextRequest) {
     );
     return NextResponse.json({ success: true, settings });
   } catch (e: any) {
+    const se = storeErrorResponse(e);
+    if (se) return se;
     return NextResponse.json({ error: e.message }, { status: 400 });
   }
 }
@@ -72,14 +77,16 @@ export async function POST(req: NextRequest) {
       return r.success ? NextResponse.json(r) : NextResponse.json({ ...r, error: r.message }, { status: 400 });
     }
     if (b.action === 'create_waste_task') {
-      const r = await scanAndCreateWasteTask(a.user);
+      const r = await scanAndCreateWasteTask(await resolveStoreId(req), a.user);
       return NextResponse.json({ success: true, ...r });
     }
     if (b.action !== 'waste_expired') return NextResponse.json({ error: 'Hành động không hợp lệ' }, { status: 400 });
     const ids = Array.isArray(b.menuItemIds) ? b.menuItemIds.map(Number).filter((n: number) => n > 0) : undefined;
-    const r = await wasteExpired(ids, a.user, b.note);
+    const r = await wasteExpired(await resolveStoreId(req), ids, a.user, b.note);
     return NextResponse.json({ success: true, ...r });
   } catch (e: any) {
+    const se = storeErrorResponse(e);
+    if (se) return se;
     return NextResponse.json({ error: e.message }, { status: 400 });
   }
 }

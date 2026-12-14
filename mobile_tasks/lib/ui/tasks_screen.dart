@@ -11,6 +11,7 @@ import '../session.dart';
 import 'create_task_screen.dart';
 import 'finished_tasks_screen.dart';
 import 'material_request_screen.dart';
+import 'transfer_screen.dart';
 import 'settings_screen.dart';
 import 'step_screen.dart';
 import 'task_detail_screen.dart';
@@ -142,6 +143,9 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _load();
+      AppScope.of(context).loadStores().then((_) {
+        if (mounted) setState(() {});
+      });
       // Có thông báo việc lúc app đang mở (HubShell nhận) → tải lại
       _pushTick = AppScope.of(context).taskPushTick..addListener(_onPushTick);
     });
@@ -295,6 +299,12 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
     if (created == true) _load();
   }
 
+  Future<void> _transfer() async {
+    final created = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const TransferScreen(), fullscreenDialog: true));
+    if (created == true) _load();
+  }
+
   Future<void> _requestMaterial() async {
     final created = await Navigator.of(context)
         .push<bool>(MaterialPageRoute(builder: (_) => const MaterialRequestScreen(), fullscreenDialog: true));
@@ -349,6 +359,18 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          // Nhiều cửa hàng: chuyển hàng xưởng → cửa hàng / giữa các cửa hàng
+          if (session.stores.length > 1) ...[
+            FloatingActionButton.extended(
+              heroTag: 'fab-transfer',
+              onPressed: _transfer,
+              backgroundColor: const Color(0xFFFDF6EC),
+              foregroundColor: const Color(0xFF8A4B1C),
+              icon: const Icon(Icons.local_shipping_outlined),
+              label: const Text('Chuyển hàng'),
+            ),
+            const SizedBox(height: 10),
+          ],
           FloatingActionButton.extended(
             heroTag: 'fab-material',
             onPressed: _requestMaterial,
@@ -423,6 +445,7 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
             chip('Hủy hàng', 'waste'),
             chip('Gọi NVL', 'material'),
             chip('Kiểm kê', 'stocktake'),
+            if (AppScope.of(context).stores.length > 1) chip('Chuyển hàng', 'transfer'),
             FilterChip(
               label: const Text('Của tôi'),
               selected: _mine,

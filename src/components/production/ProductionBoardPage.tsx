@@ -27,6 +27,7 @@ import {
 import TaskDrawer from './TaskDrawer';
 import CreateTaskModal from './CreateTaskModal';
 import MaterialRequestModal from './MaterialRequestModal';
+import TransferModal from './TransferModal';
 import FinishedTasksModal from './FinishedTasksModal';
 import StepModal, { StepResult } from './StepModal';
 
@@ -39,7 +40,7 @@ const TODO_COLUMNS: ColumnId[] = ['later', 'pickup', 'ship'];
  * Cột chưa làm (Hôm sau / Tại CH / Đi ship) tự xếp theo hạn + hình thức nhận, không kéo vào được.
  */
 export default function ProductionBoardPage() {
-  const { toast, hasPermission, user } = useApp();
+  const { toast, hasPermission, user, stores } = useApp();
   const api = useChatApi();
   const isAdmin = user?.Role === 'admin';
   const canEdit = isAdmin || hasPermission(FEATURE, 'edit');
@@ -54,6 +55,7 @@ export default function ProductionBoardPage() {
   const [openId, setOpenId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const [requesting, setRequesting] = useState(false);
+  const [transferring, setTransferring] = useState(false);
   const [showFinished, setShowFinished] = useState(false);
   const [stepping, setStepping] = useState<{ task: Task; step: WorkflowStep } | null>(null);
   const [rights, setRights] = useState<TaskRights>({ view: true, create: canCreate, edit: canEdit });
@@ -207,6 +209,11 @@ export default function ProductionBoardPage() {
           <button className={btnSecondary} onClick={() => setRequesting(true)} title="Bếp gọi nguyên liệu từ kho — kho bàn giao, người nhận xác nhận, tự lập phiếu xuất kho">
             <Icon name="truck" /> Gọi nguyên liệu
           </button>
+          {stores.length > 1 && (
+            <button className={btnSecondary} onClick={() => setTransferring(true)} title="Chuyển bánh thành phẩm từ xưởng / cửa hàng sang cửa hàng khác — thao tác trên điện thoại, không giấy tờ">
+              <Icon name="store" /> Chuyển hàng
+            </button>
+          )}
           <button className={btnSecondary} onClick={() => setShowFinished(true)} title="Lịch sử việc đã xong bước cuối quy trình (app điện thoại chỉ giữ 3 ngày)">
             <Icon name="check" /> Đã hoàn thành
           </button>
@@ -313,6 +320,16 @@ export default function ProductionBoardPage() {
         />
       )}
       {showFinished && <FinishedTasksModal onClose={() => setShowFinished(false)} onOpen={(id) => { setShowFinished(false); setOpenId(id); }} />}
+      {transferring && (
+        <TransferModal
+          onClose={() => setTransferring(false)}
+          onCreated={(t) => {
+            setTransferring(false);
+            load(true);
+            if (t) setOpenId(t.Id);
+          }}
+        />
+      )}
       {requesting && (
         <MaterialRequestModal
           onClose={() => setRequesting(false)}

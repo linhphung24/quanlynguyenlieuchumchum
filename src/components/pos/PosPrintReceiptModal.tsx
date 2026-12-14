@@ -2,10 +2,13 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { PosOrder, PosReceiptTemplate } from '@/types';
-import { fmtPrice, fmtDate } from '@/lib/utils';
 import { Icon } from '@/components/shared/ui';
 import { tBtnPrimary, tIconBtn } from './posUi';
 import { printReceiptElement } from '@/lib/printReceipt';
+
+/** Số tiền trên bill: 50.000 (không dùng fmtPrice — nó tự thêm "₫" và trả "—" khi 0) */
+const num = (n: number | null | undefined) => Number(n || 0).toLocaleString('vi-VN');
+const vnd = (n: number | null | undefined) => `${num(n)} đ`;
 
 interface Props {
   order: PosOrder | null;
@@ -44,6 +47,42 @@ function useEInvoiceQr(orderId: number | undefined, paid: boolean, isOpen: boole
   return { qr, settled };
 }
 
+interface BankInfo {
+  bin: string;
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+  prefix: string;
+}
+
+/** Tài khoản nhận chuyển khoản (POS → Cấu hình Ngân hàng QR) — chỉ tải khi cần in QR thanh toán.
+ *  Chưa cấu hình (API trả dòng mặc định không có Id) → không in QR, tránh in số tài khoản giả */
+function usePaymentBank(enabled: boolean) {
+  const [bank, setBank] = useState<BankInfo | null>(null);
+  useEffect(() => {
+    setBank(null);
+    if (!enabled) return;
+    let alive = true;
+    fetch('/api/pos/payment-settings')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!alive || !d?.Id || !d.BankBin || !d.AccountNumber) return;
+        setBank({
+          bin: d.BankBin,
+          bankName: d.BankName || '',
+          accountNumber: d.AccountNumber,
+          accountHolder: d.AccountHolder || '',
+          prefix: d.QrPrefix || 'CCB',
+        });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [enabled]);
+  return bank;
+}
+
 export default function PosPrintReceiptModal({
   order,
   template,
@@ -52,7 +91,16 @@ export default function PosPrintReceiptModal({
   autoPrint,
   onAutoPrinted,
 }: Props) {
-  const { qr: einvoiceQr, settled: qrSettled } = useEInvoiceQr(order?.Id, order?.PaymentStatus === 'paid', isOpen);
+  const showEInvoiceQr = template?.ShowEInvoiceQr !== false;
+  const showPaymentQr = template?.ShowPaymentQr !== false;
+  const { qr: einvoiceQr, settled: qrSettled } = useEInvoiceQr(
+    order?.Id,
+    order?.PaymentStatus === 'paid' && showEInvoiceQr,
+    isOpen
+  );
+  // QR thanh toán chỉ in trên hóa đơn tạm tính (chưa thanh toán) còn số tiền phải trả
+  const needPaymentQr = isOpen && showPaymentQr && !!order && order.PaymentStatus !== 'paid' && order.FinalAmount > 0;
+  const bank = usePaymentBank(needPaymentQr);
   const printedFor = useRef<number | null>(null);
   const k57 = template?.PaperSize === 'k57';
 
@@ -103,6 +151,15 @@ export default function PosPrintReceiptModal({
 
   const isK57 = tpl.PaperSize === 'k57';
   const widthClass = isK57 ? 'w-[58mm] max-w-[280px]' : 'w-[80mm] max-w-[340px]';
+
+  // Nội dung chuyển khoản giống popup Quét VietQR (`CCB ORD-...`) → SMS ngân hàng tự xác nhận đơn
+  const transferContent = `${bank?.prefix || 'CCB'} ${order.OrderCode}`;
+  const paymentQrUrl =
+    needPaymentQr && bank
+      ? `https://img.vietqr.io/image/${bank.bin}-${bank.accountNumber}-qr_only.png?amount=${Math.round(
+          order.FinalAmount
+        )}&addInfo=${encodeURIComponent(transferContent)}&accountName=${encodeURIComponent(bank.accountHolder)}`
+      : '';
 
   const handlePrint = () => {
     const area = document.getElementById('receipt-print-area');
@@ -226,13 +283,13 @@ export default function PosPrintReceiptModal({
                         )}
                         {(Number(it.Discount) || 0) > 0 && (
                           <div className="text-[10px] text-slate-600">
-                            CK{it.DiscountPercent ? ` ${Number(it.DiscountPercent)}%` : ''}: -{fmtPrice(it.Discount)}
+                            CK{it.DiscountPercent ? ` ${Number(it.DiscountPercent)}%` : ''}: -{num(it.Discount)}
                           </div>
                         )}
                       </td>
                       <td className="py-1 text-center font-bold text-slate-800">{it.Quantity}</td>
-                      <td className="py-1 text-right text-slate-600">{fmtPrice(it.Price)}</td>
-                      <td className="py-1 text-right font-semibold text-slate-900">{fmtPrice(it.Subtotal)}</td>
+                      <td className="py-1 text-right text-slate-600">{num(it.Price)}</td>
+                      <td className="py-1 text-right font-semibold text-slate-900">{num(it.Subtotal)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -244,28 +301,28 @@ export default function PosPrintReceiptModal({
               {(order.Details || []).some((it) => (Number(it.Discount) || 0) > 0) && (
                 <div className="flex justify-between text-slate-600">
                   <span>Chiết khấu món:</span>
-                  <span>-{fmtPrice((order.Details || []).reduce((a, it) => a + (Number(it.Discount) || 0), 0))} đ</span>
+                  <span>-{vnd((order.Details || []).reduce((a, it) => a + (Number(it.Discount) || 0), 0))}</span>
                 </div>
               )}
               <div className="flex justify-between text-slate-600">
                 <span>Tạm tính:</span>
-                <span>{fmtPrice(order.Subtotal)} đ</span>
+                <span>{vnd(order.Subtotal)}</span>
               </div>
               {order.DiscountAmount > 0 && (
                 <div className="flex justify-between text-rose-600">
                   <span>Chiết khấu / Giảm giá:</span>
-                  <span>-{fmtPrice(order.DiscountAmount)} đ</span>
+                  <span>-{vnd(order.DiscountAmount)}</span>
                 </div>
               )}
               {order.VatAmount > 0 && (
                 <div className="flex justify-between text-slate-600">
                   <span>Thuế VAT:</span>
-                  <span>+{fmtPrice(order.VatAmount)} đ</span>
+                  <span>+{vnd(order.VatAmount)}</span>
                 </div>
               )}
               <div className="flex justify-between text-sm font-bold text-slate-900 pt-1 border-t border-slate-300">
                 <span>{isPaid ? 'TỔNG CỘNG:' : 'CẦN THANH TOÁN:'}</span>
-                <span className="text-base">{fmtPrice(order.FinalAmount)} đ</span>
+                <span className="text-base">{vnd(order.FinalAmount)}</span>
               </div>
 
               {isPaid && order.PaymentMethod && (
@@ -284,11 +341,11 @@ export default function PosPrintReceiptModal({
                     <>
                       <div className="flex justify-between">
                         <span>Tiền khách đưa:</span>
-                        <span>{fmtPrice(order.CashReceived)} đ</span>
+                        <span>{vnd(order.CashReceived)}</span>
                       </div>
                       <div className="flex justify-between">
                         <span>Tiền thối lại:</span>
-                        <span>{fmtPrice(order.CashChange)} đ</span>
+                        <span>{vnd(order.CashChange)}</span>
                       </div>
                     </>
                   )}
@@ -305,6 +362,27 @@ export default function PosPrintReceiptModal({
             {/* Footer */}
             <div className="text-center pt-3 space-y-2">
               <p className="font-semibold text-[11px] italic text-slate-800">{tpl.FooterMessage}</p>
+
+              {paymentQrUrl && bank && (
+                <div className="flex flex-col items-center pt-1 pb-1 border-t border-dashed border-slate-400">
+                  <span className="text-[11px] font-bold uppercase pt-2">Quét mã để chuyển khoản</span>
+                  <img src={paymentQrUrl} alt="QR thanh toán" className="w-32 h-32 object-contain bg-white" />
+                  <span className="text-[10px] text-slate-700 leading-snug">
+                    {bank.bankName ? `${bank.bankName} · ` : ''}
+                    {bank.accountNumber}
+                    {bank.accountHolder && (
+                      <>
+                        <br />
+                        {bank.accountHolder}
+                      </>
+                    )}
+                    <br />
+                    Số tiền: <b>{vnd(order.FinalAmount)}</b>
+                    <br />
+                    Nội dung: <b>{transferContent}</b>
+                  </span>
+                </div>
+              )}
 
               {einvoiceQr && (
                 <div className="flex flex-col items-center pt-1 pb-1 border-t border-dashed border-slate-400">

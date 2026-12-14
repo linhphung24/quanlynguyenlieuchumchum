@@ -8,6 +8,13 @@ const String kDefaultServerUrl = String.fromEnvironment('SERVER_URL', defaultVal
 /// Bản build trỏ vào server thử nghiệm → màn đăng nhập hiện nhãn "Bản thử nghiệm".
 const bool kIsTestBuild = kDefaultServerUrl != kProdServerUrl;
 
+/// Bản iOS gửi TestFlight / Apple review (`--dart-define=HIDE_TEST_LABEL=true`): ẩn nhãn "Bản thử nghiệm"
+/// (Apple hay từ chối app trông như bản beta). Vẫn trỏ [kDefaultServerUrl] và vẫn đổi được server.
+const bool kHideTestLabel = bool.fromEnvironment('HIDE_TEST_LABEL');
+
+/// Hiện nhãn "Bản thử nghiệm" ở màn đăng nhập.
+const bool kShowTestLabel = kIsTestBuild && !kHideTestLabel;
+
 /// Bảng màu tiệm bánh — giống bản web.
 class Brand {
   static const orange = 0xFFC8773A;

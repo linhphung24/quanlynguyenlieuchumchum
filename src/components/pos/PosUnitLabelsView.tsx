@@ -86,7 +86,9 @@ export default function PosUnitLabelsView({
 
   const print = (list: UnitRow[]) => {
     if (!list.length) return toast('Chưa chọn chiếc bánh nào', 'error');
-    printLabels(list.map(labelOf), tpl);
+    printLabels(list.map(labelOf), tpl)
+      .then((msg) => msg && toast(msg))
+      .catch((e) => toast((e as Error).message, 'error'));
   };
 
   const countAvail = units.filter((u) => u.status === 'available').length;

@@ -179,6 +179,8 @@ async function storePhotos(list: ExpenseUpload[]): Promise<ExpensePhoto[]> {
 }
 
 export async function createExpenseVoucher(opts: {
+  /** Cửa hàng lập phiếu (két của ca đang mở ở cửa hàng này) */
+  storeId: number;
   amount: number;
   payee: string;
   content: string;
@@ -197,7 +199,7 @@ export async function createExpenseVoucher(opts: {
   if (opts.goods.length > MAX_EXPENSE_PHOTOS || opts.receipts.length > MAX_EXPENSE_PHOTOS) {
     throw new ShiftError(`Tối đa ${MAX_EXPENSE_PHOTOS} ảnh mỗi loại`);
   }
-  const shiftId = await getOpenShiftId();
+  const shiftId = await getOpenShiftId(opts.storeId);
   if (!shiftId) throw new ShiftError('Chưa mở ca bán hàng — chỉ lập phiếu chi khi đang có ca mở');
 
   const goods = await storePhotos(opts.goods);

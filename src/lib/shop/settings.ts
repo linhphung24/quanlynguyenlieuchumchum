@@ -242,19 +242,13 @@ export function webWorkflowSteps(salesGroupId: number | null): WorkflowStep[] {
   ];
 }
 
-/** Tổ bán hàng (nhóm nhân sự) — tìm theo tên có chữ "bán hàng", chưa có thì tạo (thành viên thêm ở Quản trị → App Bếp: tab & nhóm). */
+/**
+ * Tổ bán hàng (nhóm nhân sự) của CỬA HÀNG CHÍNH — Stores.SalesGroupId (lib/stores.ts); chưa gắn thì tìm tổ có chữ
+ * "bán hàng" như trước, chưa có thì tạo. Cửa hàng khác dùng storeSalesGroupId(storeId).
+ */
 export async function ensureSalesGroupId(user: string): Promise<number | null> {
-  try {
-    const { listGroups, saveGroup } = await import('@/lib/production/groups');
-    const plain = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
-    const found = (await listGroups()).find((g) => plain(g.Name).includes('ban hang'));
-    if (found) return found.Id;
-    const created = await saveGroup(null, { name: SALES_GROUP_NAME, description: 'Nhân viên quầy: xử lý đơn đặt trên web (cất tủ, viết chữ, đóng hộp, giao)' }, user);
-    return (created as { Id?: number } | null)?.Id ?? null;
-  } catch (e) {
-    console.error('[shop] không tạo được Tổ bán hàng', e);
-    return null;
-  }
+  const { storeSalesGroupId, MAIN_STORE_ID } = await import('@/lib/stores');
+  return storeSalesGroupId(MAIN_STORE_ID, user);
 }
 
 /**

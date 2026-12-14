@@ -79,6 +79,12 @@ export default function PosRevenueReportPage() {
   const [orderType, setOrderType] = useState<string>('all');
   const [cashier, setCashier] = useState<string>('all');
   const [orderStatus, setOrderStatus] = useState<string>('completed');
+  // Cửa hàng: 'all' = mọi cửa hàng (kèm bảng tách doanh thu từng địa điểm)
+  const [store, setStore] = useState<string>('all');
+  const [storesList, setStoresList] = useState<{ Id: number; Name: string }[]>([]);
+  const [byStore, setByStore] = useState<
+    { storeId: number; storeName: string; orders: number; revenue: number; cash: number; nonCash: number }[]
+  >([]);
 
   // Search in table
   const [searchQuery, setSearchQuery] = useState('');
@@ -156,6 +162,7 @@ export default function PosRevenueReportPage() {
         orderType,
         cashier,
         status: orderStatus,
+        store,
       });
 
       const res = await fetch(`/api/pos/reports/revenue?${params.toString()}`);
@@ -170,6 +177,8 @@ export default function PosRevenueReportPage() {
       setTopItems(data.topItems || []);
       setOrders(data.orders || []);
       setCashiersList(data.cashiers || []);
+      setStoresList(data.stores || []);
+      setByStore(data.byStore || []);
       setIsSingleDay(Boolean(data.period?.isSingleDay));
     } catch (err: any) {
       console.error(err);
@@ -177,7 +186,7 @@ export default function PosRevenueReportPage() {
     } finally {
       setLoading(false);
     }
-  }, [fromDate, toDate, paymentMethod, orderType, cashier, orderStatus, toast]);
+  }, [fromDate, toDate, paymentMethod, orderType, cashier, orderStatus, store, toast]);
 
   useEffect(() => {
     loadReport();
@@ -353,6 +362,16 @@ export default function PosRevenueReportPage() {
             title="Đến ngày"
           />
           <Divider />
+          {storesList.length > 1 && (
+            <select value={store} onChange={(e) => setStore(e.target.value)} className={inputCls} title="Cửa hàng">
+              <option value="all">Mọi cửa hàng</option>
+              {storesList.map((st) => (
+                <option key={st.Id} value={String(st.Id)}>
+                  {st.Name}
+                </option>
+              ))}
+            </select>
+          )}
           <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className={inputCls}>
             <option value="all">Mọi phương thức</option>
             <option value="cash">Tiền mặt</option>
@@ -435,6 +454,44 @@ export default function PosRevenueReportPage() {
             Doanh thu bán hàng POS được đối soát riêng ở phân hệ Bán hàng, không tự cộng vào sổ kế toán (thu-chi mua nguyên
             liệu, công nợ nhà cung cấp).
           </p>
+
+          {/* Doanh thu từng địa điểm kinh doanh */}
+          {byStore.length > 1 && (
+            <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <div className="px-4 py-2 border-b border-slate-200 text-sm font-semibold text-slate-700">Doanh thu theo cửa hàng</div>
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 text-xs text-slate-500">
+                  <tr>
+                    <th className="text-left px-4 py-2 font-medium">Cửa hàng</th>
+                    <th className="text-right px-4 py-2 font-medium">Số đơn</th>
+                    <th className="text-right px-4 py-2 font-medium">Tiền mặt</th>
+                    <th className="text-right px-4 py-2 font-medium">Chuyển khoản / khác</th>
+                    <th className="text-right px-4 py-2 font-medium">Doanh thu</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {byStore.map((r) => (
+                    <tr key={r.storeId} className="border-t border-slate-100">
+                      <td className="px-4 py-2">{r.storeName}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{r.orders}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{fmtPrice(r.cash)}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{fmtPrice(r.nonCash)}</td>
+                      <td className="px-4 py-2 text-right tabular-nums font-semibold">{fmtPrice(r.revenue)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="bg-slate-50 font-semibold">
+                  <tr className="border-t border-slate-200">
+                    <td className="px-4 py-2">Cộng</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{byStore.reduce((a, r) => a + r.orders, 0)}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{fmtPrice(byStore.reduce((a, r) => a + r.cash, 0))}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{fmtPrice(byStore.reduce((a, r) => a + r.nonCash, 0))}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{fmtPrice(byStore.reduce((a, r) => a + r.revenue, 0))}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
 
           {/* Biểu đồ + cơ cấu */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 print:hidden">

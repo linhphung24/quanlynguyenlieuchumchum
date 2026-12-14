@@ -1,13 +1,19 @@
 import { executeQuery, executeNonQuery, sql } from '@/lib/db';
 import { PosFloor, PosTable } from '@/types';
 import { logAudit } from '@/lib/audit';
+import { ensureStoreColumns } from '@/lib/stores';
 
 // ==========================================
 // FLOORS SERVICE
 // ==========================================
 
-export async function getAllFloors(includeInactive = true): Promise<PosFloor[]> {
-  const whereClause = includeInactive ? '' : 'WHERE f.IsActive = 1';
+/** Tầng / khu vực bàn theo cửa hàng (storeId không gửi = mọi cửa hàng). */
+export async function getAllFloors(includeInactive = true, storeId?: number | null): Promise<PosFloor[]> {
+  await ensureStoreColumns('PosFloors');
+  const conds: string[] = [];
+  if (!includeInactive) conds.push('f.IsActive = 1');
+  if (storeId) conds.push(`f.StoreId = ${Number(storeId)}`);
+  const whereClause = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
   const query = `
     SELECT 
       f.Id,
@@ -15,6 +21,7 @@ export async function getAllFloors(includeInactive = true): Promise<PosFloor[]> 
       f.SortOrder,
       f.IsActive,
       f.CreatedAt,
+      f.StoreId,
       (SELECT COUNT(*) FROM PosTables t WHERE t.FloorId = f.Id) as TableCount
     FROM PosFloors f
     ${whereClause}
@@ -29,6 +36,7 @@ export async function getAllFloors(includeInactive = true): Promise<PosFloor[]> 
     IsActive: Boolean(r.IsActive),
     CreatedAt: r.CreatedAt ? new Date(r.CreatedAt).toISOString() : undefined,
     TableCount: Number(r.TableCount ?? 0),
+    StoreId: Number(r.StoreId) || 1,
   }));
 }
 
@@ -70,6 +78,7 @@ export async function saveFloor(
   }
 
   const isActive = floor.IsActive !== undefined ? (floor.IsActive ? 1 : 0) : 1;
+  await ensureStoreColumns('PosFloors');
 
   if (!floor.Id || floor.Id === 0) {
     // Generate next SortOrder if not set
@@ -82,12 +91,13 @@ export async function saveFloor(
     }
 
     const insertSql = `
-      INSERT INTO PosFloors (Name, SortOrder, IsActive, CreatedAt)
+      INSERT INTO PosFloors (Name, SortOrder, IsActive, CreatedAt, StoreId)
       OUTPUT INSERTED.Id
-      VALUES (@Name, @SortOrder, @IsActive, GETDATE())
+      VALUES (@Name, @SortOrder, @IsActive, GETDATE(), @StoreId)
     `;
 
     const res = await executeQuery<any>(insertSql, {
+      StoreId: { type: sql.Int, value: Number(floor.StoreId) || 1 },
       Name: { type: sql.NVarChar(100), value: name },
       SortOrder: { type: sql.Int, value: sortOrder },
       IsActive: { type: sql.Bit, value: isActive },
@@ -231,9 +241,12 @@ export async function deleteFloor(
 
 export async function getAllTables(
   floorId?: number,
-  includeInactive = true
+  includeInactive = true,
+  storeId?: number | null
 ): Promise<PosTable[]> {
+  await ensureStoreColumns('PosFloors');
   const conditions: string[] = [];
+  if (storeId) conditions.push(`f.StoreId = ${Number(storeId)}`);
   if (!includeInactive) conditions.push('t.IsActive = 1');
   if (floorId) conditions.push(`t.FloorId = ${Number(floorId)}`);
 

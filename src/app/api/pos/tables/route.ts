@@ -9,21 +9,26 @@ import {
   batchCreateTables,
 } from '@/services/posTableService';
 import { getCurrentUser, getSafeHeaderRole } from '@/lib/serverUtils';
+import { resolveStoreId, storeErrorResponse } from '@/lib/stores';
+import { ensureShiftSchema } from '@/lib/pos/shifts';
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = req.nextUrl;
     const isManage = searchParams.get('manage') === '1' || searchParams.get('all') === '1';
 
+    // Mỗi cửa hàng có sơ đồ tầng / bàn riêng
+    await ensureShiftSchema();
+    const storeId = await resolveStoreId(req, { sales: true });
     if (isManage) {
-      const floors = await getAllFloors(true);
-      const tables = await getAllTables(undefined, true);
-      return NextResponse.json({ floors, tables });
+      const floors = await getAllFloors(true, storeId);
+      const tables = await getAllTables(undefined, true, storeId);
+      return NextResponse.json({ floors, tables, storeId });
     }
 
     // Default POS screen query: active only
     const floors = await executeQuery<any>(
-      `SELECT * FROM PosFloors WHERE IsActive = 1 ORDER BY SortOrder ASC`
+      `SELECT * FROM PosFloors WHERE IsActive = 1 AND StoreId = ${Number(storeId)} ORDER BY SortOrder ASC`
     );
 
     const tables = await executeQuery<any>(`
@@ -46,7 +51,7 @@ export async function GET(req: NextRequest) {
         o.OrderType
       FROM PosTables t
       LEFT JOIN PosOrders o ON t.CurrentOrderId = o.Id
-      WHERE t.IsActive = 1
+      WHERE t.IsActive = 1 AND t.FloorId IN (SELECT Id FROM PosFloors WHERE StoreId = ${Number(storeId)})
       ORDER BY t.FloorId ASC, t.SortOrder ASC
     `);
 
@@ -99,6 +104,8 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ floors, tables: tablesWithOrder });
   } catch (error: any) {
+    const se = storeErrorResponse(error);
+    if (se) return se;
     console.error('Error fetching POS tables:', error);
     return NextResponse.json({ error: error.message || 'Lỗi lấy danh sách bàn' }, { status: 500 });
   }

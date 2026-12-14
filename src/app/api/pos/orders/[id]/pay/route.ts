@@ -52,7 +52,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
     // Đơn thuộc ca ĐANG MỞ lúc thanh toán (tiền vào két ca nào thì tính cho ca đó).
     // Chưa mở ca → KHÔNG cho thanh toán tại quầy (webhook QR ngân hàng vẫn ghi nhận vì khách đã chuyển tiền).
-    const openShiftId = await getOpenShiftId();
+    // Mỗi cửa hàng có ca riêng → ca đang mở của cửa hàng của đơn
+    const openShiftId = await getOpenShiftId(Number(order.StoreId) || 1);
     if (!openShiftId) {
       return NextResponse.json(
         { error: 'Chưa mở ca bán hàng — mở ca ở trang Ca bán hàng trước khi thanh toán', code: 'no_shift' },

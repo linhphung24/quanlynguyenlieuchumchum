@@ -11,13 +11,18 @@
  *  - adjust    : kiểm kê (nhập số đếm thực tế → ghi chênh lệch)
  *  - waste     : huỷ hàng hỏng / hết hạn (số âm) — ghi tay, nút "Huỷ hàng hết hạn", hoặc bước giảm kho của việc Hủy hàng
  *                (RefType 'task', Kind 'waste', Note = lý do)
+ *  - transfer_out / transfer_in : chuyển hàng giữa các kho (việc loại 'transfer', lib/production/transfers.ts).
+ *                Dòng nhận giữ ProducedAt = ngày làm của lô gốc (hạn dùng không bị tính lại từ ngày nhận), 1 dòng / lô (LotNo).
  * Món không có trong Menu bán → KHÔNG tính kho (ghi cảnh báo vào nhật ký việc), giống quy tắc "chặn hàng ngoài danh mục".
+ *
+ * NHIỀU CỬA HÀNG: mỗi dòng có StoreId (lib/stores.ts) — tồn = SUM(Qty) theo (StoreId, món). Mọi hàm đọc/ghi nhận `storeId`.
  */
 import { executeQuery, executeNonQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { normalizeProductName } from '@/lib/productMatch';
+import { ensureStoreColumns, storeName } from '@/lib/stores';
 
-export const FG_KINDS = ['opening', 'task_in', 'task_out', 'pos_sale', 'adjust', 'waste'] as const;
+export const FG_KINDS = ['opening', 'task_in', 'task_out', 'pos_sale', 'adjust', 'waste', 'transfer_out', 'transfer_in'] as const;
 export type FgKind = (typeof FG_KINDS)[number];
 export const FG_KIND_LABELS: Record<FgKind, string> = {
   opening: 'Khai báo tồn đầu',
@@ -26,6 +31,8 @@ export const FG_KIND_LABELS: Record<FgKind, string> = {
   pos_sale: 'Bán tại quầy (POS)',
   adjust: 'Kiểm kê điều chỉnh',
   waste: 'Huỷ hàng',
+  transfer_out: 'Chuyển đi',
+  transfer_in: 'Nhận chuyển đến',
 };
 
 let schemaReady: Promise<void> | null = null;
@@ -51,6 +58,8 @@ export function ensureFgSchema(): Promise<void> {
         CREATE INDEX IX_FgMovements_Item ON FgMovements (MenuItemId, CreatedAt);
         CREATE UNIQUE INDEX UX_FgMovements_TaskStep ON FgMovements (RefType, RefId, StepKey, MenuItemId) WHERE RefType = 'task';
       END`)
+      // Kho theo cửa hàng: cột StoreId + lô (ProducedAt, LotNo) — lib/stores.ts
+      .then(() => ensureStoreColumns('FgMovements', 'FgMovementsIndex'))
       .then(() => undefined)
       .catch((err) => {
         schemaReady = null;
@@ -99,7 +108,8 @@ export async function applyTaskStock(
   task: { Id: number; Code: string; Items: StockLine[]; Kind?: string; Title?: string; Detail?: string; WasteType?: string | null },
   stepKey: string,
   direction: 'in' | 'out',
-  user: string
+  user: string,
+  storeId: number
 ): Promise<{ applied: string[]; warnings: string[] }> {
   await ensureFgSchema();
   const items = await resolveMenuItemIds(task.Items.filter((i) => Number(i.qty) > 0));
@@ -119,9 +129,10 @@ export async function applyTaskStock(
       : null;
     try {
       await executeNonQuery(
-        `INSERT INTO FgMovements (MenuItemId, ItemName, Qty, Kind, RefType, RefId, RefCode, StepKey, Note, CreatedBy)
-         VALUES (@M, @N, @Q, @K, 'task', @R, @C, @S, @Note, @U)`,
+        `INSERT INTO FgMovements (StoreId, MenuItemId, ItemName, Qty, Kind, RefType, RefId, RefCode, StepKey, Note, CreatedBy)
+         VALUES (@St, @M, @N, @Q, @K, 'task', @R, @C, @S, @Note, @U)`,
         {
+          St: { type: sql.Int, value: storeId },
           M: { type: sql.Int, value: i.menuItemId },
           N: { type: sql.NVarChar(255), value: i.name.slice(0, 255) },
           Q: { type: sql.Decimal(18, 3), value: qty },
@@ -155,7 +166,7 @@ export async function reverseTaskStock(taskId: number, stepKey?: string): Promis
   return r.length;
 }
 
-export async function getFgStock(f: { search?: string; category?: string; onlyInStock?: boolean } = {}) {
+export async function getFgStock(f: { storeId: number; search?: string; category?: string; onlyInStock?: boolean }) {
   await ensureFgSchema();
   const rows = await executeQuery<any>(`
     SELECT m.Id, m.Code, m.Name, m.Category, m.Unit, m.Price, m.CostPrice, m.ImageUrl, m.IsActive,
@@ -166,10 +177,10 @@ export async function getFgStock(f: { search?: string; category?: string; onlyIn
              SUM(CASE WHEN Qty > 0 THEN Qty ELSE 0 END) AS InQty,
              SUM(CASE WHEN Qty < 0 THEN -Qty ELSE 0 END) AS OutQty,
              MAX(CreatedAt) AS LastAt
-      FROM FgMovements GROUP BY MenuItemId
+      FROM FgMovements WHERE StoreId = @St GROUP BY MenuItemId
     ) s ON s.MenuItemId = m.Id
     WHERE m.IsActive = 1 OR s.MenuItemId IS NOT NULL
-    ORDER BY m.Category, m.SortOrder, m.Name`);
+    ORDER BY m.Category, m.SortOrder, m.Name`, { St: { type: sql.Int, value: f.storeId } });
   const q = normalizeProductName(f.search || '');
   return rows
     .map((r) => ({
@@ -191,10 +202,10 @@ export async function getFgStock(f: { search?: string; category?: string; onlyIn
     .filter((r) => !q || normalizeProductName(`${r.Code} ${r.Name}`).includes(q));
 }
 
-export async function listFgMovements(f: { menuItemId?: number; from?: string; to?: string; limit?: number; kind?: FgKind } = {}) {
+export async function listFgMovements(f: { storeId: number; menuItemId?: number; from?: string; to?: string; limit?: number; kind?: FgKind }) {
   await ensureFgSchema();
-  const where: string[] = [];
-  const params: Record<string, { type: any; value: any }> = {};
+  const where: string[] = ['f.StoreId = @St'];
+  const params: Record<string, { type: any; value: any }> = { St: { type: sql.Int, value: f.storeId } };
   if (f.menuItemId) {
     where.push('f.MenuItemId = @M');
     params.M = { type: sql.Int, value: f.menuItemId };
@@ -216,7 +227,7 @@ export async function listFgMovements(f: { menuItemId?: number; from?: string; t
   const rows = await executeQuery<any>(
     `SELECT TOP ${limit} f.*, m.Name AS MenuName, m.Unit
      FROM FgMovements f LEFT JOIN PosMenuItems m ON m.Id = f.MenuItemId
-     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+     WHERE ${where.join(' AND ')}
      ORDER BY f.CreatedAt DESC, f.Id DESC`,
     params
   );
@@ -242,13 +253,14 @@ export async function listFgMovements(f: { menuItemId?: number; from?: string; t
  */
 export async function adjustFgStock(
   input: { menuItemId: number; mode: 'count' | 'waste'; qty: number; note?: string },
-  user: string
+  user: string,
+  storeId: number
 ) {
   await ensureFgSchema();
   const menuItemId = Number(input.menuItemId);
   const rows = await executeQuery<any>(
-    `SELECT m.Name, ISNULL((SELECT SUM(Qty) FROM FgMovements WHERE MenuItemId = m.Id), 0) AS Qty FROM PosMenuItems m WHERE m.Id = @M`,
-    { M: { type: sql.Int, value: menuItemId } }
+    `SELECT m.Name, ISNULL((SELECT SUM(Qty) FROM FgMovements WHERE MenuItemId = m.Id AND StoreId = @St), 0) AS Qty FROM PosMenuItems m WHERE m.Id = @M`,
+    { M: { type: sql.Int, value: menuItemId }, St: { type: sql.Int, value: storeId } }
   );
   const m = rows[0];
   if (!m) throw new Error('Không tìm thấy món trong Menu bán');
@@ -269,8 +281,9 @@ export async function adjustFgStock(
   const note = String(input.note || '').trim().slice(0, 500);
   if (kind === 'waste' && !note) throw new Error('Ghi lý do huỷ hàng');
   await executeNonQuery(
-    `INSERT INTO FgMovements (MenuItemId, ItemName, Qty, Kind, Note, CreatedBy) VALUES (@M, @N, @Q, @K, @Note, @U)`,
+    `INSERT INTO FgMovements (StoreId, MenuItemId, ItemName, Qty, Kind, Note, CreatedBy) VALUES (@St, @M, @N, @Q, @K, @Note, @U)`,
     {
+      St: { type: sql.Int, value: storeId },
       M: { type: sql.Int, value: menuItemId },
       N: { type: sql.NVarChar(255), value: m.Name },
       Q: { type: sql.Decimal(18, 3), value: delta },
@@ -285,7 +298,8 @@ export async function adjustFgStock(
     'UPDATE',
     'FgMovements',
     String(menuItemId),
-    kind === 'waste' ? `Huỷ ${qty} ${m.Name}: ${note}` : `Kiểm kê ${m.Name}: ${current} → ${qty}${note ? ' (' + note + ')' : ''}`
+    `[${await storeName(storeId)}] ` +
+    (kind === 'waste' ? `Huỷ ${qty} ${m.Name}: ${note}` : `Kiểm kê ${m.Name}: ${current} → ${qty}${note ? ' (' + note + ')' : ''}`)
   );
   return { delta, qty: current + delta };
 }
@@ -301,7 +315,7 @@ export interface OpeningLine {
  * ghi 1 dòng Kind 'opening' = chênh lệch so với tồn hiện tại (khai lại nhiều lần vẫn đúng, không cộng dồn).
  * Món khai 0 mà chưa từng có phát sinh → bỏ qua. Món có dòng dương đầu tiên → bắt đầu "theo dõi tồn" (POS + web bán theo số này).
  */
-export async function saveOpeningStock(lines: OpeningLine[], note: string, user: string) {
+export async function saveOpeningStock(lines: OpeningLine[], note: string, user: string, storeId: number) {
   await ensureFgSchema();
   const clean = new Map<number, number>();
   for (const l of lines || []) {
@@ -319,7 +333,8 @@ export async function saveOpeningStock(lines: OpeningLine[], note: string, user:
   const rows = await executeQuery<any>(
     `SELECT m.Id, m.Name, ISNULL(s.Qty, 0) AS Qty
      FROM PosMenuItems m
-     LEFT JOIN (SELECT MenuItemId, SUM(Qty) AS Qty FROM FgMovements GROUP BY MenuItemId) s ON s.MenuItemId = m.Id`
+     LEFT JOIN (SELECT MenuItemId, SUM(Qty) AS Qty FROM FgMovements WHERE StoreId = @St GROUP BY MenuItemId) s ON s.MenuItemId = m.Id`,
+    { St: { type: sql.Int, value: storeId } }
   );
   const byId = new Map(rows.map((r) => [Number(r.Id), r]));
   const missing = ids.filter((id) => !byId.has(id));
@@ -334,9 +349,10 @@ export async function saveOpeningStock(lines: OpeningLine[], note: string, user:
     const delta = Math.round((qty - current) * 1000) / 1000;
     if (!delta) continue;
     await executeNonQuery(
-      `INSERT INTO FgMovements (MenuItemId, ItemName, Qty, Kind, RefType, Note, CreatedBy)
-       VALUES (@M, @N, @Q, 'opening', 'opening', @Note, @U)`,
+      `INSERT INTO FgMovements (StoreId, MenuItemId, ItemName, Qty, Kind, RefType, Note, CreatedBy)
+       VALUES (@St, @M, @N, @Q, 'opening', 'opening', @Note, @U)`,
       {
+        St: { type: sql.Int, value: storeId },
         M: { type: sql.Int, value: id },
         N: { type: sql.NVarChar(255), value: String(r.Name).slice(0, 255) },
         Q: { type: sql.Decimal(18, 3), value: delta },
@@ -354,7 +370,7 @@ export async function saveOpeningStock(lines: OpeningLine[], note: string, user:
       'UPDATE',
       'FgMovements',
       'opening',
-      `Khai báo tồn đầu kho thành phẩm ${changed} món: ${changes.join('; ')}${changed > changes.length ? '…' : ''}`
+      `[${await storeName(storeId)}] Khai báo tồn đầu kho thành phẩm ${changed} món: ${changes.join('; ')}${changed > changes.length ? '…' : ''}`
     );
   }
   return { changed, unchanged: clean.size - changed };

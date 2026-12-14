@@ -45,9 +45,9 @@ export async function ensureStocktakeSetup(user = 'system'): Promise<number | nu
 }
 
 /** Danh sách món cần kiểm: đang theo dõi tồn (đã từng nhập dương) và (còn bán hoặc tồn ≠ 0). Tồn = theo dữ liệu hiện tại. */
-export async function stocktakeLines() {
+export async function stocktakeLines(storeId: number) {
   const { getFgStock } = await import('./finishedGoods');
-  const rows = await getFgStock();
+  const rows = await getFgStock({ storeId });
   return rows
     .filter((r) => r.InQty > 0 && (r.IsActive || Math.abs(r.Qty) > 1e-9))
     .map((r) => ({

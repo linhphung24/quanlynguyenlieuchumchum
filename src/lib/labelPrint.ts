@@ -28,6 +28,8 @@ export interface LabelTemplate {
   fullYear: boolean;
   /** plus: HSD = NSX + số ngày hạn dùng (như tem đang in) · lastDay: HSD = ngày bán cuối (NSX + số ngày − 1) */
   hsdMode: 'plus' | 'lastDay';
+  /** app = gửi app "ChumChum In Tem" trên máy này in thẳng (khuyên dùng) · browser = hộp thoại in của trình duyệt */
+  printVia: 'app' | 'browser';
 }
 
 export const DEFAULT_LABEL_TEMPLATE: LabelTemplate = {
@@ -49,6 +51,7 @@ export const DEFAULT_LABEL_TEMPLATE: LabelTemplate = {
   dateSizeMm: 2.4,
   fullYear: false,
   hsdMode: 'plus',
+  printVia: 'app',
 };
 
 const TPL_KEY = 'cc_label_template_v1';
@@ -130,7 +133,7 @@ export function labelHtml(d: LabelData, t: LabelTemplate): string {
   if (t.showDates && (d.nsx || d.hsd)) {
     const a = d.nsx ? `NSX ${fmtDay(d.nsx, t.fullYear)}` : '';
     const b = d.hsd ? `HSD ${fmtDay(d.hsd, t.fullYear)}` : '';
-    parts.push(`<div class="dates">${[a, b].filter(Boolean).join('&nbsp;&nbsp;')}</div>`);
+    parts.push(`<div class="dates">${[a, b].filter(Boolean).join('&#160;&#160;')}</div>`);
   }
   return `<div class="cc-label">${parts.join('')}</div>`;
 }
@@ -140,8 +143,8 @@ export function labelPreviewCss(t: LabelTemplate) {
   return LABEL_CSS(t);
 }
 
-/** In danh sách tem (đã nhân số lượng) — mỗi tem 1 trang đúng khổ tem. */
-export function printLabels(labels: LabelData[], t: LabelTemplate) {
+/** In qua hộp thoại in của trình duyệt — mỗi tem 1 trang đúng khổ tem. */
+export function printLabelsBrowser(labels: LabelData[], t: LabelTemplate) {
   if (!labels.length) return;
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');
@@ -184,4 +187,128 @@ ${LABEL_CSS(t)}
       setTimeout(cleanup, 60000);
     }
   }, 150);
+}
+
+// ───────────────────────── In qua app "ChumChum In Tem" (tools/in-tem-agent) ─────────────────────────
+
+export const LABEL_AGENT_URL = 'http://127.0.0.1:8821';
+
+export interface LabelAgentStatus {
+  ok: boolean;
+  printer?: string;
+  mode?: string;
+  version?: string;
+  error?: string;
+}
+
+/** Kiểm tra app in tem trên máy này (không có app → ok:false). */
+export async function pingLabelAgent(timeoutMs = 1500): Promise<LabelAgentStatus> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${LABEL_AGENT_URL}/api/ping`, { signal: ctrl.signal, cache: 'no-store' });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, error: d.error || `HTTP ${res.status}` };
+    if (!d.ready) return { ok: false, version: d.version, error: 'App in tem chưa chọn máy in' };
+    return { ok: true, printer: d.printer, mode: d.mode, version: d.version };
+  } catch {
+    return { ok: false, error: 'Chưa mở app "ChumChum In Tem" trên máy này' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Vẽ 1 tem thành ảnh 1-bit đúng số chấm của đầu in (giống hệt khung xem trước, cùng HTML/CSS):
+ * HTML → SVG foreignObject → canvas → ngưỡng đen/trắng. Bit 1 = chấm đen, MSB trước.
+ */
+async function rasterizeLabel(d: LabelData, t: LabelTemplate): Promise<{ w: number; h: number; data: string }> {
+  const dpm = t.dpi / 25.4;
+  const w = Math.round(t.widthMm * dpm);
+  const h = Math.round(t.heightMm * dpm);
+  const scale = t.dpi / 96; // 1mm CSS = 96/25.4 px
+  const inner =
+    `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${t.widthMm}mm;height:${t.heightMm}mm;background:#fff;` +
+    `transform:scale(${scale});transform-origin:0 0;position:relative;overflow:hidden">` +
+    `<style>${LABEL_CSS(t)}</style>` +
+    `<div style="position:absolute;left:${t.offsetXMm}mm;top:${t.offsetYMm}mm">${labelHtml(d, t)}</div></div>`;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">` +
+    `<foreignObject x="0" y="0" width="${w}" height="${h}">${inner}</foreignObject></svg>`;
+  const img = new Image();
+  img.decoding = 'sync';
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  await img.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('Trình duyệt không vẽ được tem');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  const px = ctx.getImageData(0, 0, w, h).data;
+  const rowBytes = Math.ceil(w / 8);
+  const bits = new Uint8Array(rowBytes * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const lum = (px[i] * 299 + px[i + 1] * 587 + px[i + 2] * 114) / 1000;
+      const a = px[i + 3] / 255;
+      if (255 - (255 - lum) * a < 140) bits[y * rowBytes + (x >> 3)] |= 0x80 >> (x & 7);
+    }
+  }
+  let bin = '';
+  for (let i = 0; i < bits.length; i += 0x8000) bin += String.fromCharCode(...bits.subarray(i, i + 0x8000));
+  return { w, h, data: btoa(bin) };
+}
+
+/** Gửi danh sách tem cho app in tem. Tem giống hệt nhau đứng liền nhau gộp thành 1 ảnh × số bản. */
+export async function printLabelsViaAgent(labels: LabelData[], t: LabelTemplate): Promise<number> {
+  const groups: { d: LabelData; copies: number }[] = [];
+  for (const l of labels) {
+    const last = groups[groups.length - 1];
+    if (last && JSON.stringify(last.d) === JSON.stringify(l)) last.copies++;
+    else groups.push({ d: l, copies: 1 });
+  }
+  const cache = new Map<string, { w: number; h: number; data: string }>();
+  const out = [];
+  for (const g of groups) {
+    const key = JSON.stringify(g.d);
+    let r = cache.get(key);
+    if (!r) {
+      r = await rasterizeLabel(g.d, t);
+      cache.set(key, r);
+    }
+    out.push({ ...r, copies: g.copies });
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${LABEL_AGENT_URL}/api/print`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ widthMm: t.widthMm, heightMm: t.heightMm, dpi: t.dpi, labels: out }),
+    });
+  } catch {
+    throw new Error(
+      'Không kết nối được app "ChumChum In Tem" trên máy này — mở app (lối tắt trên màn hình), và nếu trình duyệt hỏi "truy cập thiết bị trên mạng cục bộ" thì bấm Cho phép',
+    );
+  }
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error || `App in tem báo lỗi HTTP ${res.status}`);
+  return Number(d.printed) || labels.length;
+}
+
+/**
+ * In tem theo cách đã chọn trong mẫu. Trả về thông báo kết quả; lỗi → ném Error (người gọi hiện toast).
+ * Chế độ app: app không chạy → ném lỗi (KHÔNG tự chuyển sang hộp thoại in, vì chính hộp thoại đó gây lỗi lề / khổ giấy).
+ */
+export async function printLabels(labels: LabelData[], t: LabelTemplate): Promise<string> {
+  if (!labels.length) return '';
+  if (t.printVia === 'browser') {
+    printLabelsBrowser(labels, t);
+    return '';
+  }
+  const n = await printLabelsViaAgent(labels, t);
+  return `Đã gửi ${n} tem tới máy in`;
 }

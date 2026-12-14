@@ -23,7 +23,7 @@
 import { executeQuery, executeScalar, executeNonQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 
-export const TASK_KINDS = ['order', 'retail', 'wholesale', 'ready', 'waste', 'material', 'stocktake'] as const;
+export const TASK_KINDS = ['order', 'retail', 'wholesale', 'ready', 'waste', 'material', 'stocktake', 'transfer'] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 export const TASK_KIND_LABELS: Record<TaskKind, string> = {
   order: 'Bánh đặt',
@@ -33,6 +33,7 @@ export const TASK_KIND_LABELS: Record<TaskKind, string> = {
   waste: 'Hủy hàng',
   material: 'Gọi nguyên liệu',
   stocktake: 'Kiểm kê cuối ca',
+  transfer: 'Chuyển hàng',
 };
 
 export const STEP_PHASES = ['doing', 'done', 'received', 'delivered'] as const;
@@ -76,6 +77,11 @@ export interface WorkflowStep {
    * Không lưu trong quy trình — luôn là bước cuối của loại việc 'stocktake'.
    */
   countStock?: boolean;
+  /**
+   * (server tính) Chuyển hàng: bước CUỐI = cửa hàng nhận đếm số thực nhận từng món (giống confirmQty); lệch → báo cáo lệch
+   * cho quản lý. Không lưu trong quy trình — luôn là bước cuối của loại việc 'transfer'.
+   */
+  receiveQty?: boolean;
 }
 
 /** Bước "Giao hàng" (chỉ đơn ship): chụp ảnh lúc giao, ảnh tự gửi Zalo cho khách. */
@@ -231,6 +237,31 @@ export const DEFAULT_STEPS: Record<TaskKind, WorkflowStep[]> = {
       hint: 'Đếm từng món trong tủ: khớp thì tick "Khớp", lệch thì nhập số thực tế. Đủ hết các dòng mới bấm Hoàn thành',
     }),
   ],
+  // Chuyển hàng giữa các kho thành phẩm (xưởng → cửa hàng, cửa hàng ↔ cửa hàng) — lib/production/transfers.ts.
+  // Bước giảm kho = trừ kho đi; bước CUỐI (tăng kho) = cửa hàng nhận đếm số thực nhận, cộng kho đến đúng số đó.
+  // Tổ của bước lấy theo cửa hàng (tổ kho đi / tổ kho đến), không theo quy trình.
+  transfer: [
+    step({
+      key: 'dispatch',
+      label: 'Soạn & xuất hàng',
+      phase: 'doing',
+      actor: 'store',
+      requirePhoto: true,
+      minPhotos: 1,
+      stock: 'out',
+      hint: 'Soạn đủ hàng, chụp ảnh toàn bộ hàng lên xe rồi bấm — số lượng trừ khỏi kho đi',
+    }),
+    step({
+      key: 'received',
+      label: 'Cửa hàng nhận hàng',
+      phase: 'done',
+      actor: 'store',
+      requirePhoto: true,
+      minPhotos: 1,
+      stock: 'in',
+      hint: 'Đếm từng món, nhập số thực nhận, chụp ảnh hàng đã nhận. Lệch số thì ghi lý do — hệ thống báo quản lý',
+    }),
+  ],
   // Hủy hàng (hết hạn — tự tạo lúc ~21h, hoặc hỏng — tạo tay): bước giảm kho ghi vào sổ hủy hàng (FgMovements kind 'waste')
   waste: [
     step({
@@ -261,6 +292,7 @@ export const DEFAULT_NAMES: Record<TaskKind, string> = {
   waste: 'Hủy hàng (hết hạn / hỏng)',
   material: 'Báo gọi nguyên liệu (bếp → kho)',
   stocktake: 'Kiểm kê thành phẩm cuối ca',
+  transfer: 'Chuyển hàng (xưởng → cửa hàng)',
 };
 
 export const isTaskKind = (v: unknown): v is TaskKind => TASK_KINDS.includes(v as TaskKind);
@@ -412,7 +444,7 @@ const slug = (s: string) =>
     .slice(0, 30) || 'buoc';
 
 /** Chuẩn hoá + kiểm tra danh sách bước. Ném lỗi tiếng Việt nếu sai. */
-export function normalizeSteps(raw: unknown): WorkflowStep[] {
+export function normalizeSteps(raw: unknown, kind?: TaskKind): WorkflowStep[] {
   if (!Array.isArray(raw) || !raw.length) throw new Error('Quy trình cần ít nhất 1 bước');
   if (raw.length > 12) throw new Error('Tối đa 12 bước');
   const keys = new Set<string>();
@@ -457,7 +489,8 @@ export function normalizeSteps(raw: unknown): WorkflowStep[] {
   const outs = steps.filter((s) => s.stock === 'out').length;
   if (ins > 1 || outs > 1) throw new Error('Mỗi quy trình chỉ có tối đa 1 bước tăng kho và 1 bước giảm kho');
   // Chỉ giảm kho (không tăng) được phép: vd giao bánh lấy sẵn trong tủ. Có cả 2 thì giảm phải sau tăng.
-  if (ins && outs && steps.findIndex((s) => s.stock === 'out') < steps.findIndex((s) => s.stock === 'in')) {
+  // Chuyển hàng: ngược lại — giảm kho đi trước, tăng kho đến ở bước cuối (kiểm riêng trong saveWorkflow)
+  if (kind !== 'transfer' && ins && outs && steps.findIndex((s) => s.stock === 'out') < steps.findIndex((s) => s.stock === 'in')) {
     throw new Error('Bước giảm kho phải đứng sau bước tăng kho');
   }
   return steps;
@@ -534,7 +567,7 @@ export async function saveWorkflow(input: SaveWorkflowInput, user: string) {
   if (!name) throw new Error('Nhập tên quy trình');
   if (!isTaskKind(input.kind)) throw new Error('Chọn loại việc của quy trình');
   const kind = input.kind;
-  const steps = normalizeSteps(input.steps);
+  const steps = normalizeSteps(input.steps, isTaskKind(input.kind) ? input.kind : undefined);
   if (kind === 'material') {
     // Không đụng kho thành phẩm; bước cuối = người nhận chụp ảnh + xác nhận số lượng (sinh phiếu xuất kho NVL)
     for (const s of steps) {
@@ -556,6 +589,20 @@ export async function saveWorkflow(input: SaveWorkflowInput, user: string) {
       delete s.photoPerUnit;
       delete s.onlyDelivery;
     }
+  }
+  if (kind === 'transfer') {
+    // Bước cuối = nhận hàng (tăng kho đến), 1 bước giảm kho đi đứng trước. Tổ theo cửa hàng → bỏ tổ của bước.
+    for (const s of steps) {
+      s.notifyCustomer = false;
+      delete s.photoPerUnit;
+      delete s.onlyDelivery;
+      delete s.groupId;
+    }
+    if (steps.length < 2) throw new Error('Quy trình Chuyển hàng cần ít nhất 2 bước: xuất hàng → cửa hàng nhận');
+    const last = steps[steps.length - 1];
+    if (last.stock !== 'in') throw new Error('Bước cuối của quy trình Chuyển hàng phải là bước TĂNG kho (cửa hàng nhận hàng)');
+    const outIdx = steps.findIndex((s) => s.stock === 'out');
+    if (outIdx < 0 || outIdx === steps.length - 1) throw new Error('Quy trình Chuyển hàng cần 1 bước GIẢM kho (xuất hàng) trước bước nhận');
   }
   if (kind === 'waste') {
     if (steps.some((s) => s.stock === 'in')) throw new Error('Quy trình Hủy hàng không có bước tăng kho');

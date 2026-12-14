@@ -3,6 +3,7 @@ import { getRights, requirePermission } from '@/lib/serverAuth';
 import { createManualTasks, listTasks, TASK_KINDS, TaskKind, TaskStatus } from '@/lib/production/tasks';
 import { assignBoardTabs, assignGroupTabs, getBoardConfig, isShipTab, SHIP_GROUP_TAB } from '@/lib/production/board';
 import { listGroups } from '@/lib/production/groups';
+import { canUseStore, requestedStoreId, resolveStoreId, storeErrorResponse } from '@/lib/stores';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -33,6 +34,8 @@ export async function GET(req: NextRequest) {
       limit: Number(q.get('limit')) || undefined,
       channel: q.get('channel') === 'web' ? 'web' : undefined,
       fulfillment: q.get('fulfillment') === 'pickup' || q.get('fulfillment') === 'delivery' ? (q.get('fulfillment') as 'pickup' | 'delivery') : undefined,
+      // ?store=1 → chỉ việc của cửa hàng đang chọn (chuyển hàng: kho đi hoặc kho đến). Không gửi = mọi cửa hàng
+      storeId: q.get('store') === '1' && requestedStoreId(req) ? await resolveStoreId(req) : undefined,
     });
     const r = await getRights(req, FEATURE);
     const rights = { view: r.view, create: r.create, edit: r.edit };
@@ -73,13 +76,34 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   // Hủy hàng hỏng: nhân viên quầy (quyền Xem công việc) cũng lập được; loại khác cần quyền Thêm (quản lý)
-  const a = await requirePermission(req, FEATURE, body?.kind === 'waste' || body?.kind === 'material' ? 'view' : 'create');
+  const a = await requirePermission(
+    req,
+    FEATURE,
+    body?.kind === 'waste' || body?.kind === 'material' || body?.kind === 'transfer' ? 'view' : 'create'
+  );
   if (a instanceof NextResponse) return a;
   try {
+    // Cửa hàng của việc: gửi kèm storeId, không thì cửa hàng đang chọn (cookie / x-store-id)
+    if (body.kind === 'transfer') {
+      if (!Number(body.storeId)) return NextResponse.json({ error: 'Chọn cửa hàng nhận hàng' }, { status: 400 });
+    } else if (!body.storeId) body.storeId = await resolveStoreId(req);
+    else if (!(await canUseStore(req, Number(body.storeId)))) {
+      return NextResponse.json({ error: 'Tài khoản không được làm việc với cửa hàng này' }, { status: 403 });
+    }
+    if (body.kind === 'transfer') {
+      // Chuyển hàng: người tạo phải được làm việc với kho đi HOẶC kho đến
+      const from = Number(body.fromStoreId) || 0;
+      if (!from) return NextResponse.json({ error: 'Chọn kho chuyển đi' }, { status: 400 });
+      if (!(await canUseStore(req, from)) && !(await canUseStore(req, Number(body.storeId)))) {
+        return NextResponse.json({ error: 'Tài khoản không được làm việc với kho này' }, { status: 403 });
+      }
+    }
     // Bánh lẻ / bán sẵn: mỗi món 1 việc → có thể trả nhiều việc (`task` = việc đầu, giữ cho app cũ)
     const tasks = await createManualTasks(body, a.user);
     return NextResponse.json({ success: true, task: tasks[0], tasks });
   } catch (e: any) {
+    const se = storeErrorResponse(e);
+    if (se) return se;
     return NextResponse.json({ error: e.message }, { status: 400 });
   }
 }

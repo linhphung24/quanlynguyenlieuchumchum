@@ -64,14 +64,15 @@ export async function ensureWasteSetup(user = 'system'): Promise<number | null> 
  * Số lượng theo món đang nằm trong việc Hủy hàng CHƯA trừ kho (chưa huỷ việc, chưa có dòng sổ hủy của việc).
  * Dùng để: không tạo trùng việc hủy; web shop không bán hàng đang chờ hủy.
  */
-export async function getPendingWasteByItem(): Promise<Map<number, number>> {
+export async function getPendingWasteByItem(storeId: number): Promise<Map<number, number>> {
   const m = new Map<number, number>();
   let rows: any[] = [];
   try {
     rows = await executeQuery<any>(
       `SELECT t.Items FROM ProductionTasks t
-       WHERE t.Kind = 'waste' AND t.Status <> 'cancelled'
-         AND NOT EXISTS (SELECT 1 FROM FgMovements f WHERE f.RefType = 'task' AND f.RefId = t.Id AND f.Kind = 'waste')`
+       WHERE t.Kind = 'waste' AND t.Status <> 'cancelled' AND t.StoreId = @St
+         AND NOT EXISTS (SELECT 1 FROM FgMovements f WHERE f.RefType = 'task' AND f.RefId = t.Id AND f.Kind = 'waste')`,
+      { St: { type: sql.Int, value: storeId } }
     );
   } catch (e: any) {
     if (/ProductionTasks|FgMovements/i.test(String(e?.message))) return m; // chưa có bảng
@@ -103,8 +104,8 @@ export interface WasteScanResult {
  * Quét bánh tới hạn (đã hết hạn + hôm nay là ngày cuối) → tạo 1 việc Hủy hàng cho phần chưa có việc hủy.
  * Không có gì cần hủy → không tạo việc.
  */
-export async function scanAndCreateWasteTask(user = AUTO_WASTE_USER): Promise<WasteScanResult> {
-  const [{ lots, today }, pending] = await Promise.all([computeFgExpiry(), getPendingWasteByItem()]);
+export async function scanAndCreateWasteTask(storeId: number, user = AUTO_WASTE_USER): Promise<WasteScanResult> {
+  const [{ lots, today }, pending] = await Promise.all([computeFgExpiry(storeId), getPendingWasteByItem(storeId)]);
   const due = lots.filter((l) => l.DaysLeft <= 0 && l.Qty > 0);
   const byItem = new Map<number, { name: string; unit: string; qty: number; lots: FgLot[] }>();
   for (const l of due) {
@@ -134,6 +135,7 @@ export async function scanAndCreateWasteTask(user = AUTO_WASTE_USER): Promise<Wa
   const task = await createWasteTask(
     {
       kind: 'waste',
+      storeId,
       wasteType: 'expired',
       title: `Hủy hàng hết hạn ${ddmm(today)} · ${items.length} món`,
       detail: `Hết hạn sử dụng — hệ thống tự quét tối ${ddmm(today)}\n${lines.join('\n')}`,
@@ -148,6 +150,31 @@ export async function scanAndCreateWasteTask(user = AUTO_WASTE_USER): Promise<Wa
     items: items.map((i) => ({ name: i.name, qty: i.qty, unit: i.unit || '' })),
     message: `Đã tạo việc ${task?.Code}: ${items.length} món cần hủy`,
   };
+}
+
+/** Quét mọi kho đang dùng (cửa hàng + xưởng): mỗi kho có hàng tới hạn → 1 việc Hủy hàng giao tổ bán hàng của kho đó. */
+export async function scanAllStores(user = AUTO_WASTE_USER): Promise<{ message: string; codes: string[]; results: (WasteScanResult & { storeName: string })[] }> {
+  const { listStores } = await import('@/lib/stores');
+  const stores = await listStores();
+  const results: (WasteScanResult & { storeName: string })[] = [];
+  const errors: string[] = [];
+  for (const st of stores) {
+    try {
+      results.push({ ...(await scanAndCreateWasteTask(st.Id, user)), storeName: st.Name });
+    } catch (e) {
+      errors.push(`${st.Name}: ${(e as Error).message}`);
+    }
+  }
+  const created = results.filter((r) => r.task);
+  const multi = stores.length > 1;
+  const message = [
+    created.length
+      ? created.map((r) => (multi ? `${r.storeName}: ${r.message}` : r.message)).join(' · ')
+      : results[0]?.message || 'Không có bánh tới hạn cần hủy',
+    ...errors,
+  ].join(' · ');
+  if (errors.length && !created.length) throw new Error(errors.join(' · '));
+  return { message, codes: created.map((r) => r.task!.Code), results };
 }
 
 function addDay(ymd: string) {
@@ -196,8 +223,8 @@ export async function runScheduledWasteScan(source = 'scheduler'): Promise<{ ski
   if (!claimed) return { skipped: true, message: 'Hôm nay đã quét hàng hủy' };
 
   try {
-    const r = await scanAndCreateWasteTask();
-    await saveStatus({ at: new Date().toISOString(), ok: true, message: r.message, taskCode: r.task?.Code ?? null });
+    const r = await scanAllStores();
+    await saveStatus({ at: new Date().toISOString(), ok: true, message: r.message, taskCode: r.codes.join(', ') || null });
     return { skipped: false, message: r.message };
   } catch (e) {
     const message = (e as Error).message || 'Lỗi tạo việc hủy hàng';
@@ -225,9 +252,13 @@ export interface WasteTaskRow {
 }
 
 /** Lịch sử việc Hủy hàng theo ngày tạo (giờ VN), kèm ảnh các bước + người / lúc trừ kho. */
-export async function listWasteTasks(f: { from?: string | null; to?: string | null; status?: 'pending' | 'done' | 'cancelled' | null }) {
+export async function listWasteTasks(f: { storeId?: number | null; from?: string | null; to?: string | null; status?: 'pending' | 'done' | 'cancelled' | null }) {
   const where: string[] = [`t.Kind = 'waste'`];
   const params: Record<string, { type: any; value: any }> = {};
+  if (f.storeId) {
+    where.push('t.StoreId = @St');
+    params.St = { type: sql.Int, value: f.storeId };
+  }
   const day = 'CAST(DATEADD(HOUR, 7, t.CreatedAt) AS DATE)';
   if (f.from && /^\d{4}-\d{2}-\d{2}$/.test(f.from)) {
     where.push(`${day} >= @From`);

@@ -84,6 +84,130 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     }
   }
 
+  /// Báo cáo lệch khi nhận hàng chuyển: chi tiết + quản lý chọn cách xử lý.
+  Widget _discrepancyBox(ProductionTask t) {
+    final d = t.discrepancy!;
+    final r = d.resolved;
+    final canResolve = r == null && AppScope.of(context).canAssign;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: r == null ? Colors.red.shade50 : Colors.green.shade50,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: r == null ? Colors.red.shade200 : Colors.green.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            r == null ? 'BÁO CÁO LỆCH — chờ quản lý xử lý' : 'Báo cáo lệch đã xử lý',
+            style: TextStyle(fontWeight: FontWeight.w800, color: r == null ? Colors.red.shade800 : Colors.green.shade800),
+          ),
+          const SizedBox(height: 6),
+          for (final l in d.lines)
+            Text(
+              '${l['name']}: gửi ${fmtQty(l['sent'] as num? ?? 0)} → nhận ${fmtQty(l['received'] as num? ?? 0)}'
+              '${(l['unit'] ?? '').toString().isEmpty ? '' : ' ${l['unit']}'}',
+            ),
+          if (d.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Lý do: ${d.note}')),
+          Text('Báo bởi ${d.reportedBy}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          if (r != null) ...[
+            const Divider(),
+            if (r['shortage'] != null) Text('Phần thiếu: ${shortageLabels[r['shortage']] ?? r['shortage']}'),
+            if (r['surplus'] != null) Text('Phần thừa: ${surplusLabels[r['surplus']] ?? r['surplus']}'),
+            if ('${r['note'] ?? ''}'.isNotEmpty) Text('Ghi chú: ${r['note']}'),
+            Text('Xử lý bởi ${r['by'] ?? ''}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          ],
+          if (canResolve)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: FilledButton.icon(
+                onPressed: _busy ? null : () => _resolveDiscrepancy(d),
+                icon: const Icon(Icons.rule),
+                label: const Text('Xử lý lệch'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _resolveDiscrepancy(TransferDiscrepancy d) async {
+    String? shortage = d.hasShortage ? 'loss' : null;
+    String? surplus = d.hasSurplus ? 'dest' : null;
+    final note = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: const Text('Xử lý báo cáo lệch'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (d.hasShortage) ...[
+                  const Text('Phần nhận THIẾU', style: TextStyle(fontWeight: FontWeight.w700)),
+                  RadioGroup<String>(
+                    groupValue: shortage,
+                    onChanged: (v) => set(() => shortage = v),
+                    child: Column(
+                      children: [
+                        for (final e in shortageLabels.entries)
+                          RadioListTile<String>(dense: true, contentPadding: EdgeInsets.zero, value: e.key, title: Text(e.value)),
+                      ],
+                    ),
+                  ),
+                ],
+                if (d.hasSurplus) ...[
+                  const Text('Phần nhận THỪA', style: TextStyle(fontWeight: FontWeight.w700)),
+                  RadioGroup<String>(
+                    groupValue: surplus,
+                    onChanged: (v) => set(() => surplus = v),
+                    child: Column(
+                      children: [
+                        for (final e in surplusLabels.entries)
+                          RadioListTile<String>(dense: true, contentPadding: EdgeInsets.zero, value: e.key, title: Text(e.value)),
+                      ],
+                    ),
+                  ),
+                ],
+                TextField(
+                  controller: note,
+                  minLines: 1,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Ghi chú xử lý'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Đóng')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Xác nhận xử lý')),
+          ],
+        ),
+      ),
+    );
+    final text = note.text.trim();
+    note.dispose();
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final res = await AppScope.of(context).api.patch(
+        '/api/production/tasks/${widget.taskId}',
+        data: {'action': 'resolve_discrepancy', 'shortage': ?shortage, 'surplus': ?surplus, 'note': text},
+      );
+      if (!mounted) return;
+      setState(() => _task = ProductionTask((res['task'] as Map).cast<String, dynamic>()));
+      showSnack(context, 'Đã xử lý báo cáo lệch');
+      _loadComments();
+    } catch (e) {
+      if (mounted) showSnack(context, errorMessage(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   /// Quản lý đổi mức ưu tiên (server yêu cầu quyền giao việc).
   Future<void> _changePriority() async {
     final t = _task!;
@@ -163,7 +287,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     _load();
   }
 
-  bool _canEdit(ProductionTask t, Session s) => s.canAssign && t.status != 'cancelled' && !(t.isOrder && t.isFinished);
+  bool _canEdit(ProductionTask t, Session s) =>
+      s.canAssign && t.status != 'cancelled' && !t.isTransfer && !(t.isOrder && t.isFinished);
 
   Future<void> _confirmCancel() async {
     final ok = await showDialog<bool>(
@@ -270,6 +395,14 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           icon: t.isShip ? Icons.local_shipping_outlined : Icons.storefront_outlined,
           text: t.isShip ? 'Đi ship${(t.address ?? '').isNotEmpty ? ' · ${t.address}' : ''}' : 'Khách lấy tại cửa hàng',
         ),
+      if (t.isTransfer)
+        _InfoRow(
+          icon: Icons.local_shipping_outlined,
+          text: '${t.fromStoreName.isEmpty ? '?' : t.fromStoreName}  →  ${t.storeName.isEmpty ? '?' : t.storeName}',
+          bold: true,
+        )
+      else if (t.storeName.isNotEmpty && AppScope.of(context).stores.length > 1)
+        _InfoRow(icon: Icons.storefront_outlined, text: 'Cửa hàng: ${t.storeName}', color: Colors.black54),
       if (t.assignedTo != null) _InfoRow(icon: Icons.badge_outlined, text: 'Người làm: ${t.assignedTo}'),
       if (t.assignedGroupName != null) _InfoRow(icon: Icons.groups_outlined, text: 'Nhóm: ${t.assignedGroupName}'),
       if (t.createdBy.isNotEmpty)
@@ -285,7 +418,15 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           color: Colors.black54,
         ),
       if (t.items.isNotEmpty) ...[
-        _Heading(t.isMaterial ? 'Nguyên liệu gọi' : (t.isStocktake ? 'Kiểm kê (số trái = theo dữ liệu)' : 'Sản phẩm')),
+        _Heading(
+          t.isMaterial
+              ? 'Nguyên liệu gọi'
+              : t.isStocktake
+              ? 'Kiểm kê (số trái = theo dữ liệu)'
+              : t.isTransfer
+              ? 'Hàng chuyển (số trái = số gửi)'
+              : 'Sản phẩm',
+        ),
         ...t.items.map(
           (i) => Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -310,7 +451,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                       Text(i.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
                       if (i.note != null && i.note!.isNotEmpty)
                         Text(i.note!, style: const TextStyle(color: Colors.black54)),
-                      if (t.isMaterial && i.receivedQty != null)
+                      if ((t.isMaterial || t.isTransfer) && i.receivedQty != null)
                         Text(
                           'Thực nhận ${fmtQty(i.receivedQty!)}${(i.unit ?? '').isEmpty ? '' : ' ${i.unit}'}',
                           style: TextStyle(
@@ -373,6 +514,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           ),
         ),
       ],
+      if (t.isTransfer && t.discrepancy != null) ...[const SizedBox(height: 12), _discrepancyBox(t)],
       RefPhotosSection(task: t, onChanged: _taskChanged),
       ChecklistSection(task: t, onChanged: _taskChanged),
       ..._workflow(t, api),

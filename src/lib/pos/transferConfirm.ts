@@ -30,7 +30,7 @@ export async function confirmPosOrderTransfer(order: any, amount: number, refere
   if (amount < due) return { status: 'underpaid', orderId, orderCode, due };
 
   // Đơn thuộc ca đang mở lúc tiền về (NULL nếu không có ca mở)
-  const openShiftId = await getOpenShiftId();
+  const openShiftId = await getOpenShiftId(Number(order.StoreId) || 1);
   const affected = await executeNonQuery(
     `UPDATE PosOrders SET
        PaymentMethod = 'qr_transfer', CashReceived = @Amt, CashChange = 0,

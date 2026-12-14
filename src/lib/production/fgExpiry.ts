@@ -9,6 +9,9 @@
  *   CreatedAt. Mọi dòng âm (giao khách, bán quầy, huỷ, kiểm kê thiếu) trừ lô CŨ NHẤT trước (FIFO) → tồn còn lại
  *   luôn là bánh mới nhất, khớp cách bày bán thực tế (bán bánh cũ trước).
  * - Huỷ hàng hết hạn = ghi 1 dòng `waste` đúng bằng số đã hết hạn của món → FIFO trừ đúng các lô hết hạn.
+ * - NHIỀU CỬA HÀNG: lô tính riêng từng kho (StoreId). Lô nhận chuyển đến mang ngày làm GỐC (FgMovements.ProducedAt),
+ *   xếp vào hàng đợi theo ngày làm → bánh cũ vẫn được bán / hủy trước. Dòng RefType 'transfer_loss' (hao hụt khi chuyển,
+ *   cặp +/− bằng nhau chỉ để ghi sổ hủy) không tính vào lô.
  */
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
@@ -198,22 +201,22 @@ export async function setShelfLife(
   return n;
 }
 
-/** Tính các lô còn tồn (FIFO) + tổng hợp hạn dùng theo món. */
-export async function computeFgExpiry(): Promise<{
-  settings: ExpirySettings;
-  today: string;
-  items: FgExpiryItem[];
-  lots: FgLot[];
-}> {
-  await ensureExpirySchema();
-  const [settings, menu, moves] = await Promise.all([
-    getExpirySettings(),
-    executeQuery<any>(`SELECT Id, Code, Name, Category, Unit, CostPrice, IsActive, ShelfLifeDays FROM PosMenuItems`),
-    executeQuery<any>(`SELECT Id, MenuItemId, Qty, Kind, RefCode, CreatedAt FROM FgMovements ORDER BY CreatedAt, Id`),
-  ]);
-  const today = vnDate(new Date());
+export type OpenLot = { qty: number; at: Date; source: string };
 
-  type OpenLot = { qty: number; at: Date; source: string };
+/**
+ * Lô còn tồn của 1 kho theo món (cũ nhất trước). Dòng dương = 1 lô (ngày làm = ProducedAt ?? CreatedAt, xếp theo ngày làm);
+ * dòng âm trừ lô CŨ NHẤT trước.
+ */
+export async function computeLotQueues(storeId: number, menuItemIds?: number[]): Promise<Map<number, OpenLot[]>> {
+  await ensureExpirySchema();
+  const only = menuItemIds?.length ? Array.from(new Set(menuItemIds.map(Number).filter((n) => n > 0))) : null;
+  const moves = await executeQuery<any>(
+    `SELECT Id, MenuItemId, Qty, Kind, RefCode, CreatedAt, ProducedAt FROM FgMovements
+     WHERE StoreId = @St AND ISNULL(RefType, '') <> 'transfer_loss'
+       ${only ? `AND MenuItemId IN (${only.join(',')})` : ''}
+     ORDER BY CreatedAt, Id`,
+    { St: { type: sql.Int, value: storeId } }
+  );
   const queues = new Map<number, OpenLot[]>();
   for (const m of moves) {
     const id = Number(m.MenuItemId);
@@ -221,7 +224,15 @@ export async function computeFgExpiry(): Promise<{
     if (!queues.has(id)) queues.set(id, []);
     const q = queues.get(id)!;
     if (qty > 0) {
-      q.push({ qty, at: new Date(m.CreatedAt), source: m.RefCode || (m.Kind === 'adjust' ? 'Kiểm kê' : '') });
+      const lot: OpenLot = {
+        qty,
+        at: new Date(m.ProducedAt || m.CreatedAt),
+        source: m.RefCode || (m.Kind === 'adjust' ? 'Kiểm kê' : ''),
+      };
+      // Lô chuyển đến có thể cũ hơn lô đang có → chèn đúng chỗ theo ngày làm
+      let k = q.length;
+      while (k > 0 && q[k - 1].at.getTime() > lot.at.getTime()) k--;
+      q.splice(k, 0, lot);
     } else if (qty < 0) {
       let need = -qty;
       while (need > 1e-9 && q.length) {
@@ -233,6 +244,23 @@ export async function computeFgExpiry(): Promise<{
       // Xuất nhiều hơn số đã nhập (tồn âm) → không còn lô; phần thiếu bỏ qua
     }
   }
+  return queues;
+}
+
+/** Tính các lô còn tồn (FIFO) + tổng hợp hạn dùng theo món của 1 kho. */
+export async function computeFgExpiry(storeId: number): Promise<{
+  settings: ExpirySettings;
+  today: string;
+  items: FgExpiryItem[];
+  lots: FgLot[];
+}> {
+  await ensureExpirySchema();
+  const [settings, menu, queues] = await Promise.all([
+    getExpirySettings(),
+    executeQuery<any>(`SELECT Id, Code, Name, Category, Unit, CostPrice, IsActive, ShelfLifeDays FROM PosMenuItems`),
+    computeLotQueues(storeId),
+  ]);
+  const today = vnDate(new Date());
 
   const items: FgExpiryItem[] = [];
   const lots: FgLot[] = [];
@@ -290,10 +318,10 @@ export async function computeFgExpiry(): Promise<{
 }
 
 /** Số lượng đã hết hạn theo món (web shop trừ ra, không bán bánh hết hạn). */
-export async function getExpiredQtyByItem(): Promise<Map<number, number>> {
+export async function getExpiredQtyByItem(storeId: number): Promise<Map<number, number>> {
   const m = new Map<number, number>();
   try {
-    const { items } = await computeFgExpiry();
+    const { items } = await computeFgExpiry(storeId);
     for (const i of items) if (i.ExpiredQty > 0) m.set(i.MenuItemId, i.ExpiredQty);
   } catch (e) {
     console.error('[fg-expiry] tính hàng hết hạn lỗi', e);
@@ -302,13 +330,14 @@ export async function getExpiredQtyByItem(): Promise<Map<number, number>> {
 }
 
 /** Id các chiếc bánh đang bày (FgUnits available) đã quá hạn dùng của món. */
-export async function getExpiredUnitIds(menuItemIds?: number[]): Promise<number[]> {
+export async function getExpiredUnitIds(storeId: number, menuItemIds?: number[]): Promise<number[]> {
   await ensureExpirySchema();
   const settings = await getExpirySettings();
   const rows = await executeQuery<any>(
     `SELECT u.Id, u.MenuItemId, u.CreatedAt, m.ShelfLifeDays
      FROM FgUnits u LEFT JOIN PosMenuItems m ON m.Id = u.MenuItemId
-     WHERE u.Status = 'available'`
+     WHERE u.Status = 'available' AND u.StoreId = @St`,
+    { St: { type: sql.Int, value: storeId } }
   );
   const today = vnDate(new Date());
   const only = menuItemIds?.length ? new Set(menuItemIds) : null;
@@ -328,18 +357,19 @@ let wasteLock: Promise<unknown> = Promise.resolve();
  * Huỷ toàn bộ hàng đã hết hạn (của các món chỉ định, hoặc tất cả). Ghi 1 dòng `waste` / món, gỡ các chiếc đang bày
  * đã hết hạn khỏi web. Trả danh sách đã huỷ.
  */
-export function wasteExpired(menuItemIds: number[] | undefined, user: string, note?: string) {
+export function wasteExpired(storeId: number, menuItemIds: number[] | undefined, user: string, note?: string) {
   const run = wasteLock.then(async () => {
-    const { items } = await computeFgExpiry();
+    const { items } = await computeFgExpiry(storeId);
     const only = menuItemIds?.length ? new Set(menuItemIds.map(Number)) : null;
     const targets = items.filter((i) => i.ExpiredQty > 0 && (!only || only.has(i.MenuItemId)));
     const reason = (String(note || '').trim() || 'Hết hạn sử dụng').slice(0, 450);
     const done: { MenuItemId: number; Name: string; Qty: number; Value: number }[] = [];
     for (const i of targets) {
       await executeNonQuery(
-        `INSERT INTO FgMovements (MenuItemId, ItemName, Qty, Kind, RefType, Note, CreatedBy)
-         VALUES (@M, @N, @Q, 'waste', 'expired', @Note, @U)`,
+        `INSERT INTO FgMovements (StoreId, MenuItemId, ItemName, Qty, Kind, RefType, Note, CreatedBy)
+         VALUES (@St, @M, @N, @Q, 'waste', 'expired', @Note, @U)`,
         {
+          St: { type: sql.Int, value: storeId },
           M: { type: sql.Int, value: i.MenuItemId },
           N: { type: sql.NVarChar(255), value: i.Name.slice(0, 255) },
           Q: { type: sql.Decimal(18, 3), value: -i.ExpiredQty },
@@ -350,7 +380,7 @@ export function wasteExpired(menuItemIds: number[] | undefined, user: string, no
       done.push({ MenuItemId: i.MenuItemId, Name: i.Name, Qty: i.ExpiredQty, Value: i.ExpiredQty * i.CostPrice });
     }
 
-    const unitIds = await getExpiredUnitIds(targets.length ? targets.map((t) => t.MenuItemId) : menuItemIds);
+    const unitIds = await getExpiredUnitIds(storeId, targets.length ? targets.map((t) => t.MenuItemId) : menuItemIds);
     let unitsRemoved = 0;
     if (unitIds.length) {
       unitsRemoved = await executeNonQuery(

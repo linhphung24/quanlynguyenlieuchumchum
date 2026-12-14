@@ -7,14 +7,18 @@ import {
   toggleFloorActive,
 } from '@/services/posTableService';
 import { getCurrentUser, getSafeHeaderRole } from '@/lib/serverUtils';
+import { resolveStoreId, storeErrorResponse } from '@/lib/stores';
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = req.nextUrl;
     const includeInactive = searchParams.get('includeInactive') !== 'false';
-    const floors = await getAllFloors(includeInactive);
+    // Tầng của cửa hàng đang chọn
+    const floors = await getAllFloors(includeInactive, await resolveStoreId(req, { sales: true }));
     return NextResponse.json({ floors });
   } catch (error: any) {
+    const se = storeErrorResponse(error);
+    if (se) return se;
     console.error('Error fetching floors:', error);
     return NextResponse.json({ error: error.message || 'Lỗi lấy danh sách tầng' }, { status: 500 });
   }
@@ -38,7 +42,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Tên tầng không được để trống' }, { status: 400 });
     }
 
-    const newId = await saveFloor(floor, currentUser);
+    // Tầng mới thuộc cửa hàng đang chọn
+    const newId = await saveFloor({ ...floor, StoreId: await resolveStoreId(req, { sales: true }) }, currentUser);
     return NextResponse.json({ success: true, id: newId });
   } catch (error: any) {
     console.error('Error creating floor:', error);

@@ -10,6 +10,11 @@ on:
         description: 'Đẩy lên TestFlight sau khi build'
         type: boolean
         default: true
+      server:
+        description: 'Server mặc định trong app (test = test.chumchumbakery.com — dùng cho TestFlight / Apple review)'
+        type: choice
+        options: [test, prod]
+        default: test
   push:
     tags: ['ios-v*']
 
@@ -109,15 +114,22 @@ jobs:
 
       - name: Build .ipa
         run: |
+          # Mặc định (kể cả đẩy tag ios-v*) trỏ server thử nghiệm: Apple review + TestFlight đăng nhập bằng tài khoản demo
+          # Bản test: ẩn nhãn "Bản thử nghiệm" (Apple hay từ chối app trông như bản beta); vẫn đổi được server
+          SERVER_URL=https://test.chumchumbakery.com
+          if [ "${{ inputs.server }}" = "prod" ]; then SERVER_URL=https://kho.chumchumbakery.com; fi
+          echo "Server mặc định trong app: $SERVER_URL"
           flutter pub get
           flutter build ipa --release \
             --build-number=${{ github.run_number }} \
+            --dart-define=SERVER_URL=$SERVER_URL \
+            --dart-define=HIDE_TEST_LABEL=true \
             --export-options-plist="$RUNNER_TEMP/ExportOptions.plist"
           ls -la build/ios/ipa
 
       - uses: actions/upload-artifact@v5
         with:
-          name: chumchum-ios-${{ github.run_number }}
+          name: chumchum-ios-${{ github.run_number }}${{ inputs.server != 'prod' && '-test' || '' }}
           path: mobile_tasks/build/ios/ipa/*.ipa
           retention-days: 14
 

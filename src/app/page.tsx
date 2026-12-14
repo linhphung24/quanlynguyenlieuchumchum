@@ -61,6 +61,7 @@ const FinishedGoodsPage = dynamic(() => import('@/components/production/Finished
 const WorkflowsPage = dynamic(() => import('@/components/admin/WorkflowsPage'), { loading: () => <PageLoading /> });
 const DeliverySettingsPage = dynamic(() => import('@/components/admin/DeliverySettingsPage'), { loading: () => <PageLoading /> });
 const KitchenAppPage = dynamic(() => import('@/components/admin/KitchenAppPage'), { loading: () => <PageLoading /> });
+const StoresPage = dynamic(() => import('@/components/admin/StoresPage'), { loading: () => <PageLoading /> });
 const HrAttendancePage = dynamic(() => import('@/components/hr/HrAttendancePage'), { loading: () => <PageLoading /> });
 const HrEmployeesPage = dynamic(() => import('@/components/hr/HrEmployeesPage'), { loading: () => <PageLoading /> });
 const HrSettingsPage = dynamic(() => import('@/components/hr/HrSettingsPage'), { loading: () => <PageLoading /> });
@@ -210,6 +211,8 @@ export default function Home() {
         return <WorkflowsPage />;
       case 'admin-kitchen-app':
         return <KitchenAppPage />;
+      case 'admin-stores':
+        return <StoresPage />;
       case 'hr-attendance':
         return <HrAttendancePage />;
       case 'hr-employees':

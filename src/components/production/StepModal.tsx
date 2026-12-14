@@ -89,6 +89,17 @@ export default function StepModal({
       receivedQty = received.map((v) => Number(String(v).replace(',', '.')));
       const bad = receivedQty.findIndex((q) => !Number.isFinite(q) || q < 0);
       if (bad >= 0) return toast(`Số lượng nhận của "${task.Items[bad].name}" không hợp lệ`, 'error');
+      if (step.receiveQty) {
+        // Chuyển hàng: nhận lệch = báo cáo lệch gửi quản lý → bắt buộc lý do
+        const diffs = task.Items.map((it, i) => ({ it, q: receivedQty![i] })).filter((x) => x.q !== Number(x.it.qty));
+        if (diffs.length && !note.trim()) return toast('Số nhận khác số gửi — ghi lý do lệch vào ô ghi chú (báo cáo gửi quản lý)', 'error');
+        const msg = diffs.length
+          ? `BÁO CÁO LỆCH ${diffs.length} món:\n${diffs.map((x) => `• ${x.it.name}: gửi ${x.it.qty} → nhận ${x.q}`).join('\n')}\n\nViệc sẽ được đánh dấu lệch và báo quản lý xử lý.`
+          : `Nhận đủ ${task.Items.length} món đúng số gửi.`;
+        if (!window.confirm(`XÁC NHẬN NHẬN HÀNG?\n\n${msg}\n\nKho cửa hàng được cộng đúng số thực nhận.`)) return;
+      }
+    }
+    if (step.confirmQty && !step.receiveQty && receivedQty) {
       if (!receivedQty.some((q) => q > 0)) return toast('Chưa nhận nguyên liệu nào', 'error');
       const lines = task.Items.map((it, i) => {
         const diff = receivedQty![i] !== Number(it.qty) ? `  (gọi ${it.qty})` : '';
@@ -150,6 +161,8 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
                 : 'Đang lưu...'
               : partial
               ? `Bàn giao trước ${files.length}/${minPhotos} chiếc`
+              : step.receiveQty
+              ? 'Xác nhận nhận hàng'
               : step.confirmQty
               ? 'Xác nhận đã nhận đủ'
               : step.countStock
@@ -175,7 +188,9 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
 
         {step.confirmQty && (
           <div>
-            <label className={labelCls}>Số lượng thực nhận (sửa nếu kho giao khác số gọi)</label>
+            <label className={labelCls}>
+              {step.receiveQty ? 'Đếm số thực nhận từng món (khác số gửi = báo cáo lệch)' : 'Số lượng thực nhận (sửa nếu kho giao khác số gọi)'}
+            </label>
             <div className="border border-slate-200 rounded divide-y divide-slate-100">
               {task.Items.map((it, i) => {
                 const q = Number(String(received[i]).replace(',', '.'));
@@ -183,7 +198,9 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
                 return (
                   <div key={i} className="px-3 py-1.5 flex items-center gap-3">
                     <span className="flex-1">{it.name}</span>
-                    <span className="text-slate-400">gọi {it.qty}</span>
+                    <span className="text-slate-400">
+                      {step.receiveQty ? 'gửi' : 'gọi'} {it.qty}
+                    </span>
                     <input
                       type="number"
                       min={0}
@@ -198,7 +215,11 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
                 );
               })}
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">Xác nhận xong là hết quy trình — tự lập phiếu xuất kho nguyên liệu chờ kế toán duyệt.</p>
+            <p className="text-[11px] text-slate-500 mt-1">
+              {step.receiveQty
+                ? `Xác nhận xong: cộng kho ${task.StoreName || 'cửa hàng'} đúng số thực nhận. Lệch số → ghi lý do ở ô ghi chú, quản lý sẽ xử lý.`
+                : 'Xác nhận xong là hết quy trình — tự lập phiếu xuất kho nguyên liệu chờ kế toán duyệt.'}
+            </p>
           </div>
         )}
 

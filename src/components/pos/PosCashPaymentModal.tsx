@@ -90,7 +90,7 @@ export default function PosCashPaymentModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden max-h-[96vh] flex flex-col">
         {/* Header */}
         <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -110,9 +110,9 @@ export default function PosCashPaymentModal({
         </div>
 
         {/* Content */}
-        <div className="p-5 space-y-4">
+        <div className="p-5 short:p-4 space-y-4 short:space-y-3 overflow-y-auto">
           {/* Số cần thanh toán */}
-          <div className="bg-[#fdf6ec] border border-[#f0dcc6] rounded-xl p-4 text-center">
+          <div className="bg-[#fdf6ec] border border-[#f0dcc6] rounded-xl p-4 short:p-2.5 text-center">
             <span className="text-xs text-slate-500 block mb-0.5">Khách cần thanh toán</span>
             <span className="text-3xl font-bold font-mono text-slate-900">
               {fmtPrice(finalAmount)} <span className="text-lg font-semibold text-slate-500">đ</span>

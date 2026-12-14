@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ChumChum In Tem</title>
+<style>
+  :root { --brand: #c8773a; --brand-dark: #b0652d; --ink: #1a0f07; --cream: #fdf6ec; --line: #e2e8f0; --muted: #64748b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; font-size: 13px; color: #1e293b; background: #f8fafc; }
+  header { background: #fff; border-bottom: 1px solid var(--line); padding: 12px 20px; display: flex; align-items: center; gap: 12px; }
+  .mark { width: 34px; height: 34px; border-radius: 8px; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 700; }
+  header h1 { margin: 0; font-size: 15px; color: var(--ink); flex: 1; }
+  header small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; background: #fff; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #cbd5e1; }
+  .dot.ok { background: #10b981; } .dot.err { background: #f43f5e; }
+  .content { max-width: 980px; margin: 0 auto; padding: 20px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .03em; color: #475569; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .span2 { grid-column: span 2; } .span4 { grid-column: span 4; }
+  label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  input, select { width: 100%; height: 34px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 10px; font: inherit; background: #fff; }
+  input:focus, select:focus { outline: none; border-color: var(--brand); }
+  .chk { display: flex; align-items: center; gap: 8px; height: 34px; } .chk input { width: auto; height: auto; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+  button { height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font: inherit; cursor: pointer; }
+  button:hover { background: #f8fafc; }
+  button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+  button.primary:hover { background: var(--brand-dark); }
+  button:disabled { opacity: .45; pointer-events: none; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; color: #475569; font-weight: 600; background: #f8fafc; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+  .tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; }
+  .t-green { background: #ecfdf5; color: #047857; } .t-red { background: #fff1f2; color: #be123c; }
+  .muted { color: var(--muted); } .small { font-size: 11px; }
+  .info { background: var(--cream); border: 1px solid #f1dcc3; border-radius: 8px; padding: 12px 14px; line-height: 1.7; }
+  .info ol { margin: 4px 0 0; padding-left: 18px; }
+  .toast { position: fixed; right: 20px; bottom: 20px; background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 8px; max-width: 460px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+  .toast.err { background: #be123c; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="mark">T</div>
+  <h1>ChumChum In Tem <small id="ver"></small></h1>
+  <span class="pill"><span class="dot" id="stDot"></span><span id="stText">…</span></span>
+</header>
+<div class="content">
+  <div class="card">
+    <h2>Máy in tem</h2>
+    <div class="grid">
+      <div class="span2">
+        <label>Máy in</label>
+        <select id="printer"></select>
+      </div>
+      <div>
+        <label>Cách in</label>
+        <select id="mode">
+          <option value="tspl">Lệnh trực tiếp TSPL (khuyên dùng)</option>
+          <option value="driver">Qua driver Windows</option>
+        </select>
+      </div>
+      <div style="display:flex;align-items:flex-end"><button id="reload" style="width:100%">Tải lại danh sách máy in</button></div>
+
+      <div class="tsplOnly">
+        <label>Khoảng cách giữa 2 tem (mm)</label>
+        <input id="gapMm" type="number" step="0.5" min="0" />
+      </div>
+      <div class="tsplOnly">
+        <label>Độ đậm (0–15)</label>
+        <input id="density" type="number" min="0" max="15" />
+      </div>
+      <div class="tsplOnly">
+        <label>Tốc độ (1–6)</label>
+        <input id="speed" type="number" min="1" max="6" />
+      </div>
+      <div class="tsplOnly">
+        <label>Chiều in</label>
+        <select id="direction"><option value="1">Chiều 1</option><option value="0">Chiều 0 (xoay 180°)</option></select>
+      </div>
+      <div class="tsplOnly">
+        <label>Dịch ngang (chấm, 8 chấm = 1 mm)</label>
+        <input id="refX" type="number" min="0" />
+      </div>
+      <div class="tsplOnly">
+        <label>Dịch dọc (chấm)</label>
+        <input id="refY" type="number" min="0" />
+      </div>
+      <div class="tsplOnly span2">
+        <label>&nbsp;</label>
+        <div class="chk"><input id="invert" type="checkbox" /><span>Đảo đen trắng (khi tem ra bị âm bản: nền đen chữ trắng)</span></div>
+      </div>
+    </div>
+    <div class="row">
+      <button class="primary" id="save">Lưu</button>
+      <span class="muted small" id="saved"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>In tem thử căn chỉnh</h2>
+    <div class="grid">
+      <div><label>Rộng (mm)</label><input id="testWidthMm" type="number" step="0.5" /></div>
+      <div><label>Cao (mm)</label><input id="testHeightMm" type="number" step="0.5" /></div>
+      <div><label>Độ phân giải</label><select id="testDpi"><option value="203">203 dpi</option><option value="300">300 dpi</option></select></div>
+      <div style="display:flex;align-items:flex-end"><button class="primary" id="test" style="width:100%">In tem thử</button></div>
+    </div>
+    <div class="info" style="margin-top:14px">
+      Tem thử có <b>khung viền sát 4 mép</b>, chữ thập ở giữa và thước mm ở mép trên / trái.
+      <ol>
+        <li>Khung đủ 4 cạnh, chữ thập ở giữa tem → đã chuẩn, in từ web luôn được.</li>
+        <li>Mất cạnh trái / trên → tăng "Dịch ngang / dọc". Tem ra 1 trắng 1 in, hoặc tem bị nhảy → sửa "Khoảng cách giữa 2 tem" (thường 2 mm) rồi tắt bật máy in để máy dò lại tem.</li>
+        <li>Ra giấy trắng / ra chữ lạ → máy không hiểu lệnh TSPL: đổi "Cách in" sang "Qua driver Windows" (driver phải đặt khổ giấy = khổ tem).</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Lệnh in gần đây</h2>
+    <table>
+      <thead><tr><th style="width:150px">Lúc</th><th>Nguồn</th><th style="width:70px">Số tem</th><th>Kết quả</th></tr></thead>
+      <tbody id="hist"><tr><td colspan="4" class="muted">Chưa có lệnh in nào</td></tr></tbody>
+    </table>
+    <p class="muted small" id="foot"></p>
+  </div>
+</div>
+<div class="toast hidden" id="toast"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const FIELDS = ['gapMm', 'density', 'speed', 'direction', 'refX', 'refY', 'testWidthMm', 'testHeightMm', 'testDpi'];
+let toastTimer;
+function toast(msg, err) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (err ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add('hidden'), err ? 8000 : 4000);
+}
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json', 'x-cc-agent': '1' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
+  return data;
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let loaded = false;
+function render(st) {
+  $('ver').textContent = 'v' + st.version;
+  $('stDot').className = 'dot ' + (st.ready ? 'ok' : 'err');
+  $('stText').textContent = st.ready ? 'Sẵn sàng · ' + st.printer : 'Chưa chọn máy in';
+  if (!loaded) {
+    loaded = true;
+    $('mode').value = st.config.mode;
+    $('invert').checked = !!st.config.invert;
+    for (const k of FIELDS) $(k).value = st.config[k];
+    toggleMode();
+  }
+  const h = st.history || [];
+  $('hist').innerHTML = h.length
+    ? h.map((e) => `<tr><td>${new Date(e.at).toLocaleString('vi-VN')}</td><td class="small">${esc(e.source)}</td><td>${e.copies}</td>
+        <td><span class="tag ${e.ok ? 't-green' : 't-red'}">${e.ok ? 'Đã in' : 'Lỗi'}</span> <span class="small">${esc(e.message)}</span></td></tr>`).join('')
+    : '<tr><td colspan="4" class="muted">Chưa có lệnh in nào</td></tr>';
+  $('foot').textContent = `Máy: ${st.host} · cấu hình + nhật ký: ${st.dataDir}`;
+}
+function toggleMode() {
+  document.querySelectorAll('.tsplOnly').forEach((el) => el.classList.toggle('hidden', $('mode').value !== 'tspl'));
+}
+async function loadPrinters(current) {
+  $('printer').innerHTML = '<option>Đang tải…</option>';
+  try {
+    const { printers } = await api('/api/printers');
+    const names = printers.map((p) => p.name);
+    if (current && !names.includes(current)) names.unshift(current);
+    $('printer').innerHTML = '<option value="">— Chọn máy in tem —</option>' +
+      names.map((n) => `<option value="${esc(n)}">${esc(n)}${printers.find((p) => p.name === n && p.isDefault) ? ' (mặc định)' : ''}</option>`).join('');
+    $('printer').value = current || '';
+  } catch (e) {
+    $('printer').innerHTML = `<option value="${esc(current || '')}">${esc(current || '(lỗi tải danh sách)')}</option>`;
+    toast('Không đọc được danh sách máy in: ' + e.message, true);
+  }
+}
+async function refresh() {
+  try { render(await api('/api/status')); } catch { $('stDot').className = 'dot err'; $('stText').textContent = 'Mất kết nối app'; }
+}
+function formBody() {
+  const b = { printer: $('printer').value, mode: $('mode').value, invert: $('invert').checked };
+  for (const k of FIELDS) b[k] = $(k).value;
+  return b;
+}
+$('mode').onchange = toggleMode;
+$('reload').onclick = () => loadPrinters($('printer').value);
+$('save').onclick = async () => {
+  try {
+    render(await api('/api/config', formBody()));
+    $('saved').textContent = 'Đã lưu lúc ' + new Date().toLocaleTimeString('vi-VN');
+    toast('Đã lưu');
+  } catch (e) { toast(e.message, true); }
+};
+$('test').onclick = async () => {
+  $('test').disabled = true;
+  try {
+    await api('/api/config', formBody());
+    const r = await api('/api/test', { copies: 1 });
+    toast(r.message || 'Đã gửi tem thử');
+  } catch (e) { toast(e.message, true); }
+  finally { $('test').disabled = false; refresh(); }
+};
+(async () => {
+  const st = await api('/api/status').catch(() => null);
+  if (st) render(st);
+  await loadPrinters(st?.config?.printer || '');
+  setInterval(refresh, 4000);
+})();
+</script>
+</body>
+</html>

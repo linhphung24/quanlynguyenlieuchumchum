@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { PosTable, PosOrder, PosOrderDetail, Product, PosReceiptTemplate, Customer } from '@/types';
-import { fmtPrice } from '@/lib/utils';
 import PosQrPaymentModal from './PosQrPaymentModal';
 import PosCashPaymentModal from './PosCashPaymentModal';
 import PosPrintReceiptModal from './PosPrintReceiptModal';
@@ -16,6 +15,8 @@ import { tBtnDanger, tBtnPrimary, tBtnSecondary, tChip, tIconBtn, tInput } from 
 
 // Chiết khấu % nhanh cho từng món (chạm 1 lần)
 const PCT_CHIPS = [0, 5, 10, 15, 20, 30, 50, 100];
+/** Tiền dạng "50.000 đ" (fmtPrice đã tự thêm "₫" và trả "—" khi 0 → không dùng trong khung bán hàng) */
+const vnd = (n: number | string | null | undefined) => `${(Number(n) || 0).toLocaleString('vi-VN')} đ`;
 /** Tính lại CK + thành tiền dòng theo % (lib/pos/orderLines.ts) */
 const recalcLine = (it: PosOrderDetail): PosOrderDetail => {
   const c = calcLine(it);
@@ -455,6 +456,11 @@ export default function PosOrderDrawer({
           );
           return;
         }
+        if (d.otherStore && u.status === 'available') {
+          playBarcodeErrorBeep();
+          triggerScanFeedback(`Bánh ${code} đang ở ${d.otherStore} — chưa chuyển đến cửa hàng này, không bán được`, 'error');
+          return;
+        }
         if (u.status !== 'available') {
           playBarcodeErrorBeep();
           triggerScanFeedback(`Tem ${code} ${u.status === 'sold' ? 'đã bán rồi' : 'đã gỡ khỏi quầy'} — kiểm tra lại bánh`, 'error');
@@ -617,6 +623,8 @@ export default function PosOrderDrawer({
     });
   };
   const [pctOpenIdx, setPctOpenIdx] = useState<number | null>(null);
+  // Ô ghi chú món chỉ mở khi bấm (hoặc món đã có ghi chú) — tiết kiệm chiều cao trên màn quầy nhỏ
+  const [noteOpenIdx, setNoteOpenIdx] = useState<number | null>(null);
 
   const handleUpdateNote = (index: number, note: string) => {
     hasUserModifiedRef.current = true;
@@ -630,6 +638,8 @@ export default function PosOrderDrawer({
   const handleRemoveItem = (index: number) => {
     hasUserModifiedRef.current = true;
     setOrderItems((prev) => prev.filter((_, i) => i !== index));
+    setNoteOpenIdx(null);
+    setPctOpenIdx(null);
   };
 
   const handleClearAllItems = () => {
@@ -1166,13 +1176,13 @@ export default function PosOrderDrawer({
         {/* ================= LEFT PANE: MENU PICKER ================= */}
         <div className="flex-1 flex flex-col bg-slate-50 border-r border-slate-200 overflow-hidden">
           {/* Header & Barcode Scanner Toolbar */}
-          <div className="p-3.5 bg-white border-b border-slate-200 flex flex-col gap-2.5">
+          <div className="p-3.5 short:p-2.5 bg-white border-b border-slate-200 flex flex-col gap-2.5 short:gap-2">
             {/* Top Row: Title, Status, Action buttons */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="hidden xl:flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-semibold text-slate-900 text-base flex items-center gap-2">
                   <span>{table ? `Bàn: ${table.Name}` : 'Đơn mang về'}</span>
-                  <span className="text-xs px-2 py-0.5 rounded bg-[#fdf6ec] text-[#a35f2c] font-medium">Thực đơn bán hàng</span>
+                  <span className="hidden xl:inline text-xs px-2 py-0.5 rounded bg-[#fdf6ec] text-[#a35f2c] font-medium">Thực đơn bán hàng</span>
                 </h2>
               </div>
 
@@ -1184,7 +1194,8 @@ export default function PosOrderDrawer({
                   title="Máy quét mã vạch USB/Bluetooth đã sẵn sàng. Nhấn F2 hoặc click để trỏ vào ô quét mã"
                 >
                   <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span>Máy quét mã: sẵn sàng</span>
+                  <span className="hidden xl:inline">Máy quét mã: sẵn sàng</span>
+                  <span className="xl:hidden">Máy quét</span>
                   <span className="text-[10px] bg-white border border-slate-300 px-1 py-0.2 rounded font-mono text-slate-500 font-bold">F2</span>
                 </div>
 
@@ -1198,7 +1209,7 @@ export default function PosOrderDrawer({
                   <span className="hidden sm:inline">Camera</span>
                 </button>
 
-                <label className="hidden md:flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
+                <label className="hidden lg:flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={autoFocusScanner}
@@ -1212,12 +1223,21 @@ export default function PosOrderDrawer({
 
             {/* Second Row: Barcode Dedicated Input + Search Filter */}
             <div className="flex flex-col sm:flex-row items-stretch gap-2">
+              {/* Màn nhỏ: hàng tiêu đề / trạng thái máy quét ẩn (bàn đã hiện ở đầu giỏ) — giữ nút Camera ở đây */}
+              <button
+                type="button"
+                onClick={() => setShowCameraScanner(true)}
+                className={`${tIconBtn} xl:hidden order-last border border-slate-300 bg-white hover:bg-slate-50 text-slate-600`}
+                title="Quét mã vạch bằng Camera thiết bị"
+              >
+                <Icon name="camera" size={18} />
+              </button>
               {/* Barcode Dedicated Scanner Input */}
               <div className="relative flex-1 sm:max-w-md">
                 <input
                   ref={barcodeInputRef}
                   type="text"
-                  placeholder="Quét mã vạch sản phẩm (F2 hoặc súng bắn)..."
+                  placeholder="Quét mã vạch (F2)"
                   value={barcodeInput}
                   onChange={(e) => setBarcodeInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -1294,7 +1314,7 @@ export default function PosOrderDrawer({
           </div>
 
           {/* Category Tabs */}
-          <div className="px-4 py-2 bg-white border-b border-slate-200 flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <div className="px-4 py-2 short:py-1.5 bg-white border-b border-slate-200 flex items-center gap-2 overflow-x-auto no-scrollbar">
             {categories.map((cat) => (
               <button
                 key={cat}
@@ -1307,7 +1327,7 @@ export default function PosOrderDrawer({
           </div>
 
           {/* Product Grid */}
-          <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+          <div className="flex-1 overflow-y-auto p-4 short:p-3 custom-scrollbar">
             {loadingProducts ? (
               <div className="h-40 flex items-center justify-center text-slate-400 text-xs">
                 Đang tải thực đơn...
@@ -1317,7 +1337,7 @@ export default function PosOrderDrawer({
                 <span>Không tìm thấy món nào phù hợp</span>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                 {filteredProducts.map((p) => {
                   const inBasketCount =
                     orderItems.find((i) => i.ProductId === p.Id)?.Quantity || 0;
@@ -1329,7 +1349,7 @@ export default function PosOrderDrawer({
                       key={p.Id}
                       onClick={() => handleAddItem(p)}
                       aria-disabled={soldOut || shiftOpen === false}
-                      className={`relative bg-white rounded-xl p-3 border transition-colors select-none touch-manipulation flex flex-col justify-between ${
+                      className={`relative bg-white rounded-xl p-3 short:p-2.5 border transition-colors select-none touch-manipulation flex flex-col justify-between ${
                         soldOut || shiftOpen === false
                           ? 'cursor-not-allowed opacity-50'
                           : 'cursor-pointer active:scale-[0.97] active:bg-[#fdf6ec] hover:border-[#e0b48c]'
@@ -1342,7 +1362,7 @@ export default function PosOrderDrawer({
                       )}
 
                       <div>
-                        <div className="w-full h-16 rounded-lg bg-[#fdf6ec] text-[#d9a77c] flex items-center justify-center mb-2">
+                        <div className="hidden xl:flex w-full h-16 rounded-lg bg-[#fdf6ec] text-[#d9a77c] items-center justify-center mb-2">
                           <Icon
                             name={
                               p.Category.includes('Nước') || p.Category.includes('uống') || p.Category.includes('Trà') ||
@@ -1353,26 +1373,26 @@ export default function PosOrderDrawer({
                             size={28}
                           />
                         </div>
-                        <h4 className="font-semibold text-sm text-slate-800 line-clamp-2 leading-tight">
+                        <h4 className="font-semibold text-sm text-slate-800 line-clamp-2 leading-snug min-h-[2.5rem]">
                           {p.Name}
                         </h4>
                       </div>
 
-                      {fg && (
-                        <span
-                          title={`Tồn ${fg.onHand}${fg.reserved ? ` · giữ cho đơn đặt ${fg.reserved}` : ''} — dùng chung với web`}
-                          className={`absolute top-2 left-2 text-[11px] font-semibold px-1.5 py-0.5 rounded ${
-                            fgLeft! <= 0 ? 'bg-rose-600 text-white' : fgLeft! <= 2 ? 'bg-amber-100 text-amber-800' : 'bg-white/90 text-slate-600 border border-slate-200'
-                          }`}
-                        >
-                          {fgLeft! <= 0 ? 'Hết' : `Còn ${fgLeft}`}
-                        </span>
-                      )}
-
-                      <div className="mt-2 pt-2 border-t border-slate-100 flex items-baseline justify-between">
-                        <span className="text-[10px] text-slate-400 font-medium">{p.Unit}</span>
-                        <span className="text-sm font-bold text-[#a35f2c] font-mono">
-                          {fmtPrice(p.SellPrice || p.CostPrice || 0)} đ
+                      <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-1.5">
+                        {fg ? (
+                          <span
+                            title={`Tồn ${fg.onHand}${fg.reserved ? ` · giữ cho đơn đặt ${fg.reserved}` : ''} — dùng chung với web`}
+                            className={`text-[11px] font-semibold px-1.5 py-0.5 rounded whitespace-nowrap ${
+                              fgLeft! <= 0 ? 'bg-rose-600 text-white' : fgLeft! <= 2 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {fgLeft! <= 0 ? 'Hết' : `Còn ${fgLeft}`}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-slate-400 font-medium truncate">{p.Unit}</span>
+                        )}
+                        <span className="text-sm font-bold text-[#a35f2c] font-mono whitespace-nowrap">
+                          {vnd(p.SellPrice || p.CostPrice || 0)}
                         </span>
                       </div>
                     </div>
@@ -1384,33 +1404,33 @@ export default function PosOrderDrawer({
         </div>
 
         {/* ================= RIGHT PANE: BASKET & BILLING ================= */}
-        <div className="w-full md:w-[26rem] bg-white flex flex-col h-full border-t md:border-t-0 z-10">
+        <div className="w-full md:w-[22rem] lg:w-[24rem] xl:w-[26rem] shrink-0 bg-white flex flex-col h-full border-t md:border-t-0 z-10">
           {/* Basket Header */}
-          <div className="px-4 py-3 bg-white border-b border-slate-200 flex items-center justify-between gap-2">
+          <div className="px-4 py-3 short:py-2 bg-white border-b border-slate-200 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-slate-900">
                 <span className="text-[#c8773a]">
                   <Icon name="receipt" size={18} />
                 </span>
-                <h3 className="font-semibold text-sm truncate">
-                  {table ? `Bàn: ${table.Name}` : 'Đơn mang về'}
+                <h3 className="font-semibold text-base truncate">
+                  {table ? (/^bàn/i.test(table.Name) ? table.Name : `Bàn ${table.Name}`) : 'Đơn mang về'}
                 </h3>
               </div>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                {orderItems.length} món đã chọn
+                {orderItems.length} món · {orderItems.reduce((a, i) => a + (Number(i.Quantity) || 0), 0)} SL
               </p>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               {table && (table.CurrentOrderId || activeOrder?.Id || orderItems.length > 0) && (
                 <button
                   type="button"
                   onClick={handleCancelTableOrder}
                   title="Hủy đơn và trả bàn về trạng thái trống"
-                  className={`${tBtnDanger} !px-3`}
+                  className={`${tBtnDanger} !px-0 w-11 xl:w-auto xl:!px-3`}
                 >
                   <Icon name="trash" size={16} />
-                  <span className="hidden sm:inline">Huỷ bàn</span>
+                  <span className="hidden xl:inline">Huỷ bàn</span>
                 </button>
               )}
               {table && table.CurrentOrderId && (
@@ -1418,10 +1438,10 @@ export default function PosOrderDrawer({
                   type="button"
                   onClick={() => setShowMoveTableModal(true)}
                   title="Chuyển bàn / Gộp bàn"
-                  className={`${tBtnSecondary} !px-3`}
+                  className={`${tBtnSecondary} !px-0 w-11 xl:w-auto xl:!px-3`}
                 >
                   <Icon name="move" size={16} />
-                  <span>Đổi/Gộp</span>
+                  <span className="hidden xl:inline">Đổi/Gộp</span>
                 </button>
               )}
               <button
@@ -1435,7 +1455,7 @@ export default function PosOrderDrawer({
           </div>
 
           {/* Customer Selection & Loyalty Points Card */}
-          <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 space-y-2">
+          <div className="px-3.5 py-2.5 short:py-2 bg-slate-50 border-b border-slate-200 space-y-2 short:space-y-1.5">
             {selectedCustomer ? (
               <div className="p-2.5 rounded-xl bg-[#fdf6ec] border border-[#f0dcc6] space-y-1.5">
                 <div className="flex items-center justify-between">
@@ -1520,7 +1540,7 @@ export default function PosOrderDrawer({
                           className="w-20 h-10 px-2 text-right font-mono font-bold text-base rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-[#c8773a]"
                         />
                         <span className="font-bold text-rose-600 font-mono text-xs">
-                          -{fmtPrice(pointsToRedeem * 1000)}đ
+                          -{vnd(pointsToRedeem * 1000)}
                         </span>
                       </div>
                     ) : (
@@ -1635,13 +1655,13 @@ export default function PosOrderDrawer({
                   hasUserModifiedRef.current = true;
                   setOrderNote(e.target.value);
                 }}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#c8773a] focus:ring-2 focus:ring-[#c8773a]/20 bg-white placeholder:text-slate-400 text-slate-800 resize-y leading-relaxed"
+                className="w-full px-3 py-2 short:py-1.5 short:h-10 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#c8773a] focus:ring-2 focus:ring-[#c8773a]/20 bg-white placeholder:text-slate-400 text-slate-800 resize-y leading-relaxed"
               />
             </div>
           </div>
 
           {/* Items List */}
-          <div className="flex-1 overflow-y-auto p-3 space-y-2.5 custom-scrollbar">
+          <div className="flex-1 min-h-[7rem] overflow-y-auto p-3 short:p-2 space-y-2.5 short:space-y-2 custom-scrollbar">
             {orderItems.length === 0 ? (
               <div className="h-48 flex flex-col items-center justify-center text-slate-400 text-xs text-center p-4">
                 <span className="mb-2 text-slate-300">
@@ -1658,25 +1678,24 @@ export default function PosOrderDrawer({
                 const hasLegacy = !pct && (Number(it.Discount) || 0) > 0;
                 return (
                   <div key={idx} className="p-2.5 rounded-xl border border-slate-200 bg-white space-y-2">
+                    {/* Tên · thành tiền */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-semibold text-sm text-slate-800 leading-tight">{it.ProductName}</p>
-                        <p className="text-xs text-slate-500">
-                          {fmtPrice(it.Price)} đ/{it.Unit}
+                        <p className="font-semibold text-sm text-slate-800 leading-tight line-clamp-2">{it.ProductName}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {vnd(it.Price)}/{it.Unit}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveItem(idx)}
-                        title="Bỏ món"
-                        className={`${tIconBtn} !h-10 !w-10 text-slate-400 hover:text-rose-600 hover:bg-rose-50`}
-                      >
-                        <Icon name="x" size={16} />
-                      </button>
+                      <div className="text-right shrink-0">
+                        <p className="font-bold text-sm text-slate-900 font-mono">{vnd(it.Subtotal)}</p>
+                        {(Number(it.Discount) || 0) > 0 && (
+                          <p className="text-[11px] text-slate-400 font-mono line-through">{vnd(it.Quantity * it.Price)}</p>
+                        )}
+                      </div>
                     </div>
 
-                    {/* SL · CK % · Thành tiền — cùng 1 dòng */}
-                    <div className="flex items-center gap-2">
+                    {/* − SL + · CK % · Ghi chú · Bỏ món — các nút cùng cỡ 40px */}
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => handleUpdateQty(idx, -1)}
@@ -1684,7 +1703,7 @@ export default function PosOrderDrawer({
                       >
                         −
                       </button>
-                      <span className="font-bold font-mono text-base text-slate-800 w-7 text-center">{it.Quantity}</span>
+                      <span className="font-bold font-mono text-base text-slate-800 w-8 text-center">{it.Quantity}</span>
                       <button
                         type="button"
                         onClick={() => handleUpdateQty(idx, 1)}
@@ -1696,20 +1715,32 @@ export default function PosOrderDrawer({
                         type="button"
                         onClick={() => setPctOpenIdx((v) => (v === idx ? null : idx))}
                         title="Chiết khấu % cho món này"
-                        className={`h-10 px-2.5 rounded-xl border text-sm font-semibold font-mono touch-manipulation ${
+                        className={`h-10 min-w-[3.5rem] px-2 ml-1 rounded-xl border text-sm font-semibold font-mono touch-manipulation ${
                           pct || hasLegacy
                             ? 'border-[#e0b48c] bg-[#fdf6ec] text-[#a35f2c]'
                             : 'border-slate-300 bg-white text-slate-500'
                         }`}
                       >
-                        {pct ? `−${pct}%` : hasLegacy ? `−${fmtPrice(it.Discount)}` : 'CK %'}
+                        {pct ? `−${pct}%` : hasLegacy ? `−${vnd(it.Discount)}` : 'CK %'}
                       </button>
-                      <div className="flex-1 text-right">
-                        <p className="font-bold text-sm text-slate-900 font-mono">{fmtPrice(it.Subtotal)} đ</p>
-                        {(Number(it.Discount) || 0) > 0 && (
-                          <p className="text-[11px] text-slate-400 font-mono line-through">{fmtPrice(it.Quantity * it.Price)}</p>
-                        )}
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setNoteOpenIdx((v) => (v === idx ? null : idx))}
+                        title="Ghi chú món"
+                        className={`${tIconBtn} !h-10 !w-10 border ${
+                          it.Note ? 'border-[#e0b48c] bg-[#fdf6ec] text-[#a35f2c]' : 'border-slate-300 bg-white text-slate-500'
+                        }`}
+                      >
+                        <Icon name="note" size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveItem(idx)}
+                        title="Bỏ món"
+                        className={`${tIconBtn} !h-10 !w-10 ml-auto text-slate-400 hover:text-rose-600 hover:bg-rose-50`}
+                      >
+                        <Icon name="trash" size={16} />
+                      </button>
                     </div>
 
                     {pctOpenIdx === idx && (
@@ -1749,14 +1780,17 @@ export default function PosOrderDrawer({
                       </div>
                     )}
 
-                    {/* Note input */}
+                    {/* Note input — hiện khi đã có ghi chú hoặc bấm nút ghi chú */}
+                    {(it.Note || noteOpenIdx === idx) && (
                     <input
                       type="text"
+                      autoFocus={noteOpenIdx === idx && !it.Note}
                       placeholder="Ghi chú món (ít đường, hâm nóng...)"
                       value={it.Note || ''}
                       onChange={(e) => handleUpdateNote(idx, e.target.value)}
                       className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:bg-white focus:border-[#c8773a] text-slate-600"
                     />
+                    )}
                   </div>
                 );
               })
@@ -1764,16 +1798,16 @@ export default function PosOrderDrawer({
           </div>
 
           {/* Billing Summary */}
-          <div className="p-4 bg-slate-50 border-t border-slate-200 space-y-2 text-xs">
+          <div className="p-4 short:p-2.5 bg-slate-50 border-t border-slate-200 space-y-2 short:space-y-1.5 text-xs">
             <div className="flex justify-between text-slate-600 text-sm">
               <span>Tiền món:</span>
-              <span className="font-semibold font-mono">{fmtPrice(grossAmount)} đ</span>
+              <span className="font-semibold font-mono">{vnd(grossAmount)}</span>
             </div>
 
             {lineDiscount > 0 && (
               <div className="flex justify-between text-rose-600 text-sm">
                 <span>Chiết khấu món:</span>
-                <span className="font-semibold font-mono">−{fmtPrice(lineDiscount)} đ</span>
+                <span className="font-semibold font-mono">−{vnd(lineDiscount)}</span>
               </div>
             )}
 
@@ -1782,7 +1816,7 @@ export default function PosOrderDrawer({
               <div className="flex items-center justify-between text-rose-600 text-sm">
                 <span>Giảm giá đơn (cũ):</span>
                 <span className="flex items-center gap-2">
-                  <span className="font-semibold font-mono">−{fmtPrice(discountAmount)} đ</span>
+                  <span className="font-semibold font-mono">−{vnd(discountAmount)}</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -1800,7 +1834,7 @@ export default function PosOrderDrawer({
             {pointsDiscount > 0 && (
               <div className="flex justify-between text-rose-600 text-sm">
                 <span>Dùng {pointsToRedeem} điểm:</span>
-                <span className="font-semibold font-mono">−{fmtPrice(pointsDiscount)} đ</span>
+                <span className="font-semibold font-mono">−{vnd(pointsDiscount)}</span>
               </div>
             )}
 
@@ -1826,15 +1860,15 @@ export default function PosOrderDrawer({
               )}
             </div>
 
-            <div className="flex justify-between items-baseline pt-2 border-t border-slate-200">
+            <div className="flex justify-between items-baseline pt-2 short:pt-1.5 border-t border-slate-200">
               <span className="font-semibold text-slate-800 text-base">Tổng cộng</span>
-              <span className="font-bold text-2xl text-slate-900 font-mono">
-                {fmtPrice(finalAmount)} đ
+              <span className="font-bold text-2xl short:text-xl text-slate-900 font-mono">
+                {vnd(finalAmount)}
               </span>
             </div>
 
             {/* Action Buttons */}
-            <div className="grid grid-cols-2 gap-2 pt-2">
+            <div className="grid grid-cols-2 short:grid-cols-[1fr_1fr_auto] gap-2 pt-2 short:pt-1">
               <button
                 type="button"
                 onClick={() => handleSaveOrder()}
@@ -1842,7 +1876,14 @@ export default function PosOrderDrawer({
                 className={tBtnSecondary}
               >
                 <Icon name="save" size={16} />
-                {savingOrder ? 'Đang lưu...' : 'Lưu / Tạm tính'}
+                {savingOrder ? (
+                  'Đang lưu...'
+                ) : (
+                  <>
+                    <span className="xl:hidden">Lưu đơn</span>
+                    <span className="hidden xl:inline">Lưu / Tạm tính</span>
+                  </>
+                )}
               </button>
 
               <button
@@ -1852,12 +1893,26 @@ export default function PosOrderDrawer({
                 className={tBtnSecondary}
               >
                 <Icon name="print" size={16} />
-                <span>In bill tạm</span>
+                <span className="xl:hidden">In tạm</span>
+                <span className="hidden xl:inline">In bill tạm</span>
+              </button>
+
+              {/* Màn thấp: gộp nút bật/tắt màn hình phụ vào hàng này để tiết kiệm chiều cao */}
+              <button
+                type="button"
+                onClick={handleToggleSecondaryOption}
+                className={`${tIconBtn} hidden short:flex relative border border-slate-300 bg-white hover:bg-slate-50 text-slate-600`}
+                title={`Màn hình phụ (2 màn): ${secondaryDisplayOn ? 'đang bật' : 'đang tắt'} — bấm để ${secondaryDisplayOn ? 'tắt' : 'bật'}`}
+              >
+                <Icon name="monitor" size={18} />
+                <span
+                  className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${secondaryDisplayOn ? 'bg-emerald-500' : 'bg-slate-300'}`}
+                />
               </button>
             </div>
 
             {/* Secondary Display Toggle Option */}
-            <div className="flex items-center justify-between px-1 pt-1.5 pb-0.5 text-[11px] text-slate-500">
+            <div className="flex short:hidden items-center justify-between px-1 pt-1.5 pb-0.5 text-[11px] text-slate-500">
               <span className="flex items-center gap-1.5 font-medium">
                 <Icon name="monitor" size={14} />
                 <span>Màn hình phụ (2 màn)</span>
@@ -1884,7 +1939,7 @@ export default function PosOrderDrawer({
                 type="button"
                 onClick={() => handleOpenPayment('cash')}
                 disabled={orderItems.length === 0 || shiftOpen === false}
-                className={`${tBtnPrimary} min-h-14 text-base`}
+                className={`${tBtnPrimary} min-h-14 short:min-h-12 text-base`}
               >
                 <Icon name="cash" size={20} />
                 <span>Tiền mặt</span>
@@ -1894,7 +1949,7 @@ export default function PosOrderDrawer({
                 type="button"
                 onClick={() => handleOpenPayment('qr')}
                 disabled={orderItems.length === 0 || shiftOpen === false}
-                className={`${tBtnPrimary} min-h-14 text-base`}
+                className={`${tBtnPrimary} min-h-14 short:min-h-12 text-base`}
               >
                 <Icon name="qr" size={20} />
                 <span>Chuyển khoản</span>

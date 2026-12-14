@@ -9,6 +9,7 @@ import '../features/chat/realtime.dart';
 import '../features/chat/ui/inbox_screen.dart';
 import '../features/sales/sales_format.dart';
 import '../features/sales/sales_screen.dart';
+import '../models.dart';
 import '../session.dart';
 import 'account_screen.dart';
 import 'settings_screen.dart';
@@ -87,6 +88,14 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
       // Tên / ảnh / chức vụ mới nhất (quản trị vừa đổi chức vụ, đổi ảnh trên máy khác)
       final me = _d?['me'];
       if (me is Map) AppScope.of(context).updateMe(me.cast<String, dynamic>());
+      // Nhiều cửa hàng: danh sách được làm việc + cửa hàng server đang dùng
+      final st = _d?['stores'];
+      if (st is List) {
+        await AppScope.of(context).updateStores(
+          [for (final e in st) if (e is Map) StoreBrief.fromJson(e.cast<String, dynamic>())],
+          (_d?['storeId'] as num?)?.toInt(),
+        );
+      }
     } catch (e) {
       // Server chưa cập nhật (404) → vẫn hiện các ô, chỉ không có số liệu
       if (mounted) setState(() => _error = e is ApiException && e.status == 404 ? null : errorMessage(e));
@@ -103,6 +112,58 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
   Future<void> _go(Widget screen) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
     _load();
+  }
+
+  /// Chọn cửa hàng đang làm việc (chỉ hiện khi được làm ở > 1 cửa hàng).
+  Widget _storePicker(Session s) {
+    if (s.stores.length < 2) return const SizedBox.shrink();
+    final cur = s.currentStore;
+    return PopupMenuButton<int>(
+      tooltip: 'Cửa hàng đang làm việc',
+      initialValue: cur?.id,
+      onSelected: (id) async {
+        await s.selectStore(id);
+        if (!mounted) return;
+        setState(() => _loading = true);
+        _load();
+      },
+      itemBuilder: (_) => [
+        for (final st in s.stores)
+          PopupMenuItem(
+            value: st.id,
+            child: Row(
+              children: [
+                Icon(st.isProduction ? Icons.factory_outlined : Icons.storefront_outlined, size: 18),
+                const SizedBox(width: 8),
+                Text(st.name),
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 130),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          border: Border.all(color: const Color(Brand.orange)),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.storefront_outlined, size: 16, color: Color(Brand.orange)),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                cur?.name ?? 'Chọn cửa hàng',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(Brand.orange)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   String _greeting() {
@@ -172,7 +233,10 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
             ),
           ),
         ),
-        actions: [IconButton(tooltip: 'Cài đặt', icon: const Icon(Icons.settings_outlined), onPressed: () => _go(const SettingsScreen()))],
+        actions: [
+          ListenableBuilder(listenable: s, builder: (context, _) => _storePicker(s)),
+          IconButton(tooltip: 'Cài đặt', icon: const Icon(Icons.settings_outlined), onPressed: () => _go(const SettingsScreen())),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: _load,

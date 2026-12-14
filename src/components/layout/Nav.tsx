@@ -129,6 +129,7 @@ export default function Nav() {
       title: 'Hệ thống & Phân quyền',
       items: [
         { id: 'users', label: 'Người dùng', icon: 'users' },
+        { id: 'admin-stores', label: 'Cửa hàng & kho', icon: 'store' },
         { id: 'permissions', label: 'Phân quyền', icon: 'key' },
         { id: 'zalo-notification', label: 'Thông báo Zalo tồn kho', icon: 'bell' },
         { id: 'audit-log', label: 'Nhật ký', icon: 'history' },
@@ -294,14 +295,17 @@ export default function Nav() {
     },
   } as const;
   const theme = THEMES[currentModule] || THEMES.warehouse;
+  // POS chạy trên màn quầy 1024×768: menu trái chỉ cố định từ 1280px, nhỏ hơn thì thành ngăn kéo (nút menu ở Header)
+  const posCompact = currentModule === 'pos';
 
   return (
     <>
     {/* Nền mờ khi mở menu trên điện thoại */}
-    {navOpen && <div className="md:hidden fixed inset-0 z-40 bg-slate-900/40 print:hidden" onClick={() => setNavOpen(false)} aria-hidden />}
+    {navOpen && <div className={`${posCompact ? 'xl:hidden' : 'md:hidden'} fixed inset-0 z-40 bg-slate-900/40 print:hidden`} onClick={() => setNavOpen(false)} aria-hidden />}
     <aside
       className={`w-64 bg-white border-r border-slate-200/70 flex flex-col h-full select-none print:hidden no-print
-        fixed inset-y-0 left-0 z-50 transition-transform duration-200 md:static md:translate-x-0 md:z-auto
+        fixed inset-y-0 left-0 z-50 transition-transform duration-200
+        ${posCompact ? 'xl:static xl:translate-x-0 xl:z-auto' : 'md:static md:translate-x-0 md:z-auto'}
         ${navOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'}`}
     >
       {/* Brand Header */}
@@ -313,7 +317,7 @@ export default function Nav() {
           <h2 className="font-extrabold text-slate-900 text-sm tracking-wider leading-tight">CHUM CHUM</h2>
           <span className={`text-[10px] font-medium tracking-wide block ${theme.labelText}`}>Tiệm Bánh &amp; Quản Lý</span>
         </div>
-        <button onClick={() => setNavOpen(false)} className="md:hidden ml-auto p-2 text-slate-500" aria-label="Đóng menu">
+        <button onClick={() => setNavOpen(false)} className={`${posCompact ? 'xl:hidden' : 'md:hidden'} ml-auto p-2 text-slate-500`} aria-label="Đóng menu">
           <Icon name="x" size={18} />
         </button>
       </div>

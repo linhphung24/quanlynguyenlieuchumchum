@@ -5,6 +5,7 @@
  *  - PosOrderEdits : lịch sử sửa đơn đã thanh toán (trước / sau + lý do)
  */
 import { executeNonQuery } from '@/lib/db';
+import { ensureStoreColumns } from '@/lib/stores';
 
 let ready: Promise<void> | null = null;
 
@@ -40,6 +41,7 @@ export function ensurePosOrderSchema(): Promise<void> {
         CREATE INDEX IX_PosOrderEdits_Order ON PosOrderEdits (OrderId);
         CREATE INDEX IX_PosOrderEdits_Shift ON PosOrderEdits (ShiftId);
       END`)
+      .then(() => ensureStoreColumns('PosOrders', 'PosFloors'))
       .then(() => undefined)
       .catch((e) => {
         ready = null;

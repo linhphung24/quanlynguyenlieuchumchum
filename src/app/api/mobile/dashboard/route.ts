@@ -14,6 +14,7 @@ import { computeTimesheet } from '@/lib/hr/timesheet';
 import { vnDateStr } from '@/lib/hr/time';
 import { getCompanyInfo } from '@/services/companyInfoService';
 import { countUnconfirmedPayslips } from '@/lib/hr/payroll';
+import { requestAllowedStores, requestedStoreId } from '@/lib/stores';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,12 @@ export async function GET(req: NextRequest) {
     }
   };
 
+  // Cửa hàng được phép + cửa hàng đang chọn (app gửi header x-store-id; chưa chọn = cửa hàng bán hàng đầu tiên)
+  const stores = await requestAllowedStores(req).catch(() => []);
+  const want = requestedStoreId(req);
+  const current = stores.find((s) => s.Id === want) || stores.find((s) => s.Kind === 'store') || stores[0] || null;
+  const salesStoreId = current && current.Kind === 'store' ? current.Id : stores.find((s) => s.Kind === 'store')?.Id || 1;
+
   const [me, company, chat, tasks, sales, attendance] = await Promise.all([
     // Tên + ảnh + chức vụ ở góc app (admin vừa đổi chức vụ → app cập nhật không cần đăng nhập lại)
     getProfile(a.userId).catch(() => null),
@@ -47,7 +54,7 @@ export async function GET(req: NextRequest) {
     modules.includes('chat') ? safe(() => chatSummary(req, a.user)) : null,
     modules.includes('tasks') ? safe(() => taskSummary(a.user)) : null,
     modules.includes('sales') || modules.includes('sales_review')
-      ? safe(() => salesSummary(modules.includes('sales'), modules.includes('sales_review')))
+      ? safe(() => salesSummary(modules.includes('sales'), modules.includes('sales_review'), salesStoreId))
       : null,
     modules.includes('attendance')
       ? safe(async () => {
@@ -66,7 +73,17 @@ export async function GET(req: NextRequest) {
   const meOut = me
     ? { FullName: me.FullName, DisplayName: me.DisplayName, Role: me.Role, RoleLabel: me.RoleLabel, Position: me.Position, AvatarUrl: me.AvatarUrl }
     : null;
-  return NextResponse.json({ modules, me: meOut, company, chat, tasks, sales, attendance });
+  return NextResponse.json({
+    modules,
+    me: meOut,
+    company,
+    chat,
+    tasks,
+    sales,
+    attendance,
+    stores: stores.map((s) => ({ Id: s.Id, Code: s.Code, Name: s.Name, Kind: s.Kind })),
+    storeId: current?.Id ?? null,
+  });
 }
 
 /** Công tháng này (theo bảng công) + đơn từ của tôi trong tháng — thẻ đầu trang app (kiểu HappyTime). */
@@ -147,14 +164,15 @@ async function taskSummary(me: string) {
   };
 }
 
-async function salesSummary(withShift: boolean, withReview: boolean) {
+async function salesSummary(withShift: boolean, withReview: boolean, storeId: number) {
   // Đơn POS 7 ngày gần nhất cần duyệt hóa đơn (công ty / thay thế / lỗi phát hành)
   const awaiting = withReview ? await countAwaiting(7) : null;
   if (!withShift) return { shift: null, awaiting };
   await ensureShiftSchema();
-  const shift = await getOpenShift();
+  // Ô Bán hàng trên app: cửa hàng đang chọn (header x-store-id), chưa chọn = cửa hàng đầu tiên được phép
+  const shift = await getOpenShift(storeId);
   if (!shift) {
-    const outside = await countPaidOutsideShiftToday();
+    const outside = await countPaidOutsideShiftToday(storeId);
     return { shift: null, paidOutsideShift: outside, awaiting };
   }
   const st = await computeShiftStats(shift.Id);

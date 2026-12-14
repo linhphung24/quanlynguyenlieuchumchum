@@ -48,6 +48,47 @@ import { applyTaskStock, firstLine, resolveMenuItemIds, reverseTaskStock } from 
 import { ensureGroupSchema, requireActiveGroup } from './groups';
 import { createUnitsForStep, removeUnitsForWaste, removeUnitsOfTask, unitCount } from './fgUnits';
 import { cancelVoucherForTask, createVoucherForTask } from './fgVouchers';
+import { MAIN_STORE_ID, getStore, productionTargetStoreId, storeSalesGroupId } from '@/lib/stores';
+import {
+  applyTransferDispatch,
+  applyTransferReceive,
+  assertCanUndoReceive,
+  clearReceive,
+  discrepancyText,
+  managerNames,
+  parseDiscrepancy,
+  requireTransferItems,
+  transferStepGroups,
+  undoTransferDispatch,
+} from './transfers';
+
+/** Cửa hàng đang dùng (không gửi / không hợp lệ → cửa hàng chính). */
+async function activeStoreId(v: unknown): Promise<number> {
+  const id = Number(v) || MAIN_STORE_ID;
+  const s = await getStore(id);
+  if (!s) throw new Error('Không tìm thấy cửa hàng / kho');
+  if (!s.IsActive) throw new Error(`"${s.Name}" đã ngừng dùng`);
+  return id;
+}
+
+/** Bản chụp quy trình với mọi bước giao cho 1 tổ (việc theo cửa hàng: hủy hàng, kiểm kê). */
+function withStepGroup<W extends { Steps: WorkflowStep[] }>(w: W, groupId: number | null): W {
+  if (!groupId) return w;
+  return { ...w, Steps: w.Steps.map((s) => ({ ...s, groupId })) };
+}
+
+/**
+ * Kho chịu phát sinh của bước có tính kho:
+ *  - hủy hàng / kiểm kê: kho của việc
+ *  - việc làm bánh (có bước tăng kho): bánh nằm ở kho nhận bánh của bếp (cửa hàng chung chỗ xưởng → kho cửa hàng,
+ *    cửa hàng ở xa → kho xưởng) — cả bước tăng lẫn bước giảm (giao khách tại nơi làm)
+ *  - việc chỉ giảm kho (đơn web lấy bánh có sẵn): kho của việc
+ */
+async function stockStoreOf(t: ProductionTask): Promise<number> {
+  if (t.Kind === 'waste' || t.Kind === 'stocktake') return t.StoreId;
+  if (t.Steps.some((s) => s.stock === 'in')) return productionTargetStoreId(t.StoreId);
+  return t.StoreId;
+}
 
 /** "" / null / 0 → bỏ nhóm; số → kiểm tra nhóm đang dùng. undefined = không đổi. */
 async function parseGroupId(v: unknown): Promise<{ Id: number; Name: string } | null | undefined> {
@@ -95,6 +136,10 @@ export interface TaskItem {
   unit?: string;
   note?: string;
   menuItemId?: number | null;
+  /** Chuyển hàng: các lô (ngày làm) đã xuất khỏi kho đi — lib/production/transfers.ts */
+  lots?: { at: string; qty: number }[];
+  /** Chuyển hàng: chiếc bày từng chiếc (FgUnits) đã chuyển sang kho đến */
+  unitIds?: number[];
 }
 
 export interface TaskPhoto {
@@ -203,6 +248,8 @@ export function ensureTaskSchema(): Promise<void> {
       .then(() => import('@/lib/shop/payment').then((m) => m.ensurePaymentColumns()))
       // Chuyến ship qua hãng vận chuyển — SELECT_TASK đọc chuyến gần nhất (OUTER APPLY DeliveryBookings)
       .then(() => import('@/lib/delivery/schema').then((m) => m.ensureDeliverySchema()))
+      // Nhiều cửa hàng: StoreId (cửa hàng / kho của việc), FromStoreId + Discrepancy (chuyển hàng) — lib/stores.ts
+      .then(() => import('@/lib/stores').then((m) => m.ensureStoreColumns('ProductionTasks')))
       .then(() => undefined)
       .catch((err) => {
         schemaReady = null;
@@ -269,6 +316,9 @@ function mapTask(r: any) {
         ? { ...x, confirmQty: true, requirePhoto: true, minPhotos: Math.max(1, x.minPhotos || 1) }
         : kind === 'stocktake' && i === baseSteps.length - 1
         ? { ...x, countStock: true, stock: 'none' as const }
+        : // Chuyển hàng: bước cuối = cửa hàng nhận đếm số thực nhận (dùng chung ô "số thực nhận" của gọi NVL)
+        kind === 'transfer' && i === baseSteps.length - 1
+        ? { ...x, confirmQty: true, receiveQty: true, stock: 'in' as const, requirePhoto: true, minPhotos: Math.max(1, x.minPhotos || 1) }
         : x;
     // Bước chỉ đơn ship ở đơn lấy tại cửa hàng → không áp dụng (tự bỏ qua)
     return y.onlyDelivery && !delivery ? { ...y, notApplicable: true } : y;
@@ -302,6 +352,14 @@ function mapTask(r: any) {
     WasteType: (r.WasteType as 'expired' | 'damaged' | null) || null,
     /** Kiểm kê cuối ca: ca POS sinh ra việc */
     ShiftId: r.ShiftId != null ? Number(r.ShiftId) : null,
+    /** Cửa hàng / kho của việc (chuyển hàng: kho ĐẾN) — lib/stores.ts */
+    StoreId: r.StoreId != null ? Number(r.StoreId) : 1,
+    StoreName: (r.StoreName as string) || null,
+    /** Chuyển hàng: kho ĐI */
+    FromStoreId: r.FromStoreId != null ? Number(r.FromStoreId) : null,
+    FromStoreName: (r.FromStoreName as string) || null,
+    /** Chuyển hàng: báo cáo lệch khi nhận (+ xử lý của quản lý) */
+    Discrepancy: kind === 'transfer' ? parseDiscrepancy(r.Discrepancy) : null,
     /** Gọi nguyên liệu: phiếu xuất kho NVL đã sinh (chờ kế toán duyệt) / lỗi khi sinh phiếu */
     InvoiceId: r.InvoiceId != null ? Number(r.InvoiceId) : null,
     InvoiceCode: (r.InvoiceCode as string) || null,
@@ -397,9 +455,12 @@ const SELECT_TASK = `
          pg.Name AS AssignedGroupName,
          (SELECT ISNULL(inv.ApprovalStatus, 'approved') FROM Invoices inv WHERE inv.Id = t.InvoiceId) AS InvoiceStatus,
          sb.ShipId, sb.ShipProvider, sb.ShipStatus, sb.ShipLink, sb.ShipDriverName, sb.ShipDriverPhone, sb.ShipDriverPlate,
-         sb.ShipFee, sb.ShipFeePayer, sb.ShipCod
+         sb.ShipFee, sb.ShipFeePayer, sb.ShipCod,
+         sto.Name AS StoreName, sfrom.Name AS FromStoreName
   FROM ProductionTasks t
   LEFT JOIN ChatOrders o ON o.Id = t.ChatOrderId
+  LEFT JOIN Stores sto ON sto.Id = t.StoreId
+  LEFT JOIN Stores sfrom ON sfrom.Id = t.FromStoreId
   LEFT JOIN ProductionGroups pg ON pg.Id = t.AssignedGroupId
   OUTER APPLY (
     SELECT TOP 1 b.Id AS ShipId, b.Provider AS ShipProvider, b.Status AS ShipStatus, b.ShareLink AS ShipLink,
@@ -439,6 +500,8 @@ export interface ListTaskFilter {
   channel?: string;
   /** Chỉ việc theo hình thức nhận (bánh đặt lấy theo đơn chat) */
   fulfillment?: 'pickup' | 'delivery';
+  /** Chỉ việc của cửa hàng / kho này (chuyển hàng: kho đi HOẶC kho đến) */
+  storeId?: number;
 }
 
 export async function listTasks(f: ListTaskFilter = {}) {
@@ -461,6 +524,10 @@ export async function listTasks(f: ListTaskFilter = {}) {
   else if (status !== 'all') {
     where.push('t.Status = @St');
     params.St = { type: sql.VarChar(20), value: status };
+  }
+  if (f.storeId) {
+    where.push('(t.StoreId = @Store OR t.FromStoreId = @Store)');
+    params.Store = { type: sql.Int, value: f.storeId };
   }
   if (f.channel) {
     where.push('o.Channel = @Ch');
@@ -526,6 +593,10 @@ function cleanItems(items: TaskItem[] | undefined) {
 
 export interface CreateTaskInput {
   kind?: TaskKind;
+  /** Cửa hàng của việc (mặc định cửa hàng chính). Bánh làm cho cửa hàng ở xa → bếp nhập kho xưởng. Chuyển hàng: kho ĐẾN. */
+  storeId?: number | null;
+  /** Chuyển hàng: kho ĐI */
+  fromStoreId?: number | null;
   /** Quy trình (Quản trị → Quy trình sản xuất). Không gửi = quy trình mặc định của loại việc (app cũ). */
   workflowId?: number | null;
   /** pickup | delivery */
@@ -667,7 +738,9 @@ export async function createManualTask(input: CreateTaskInput, user: string) {
   if (input.kind === 'order') return createOrderTask(input, user);
   if (input.kind === 'waste') return createWasteTask(input, user);
   if (input.kind === 'material') return createMaterialTask(input, user);
-  if (input.kind === 'stocktake') return createStocktakeTask({ shiftId: null, note: String(input.detail || '').trim() }, user);
+  if (input.kind === 'stocktake')
+    return createStocktakeTask({ shiftId: null, note: String(input.detail || '').trim(), storeId: Number(input.storeId) || MAIN_STORE_ID }, user);
+  if (input.kind === 'transfer') return createTransferTask(input, user);
   const kind: TaskKind = input.kind === 'wholesale' || input.kind === 'ready' ? input.kind : 'retail';
   const workflow = await resolveWorkflowForKind(kind, input.workflowId);
   const group = await parseGroupId(input.assignedGroupId);
@@ -706,6 +779,7 @@ export async function createManualTask(input: CreateTaskInput, user: string) {
     fulfillment: input.deliveryMethod === 'delivery' ? 'delivery' : 'pickup',
     workflow,
     user,
+    storeId: await activeStoreId(input.storeId),
   });
   const task = await getTask(id);
   await logAudit(
@@ -729,7 +803,10 @@ export async function createManualTask(input: CreateTaskInput, user: string) {
 export async function createWasteTask(input: CreateTaskInput, user: string) {
   await ensureTaskSchema();
   const { ensureWasteSetup } = await import('./wasteTasks');
-  const salesGroupId = await ensureWasteSetup(user);
+  await ensureWasteSetup(user);
+  const storeId = await activeStoreId(input.storeId);
+  // Hủy hàng do tổ bán hàng của CỬA HÀNG có hàng hủy làm
+  const salesGroupId = await storeSalesGroupId(storeId, user);
   const wasteType = input.wasteType === 'expired' ? 'expired' : 'damaged';
   const workflow = await resolveWorkflowForKind('waste', input.workflowId);
   // Hết hạn (hệ thống quét kho): món có thể đã ngừng bán nhưng vẫn còn tồn → không bắt "đang bán"
@@ -758,8 +835,9 @@ export async function createWasteTask(input: CreateTaskInput, user: string) {
     assignedGroupId: group?.Id ?? null,
     priority: normalizePriority(input.priority ?? 2),
     fulfillment: null,
-    workflow,
+    workflow: withStepGroup(workflow, salesGroupId),
     user,
+    storeId,
   });
   await executeNonQuery('UPDATE ProductionTasks SET WasteType = @W WHERE Id = @Id', {
     Id: { type: sql.Int, value: id },
@@ -777,6 +855,57 @@ export async function createWasteTask(input: CreateTaskInput, user: string) {
   await logTaskEvent(id, user, `đã tạo việc hủy hàng · quy trình "${workflow.Name}"${group ? ` · giao cho ${group.Name}` : ''}`);
   void notifyTask(id, 'new', user);
   return task;
+}
+
+/**
+ * Chuyển hàng thành phẩm giữa 2 kho (xưởng → cửa hàng, cửa hàng → cửa hàng) — không giấy tờ, xem lib/production/transfers.ts.
+ * StoreId = kho ĐẾN, FromStoreId = kho ĐI. Bước xuất giao tổ bán hàng kho đi, bước nhận giao tổ bán hàng kho đến.
+ */
+export async function createTransferTask(input: CreateTaskInput, user: string) {
+  await ensureTaskSchema();
+  const fromId = await activeStoreId(input.fromStoreId);
+  const toId = await activeStoreId(input.storeId);
+  if (fromId === toId) throw new Error('Kho đi và kho đến phải khác nhau');
+  const [from, to] = await Promise.all([getStore(fromId), getStore(toId)]);
+  if (to?.Kind === 'production') throw new Error('Chỉ chuyển hàng ĐẾN cửa hàng (không chuyển về xưởng)');
+  const workflow = await resolveWorkflowForKind('transfer', input.workflowId);
+  const items = await requireTransferItems(cleanItems(input.items));
+  const steps = await transferStepGroups(workflow.Steps, fromId, toId, user);
+  const dueAt = input.dueAt ? new Date(input.dueAt) : null;
+  const due = dueAt && !isNaN(dueAt.getTime()) ? dueAt : null;
+  const detail = String(input.detail || '').trim();
+  const title = (
+    String(input.title || '').trim() || `Chuyển hàng ${from?.Name} → ${to?.Name} · ${items.map(itemText).join(', ')}`
+  ).slice(0, 255);
+  const id = await insertTask({
+    kind: 'transfer',
+    orderId: null,
+    title,
+    detail,
+    items,
+    dueAt: due,
+    assignedTo: String(input.assignedTo || '').trim() || null,
+    assignedGroupId: null,
+    priority: normalizePriority(input.priority ?? 1),
+    fulfillment: null,
+    workflow: { ...workflow, Steps: steps },
+    user,
+    storeId: toId,
+    fromStoreId: fromId,
+  });
+  const task = await getTask(id);
+  await logAudit(user, user, 'CREATE', 'ProductionTasks', String(id), `Tạo phiếu chuyển hàng ${task?.Code}: ${from?.Name} → ${to?.Name} · ${items.map(itemText).join(', ')}`);
+  await logTaskEvent(id, user, `đã tạo phiếu chuyển hàng ${from?.Name} → ${to?.Name} · quy trình "${workflow.Name}"`);
+  void notifyTask(id, 'new', user);
+  return task;
+}
+
+/** Quản lý xử lý báo cáo lệch của phiếu chuyển hàng (ghi điều chỉnh kho + nhật ký việc). */
+export async function resolveTransferTask(id: number, input: { shortage?: string; surplus?: string; note?: string }, user: string) {
+  const { resolveTransferDiscrepancy } = await import('./transfers');
+  const r = await resolveTransferDiscrepancy(id, input, user);
+  await logTaskEvent(id, user, `đã xử lý báo cáo lệch: ${r.text}`);
+  return getTask(id);
 }
 
 /**
@@ -844,20 +973,23 @@ export function stocktakeSummary(items: TaskItem[]) {
  * Kiểm kê thành phẩm (loại 'stocktake', xem lib/production/stocktake.ts). shiftId = ca POS vừa chốt (1 việc / ca);
  * null = quản lý tạo tay. Tồn theo dữ liệu chụp lúc tạo. Không có món theo dõi tồn → ca: bỏ qua (null), tạo tay: báo lỗi.
  */
-export async function createStocktakeTask(input: { shiftId: number | null; note?: string }, user: string) {
+export async function createStocktakeTask(input: { shiftId: number | null; note?: string; storeId?: number | null }, user: string) {
   await ensureTaskSchema();
   const { ensureStocktakeSetup, stocktakeLines } = await import('./stocktake');
   let shift: any = null;
+  let storeId = await activeStoreId(input.storeId);
   if (input.shiftId) {
     const exists = await executeQuery<any>('SELECT Id FROM ProductionTasks WHERE ShiftId = @S', { S: { type: sql.Int, value: input.shiftId } });
     if (exists.length) return getTask(Number(exists[0].Id));
-    [shift] = await executeQuery<any>('SELECT Id, ShiftCode, CashierName, ClosedBy, ClosedAt FROM PosShifts WHERE Id = @S', {
+    [shift] = await executeQuery<any>('SELECT Id, ShiftCode, CashierName, ClosedBy, ClosedAt, StoreId FROM PosShifts WHERE Id = @S', {
       S: { type: sql.Int, value: input.shiftId },
     });
     if (!shift) throw new Error('Không tìm thấy ca bán hàng');
+    storeId = Number(shift.StoreId) || MAIN_STORE_ID;
   }
-  const salesGroupId = await ensureStocktakeSetup(user);
-  const items = await stocktakeLines();
+  await ensureStocktakeSetup(user);
+  const salesGroupId = await storeSalesGroupId(storeId, user);
+  const items = await stocktakeLines(storeId);
   if (!items.length) {
     if (shift) return null;
     throw new Error('Chưa có món nào theo dõi tồn kho thành phẩm để kiểm kê');
@@ -886,8 +1018,9 @@ export async function createStocktakeTask(input: { shiftId: number | null; note?
     assignedGroupId: group?.Id ?? null,
     priority: 2,
     fulfillment: null,
-    workflow,
+    workflow: withStepGroup(workflow, salesGroupId),
     user,
+    storeId,
   });
   if (shift) {
     try {
@@ -927,15 +1060,21 @@ async function insertTask(t: {
   fulfillment?: 'pickup' | 'delivery' | null;
   workflow: { Id: number; Name: string; Steps: WorkflowStep[] };
   user: string;
+  /** Cửa hàng / kho của việc (mặc định cửa hàng chính). Chuyển hàng: kho đến */
+  storeId?: number | null;
+  fromStoreId?: number | null;
 }): Promise<number> {
   let code = await nextTaskCode();
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const id = await executeScalar<number>(
         `INSERT INTO ProductionTasks (Code, Kind, ChatOrderId, Title, Detail, Items, DueAt, AssignedTo, Priority,
-           PartnerName, PartnerPhone, PartnerAddress, Fulfillment, WorkflowId, WorkflowName, Steps, StepIndex, CreatedBy, AssignedGroupId)
-         OUTPUT INSERTED.Id VALUES (@Code, @K, @O, @T, @D, @I, @Due, @A, @Pr, @PN, @PP, @PA, @F, @W, @WN, @WS, -1, @U, @G)`,
+           PartnerName, PartnerPhone, PartnerAddress, Fulfillment, WorkflowId, WorkflowName, Steps, StepIndex, CreatedBy, AssignedGroupId,
+           StoreId, FromStoreId)
+         OUTPUT INSERTED.Id VALUES (@Code, @K, @O, @T, @D, @I, @Due, @A, @Pr, @PN, @PP, @PA, @F, @W, @WN, @WS, -1, @U, @G, @Store, @FromStore)`,
         {
+          Store: { type: sql.Int, value: Number(t.storeId) || MAIN_STORE_ID },
+          FromStore: { type: sql.Int, value: t.fromStoreId ? Number(t.fromStoreId) : null },
           Code: { type: sql.VarChar(30), value: code },
           K: { type: sql.VarChar(20), value: t.kind },
           O: { type: sql.Int, value: t.orderId },
@@ -1214,6 +1353,7 @@ export async function editTask(id: number, input: EditTaskInput, user: string) {
   if (t.Status === 'cancelled') throw new Error('Việc đã huỷ, không sửa được');
   if (t.Kind === 'material') throw new Error('Phiếu gọi nguyên liệu không sửa được — huỷ và gọi lại');
   if (t.Kind === 'stocktake') throw new Error('Phiếu kiểm kê không sửa được');
+  if (t.Kind === 'transfer') throw new Error('Phiếu chuyển hàng không sửa được — huỷ và tạo lại (khi chưa xuất hàng)');
   const changes: string[] = [];
   const sets: string[] = [];
   const params: Record<string, { type: any; value: any }> = {
@@ -1407,6 +1547,7 @@ export async function cancelTask(id: number, user: string) {
   });
   const reversed = await reverseTaskStock(id).catch(() => 0);
   await removeUnitsOfTask(id, user).catch(() => 0);
+  if (t.Kind === 'transfer') await undoTransferDispatch(t, user).catch(() => 0);
   await logAudit(user, user, 'UPDATE', 'ProductionTasks', String(id), `Huỷ công việc ${t.Code}`);
   await logTaskEvent(id, user, `huỷ việc${reversed ? ' — hoàn phát sinh kho thành phẩm' : ''}`);
   return getTask(id);
@@ -1560,7 +1701,7 @@ export interface AdvanceOptions {
  * → bỏ tính kho cho cả việc để không sinh tồn âm (vd giao bánh đặt cũ trừ kho mà chưa từng cộng).
  */
 function stepsToPersist(t: ProductionTask): WorkflowStep[] {
-  if (t.HasStepSnapshot) return t.Steps.map(({ notApplicable: _na, confirmQty: _cq, countStock: _cs, ...s }) => s);
+  if (t.HasStepSnapshot) return t.Steps.map(({ notApplicable: _na, confirmQty: _cq, countStock: _cs, receiveQty: _rq, ...s }) => s);
   const passedHadStock = t.Steps.slice(0, t.StepIndex + 1).some((s) => s.stock !== 'none');
   return passedHadStock ? t.Steps.map((s) => ({ ...s, stock: 'none' as const })) : t.Steps;
 }
@@ -1622,10 +1763,26 @@ async function moveToStep(t: ProductionTask, targetIdx: number, o: MoveOptions) 
   // Kho thành phẩm: bước đích (+ các bước ở giữa khi hệ thống chạy hộ; bước tuỳ chọn bị bỏ qua không tính kho)
   const stockLines: string[] = [];
   const warnings = new Set<string>();
+  const stockStore = await stockStoreOf(t);
+  let discrepancy: { lines: string; note: string } | null = null;
   for (const s of steps.slice(t.StepIndex + 1, targetIdx + 1)) {
     if (s.stock === 'none' || s.notApplicable || (!o.forced && s !== target)) continue;
     try {
-      const r = await applyTaskStock(t, s.key, s.stock, user);
+      if (t.Kind === 'transfer') {
+        // Chuyển hàng: giảm = xuất khỏi kho đi (theo lô), tăng = cửa hàng nhận đúng số thực nhận
+        if (s.stock === 'out') {
+          const r = await applyTransferDispatch(t, s.key, user);
+          stockLines.push(...r.applied.map((x) => `${x} (${t.FromStoreName || 'kho đi'})`));
+          r.warnings.forEach((w) => warnings.add(w));
+        } else {
+          const r = await applyTransferReceive(t, s.key, user, o.note || '');
+          stockLines.push(...r.applied.map((x) => `${x} (${t.StoreName || 'kho đến'})`));
+          r.warnings.forEach((w) => warnings.add(w));
+          if (r.discrepancy.length) discrepancy = { lines: discrepancyText(r.discrepancy), note: o.note || '' };
+        }
+        continue;
+      }
+      const r = await applyTaskStock(t, s.key, s.stock, user, stockStore);
       stockLines.push(...r.applied);
       r.warnings.forEach((w) => warnings.add(w));
     } catch (e) {
@@ -1637,7 +1794,7 @@ async function moveToStep(t: ProductionTask, targetIdx: number, o: MoveOptions) 
   if (t.Kind === 'waste' && steps.slice(t.StepIndex + 1, targetIdx + 1).some((s) => s.stock === 'out' && (o.forced || s === target))) {
     try {
       const resolved = await resolveMenuItemIds(t.Items);
-      const n = await removeUnitsForWaste(resolved, `Hủy hàng ${t.Code}`, user);
+      const n = await removeUnitsForWaste(resolved, `Hủy hàng ${t.Code}`, user, stockStore);
       if (n) stockLines.push(`gỡ ${n} chiếc khỏi web`);
     } catch (e) {
       console.error('[production] gỡ chiếc bánh hủy lỗi', e);
@@ -1655,7 +1812,7 @@ async function moveToStep(t: ProductionTask, targetIdx: number, o: MoveOptions) 
   let unitsCreated = 0;
   if (o.photos?.length && isUnitPhotoStep(steps, targetIdx, t.Kind)) {
     try {
-      unitsCreated = await createUnitsForStep(t, target.key, o.photos, user);
+      unitsCreated = await createUnitsForStep(t, target.key, o.photos, user, stockStore);
     } catch (e) {
       console.error('[production] tạo chiếc bánh bán web lỗi', e);
     }
@@ -1694,7 +1851,7 @@ async function moveToStep(t: ProductionTask, targetIdx: number, o: MoveOptions) 
     const { createMaterialExportInvoice } = await import('./materialRequest');
     const fresh = await getTask(t.Id);
     materialInvoice = await createMaterialExportInvoice(fresh || t, user);
-  } else if (isFinal && t.Kind !== 'waste' && t.Kind !== 'stocktake') {
+  } else if (isFinal && t.Kind !== 'waste' && t.Kind !== 'stocktake' && t.Kind !== 'transfer') {
     voucherCode = await createVoucherForTask(t, user);
   }
 
@@ -1716,12 +1873,18 @@ async function moveToStep(t: ProductionTask, targetIdx: number, o: MoveOptions) 
     );
   }
   if (t.Kind === 'stocktake' && target.countStock) parts.push(`· ${stocktakeSummary(t.Items)}`);
+  if (discrepancy) parts.push(`· BÁO CÁO LỆCH: ${discrepancy.lines}`);
   if (o.note) parts.push(`· ${o.note}`);
   await logTaskEvent(t.Id, user, `xong bước ${parts.join(' ')}`, o.photos);
   await logAudit(user, user, 'UPDATE', 'ProductionTasks', String(t.Id), `${t.Code}: xong bước ${parts.join(' ')}`);
   // Bước kế tiếp do tổ khác phụ trách → báo tổ đó
   const next = steps[targetIdx + 1];
   if (next?.groupId && next.groupId !== target.groupId && !t.AssignedTo) void notifyStepGroup(t.Id, next.groupId, next.label, user);
+  // Chuyển hàng nhận lệch số → báo quản lý + người tạo phiếu chuyển
+  if (discrepancy) {
+    const to = Array.from(new Set([...(await managerNames()), t.CreatedBy].filter((x) => x && x !== user)));
+    void notifyUsers(t.Id, to, `Báo cáo lệch chuyển hàng ${t.Code}`, `${t.StoreName || ''}: ${discrepancy.lines}${discrepancy.note ? ' — ' + discrepancy.note : ''}`);
+  }
   // Gọi nguyên liệu: kho bàn giao xong → báo người gọi vào chụp ảnh + xác nhận số lượng
   if (t.Kind === 'material' && targetIdx === lastApplicableIndex(steps) - 1 && t.CreatedBy && t.CreatedBy !== user) {
     void notifyUsers(t.Id, [t.CreatedBy], `Kho đã bàn giao nguyên liệu: ${t.Title}`, 'Kiểm đủ số lượng, chụp ảnh và bấm xác nhận');
@@ -1794,7 +1957,13 @@ async function advanceTaskInner(id: number, o: AdvanceOptions, user: string, ori
       if (!Number.isFinite(q) || q < 0) throw new Error(`Số lượng nhận của "${it.name}" không hợp lệ`);
       return { ...it, receivedQty: Math.round(q * 10000) / 10000 };
     });
-    if (!receivedItems.some((i) => Number(i.receivedQty) > 0)) throw new Error('Chưa nhận nguyên liệu nào (mọi số lượng = 0)');
+    if (t.Kind === 'material' && !receivedItems.some((i) => Number(i.receivedQty) > 0)) {
+      throw new Error('Chưa nhận nguyên liệu nào (mọi số lượng = 0)');
+    }
+    // Chuyển hàng: nhận khác số gửi = BÁO CÁO LỆCH → bắt buộc ghi lý do (quản lý xem và xử lý)
+    if (t.Kind === 'transfer' && receivedItems.some((i) => Number(i.receivedQty) !== Number(i.qty)) && !String(o.note || '').trim()) {
+      throw new Error('Số nhận khác số gửi — ghi lý do lệch (báo cáo lệch gửi quản lý) trước khi xác nhận');
+    }
   }
   // Kiểm kê cuối ca: đủ số thực tế từng món; lệch thì bắt buộc ghi chú lý do
   if (target.countStock) {
@@ -1967,6 +2136,8 @@ export async function undoTaskStep(id: number, user: string) {
   } else {
     prevIdx = t.StepIndex - 1; // việc cũ chưa có lịch sử bước
   }
+  // Chuyển hàng: lệch đã được quản lý xử lý → không lùi bước nhận được
+  if (t.Kind === 'transfer' && cur.stock === 'in') assertCanUndoReceive(t.Discrepancy);
   // Gọi nguyên liệu đã xác nhận: xoá phiếu xuất chưa duyệt (đã duyệt → chặn hoàn tác)
   let voidedInvoice: string | null = null;
   if (t.Kind === 'material' && t.IsFinished) {
@@ -1999,9 +2170,11 @@ export async function undoTaskStep(id: number, user: string) {
   for (const s of steps.slice(prevIdx + 1, t.StepIndex + 1)) {
     if (s.stock !== 'none') reversed += await reverseTaskStock(id, s.key).catch(() => 0);
     if (s.photoPerUnit) await removeUnitsOfTask(id, user, s.key).catch(() => 0);
+    if (t.Kind === 'transfer' && s.stock === 'in') await clearReceive(t).catch(() => {});
+    if (t.Kind === 'transfer' && s.stock === 'out') await undoTransferDispatch(t, user).catch(() => 0);
   }
   // Đang ở bước cuối (đã có phiếu xuất thành phẩm) → huỷ phiếu
-  const voidedVoucher = t.IsFinished && t.Kind !== 'material' ? await cancelVoucherForTask(id, user) : null;
+  const voidedVoucher = t.IsFinished && t.Kind !== 'material' && t.Kind !== 'transfer' ? await cancelVoucherForTask(id, user) : null;
   const to = prevIdx >= 0 ? `"${steps[prevIdx].label}"` : '"Chưa làm"';
   const text = `hoàn tác bước "${cur.label}" → ${to}${reversed ? ' — đã hoàn phát sinh kho thành phẩm' : ''}${
     voidedVoucher ? ` — huỷ phiếu xuất ${voidedVoucher}` : ''

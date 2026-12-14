@@ -8,14 +8,18 @@
  * → Bánh đặt làm mới (tăng kho rồi mới giảm) chỉ giữ sau khi bếp làm xong, không chiếm hàng có sẵn trong tủ.
  * Hàng đã HẾT HẠN (lib/production/fgExpiry.ts) hoặc đang chờ hủy (việc Hủy hàng chưa trừ kho) bị trừ khỏi số bán được
  * (lấy số lớn hơn của 2 nguồn); chiếc bày đã hết hạn không hiện.
+ * NHIỀU CỬA HÀNG: mọi số tính theo 1 kho (storeId). Web khách hiện dùng kho CỬA HÀNG CHÍNH; POS dùng kho cửa hàng của máy.
+ * Việc "đang giữ" thuộc kho nơi hàng nằm: việc có bước tăng kho → kho nhận bánh của bếp (productionTargetStoreId),
+ * việc chỉ giảm kho (đơn web lấy bánh có sẵn) → kho của việc.
  */
-import { executeQuery } from '@/lib/db';
+import { executeQuery, sql } from '@/lib/db';
 import { ensureFgSchema, resolveMenuItemIds } from '@/lib/production/finishedGoods';
 import { DEFAULT_STEPS, TaskKind, WorkflowStep, deriveStepIndex, isTaskKind } from '@/lib/production/workflows';
 import { ensureShopSchema, getCategoryOrder } from './settings';
 import { availableUnitsByItem } from '@/lib/production/fgUnits';
 import { getExpiredQtyByItem, getExpiredUnitIds } from '@/lib/production/fgExpiry';
 import { getPendingWasteByItem } from '@/lib/production/wasteTasks';
+import { MAIN_STORE_ID, productionTargetStoreId } from '@/lib/stores';
 
 function parseJson<T>(s: string | null | undefined, fallback: T): T {
   if (!s) return fallback;
@@ -26,20 +30,22 @@ function parseJson<T>(s: string | null | undefined, fallback: T): T {
   }
 }
 
-/** Số lượng đang giữ theo món (MenuItemId). */
-export async function getReservedByItem(): Promise<Map<number, number>> {
+/** Số lượng đang giữ theo món (MenuItemId) ở 1 kho. */
+export async function getReservedByItem(storeId: number = MAIN_STORE_ID): Promise<Map<number, number>> {
   const reserved = new Map<number, number>();
   let rows: any[] = [];
   try {
     rows = await executeQuery<any>(
       // Việc Hủy hàng tính riêng (getPendingWasteByItem) — gộp chung với hàng hết hạn để không trừ 2 lần
-      `SELECT Id, Kind, Items, Steps, StepIndex, Status FROM ProductionTasks WHERE Status NOT IN ('cancelled', 'delivered') AND Kind NOT IN ('waste', 'stocktake')`
+      `SELECT Id, Kind, Items, Steps, StepIndex, Status, StoreId FROM ProductionTasks
+       WHERE Status NOT IN ('cancelled', 'delivered') AND Kind NOT IN ('waste', 'stocktake', 'transfer', 'material')`
     );
   } catch (e: any) {
     if (/ProductionTasks|StepIndex|Steps/i.test(String(e?.message))) return reserved; // chưa có bảng / cột
     throw e;
   }
   const lines: { name: string; qty: number; menuItemId?: number | null }[] = [];
+  const targetCache = new Map<number, number>();
   for (const r of rows) {
     const kind: TaskKind = isTaskKind(r.Kind) ? r.Kind : 'retail';
     const snapshot = parseJson<WorkflowStep[]>(r.Steps, []);
@@ -51,6 +57,14 @@ export async function getReservedByItem(): Promise<Map<number, number>> {
     if (outIdx < 0 || outIdx <= idx) continue;
     const inIdx = steps.findIndex((s) => s.stock === 'in');
     if (inIdx >= 0 && inIdx > idx) continue;
+    // Hàng của việc nằm ở kho nào
+    const taskStore = Number(r.StoreId) || MAIN_STORE_ID;
+    let where = taskStore;
+    if (inIdx >= 0) {
+      if (!targetCache.has(taskStore)) targetCache.set(taskStore, await productionTargetStoreId(taskStore));
+      where = targetCache.get(taskStore)!;
+    }
+    if (where !== storeId) continue;
     for (const i of parseJson<any[]>(r.Items, [])) {
       const qty = Number(i?.qty) || 0;
       if (qty > 0 && i?.name) lines.push({ name: String(i.name), qty, menuItemId: i.menuItemId ? Number(i.menuItemId) : null });
@@ -89,22 +103,22 @@ export interface ShopItem {
   onWeb: boolean;
 }
 
-/** Toàn bộ món kèm tồn (trang quản trị). Khách chỉ thấy món đang bán + không ẩn (`publicCatalog`). */
-export async function getShopItems(): Promise<ShopItem[]> {
+/** Toàn bộ món kèm tồn của 1 kho (mặc định cửa hàng chính = kho bán web). Khách chỉ thấy món đang bán + không ẩn (`publicCatalog`). */
+export async function getShopItems(storeId: number = MAIN_STORE_ID): Promise<ShopItem[]> {
   await Promise.all([ensureShopSchema(), ensureFgSchema()]);
   const [rows, reserved, catOrder, unitMap, expiredQty, expiredUnits, pendingWaste] = await Promise.all([
     executeQuery<any>(`
       SELECT m.Id, m.Code, m.Name, m.Category, m.Unit, m.Price, m.ImageUrl, m.Description, m.ShopHidden, m.IsActive,
              ISNULL(s.Qty, 0) AS Qty
       FROM PosMenuItems m
-      LEFT JOIN (SELECT MenuItemId, SUM(Qty) AS Qty FROM FgMovements GROUP BY MenuItemId) s ON s.MenuItemId = m.Id
-      ORDER BY m.Category, m.SortOrder, m.Name`),
-    getReservedByItem(),
+      LEFT JOIN (SELECT MenuItemId, SUM(Qty) AS Qty FROM FgMovements WHERE StoreId = @St GROUP BY MenuItemId) s ON s.MenuItemId = m.Id
+      ORDER BY m.Category, m.SortOrder, m.Name`, { St: { type: sql.Int, value: storeId } }),
+    getReservedByItem(storeId),
     getCategoryOrder(),
-    availableUnitsByItem(),
-    getExpiredQtyByItem(),
-    getExpiredUnitIds().then((ids) => new Set(ids)).catch(() => new Set<number>()),
-    getPendingWasteByItem().catch(() => new Map<number, number>()),
+    availableUnitsByItem(storeId),
+    getExpiredQtyByItem(storeId),
+    getExpiredUnitIds(storeId).then((ids) => new Set(ids)).catch(() => new Set<number>()),
+    getPendingWasteByItem(storeId).catch(() => new Map<number, number>()),
   ]);
   // Danh mục theo thứ tự đã lưu (đồng bộ từ iPOS); danh mục chưa có trong danh sách xếp sau, theo ABC (thứ tự SQL)
   if (catOrder.length) {
