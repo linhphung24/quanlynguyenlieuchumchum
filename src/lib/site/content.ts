@@ -7,7 +7,7 @@ export const FOUNDED_YEAR = 2013;
 
 export const SITE_CONTENT = {
   brand: 'Chum Chum Bakery',
-  tagline: 'Bánh làm mỗi ngày, từ năm 2013',
+  tagline: 'Bánh làm mỗi ngày',
   heroLead:
     'Tiệm bánh của những buổi sáng thơm mùi bơ, những chiếc bánh sinh nhật làm riêng cho từng người và những hộp bánh nhỏ mang về cho cả nhà.',
 

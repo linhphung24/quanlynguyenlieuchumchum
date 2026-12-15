@@ -53,6 +53,19 @@ export interface ShopSettings {
   payMode: 'cod' | 'both' | 'transfer';
   /** Đơn chọn chuyển khoản mà chưa nhận tiền sau N phút → tự huỷ (trả hàng giữ). 0 = không tự huỷ */
   payTimeoutMinutes: number;
+  /**
+   * Thông tin pháp lý hiện ở chân trang + trang chính sách (yêu cầu khi thông báo website TMĐT bán hàng).
+   * Tên DN, địa chỉ trụ sở, MST, SĐT lấy từ Thông tin công ty (CompanyInfo) — ở đây chỉ phần CompanyInfo không có.
+   */
+  legalEmail: string;
+  /** Ngày cấp / nơi cấp Giấy chứng nhận đăng ký doanh nghiệp (số GCN = MST) */
+  bizRegDate: string;
+  bizRegPlace: string;
+  representative: string;
+  /** Link trang xác nhận đã thông báo (online.gov.vn...) — CHỈ điền sau khi được xác nhận; trống = không hiện logo */
+  bctNoticeUrl: string;
+  /** Ảnh logo "Đã thông báo" do hệ thống cấp (trống = ảnh mặc định của online.gov.vn) */
+  bctLogoUrl: string;
 }
 
 export const DEFAULT_SHOP_SETTINGS: ShopSettings = {
@@ -85,6 +98,12 @@ export const DEFAULT_SHOP_SETTINGS: ShopSettings = {
   cakeWorkflowId: null,
   payMode: 'cod',
   payTimeoutMinutes: 30,
+  legalEmail: '',
+  bizRegDate: '',
+  bizRegPlace: '',
+  representative: '',
+  bctNoticeUrl: '',
+  bctLogoUrl: '',
 };
 
 const KEYS = Object.keys(DEFAULT_SHOP_SETTINGS) as (keyof ShopSettings)[];
@@ -158,6 +177,12 @@ export function normalizeShopSettings(raw: Partial<Record<keyof ShopSettings, un
     cakeWorkflowId: Number(raw.cakeWorkflowId) > 0 ? Number(raw.cakeWorkflowId) : null,
     payMode: raw.payMode === 'both' || raw.payMode === 'transfer' ? raw.payMode : 'cod',
     payTimeoutMinutes: clampInt(raw.payTimeoutMinutes, 0, 24 * 60, d.payTimeoutMinutes),
+    legalEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(raw.legalEmail || '').trim()) ? String(raw.legalEmail).trim().slice(0, 120) : '',
+    bizRegDate: str(raw.bizRegDate, d.bizRegDate, 30),
+    bizRegPlace: str(raw.bizRegPlace, d.bizRegPlace, 200),
+    representative: str(raw.representative, d.representative, 100),
+    bctNoticeUrl: /^https?:\/\//i.test(String(raw.bctNoticeUrl || '').trim()) ? String(raw.bctNoticeUrl).trim().slice(0, 500) : '',
+    bctLogoUrl: /^https?:\/\//i.test(String(raw.bctLogoUrl || '').trim()) ? String(raw.bctLogoUrl).trim().slice(0, 500) : '',
   };
 }
 

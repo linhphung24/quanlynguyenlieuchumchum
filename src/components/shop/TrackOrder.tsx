@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { RecentOrder, SERIF, SIcon, TransferPanel, WebPayment, fmtVnDateTime, readRecentOrders, useShopBase, vnd } from './shopCommon';
+import LegalFooter from './LegalFooter';
 
 interface TrackedOrder {
   code: string;
@@ -218,6 +219,7 @@ export default function TrackOrder() {
           </section>
         )}
       </main>
+      <LegalFooter />
     </div>
   );
 }

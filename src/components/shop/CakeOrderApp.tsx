@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SERIF, SIcon, pushRecentOrder, useShopBase, vnd } from './shopCommon';
 import { AuthPanel, ShopAccountInfo, ShopTopBar, VerifyPhonePanel, shopInputCls, useShopAccount } from './shopAccount';
+import LegalFooter from './LegalFooter';
 import DateInput from '@/components/shared/DateInput';
 import { CakeTimingRules, cakePickupSlots, earliestCakePickup, fmtHm, vnDayStart, vnMinuteOfDay } from '@/lib/shop/cakeTiming';
 
@@ -227,6 +228,8 @@ export default function CakeOrderApp() {
           </main>
         </>
       )}
+
+      <LegalFooter />
 
       {open && ready && (
         <DesignDrawer

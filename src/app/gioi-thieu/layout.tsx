@@ -19,14 +19,14 @@ const serifVi = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'Chum Chum Bakery — Tiệm bánh từ năm 2013',
-  description: 'Chum Chum Bakery: bánh làm mỗi ngày từ năm 2013. Bánh sinh nhật theo mẫu, bánh ngọt, bánh mì — đặt online, nhận tại tiệm hoặc giao tận nơi.',
+  title: 'Chum Chum Bakery — Bánh làm mỗi ngày',
+  description: 'Chum Chum Bakery: bánh làm mỗi ngày. Bánh sinh nhật theo mẫu, bánh ngọt, bánh mì — đặt online, nhận tại tiệm hoặc giao tận nơi.',
   // Trang công khai: không dùng manifest / biểu tượng app nội bộ
   manifest: null,
   appleWebApp: { capable: false },
   openGraph: {
-    title: 'Chum Chum Bakery — Tiệm bánh từ năm 2013',
-    description: 'Bánh làm mỗi ngày từ năm 2013. Đặt online, nhận tại tiệm hoặc giao tận nơi.',
+    title: 'Chum Chum Bakery — Bánh làm mỗi ngày',
+    description: 'Bánh làm mỗi ngày. Đặt online, nhận tại tiệm hoặc giao tận nơi.',
     type: 'website',
     locale: 'vi_VN',
   },

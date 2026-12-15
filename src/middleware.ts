@@ -69,9 +69,10 @@ function publicOrigin(req: NextRequest, host: string) {
 
 function shopHostResponse(req: NextRequest, host: string): NextResponse {
   const path = req.nextUrl.pathname.replace(/\/+$/, '') || '/';
-  if (SHOP_PAGES[path]) {
+  const policyPath = path === '/chinh-sach' || path.startsWith('/chinh-sach/') ? `/shop${path}` : null;
+  if (SHOP_PAGES[path] || policyPath) {
     const url = req.nextUrl.clone();
-    url.pathname = SHOP_PAGES[path];
+    url.pathname = SHOP_PAGES[path] || (policyPath as string);
     return NextResponse.rewrite(url, { request: { headers: withoutIdentity(req) } });
   }
   // Link cũ dạng /shop/... → bỏ tiền tố cho gọn
@@ -102,7 +103,12 @@ function siteHostResponse(req: NextRequest, host: string): NextResponse {
   }
   if (path === '/gioi-thieu') return NextResponse.redirect(`${publicOrigin(req, host)}/`, 308);
   // Link quen tay /shop, /dat-banh... trên tên miền gốc → tên miền shop
-  const shopPath = path === '/shop' || path.startsWith('/shop/') ? path.slice(5) || '/' : SHOP_PAGES[path] ? path : null;
+  const shopPath =
+    path === '/shop' || path.startsWith('/shop/')
+      ? path.slice(5) || '/'
+      : SHOP_PAGES[path] || path === '/chinh-sach' || path.startsWith('/chinh-sach/')
+        ? path
+        : null;
   if (shopPath !== null && SHOP_HOST) return NextResponse.redirect(`https://${SHOP_HOST}${shopPath}${req.nextUrl.search}`, 308);
   if (SITE_ALLOWED_EXACT.has(path) || SITE_ALLOWED_PREFIX.some((x) => path.startsWith(x))) {
     return NextResponse.next({ request: { headers: withoutIdentity(req) } });

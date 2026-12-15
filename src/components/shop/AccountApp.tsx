@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { SERIF, SIcon, fmtVnDateTime, useShopBase, vnd } from './shopCommon';
 import { AuthPanel, ShopAccountInfo, ShopTopBar, VerifyPhonePanel, shopInputCls, useShopAccount } from './shopAccount';
+import LegalFooter from './LegalFooter';
 import DateInput from '@/components/shared/DateInput';
 
 /** Trang tài khoản khách (/tai-khoan): đăng nhập / đăng ký, lịch sử mua hàng, sửa thông tin, đổi mật khẩu. */
@@ -175,6 +176,7 @@ export default function AccountApp() {
           </>
         )}
       </main>
+      <LegalFooter />
     </div>
   );
 }

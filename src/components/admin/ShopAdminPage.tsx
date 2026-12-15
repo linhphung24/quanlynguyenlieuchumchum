@@ -63,6 +63,12 @@ interface Settings {
   cakeWorkflowId: number | null;
   payMode: 'cod' | 'both' | 'transfer';
   payTimeoutMinutes: number;
+  legalEmail: string;
+  bizRegDate: string;
+  bizRegPlace: string;
+  representative: string;
+  bctNoticeUrl: string;
+  bctLogoUrl: string;
 }
 interface Item {
   id: number;
@@ -671,6 +677,46 @@ export default function ShopAdminPage() {
                     </select>
                   </div>
                 </div>
+              </section>
+
+              <section className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+                <h3 className="text-sm font-semibold text-slate-900">Thông tin pháp lý & thông báo Bộ Công Thương</h3>
+                <p className="text-[11px] text-slate-500">
+                  Hiện ở chân trang shop, trang giới thiệu và các trang chính sách (bắt buộc khi thông báo website bán hàng). Tên doanh nghiệp, địa chỉ trụ sở, mã số thuế, điện thoại lấy
+                  từ Kế toán → Thông tin công ty — phải khớp Giấy chứng nhận đăng ký doanh nghiệp.
+                </p>
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className={labelCls}>Ngày cấp GCN đăng ký DN</label>
+                    <input className={inputCls} placeholder="dd/mm/yyyy" value={form.bizRegDate} disabled={!canEdit} onChange={(e) => set('bizRegDate', e.target.value)} />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={labelCls}>Nơi cấp</label>
+                    <input className={inputCls} placeholder="Phòng Đăng ký kinh doanh - Sở Tài chính ..." value={form.bizRegPlace} disabled={!canEdit} onChange={(e) => set('bizRegPlace', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Người đại diện theo pháp luật</label>
+                    <input className={inputCls} value={form.representative} disabled={!canEdit} onChange={(e) => set('representative', e.target.value)} />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={labelCls}>Email liên hệ (hiện công khai)</label>
+                    <input className={inputCls} type="email" value={form.legalEmail} disabled={!canEdit} onChange={(e) => set('legalEmail', e.target.value)} />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className={labelCls}>Link xác nhận &quot;Đã thông báo Bộ Công Thương&quot; — CHỈ điền sau khi được xác nhận</label>
+                    <input className={inputCls} placeholder="http://online.gov.vn/Home/WebDetails/..." value={form.bctNoticeUrl} disabled={!canEdit} onChange={(e) => set('bctNoticeUrl', e.target.value)} />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className={labelCls}>Ảnh logo do hệ thống cấp (để trống = logo chuẩn của online.gov.vn)</label>
+                    <input className={inputCls} placeholder="https://..." value={form.bctLogoUrl} disabled={!canEdit} onChange={(e) => set('bctLogoUrl', e.target.value)} />
+                  </div>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Gắn logo khi chưa được xác nhận là vi phạm — để trống link thì website không hiện logo. Xem trang chính sách:{' '}
+                  <a href="/shop/chinh-sach" target="_blank" rel="noreferrer" className="underline">
+                    /shop/chinh-sach
+                  </a>
+                </p>
               </section>
 
               {canEdit && (

@@ -3,6 +3,9 @@ import { listStores, type Store } from '@/lib/stores';
 import { getShopItems, type ShopItem } from '@/lib/shop/catalog';
 import { publicCakeCatalog } from '@/lib/shop/cakes';
 import { FOUNDED_YEAR, SITE_CONTENT as C } from '@/lib/site/content';
+import { getLegalInfo, type LegalInfo } from '@/lib/site/legal';
+import { POLICY_LINKS } from '@/lib/site/policies';
+import logo from '@/assets/logo-chumchum.png';
 
 /**
  * Trang giới thiệu công ty — phục vụ ở tên miền gốc chumchumbakery.com (middleware viết lại "/" → /gioi-thieu).
@@ -50,11 +53,12 @@ function pickShowcase(items: ShopItem[], max: number) {
 }
 
 export default async function CompanyPage() {
-  const [company, stores, items, cakes] = await Promise.all([
+  const [company, stores, items, cakes, legal] = await Promise.all([
     getCompanyInfo(),
     safe(listStores(), [] as Store[]),
     safe(getShopItems(), [] as ShopItem[]),
     safe(publicCakeCatalog(), { categories: [], designs: [], hasUncategorized: false } as Awaited<ReturnType<typeof publicCakeCatalog>>),
+    safe(getLegalInfo(), null as LegalInfo | null),
   ]);
 
   const shop = shopUrl();
@@ -86,9 +90,10 @@ export default async function CompanyPage() {
     <div className="scroll-smooth">
       {/* ───── Thanh trên ───── */}
       <header className="sticky top-0 z-30 border-b border-[#eadfce] bg-[#fbf8f3]/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-          <a href="#" className={`${SERIF} text-xl font-bold tracking-tight`}>
-            {C.brand}
+        <div className="mx-auto flex h-20 max-w-6xl items-center justify-between px-5">
+          <a href="#" aria-label={C.brand} className="block">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logo.src} width={logo.width} height={logo.height} alt={C.brand} className="h-14 w-auto rounded-lg" />
           </a>
           <nav className="hidden items-center gap-7 text-sm text-[#5b4636] md:flex">
             {nav.map((n) => (
@@ -151,7 +156,7 @@ export default async function CompanyPage() {
       )}
 
       {/* ───── Câu chuyện ───── */}
-      <section id="cau-chuyen" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-20">
+      <section id="cau-chuyen" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-20">
         <div className="grid gap-12 md:grid-cols-[1fr_1.4fr]">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.3em]" style={{ color: ACCENT }}>
@@ -181,7 +186,7 @@ export default async function CompanyPage() {
 
       {/* ───── Sản phẩm ───── */}
       {(designs.length > 0 || showcase.length > 0) && (
-        <section id="san-pham" className="scroll-mt-20 bg-[#f3ebe0] py-20">
+        <section id="san-pham" className="scroll-mt-24 bg-[#f3ebe0] py-20">
           <div className="mx-auto max-w-6xl px-5">
             {designs.length > 0 && (
               <>
@@ -232,7 +237,7 @@ export default async function CompanyPage() {
 
       {/* ───── Cửa hàng ───── */}
       {shopStores.length > 0 && (
-        <section id="cua-hang" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-20">
+        <section id="cua-hang" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-20">
           <SectionHead eyebrow="Ghé tiệm" title={shopStores.length > 1 ? 'Hệ thống cửa hàng' : 'Cửa hàng'} />
           <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {shopStores.map((s) => (
@@ -276,27 +281,49 @@ export default async function CompanyPage() {
       </section>
 
       {/* ───── Chân trang ───── */}
-      <footer id="lien-he" className="scroll-mt-20 border-t border-[#eadfce]">
+      <footer id="lien-he" className="scroll-mt-24 border-t border-[#eadfce]">
         <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-3">
           <div>
-            <div className={`${SERIF} text-2xl font-bold`}>{C.brand}</div>
-            <p className="mt-2 text-sm text-[#7a6553]">Since {FOUNDED_YEAR}</p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logo.src} width={logo.width} height={logo.height} alt={C.brand} className="h-28 w-auto rounded-xl" />
           </div>
           <div className="space-y-2 text-sm text-[#5b4636]">
             <div className="font-semibold uppercase tracking-wider text-[#1a0f07]">{name}</div>
-            {company.Address && <p>{company.Address}</p>}
+            {company.TaxCode && (
+              <p>
+                Mã số doanh nghiệp: {company.TaxCode}
+                {legal?.bizRegDate && `, cấp ngày ${legal.bizRegDate}`}
+                {legal?.bizRegPlace && ` tại ${legal.bizRegPlace}`}
+              </p>
+            )}
+            {legal?.representative && <p>Người đại diện: {legal.representative}</p>}
+            {company.Address && <p>Địa chỉ: {company.Address}</p>}
             {phone && (
               <p>
                 Điện thoại: <a href={telLink(phone)} className="hover:underline">{phone}</a>
               </p>
             )}
-            {company.TaxCode && <p>Mã số thuế: {company.TaxCode}</p>}
+            {legal?.email && (
+              <p>
+                Email: <a href={`mailto:${legal.email}`} className="hover:underline">{legal.email}</a>
+              </p>
+            )}
           </div>
           <div className="space-y-2 text-sm">
             <a href={shop} className="block hover:underline">Cửa hàng online</a>
             <a href={`${shop}/dat-banh`} className="block hover:underline">Đặt bánh theo mẫu</a>
             <a href={`${shop}/don-hang`} className="block hover:underline">Tra cứu đơn hàng</a>
-            <a href="/chinh-sach-bao-mat" className="block hover:underline">Chính sách quyền riêng tư</a>
+            {POLICY_LINKS.map((p) => (
+              <a key={p.slug} href={`${shop}/chinh-sach/${p.slug}`} className="block hover:underline">
+                {p.title}
+              </a>
+            ))}
+            {legal?.bctNoticeUrl && (
+              <a href={legal.bctNoticeUrl} target="_blank" rel="noopener noreferrer" className="inline-block pt-2" title="Đã thông báo Bộ Công Thương">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={legal.bctLogoUrl} alt="Đã thông báo Bộ Công Thương" className="h-12 w-auto" />
+              </a>
+            )}
           </div>
         </div>
         <div className="border-t border-[#eadfce] py-5 text-center text-xs text-[#9a8470]">

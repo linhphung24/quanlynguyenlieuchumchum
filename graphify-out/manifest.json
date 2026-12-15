@@ -1506,9 +1506,9 @@
     "semantic_hash": ""
   },
   "src/middleware.ts": {
-    "mtime": 1797304203.3451948,
-    "seen": 1797304307.05637,
-    "ast_hash": "e688bd9f50e9639a1c08f6e8c0906995",
+    "mtime": 1797304676.676844,
+    "seen": 1797304850.2893767,
+    "ast_hash": "7b80beb42a26ed46a673b360321d209d",
     "semantic_hash": ""
   },
   "src/services/accountingDashboardService.ts": {
@@ -2640,21 +2640,21 @@
     "semantic_hash": ""
   },
   "src/components/admin/ShopAdminPage.tsx": {
-    "mtime": 1796975333.1968725,
-    "seen": 1796975846.9899995,
-    "ast_hash": "63b23a0c1721f327008a9202e0f5fc52",
+    "mtime": 1797304716.4356463,
+    "seen": 1797304850.23022,
+    "ast_hash": "ccc70eea5819cd0dc5286446d2e7e5df",
     "semantic_hash": ""
   },
   "src/components/shop/ShopApp.tsx": {
-    "mtime": 1796470873.1524801,
-    "seen": 1796471108.1152246,
-    "ast_hash": "1edec02dc8316a4973678bf674ddbb12",
+    "mtime": 1797304655.4073057,
+    "seen": 1797304850.2583196,
+    "ast_hash": "5286d96d6c67a5f88462ba3c9eecf439",
     "semantic_hash": ""
   },
   "src/components/shop/TrackOrder.tsx": {
-    "mtime": 1796470886.0863595,
-    "seen": 1796471108.1152246,
-    "ast_hash": "210b3ed66dcac5a3f6aaa4e6762498cd",
+    "mtime": 1797304669.4753318,
+    "seen": 1797304850.2583196,
+    "ast_hash": "26f8ccb780bdc430d04ea9f1a1c40fb9",
     "semantic_hash": ""
   },
   "src/components/shop/shopCommon.tsx": {
@@ -2682,9 +2682,9 @@
     "semantic_hash": ""
   },
   "src/lib/shop/settings.ts": {
-    "mtime": 1797160713.7532606,
-    "seen": 1797162255.188155,
-    "ast_hash": "4fb99f4a6a1062aa9d243e823e8f3406",
+    "mtime": 1797304513.5529232,
+    "seen": 1797304850.2883778,
+    "ast_hash": "baf858e10898ca9f4ebc434dc9a2af7e",
     "semantic_hash": ""
   },
   "scripts/import_ipos_menu.js": {
@@ -3258,15 +3258,15 @@
     "semantic_hash": ""
   },
   "src/components/shop/AccountApp.tsx": {
-    "mtime": 1796285558.1346357,
-    "seen": 1796285587.0780554,
-    "ast_hash": "6338eec1e5bee8c36d4fc45abfdf1988",
+    "mtime": 1797304669.4753318,
+    "seen": 1797304850.2583196,
+    "ast_hash": "048590572dc845bc2190516987f98013",
     "semantic_hash": ""
   },
   "src/components/shop/CakeOrderApp.tsx": {
-    "mtime": 1796975700.814831,
-    "seen": 1796975847.0236936,
-    "ast_hash": "47eb6db26b63992abe0b160117d3dd1b",
+    "mtime": 1797304669.4763322,
+    "seen": 1797304850.2583196,
+    "ast_hash": "f3d067ba21e9e7c7c74eec961cdbb0df",
     "semantic_hash": ""
   },
   "src/components/shop/shopAccount.tsx": {
@@ -4416,15 +4416,63 @@
     "semantic_hash": ""
   },
   "src/app/gioi-thieu/page.tsx": {
-    "mtime": 1797304186.5547404,
-    "seen": 1797304307.0053933,
-    "ast_hash": "f07e2bb8513b0404e484d289a5ddaeb2",
+    "mtime": 1797304696.7083752,
+    "seen": 1797304850.2271402,
+    "ast_hash": "55d6d8a8282e5c779644dc1b786845d3",
     "semantic_hash": ""
   },
   "src/lib/site/content.ts": {
     "mtime": 1797304122.3551724,
     "seen": 1797304307.0553634,
     "ast_hash": "3ee3550c2154d9396824ca4912274aac",
+    "semantic_hash": ""
+  },
+  "src/app/api/shop/legal/route.ts": {
+    "mtime": 1797304637.0151885,
+    "seen": 1797304850.22414,
+    "ast_hash": "c38b899932204e10c37a604ae32fee1f",
+    "semantic_hash": ""
+  },
+  "src/app/shop/chinh-sach/[slug]/page.tsx": {
+    "mtime": 1797304637.285364,
+    "seen": 1797304850.2292209,
+    "ast_hash": "8bd526dd2e8c74089ac564920f155a25",
+    "semantic_hash": ""
+  },
+  "src/app/shop/chinh-sach/page.tsx": {
+    "mtime": 1797304637.1996505,
+    "seen": 1797304850.2292209,
+    "ast_hash": "988868d6471c7f63354408aab1f60914",
+    "semantic_hash": ""
+  },
+  "src/app/shop/chinh-sach/shared.tsx": {
+    "mtime": 1797304637.1031375,
+    "seen": 1797304850.2292209,
+    "ast_hash": "35edd095e2134799e5437b8c7cef3ed9",
+    "semantic_hash": ""
+  },
+  "src/components/shop/LegalFooter.tsx": {
+    "mtime": 1797304655.0874498,
+    "seen": 1797304850.2583196,
+    "ast_hash": "816ced53e33d4e0ef0f31c2c1f0a7970",
+    "semantic_hash": ""
+  },
+  "src/lib/site/legal.ts": {
+    "mtime": 1797304527.328952,
+    "seen": 1797304850.2883778,
+    "ast_hash": "23768f6c2266092c418130b404ad9e8a",
+    "semantic_hash": ""
+  },
+  "src/lib/site/policies.ts": {
+    "mtime": 1797304607.5319204,
+    "seen": 1797304850.2883778,
+    "ast_hash": "e893065e16f4d2c0e45b91d0d5cda08c",
+    "semantic_hash": ""
+  },
+  "docs/thong-bao-website-bct.md": {
+    "mtime": 1797304752.3960125,
+    "seen": 1797304850.3072135,
+    "ast_hash": "96c9655312a066c37304e15281e31878",
     "semantic_hash": ""
   },
   "package-lock.json": {

@@ -1,5 +1,6 @@
 'use client';
 
+import LegalFooter from './LegalFooter';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ProductImage,
@@ -532,19 +533,18 @@ export default function ShopApp() {
         </>
       )}
 
-      <footer className="max-w-6xl mx-auto px-4 sm:px-6 mt-20 pt-8 border-t border-[#ece4d8] text-xs text-[#8a7a6b] flex flex-col sm:flex-row gap-2 sm:justify-between">
-        <span>
-          © {new Date().getFullYear()} {shop.name}
-        </span>
-        <span>
-          {shop.payMode === 'transfer'
-            ? 'Thanh toán chuyển khoản QR'
-            : shop.payMode === 'both'
-              ? 'Chuyển khoản QR hoặc thanh toán khi nhận'
-              : 'Thanh toán khi nhận hàng'}{' '}
-          · Số lượng cập nhật theo tủ bánh tại tiệm
-        </span>
-      </footer>
+      <LegalFooter
+        note={
+          <>
+            {shop.payMode === 'transfer'
+              ? 'Thanh toán chuyển khoản QR'
+              : shop.payMode === 'both'
+                ? 'Chuyển khoản QR hoặc thanh toán khi nhận'
+                : 'Thanh toán khi nhận hàng'}{' '}
+            · Số lượng cập nhật theo tủ bánh tại tiệm
+          </>
+        }
+      />
 
       {/* Thanh giỏ hàng cố định (điện thoại) */}
       {count > 0 && !drawer && (
