@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "deploy_vps.sh": {
-    "mtime": 1796985234.342076,
-    "seen": 1796985505.626304,
-    "ast_hash": "dd85b094db2bf746e06577cdf95cce13",
+    "mtime": 1797304220.5241852,
+    "seen": 1797304306.9407647,
+    "ast_hash": "508122c5c2b038d275f49b0415254480",
     "semantic_hash": ""
   },
   "ecosystem.config.js": {
@@ -1506,9 +1506,9 @@
     "semantic_hash": ""
   },
   "src/middleware.ts": {
-    "mtime": 1796978887.706809,
-    "seen": 1796979266.040926,
-    "ast_hash": "58be0c496f7be6eff430b79dafdbea1d",
+    "mtime": 1797304203.3451948,
+    "seen": 1797304307.05637,
+    "ast_hash": "e688bd9f50e9639a1c08f6e8c0906995",
     "semantic_hash": ""
   },
   "src/services/accountingDashboardService.ts": {
@@ -2106,9 +2106,9 @@
     "semantic_hash": ""
   },
   "mobile_tasks/lib/config.dart": {
-    "mtime": 1796823641.145259,
-    "seen": 1796823771.6244135,
-    "ast_hash": "f9e174a337d582bcae12886876c0fbfa",
+    "mtime": 1797263397.5284271,
+    "seen": 1797304306.9502683,
+    "ast_hash": "16857524ce54bde74328af6c7a4a44a1",
     "semantic_hash": ""
   },
   "mobile_tasks/lib/main.dart": {
@@ -2136,9 +2136,9 @@
     "semantic_hash": ""
   },
   "mobile_tasks/lib/ui/login_screen.dart": {
-    "mtime": 1796962991.540126,
-    "seen": 1796963293.3489273,
-    "ast_hash": "6ddb6253e46842366c4d659b071bfb98",
+    "mtime": 1797263397.529427,
+    "seen": 1797304306.9577842,
+    "ast_hash": "5a219c8b3a4571e87c3a6b46212a27f5",
     "semantic_hash": ""
   },
   "mobile_tasks/lib/ui/task_detail_screen.dart": {
@@ -3294,9 +3294,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/ios.yml": {
-    "mtime": 1796831502.6224394,
-    "seen": 1796959206.7005527,
-    "ast_hash": "b33948f162d91d194cf33346402581ed",
+    "mtime": 1797265732.823926,
+    "seen": 1797304306.9407647,
+    "ast_hash": "ed20ea9df897b916458c4be4dc9ce622",
     "semantic_hash": ""
   },
   "mobile_tasks/ios/ci/configure_signing.rb": {
@@ -4407,6 +4407,24 @@
     "mtime": 1797162127.2697566,
     "seen": 1797162255.2061996,
     "ast_hash": "07ffecdef8a2417de156a133d97b620f",
+    "semantic_hash": ""
+  },
+  "src/app/gioi-thieu/layout.tsx": {
+    "mtime": 1797304131.7541165,
+    "seen": 1797304307.0053933,
+    "ast_hash": "0b8ab9cd459fbfcbdd406107c0831bd6",
+    "semantic_hash": ""
+  },
+  "src/app/gioi-thieu/page.tsx": {
+    "mtime": 1797304186.5547404,
+    "seen": 1797304307.0053933,
+    "ast_hash": "f07e2bb8513b0404e484d289a5ddaeb2",
+    "semantic_hash": ""
+  },
+  "src/lib/site/content.ts": {
+    "mtime": 1797304122.3551724,
+    "seen": 1797304307.0553634,
+    "ast_hash": "3ee3550c2154d9396824ca4912274aac",
     "semantic_hash": ""
   },
   "package-lock.json": {

@@ -181,6 +181,46 @@ NGINX_SHOP
     fi
 fi
 
+echo "==> 4c. Nginx cho trang giới thiệu công ty chumchumbakery.com + www (cùng app cổng 3005)..."
+# Cần bản ghi DNS A: @ và www → IP VPS. Nếu tên miền gốc đang trỏ hosting khác thì Certbot báo lỗi và bỏ qua (không ảnh hưởng kho/shop).
+SITE_DOMAIN="chumchumbakery.com"
+if [ -f "/etc/letsencrypt/live/$SITE_DOMAIN/fullchain.pem" ]; then
+    cat > /etc/nginx/sites-available/$SITE_DOMAIN << NGINX_SITE
+server {
+    listen 80;
+    server_name $SITE_DOMAIN www.$SITE_DOMAIN;
+    return 301 https://$SITE_DOMAIN\$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name $SITE_DOMAIN www.$SITE_DOMAIN;
+    client_max_body_size 1m;
+
+    ssl_certificate /etc/letsencrypt/live/$SITE_DOMAIN/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/$SITE_DOMAIN/privkey.pem;
+$SHOP_PROXY
+}
+NGINX_SITE
+    ln -sf /etc/nginx/sites-available/$SITE_DOMAIN /etc/nginx/sites-enabled/
+    nginx -t && systemctl reload nginx
+else
+    cat > /etc/nginx/sites-available/$SITE_DOMAIN << NGINX_SITE
+server {
+    listen 80;
+    server_name $SITE_DOMAIN www.$SITE_DOMAIN;
+    client_max_body_size 1m;
+$SHOP_PROXY
+}
+NGINX_SITE
+    ln -sf /etc/nginx/sites-available/$SITE_DOMAIN /etc/nginx/sites-enabled/
+    nginx -t && systemctl reload nginx
+    if command -v certbot &> /dev/null; then
+        certbot --nginx -d $SITE_DOMAIN -d www.$SITE_DOMAIN --non-interactive --agree-tos --redirect -m admin@chumchumbakery.com \
+          || echo "⚠️ Chưa cấp được SSL cho $SITE_DOMAIN — kiểm tra DNS (@ và www) rồi chạy lại script"
+    fi
+fi
+
 echo "==> 5. Kiểm tra kết quả truy cập qua Nginx..."
 sleep 2
 TEST_TITLE=$(curl -k -s https://kho.chumchumbakery.com/ | grep -o "<title>.*</title>" || true)

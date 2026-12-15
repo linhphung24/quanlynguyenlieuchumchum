@@ -84,9 +84,36 @@ function shopHostResponse(req: NextRequest, host: string): NextResponse {
   return new NextResponse('Not found', { status: 404 });
 }
 
+// ───────────── Trang giới thiệu công ty trên tên miền gốc (chumchumbakery.com) ─────────────
+// "/" → /gioi-thieu; www.* → chuyển về tên miền gốc; link đặt bánh → tên miền shop; mọi trang / API nội bộ trả 404.
+const SITE_HOST = (process.env.SITE_HOST || 'chumchumbakery.com').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+const SITE_ALLOWED_EXACT = new Set(['/chinh-sach-bao-mat', '/robots.txt']);
+const SITE_ALLOWED_PREFIX = ['/api/chat/files/', '/pwa-icon/'];
+
+function siteHostResponse(req: NextRequest, host: string): NextResponse {
+  if (host === `www.${SITE_HOST}`) {
+    return NextResponse.redirect(`https://${SITE_HOST}${req.nextUrl.pathname}${req.nextUrl.search}`, 301);
+  }
+  const path = req.nextUrl.pathname.replace(/\/+$/, '') || '/';
+  if (path === '/') {
+    const url = req.nextUrl.clone();
+    url.pathname = '/gioi-thieu';
+    return NextResponse.rewrite(url, { request: { headers: withoutIdentity(req) } });
+  }
+  if (path === '/gioi-thieu') return NextResponse.redirect(`${publicOrigin(req, host)}/`, 308);
+  // Link quen tay /shop, /dat-banh... trên tên miền gốc → tên miền shop
+  const shopPath = path === '/shop' || path.startsWith('/shop/') ? path.slice(5) || '/' : SHOP_PAGES[path] ? path : null;
+  if (shopPath !== null && SHOP_HOST) return NextResponse.redirect(`https://${SHOP_HOST}${shopPath}${req.nextUrl.search}`, 308);
+  if (SITE_ALLOWED_EXACT.has(path) || SITE_ALLOWED_PREFIX.some((x) => path.startsWith(x))) {
+    return NextResponse.next({ request: { headers: withoutIdentity(req) } });
+  }
+  return new NextResponse('Not found', { status: 404 });
+}
+
 export async function middleware(req: NextRequest) {
   const host = requestHost(req);
   if (isShopHost(host)) return shopHostResponse(req, host);
+  if (SITE_HOST && (host === SITE_HOST || host === `www.${SITE_HOST}`)) return siteHostResponse(req, host);
 
   const path = req.nextUrl.pathname;
   if (!path.startsWith('/api/')) {
