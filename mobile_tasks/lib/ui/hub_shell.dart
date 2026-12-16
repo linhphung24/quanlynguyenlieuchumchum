@@ -33,6 +33,7 @@ class _HubShellState extends State<HubShell> with WidgetsBindingObserver {
     _started = true;
     _s = AppScope.of(context);
     WidgetsBinding.instance.addObserver(this);
+    _s.updater.check();
     if (_s.has(AppModule.chat)) _s.chat.realtime.start();
     _s.push
         .start(
@@ -54,6 +55,7 @@ class _HubShellState extends State<HubShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _s.updater.check();
     if (!_s.has(AppModule.chat)) return;
     // Ở nền thì hệ điều hành cắt kết nối; mở lại thì nối lại (sự kiện `ready` làm các màn tự tải lại)
     if (state == AppLifecycleState.resumed) {
@@ -72,17 +74,23 @@ class _HubShellState extends State<HubShell> with WidgetsBindingObserver {
     messenger?.showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 20),
-        content: const Text('Bật thông báo để nhận việc bếp, tin nhắn, nhắc chấm công'),
+        content: const Text(
+          'Bật thông báo để nhận việc bếp, tin nhắn, nhắc chấm công',
+        ),
         action: SnackBarAction(
           label: 'Bật',
           onPressed: () {
             _s.push
                 .enableWeb()
                 .then((_) {
-                  messenger.showSnackBar(const SnackBar(content: Text('Đã bật thông báo')));
+                  messenger.showSnackBar(
+                    const SnackBar(content: Text('Đã bật thông báo')),
+                  );
                 })
                 .catchError((Object e) {
-                  messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(errorMessage(e))),
+                  );
                 });
           },
         ),
@@ -95,10 +103,18 @@ class _HubShellState extends State<HubShell> with WidgetsBindingObserver {
     if (nav == null) return;
     if (t.taskId != null) {
       _s.taskPushTick.value++;
-      nav.push(MaterialPageRoute<void>(builder: (_) => TaskDetailScreen(taskId: t.taskId!)));
+      nav.push(
+        MaterialPageRoute<void>(
+          builder: (_) => TaskDetailScreen(taskId: t.taskId!),
+        ),
+      );
     } else if (t.threadId != null) {
       nav.popUntil((r) => r.isFirst);
-      nav.push(MaterialPageRoute<void>(builder: (_) => ThreadScreen(threadId: t.threadId!)));
+      nav.push(
+        MaterialPageRoute<void>(
+          builder: (_) => ThreadScreen(threadId: t.threadId!),
+        ),
+      );
     } else if (t.hr != null && _s.has(AppModule.attendance)) {
       nav.popUntil((r) => r.isFirst);
       final ctx = nav.context;
@@ -116,8 +132,14 @@ class _HubShellState extends State<HubShell> with WidgetsBindingObserver {
         SnackBar(
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 6),
-          content: Text(body.isEmpty ? title : '$title\n$body', maxLines: 3, overflow: TextOverflow.ellipsis),
-          action: t == null ? null : SnackBarAction(label: 'Xem', onPressed: () => _open(t)),
+          content: Text(
+            body.isEmpty ? title : '$title\n$body',
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+          ),
+          action: t == null
+              ? null
+              : SnackBarAction(label: 'Xem', onPressed: () => _open(t)),
         ),
       );
   }

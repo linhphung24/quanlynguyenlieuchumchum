@@ -13,6 +13,11 @@ Future<void> main() async {
   final session = Session();
   await session.init();
   runApp(ChumChumApp(session: session));
+  // Chưa đăng nhập vẫn kiểm tra cập nhật (đã đăng nhập thì HubShell kiểm tra)
+  if (!session.isLoggedIn)
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => session.updater.check(),
+    );
 }
 
 class ChumChumApp extends StatelessWidget {
@@ -45,8 +50,11 @@ class ChumChumApp extends StatelessWidget {
         ),
         home: ListenableBuilder(
           listenable: session,
-          builder: (context, _) =>
-              session.isLoggedIn ? HubShell(key: ValueKey('${session.baseUrl}#${session.user['Id']}')) : const LoginScreen(),
+          builder: (context, _) => session.isLoggedIn
+              ? HubShell(
+                  key: ValueKey('${session.baseUrl}#${session.user['Id']}'),
+                )
+              : const LoginScreen(),
         ),
       ),
     );

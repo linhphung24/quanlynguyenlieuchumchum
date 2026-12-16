@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'app_update.dart';
 import 'config.dart';
 import 'features/chat/chat_services.dart';
 import 'models.dart';
@@ -42,6 +43,9 @@ class Session extends ChangeNotifier {
 
   final navigatorKey = GlobalKey<NavigatorState>();
   final messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+  /// Cập nhật app ngay trong app (Android cài từ Google Play).
+  late final AppUpdater updater = AppUpdater(messengerKey);
 
   /// Thông báo hiện ở màn đăng nhập (vd phiên hết hạn).
   String? notice;
