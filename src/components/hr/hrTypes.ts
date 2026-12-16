@@ -27,6 +27,8 @@ export interface HrShift {
   StartTime: string | null;
   EndTime: string | null;
   BreakMinutes: number;
+  BreakStart: string | null;
+  BreakEnd: string | null;
   WorkUnits: number;
   LateGraceMin: number;
   EarlyGraceMin: number;
@@ -34,6 +36,8 @@ export interface HrShift {
   WeekDays: number[];
   Color: string;
   IsActive: boolean;
+  /** Ca không cần chấm công — ngày áp dụng tự tính đủ công. */
+  NoPunch?: boolean;
   UpdatedBy: string | null;
   UpdatedAt: string | null;
 }
@@ -50,11 +54,15 @@ export interface HrEmployee {
   Phone: string;
   AvatarUrl: string | null;
   Configured: boolean;
+  /** Không phải nhân sự (tài khoản máy chung...) → không có trong bảng công, bảng lương. */
+  NotStaff?: boolean;
   Enabled: boolean;
   EmployeeCode: string;
   Department: string;
   EmploymentType: EmploymentType;
   StartDate: string | null;
+  /** Ngày làm việc cuối (nghỉ việc). */
+  EndDate?: string | null;
   ShiftIds: number[];
   LocationIds: number[] | null;
   Note: string;
@@ -222,6 +230,11 @@ export interface HrRules {
   taxSelfDeduction: number;
   taxDependentDeduction: number;
   prorateMealOt: boolean;
+  taxBonusHoliday: boolean;
+  mealTaxFreeCap: number;
+  otPremiumTaxFree: boolean;
+  casualTaxTypes: string[];
+  casualTaxThreshold: number;
   // ── Thiết lập phiếu lương ──
   hoursPerDay: number;
   prorateFixedAllowances: boolean;
@@ -234,6 +247,7 @@ export interface HrRules {
   remindBeforeMin: number;
   remindAfterMin: number;
   leaderApproves: boolean;
+  shiftToleranceMin: number;
 }
 
 export interface HrHoliday {
@@ -321,6 +335,14 @@ export interface TsDay {
   absent: boolean;
   missingOut: boolean;
   shifts: string[];
+  /** Ca đã xếp trong ngày nhưng không làm. */
+  missingShifts?: string[];
+  firstIn?: string | null;
+  lastOut?: string | null;
+  punched?: boolean;
+  hasRequest?: boolean;
+  /** Công tự tính từ ca không cần chấm công. */
+  auto?: boolean;
 }
 export interface TsTotals {
   units: number;

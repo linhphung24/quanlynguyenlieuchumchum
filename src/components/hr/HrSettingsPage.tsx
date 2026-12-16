@@ -29,56 +29,16 @@ const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
 /** Mẫu ca hay dùng — bấm để điền nhanh rồi sửa lại cho đúng giờ của tiệm. */
 const SHIFT_PRESETS: Partial<HrShift>[] = [
-  {
-    Code: 'HC',
-    Name: 'Hành chính',
-    Kind: 'fixed',
-    StartTime: '08:00',
-    EndTime: '17:00',
-    BreakMinutes: 60,
-    WorkUnits: 1,
-    WeekDays: [1, 2, 3, 4, 5, 6],
-  },
-  {
-    Code: 'XUONG',
-    Name: 'Xưởng',
-    Kind: 'fixed',
-    StartTime: '06:00',
-    EndTime: '14:00',
-    BreakMinutes: 30,
-    WorkUnits: 1,
-    WeekDays: ALL_DAYS,
-  },
-  {
-    Code: 'BHS',
-    Name: 'Bán hàng ca sáng',
-    Kind: 'fixed',
-    StartTime: '07:00',
-    EndTime: '15:00',
-    BreakMinutes: 0,
-    WorkUnits: 1,
-    WeekDays: ALL_DAYS,
-  },
-  {
-    Code: 'BHC',
-    Name: 'Bán hàng ca chiều',
-    Kind: 'fixed',
-    StartTime: '15:00',
-    EndTime: '22:00',
-    BreakMinutes: 0,
-    WorkUnits: 1,
-    WeekDays: ALL_DAYS,
-  },
-  {
-    Code: 'PT',
-    Name: 'Part-time tính giờ',
-    Kind: 'flex',
-    StartTime: null,
-    EndTime: null,
-    BreakMinutes: 0,
-    WorkUnits: 0,
-    WeekDays: ALL_DAYS,
-  },
+  // Hành chính không cần chấm công: ngày áp dụng ca tự tính 1 công
+  { Code: 'HC', Name: 'Hành chính (không chấm công)', Kind: 'fixed', StartTime: '08:00', EndTime: '17:00', BreakMinutes: 60, BreakStart: '12:00', BreakEnd: '13:00', WorkUnits: 1, WeekDays: [1, 2, 3, 4, 5, 6], NoPunch: true },
+  { Code: 'CA1', Name: 'Ca 1', Kind: 'fixed', StartTime: '08:00', EndTime: '17:00', BreakMinutes: 60, BreakStart: null, BreakEnd: null, WorkUnits: 1, WeekDays: ALL_DAYS },
+  // Ca có nghỉ trưa: ai cần thì chấm ra 11:30 / vào 13:00, người không chấm giữa ca vẫn đủ công
+  { Code: 'CA2', Name: 'Ca 2', Kind: 'fixed', StartTime: '07:30', EndTime: '17:00', BreakMinutes: 90, BreakStart: '11:30', BreakEnd: '13:00', WorkUnits: 1, WeekDays: ALL_DAYS },
+  { Code: 'CA3', Name: 'Ca 3', Kind: 'fixed', StartTime: '07:30', EndTime: '17:30', BreakMinutes: 60, BreakStart: '12:00', BreakEnd: '13:00', WorkUnits: 1, WeekDays: ALL_DAYS },
+  { Code: 'CA4', Name: 'Ca 4', Kind: 'fixed', StartTime: '06:30', EndTime: '15:30', BreakMinutes: 60, BreakStart: null, BreakEnd: null, WorkUnits: 1, WeekDays: ALL_DAYS },
+  { Code: 'CA5', Name: 'Ca 5 (bán hàng sáng)', Kind: 'fixed', StartTime: '06:30', EndTime: '14:30', BreakMinutes: 0, BreakStart: null, BreakEnd: null, WorkUnits: 1, WeekDays: ALL_DAYS },
+  { Code: 'CA6', Name: 'Ca 6 (bán hàng tối)', Kind: 'fixed', StartTime: '14:30', EndTime: '22:00', BreakMinutes: 0, BreakStart: null, BreakEnd: null, WorkUnits: 1, WeekDays: ALL_DAYS },
+  { Code: 'PT', Name: 'Part-time tính giờ', Kind: 'flex', StartTime: null, EndTime: null, BreakMinutes: 0, BreakStart: null, BreakEnd: null, WorkUnits: 0, WeekDays: ALL_DAYS },
 ];
 
 const EMPTY_SHIFT: Partial<HrShift> = {
@@ -88,6 +48,8 @@ const EMPTY_SHIFT: Partial<HrShift> = {
   StartTime: '08:00',
   EndTime: '17:00',
   BreakMinutes: 0,
+  BreakStart: null,
+  BreakEnd: null,
   WorkUnits: 1,
   LateGraceMin: 5,
   EarlyGraceMin: 5,
@@ -108,12 +70,18 @@ const EMPTY_LOCATION: Partial<HrLocation> = {
   IsActive: true,
 };
 
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+/** Số phút nghỉ theo khung nghỉ giữa ca (null nếu chưa khai báo đủ 2 giờ). */
+const breakWindowMinutes = (s: Partial<HrShift>) => {
+  if (!s.BreakStart || !s.BreakEnd) return null;
+  const d = toMin(s.BreakEnd) - toMin(s.BreakStart);
+  return d > 0 ? d : d + 1440;
+};
 const minutesOf = (s: Partial<HrShift>) => {
   if (s.Kind !== 'fixed' || !s.StartTime || !s.EndTime) return 0;
-  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   let d = toMin(s.EndTime) - toMin(s.StartTime);
   if (d <= 0) d += 1440;
-  return Math.max(0, d - (s.BreakMinutes || 0));
+  return Math.max(0, d - (breakWindowMinutes(s) ?? (s.BreakMinutes || 0)));
 };
 
 export default function HrSettingsPage() {
@@ -257,11 +225,26 @@ export default function HrSettingsPage() {
                 {shifts.map((s) => (
                   <tr key={s.Id} className={`hover:bg-slate-50 ${s.IsActive ? '' : 'opacity-50'}`} onDoubleClick={() => canEdit && setEditShift(s)}>
                     <td className={`${tdCls} font-mono font-semibold`}>{s.Code}</td>
-                    <td className={tdCls}>{s.Name}</td>
+                    <td className={tdCls}>
+                      {s.Name}
+                      {s.NoPunch && (
+                        <span className="ml-1.5">
+                          <Badge tone="amber">Không cần chấm công</Badge>
+                        </span>
+                      )}
+                    </td>
                     <td className={tdCls}>
                       {s.Kind === 'flex' ? <Badge tone="blue">Tính giờ (chấm lúc nào cũng được)</Badge> : `${s.StartTime} – ${s.EndTime}`}
                     </td>
-                    <td className={`${tdCls} text-right`}>{s.Kind === 'fixed' ? `${s.BreakMinutes} phút` : ''}</td>
+                    <td className={`${tdCls} text-right`}>
+                      {s.Kind !== 'fixed' ? '' : s.BreakStart && s.BreakEnd ? (
+                        <span title="Được chấm ra / vào lại giữa ca">
+                          {s.BreakStart}–{s.BreakEnd} <span className="text-slate-400">({s.BreakMinutes}p)</span>
+                        </span>
+                      ) : (
+                        `${s.BreakMinutes} phút`
+                      )}
+                    </td>
                     <td className={`${tdCls} text-right`}>{s.Kind === 'fixed' ? fmtMinutes(minutesOf(s)) : ''}</td>
                     <td className={`${tdCls} text-right font-mono`}>{s.Kind === 'fixed' ? s.WorkUnits : ''}</td>
                     <td className={tdCls}>{s.Kind === 'fixed' ? `${s.LateGraceMin}p / ${s.EarlyGraceMin}p · vào sớm ≤ ${s.CheckinBeforeMin}p` : ''}</td>
@@ -439,7 +422,7 @@ function ShiftModal({ value, onClose, onSaved }: { value: Partial<HrShift>; onCl
               <p className={labelCls}>Mẫu nhanh</p>
               <div className="flex flex-wrap gap-1">
                 {SHIFT_PRESETS.map((p) => (
-                  <button key={p.Code} type="button" className={btnSecondary} onClick={() => setF((cur) => ({ ...cur, ...p }))}>
+                  <button key={p.Code} type="button" className={btnSecondary} onClick={() => setF((cur) => ({ ...cur, NoPunch: false, ...p }))}>
                     {p.Name}
                   </button>
                 ))}
@@ -482,7 +465,14 @@ function ShiftModal({ value, onClose, onSaved }: { value: Partial<HrShift>; onCl
                 </div>
                 <div>
                   <label className={labelCls}>Nghỉ giữa ca (phút)</label>
-                  <input type="number" min={0} className={fieldCls} value={f.BreakMinutes ?? 0} onChange={(e) => set('BreakMinutes', Number(e.target.value))} />
+                  <input
+                    type="number"
+                    min={0}
+                    className={fieldCls}
+                    disabled={breakWindowMinutes(f) !== null}
+                    value={breakWindowMinutes(f) ?? f.BreakMinutes ?? 0}
+                    onChange={(e) => set('BreakMinutes', Number(e.target.value))}
+                  />
                 </div>
                 <div>
                   <label className={labelCls}>Số công</label>
@@ -496,6 +486,33 @@ function ShiftModal({ value, onClose, onSaved }: { value: Partial<HrShift>; onCl
                     onChange={(e) => set('WorkUnits', Number(e.target.value))}
                   />
                 </div>
+              </div>
+              <div className="rounded border border-slate-200 p-3 space-y-2">
+                <div className="grid grid-cols-4 gap-3 items-end">
+                  <div>
+                    <label className={labelCls}>Nghỉ trưa từ</label>
+                    <input type="time" className={fieldCls} value={f.BreakStart || ''} onChange={(e) => set('BreakStart', e.target.value || null)} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>đến</label>
+                    <input type="time" className={fieldCls} value={f.BreakEnd || ''} onChange={(e) => set('BreakEnd', e.target.value || null)} />
+                  </div>
+                  <div className="col-span-2">
+                    {(f.BreakStart || f.BreakEnd) && (
+                      <button
+                        type="button"
+                        className={btnSecondary}
+                        onClick={() => setF((cur) => ({ ...cur, BreakStart: null, BreakEnd: null }))}
+                      >
+                        Bỏ khung nghỉ
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Không bắt buộc. Khai báo khung nghỉ thì nhân viên được chấm ra / vào lại giữa ca: ra trước giờ nghỉ mới tính về sớm, vào lại
+                  tính muộn so với giờ hết nghỉ. Người không chấm giữa ca vẫn đủ công.
+                </p>
               </div>
               <p className="text-[11px] text-slate-500">
                 Giờ chuẩn: <b>{fmtMinutes(minutesOf(f))}</b>
@@ -547,6 +564,18 @@ function ShiftModal({ value, onClose, onSaved }: { value: Partial<HrShift>; onCl
               })}
             </div>
           </div>
+          {fixed && (
+            <label className="flex items-start gap-2">
+              <input type="checkbox" checked={!!f.NoPunch} onChange={(e) => set('NoPunch', e.target.checked)} className="accent-[#c8773a] mt-0.5" />
+              <span>
+                Không cần chấm công
+                <span className="block text-[11px] text-slate-400">
+                  Ngày áp dụng ca (xếp lịch hoặc ca mặc định của nhân viên) tự tính đủ số công khi hết ca — không vắng, không muộn / sớm.
+                  Ngày lễ, ngày nghỉ cả ngày có đơn không tính.
+                </span>
+              </span>
+            </label>
+          )}
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={f.IsActive !== false} onChange={(e) => set('IsActive', e.target.checked)} className="accent-[#c8773a]" />
             Đang dùng

@@ -60,6 +60,7 @@ interface DeviceUserRow {
   Unmapped: number;
   Imported: number;
   LastPunch: string | null;
+  SortNo?: number | null;
 }
 
 interface StaffOption {
@@ -466,7 +467,7 @@ function DeviceUsersModal({ device, canEdit, onClose }: { device: HrDevice; canE
         <label className="flex items-center gap-1.5 text-xs text-slate-600">
           <input type="checkbox" checked={onlyUnmapped} onChange={(e) => setOnlyUnmapped(e.target.checked)} /> Chỉ mã chưa gắn ({unmappedCount})
         </label>
-        <p className="text-[10px] text-slate-400 flex-1 text-right">Danh sách nhân viên = người đã thiết lập chấm công ở Hồ sơ nhân viên</p>
+        <p className="text-[10px] text-slate-400 flex-1 text-right">Bấm ô Nhân viên rồi gõ tên / mã NV để tìm. Danh sách = người đã thiết lập chấm công, trừ tài khoản đánh dấu "không phải nhân sự"</p>
       </div>
       {!rows ? (
         <div className="p-8 flex justify-center">
@@ -477,6 +478,7 @@ function DeviceUsersModal({ device, canEdit, onClose }: { device: HrDevice; canE
           <table className="w-full text-xs">
             <thead className={theadCls}>
               <tr>
+                <th className={`${thCls} text-left w-10`} title="Thứ tự trên máy vân tay (như app ChumChum Chấm Công)">STT</th>
                 <th className={`${thCls} text-left`}>Mã CC</th>
                 <th className={`${thCls} text-left`}>Tên trên máy</th>
                 <th className={`${thCls} text-left`}>Mã thẻ</th>
@@ -489,6 +491,7 @@ function DeviceUsersModal({ device, canEdit, onClose }: { device: HrDevice; canE
             <tbody>
               {shown.map((r) => (
                 <tr key={r.DeviceUserId} className="border-b border-slate-100">
+                  <td className={`${tdCls} text-slate-400`}>{r.SortNo ?? ''}</td>
                   <td className={`${tdCls} font-mono font-semibold`}>{r.DeviceUserId}</td>
                   <td className={tdCls}>
                     {r.DeviceName || '—'}
@@ -500,22 +503,13 @@ function DeviceUsersModal({ device, canEdit, onClose }: { device: HrDevice; canE
                   <td className={`${tdCls} text-right font-mono ${r.Unmapped ? 'text-[#a35f2c] font-semibold' : ''}`}>{r.Unmapped || ''}</td>
                   <td className={tdCls}>
                     {canEdit ? (
-                      <select
-                        className={fieldCls}
-                        value={r.UserId ?? ''}
+                      <StaffPicker
+                        staff={staff}
+                        value={r.UserId}
+                        code={r.DeviceUserId}
                         disabled={busy === r.DeviceUserId}
-                        onChange={(e) => map(r.DeviceUserId, e.target.value ? Number(e.target.value) : null, r.UserId)}
-                      >
-                        <option value="">— Chưa gắn —</option>
-                        {staff.map((s) => (
-                          <option key={s.UserId} value={s.UserId}>
-                            {s.Name}
-                            {s.EmployeeCode ? ` (${s.EmployeeCode})` : ''}
-                            {s.AttendanceCode && s.AttendanceCode !== r.DeviceUserId ? ` — đang gắn mã ${s.AttendanceCode}` : ''}
-                            {!s.Enabled ? ' — chưa bật chấm công' : ''}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(userId) => map(r.DeviceUserId, userId, r.UserId)}
+                      />
                     ) : (
                       r.EmployeeName || <span className="text-slate-400">Chưa gắn</span>
                     )}
@@ -525,7 +519,7 @@ function DeviceUsersModal({ device, canEdit, onClose }: { device: HrDevice; canE
               ))}
               {!shown.length && (
                 <tr>
-                  <td colSpan={7} className="p-6 text-center text-slate-400">
+                  <td colSpan={8} className="p-6 text-center text-slate-400">
                     {rows.length ? 'Không có mã phù hợp' : 'App chưa gửi danh sách mã chấm công — bấm Đồng bộ ngay trên app'}
                   </td>
                 </tr>
@@ -535,6 +529,141 @@ function DeviceUsersModal({ device, canEdit, onClose }: { device: HrDevice; canE
         </div>
       )}
     </Modal>
+  );
+}
+
+// Chọn nhân viên có ô tìm kiếm (tên / mã NV / mã chấm công, bỏ dấu). Danh sách dùng position: fixed để không bị bảng cuộn cắt.
+const searchKey = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+
+function StaffPicker({
+  staff,
+  value,
+  code,
+  disabled,
+  onChange,
+}: {
+  staff: StaffOption[];
+  value: number | null;
+  code: string;
+  disabled?: boolean;
+  onChange: (userId: number | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const [pos, setPos] = useState<{ left: number; top: number; width: number; up: boolean } | null>(null);
+  const [hi, setHi] = useState(0);
+  const boxRef = React.useRef<HTMLDivElement>(null);
+  const listRef = React.useRef<HTMLDivElement>(null);
+  const current = staff.find((s) => s.UserId === value) || null;
+
+  const options = useMemo(() => {
+    const k = searchKey(q.trim());
+    const list = !k
+      ? staff
+      : staff.filter((s) => searchKey(`${s.Name} ${s.EmployeeCode} ${s.AttendanceCode || ''}`).includes(k));
+    return list.slice(0, 80);
+  }, [staff, q]);
+
+  const place = () => {
+    const r = boxRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const up = window.innerHeight - r.bottom < 280 && r.top > 280;
+    setPos({ left: r.left, top: up ? r.top : r.bottom, width: Math.max(r.width, 280), up });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      const t = e.target as Node | null;
+      if (t && (boxRef.current?.contains(t) || listRef.current?.contains(t))) return;
+      setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
+
+  const pick = (userId: number | null) => {
+    setOpen(false);
+    setQ('');
+    if (userId !== value) onChange(userId);
+  };
+
+  const label = (s: StaffOption) =>
+    `${s.Name}${s.EmployeeCode ? ` (${s.EmployeeCode})` : ''}`;
+
+  return (
+    <div ref={boxRef} className="relative">
+      <input
+        className={fieldCls}
+        disabled={disabled}
+        placeholder={current ? label(current) : '— Chưa gắn — gõ để tìm'}
+        value={open ? q : current ? label(current) : ''}
+        onFocus={() => {
+          setQ('');
+          setHi(0);
+          place();
+          setOpen(true);
+        }}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setHi(0);
+          if (!open) {
+            place();
+            setOpen(true);
+          }
+        }}
+        onKeyDown={(e) => {
+          if (!open) return;
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setHi((h) => Math.min(h + 1, options.length - 1));
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setHi((h) => Math.max(h - 1, 0));
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (options[hi]) pick(options[hi].UserId);
+          } else if (e.key === 'Escape') {
+            setOpen(false);
+            (e.target as HTMLInputElement).blur();
+          }
+        }}
+      />
+      {open && pos && (
+        <div
+          ref={listRef}
+          className="fixed z-[200] bg-white border border-slate-200 rounded-md shadow-lg max-h-64 overflow-auto text-xs"
+          style={{ left: pos.left, width: pos.width, ...(pos.up ? { bottom: window.innerHeight - pos.top + 2 } : { top: pos.top + 2 }) }}
+        >
+          {value !== null && (
+            <button type="button" className="w-full text-left px-3 py-2 text-rose-600 hover:bg-rose-50 border-b border-slate-100" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(null)}>
+              Bỏ gắn mã {code}
+            </button>
+          )}
+          {options.map((s, i) => (
+            <button
+              key={s.UserId}
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setHi(i)}
+              onClick={() => pick(s.UserId)}
+              className={`w-full text-left px-3 py-1.5 ${i === hi ? 'bg-[#fdf6ec]' : ''} ${s.UserId === value ? 'font-semibold text-[#a35f2c]' : 'text-slate-700'}`}
+            >
+              {label(s)}
+              {s.AttendanceCode && s.AttendanceCode !== code && <span className="text-slate-400"> — đang gắn mã {s.AttendanceCode}</span>}
+              {!s.Enabled && <span className="text-rose-500"> — chưa bật chấm công</span>}
+            </button>
+          ))}
+          {!options.length && <p className="px-3 py-2 text-slate-400">Không tìm thấy nhân viên</p>}
+        </div>
+      )}
+    </div>
   );
 }
 

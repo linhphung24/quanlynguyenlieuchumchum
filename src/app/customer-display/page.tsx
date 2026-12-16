@@ -10,6 +10,7 @@ import {
   CustomerDisplayPayload,
   CustomerDisplayMode,
 } from '@/lib/customerDisplaySync';
+import { isDesktopApp } from '@/lib/desktop';
 
 /**
  * Màn hình phụ khách nhìn tại quầy (mở bằng cửa sổ riêng từ máy POS, nhận dữ liệu qua BroadcastChannel/localStorage).
@@ -143,6 +144,8 @@ export default function CustomerDisplayPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('autoFullscreen') !== '1') return;
+    // App máy POS đã đặt cửa sổ toàn màn hình ở màn 2 → không xin toàn màn hình của trình duyệt (tránh hiện nút nhắc)
+    if (params.get('desktop') === '1' || isDesktopApp()) return;
     const t = setTimeout(() => {
       if (!document.fullscreenElement) {
         document.documentElement.requestFullscreen().catch(() => setShowFsPrompt(true));

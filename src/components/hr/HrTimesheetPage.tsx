@@ -4,8 +4,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { Badge, Icon, Kpi, KpiGrid, Modal, SearchInput, Spinner, btnPrimary, btnSecondary, pageCls, toolbarCls } from '@/components/shared/ui';
-import { fmtDate } from '@/lib/utils';
+import { fmtDate, todayStr } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook } from '@/lib/excelReport';
+import HrImportPunchesModal from './HrImportPunchesModal';
 import {
   EMPLOYMENT_LABELS,
   EmploymentType,
@@ -36,26 +37,96 @@ const stripVn = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replac
 
 const n2 = (n: number) => (Math.round(n * 100) / 100).toLocaleString('vi-VN');
 
-function cellCls(d: TsDay) {
-  if (d.absent) return 'bg-rose-50 text-rose-700 font-semibold';
-  if (d.missingOut) return 'bg-amber-50 text-[#a35f2c]';
-  if (d.leave) return 'bg-[#fdf6ec] text-[#a35f2c]';
-  if (d.holiday) return 'bg-slate-100 text-slate-600';
-  if (d.late || d.early) return 'text-rose-700';
-  return 'text-slate-800';
+/** Kiểu xem bảng công (giống HappyTime). */
+type ViewMode = 'units' | 'hours' | 'detail' | 'unitsReq' | 'hoursReq';
+const VIEWS: { id: ViewMode; icon: 'grid' | 'clock' | 'eye' | 'list' | 'history'; label: string }[] = [
+  { id: 'units', icon: 'grid', label: 'Bảng công (số công)' },
+  { id: 'hours', icon: 'clock', label: 'Bảng công số giờ làm việc' },
+  { id: 'detail', icon: 'eye', label: 'Bảng công chi tiết (giờ vào - ra)' },
+  { id: 'unitsReq', icon: 'list', label: 'Bảng công tổng hợp (kèm ký hiệu đơn từ)' },
+  { id: 'hoursReq', icon: 'history', label: 'Bảng công số giờ (kèm ký hiệu đơn từ)' },
+];
+const VIEW_KEY = 'hr_ts_view';
+
+type Tone = 'ok' | 'late' | 'none' | 'request' | 'holiday' | 'error' | 'both' | 'future';
+/** Màu từng ô — chú thích ở chân trang (LEGEND). */
+const TONE_CLS: Record<Tone, string> = {
+  ok: 'bg-emerald-50 text-emerald-800',
+  late: 'bg-orange-100 text-orange-800',
+  none: 'bg-slate-50 text-slate-400',
+  request: 'bg-blue-50 text-blue-800',
+  holiday: 'bg-cyan-50 text-cyan-800',
+  error: 'bg-rose-100 text-rose-700 font-semibold',
+  both: 'bg-yellow-100 text-yellow-900',
+  future: 'text-slate-300',
+};
+const LEGEND: { tone: Tone; label: string }[] = [
+  { tone: 'ok', label: 'Chấm công đúng giờ' },
+  { tone: 'late', label: 'Đi muộn / Về sớm / Thiếu ca' },
+  { tone: 'none', label: 'Không chấm công' },
+  { tone: 'request', label: 'Có đơn từ' },
+  { tone: 'holiday', label: 'Nghỉ lễ' },
+  { tone: 'error', label: 'Có lỗi (thiếu giờ ra / vắng ca đã xếp)' },
+  { tone: 'both', label: 'Vừa có đơn nghỉ vừa có chấm công' },
+];
+
+function toneOf(d: TsDay, today: string): Tone {
+  if (d.date > today) return 'future';
+  const punched = d.punched ?? (d.minutes > 0 || d.missingOut);
+  if (d.missingOut || d.absent) return 'error';
+  if (d.leave && punched) return 'both';
+  if (punched && (d.late || d.early || d.missingShifts?.length)) return 'late';
+  if (punched) return 'ok';
+  if (d.auto && !d.leave) return 'ok';
+  if (d.leave || d.hasRequest) return 'request';
+  if (d.holiday) return 'holiday';
+  return 'none';
+}
+
+const hoursOf = (d: TsDay) => Math.round((d.roundedMinutes / 60) * 100) / 100;
+const num = (n: number) => String(n).replace('.', ',');
+const leaveSym = (d: TsDay) => (d.leave ? `${d.leave}${d.leaveDays === 0.5 ? '½' : ''}` : '');
+
+/** Nội dung ô theo kiểu xem (dùng cả cho bảng lẫn Excel). */
+function cellText(d: TsDay, view: ViewMode, today: string): string {
+  if (d.date > today) return '-';
+  switch (view) {
+    case 'units':
+      return num(d.units);
+    case 'hours':
+      return num(hoursOf(d));
+    case 'detail':
+      if (!d.firstIn && !d.lastOut) return d.leave ? leaveSym(d) : d.holiday ? 'L' : '';
+      return `${d.firstIn || '--:--'} - ${d.lastOut || '--:--'}`;
+    case 'unitsReq':
+      return d.code || '0';
+    case 'hoursReq': {
+      const h = hoursOf(d);
+      let c = h ? num(h) : '';
+      const l = leaveSym(d);
+      if (l) c = c ? `${c}+${l}` : l;
+      if (!c && d.holiday) c = 'L';
+      if (!c && d.absent) c = 'V';
+      if (d.missingOut) c = `${c}?`;
+      return c || '0';
+    }
+  }
 }
 
 function dayTitle(d: TsDay) {
   const parts = [fmtDate(d.date)];
   if (d.shifts.length) parts.push(`Ca: ${d.shifts.join(', ')}`);
+  if (d.firstIn || d.lastOut) parts.push(`Vào ${d.firstIn || '--:--'} · Ra ${d.lastOut || '--:--'}`);
   if (d.minutes) parts.push(`Giờ làm: ${fmtMinutes(d.minutes)}${d.roundedMinutes !== d.minutes ? ` (làm tròn ${fmtMinutes(d.roundedMinutes)})` : ''}`);
   if (d.lateMinutes) parts.push(`Muộn ${d.lateMinutes} phút${d.lateExcused ? ' (có đơn)' : ''}`);
   if (d.earlyMinutes) parts.push(`Về sớm ${d.earlyMinutes} phút${d.earlyExcused ? ' (có đơn)' : ''}`);
   if (d.leave) parts.push(d.leave === 'P' ? 'Nghỉ phép' : d.leave === 'KP' ? 'Nghỉ không lương' : 'Công tác');
   if (d.holiday) parts.push(`Lễ: ${d.holiday}`);
   if (d.otMinutes) parts.push(`Làm thêm ${fmtMinutes(d.otMinutes)}`);
+  if (d.auto) parts.push('Tự tính công — ca không cần chấm công');
   if (d.absent) parts.push('Vắng (đã xếp ca, không chấm)');
   if (d.missingOut) parts.push('Thiếu giờ ra — không tính công');
+  if (d.missingShifts?.length) parts.push(`Thiếu ca đã xếp: ${d.missingShifts.join(', ')} — không tính công ca này`);
   return parts.join('\n');
 }
 
@@ -68,6 +139,18 @@ export default function HrTimesheetPage() {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<'all' | 'late' | 'absent' | 'missing'>('all');
   const [detail, setDetail] = useState<TsRow | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [view, setViewState] = useState<ViewMode>('units');
+  useEffect(() => {
+    const v = localStorage.getItem(VIEW_KEY) as ViewMode | null;
+    if (v && VIEWS.some((x) => x.id === v)) setViewState(v);
+  }, []);
+  const setView = (v: ViewMode) => {
+    setViewState(v);
+    localStorage.setItem(VIEW_KEY, v);
+  };
+  const today = todayStr();
+  const isHoursView = view === 'hours' || view === 'hoursReq';
 
   const load = useCallback(async () => {
     setTs(null);
@@ -137,7 +220,11 @@ export default function HrTimesheetPage() {
     ];
     const grid = buildReportSheet({
       title: `BẢNG CHẤM CÔNG THÁNG ${monthLabel(month)}`,
-      infoLines: [...company, 'Ký hiệu: số = công · Xh = giờ (ca tính giờ) · P phép · KP không lương · CT công tác · L lễ · V vắng · ? thiếu giờ ra'],
+      infoLines: [
+        ...company,
+        `Kiểu xem: ${VIEWS.find((v) => v.id === view)?.label}`,
+        'Ký hiệu: P phép · KP không lương · CT công tác · L lễ · V vắng · ? thiếu giờ ra · ! thiếu ca đã xếp · - chưa tới ngày',
+      ],
       groups: [
         { label: 'STT', span: 1 },
         { label: 'Mã NV', span: 1 },
@@ -153,7 +240,7 @@ export default function HrTimesheetPage() {
         { header: 'Bộ phận', width: 14 },
         ...ts.dates.map((d) => ({
           header: `${d.slice(8)} ${WEEKDAY_SHORT[weekdayNum(d)]}`,
-          width: 6,
+          width: view === 'detail' ? 13 : 6,
         })),
         ...totalCols.map((h) => ({
           header: h,
@@ -166,7 +253,7 @@ export default function HrTimesheetPage() {
         r.EmployeeCode,
         r.Name,
         r.Department,
-        ...r.days.map((d) => d.code),
+        ...r.days.map((d) => cellText(d, view, today)),
         r.totals.units,
         r.totals.hours,
         r.totals.paidLeave,
@@ -235,9 +322,31 @@ export default function HrTimesheetPage() {
           {ts && (ts.locked ? <Badge tone="amber">Đã khoá</Badge> : <Badge>Chưa khoá</Badge>)}
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <SearchInput value={q} onChange={setQ} placeholder="Tìm nhân viên" className="w-44" />
-          <button className={btnSecondary} onClick={load}>
-            <Icon name="refresh" /> Nạp lại
+          <SearchInput value={q} onChange={setQ} placeholder="Tìm tên, mã nhân viên" className="w-48" />
+          <div className="flex items-center gap-1 text-[11px] text-slate-500">
+            <span className="hidden xl:inline">Kiểu xem:</span>
+            <div className="flex rounded-md border border-slate-300 overflow-hidden">
+              {VIEWS.map((v) => (
+                <button
+                  key={v.id}
+                  title={v.label}
+                  onClick={() => setView(v.id)}
+                  className={`h-8 w-8 flex items-center justify-center border-r last:border-r-0 border-slate-200 ${
+                    view === v.id ? 'bg-[#c8773a] text-white' : 'bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <Icon name={v.icon} />
+                </button>
+              ))}
+            </div>
+          </div>
+          {canEdit && (
+            <button className={btnSecondary} onClick={() => setImportOpen(true)} title="Tải lên dữ liệu chấm công từ file Excel">
+              <Icon name="upload" /> Tải lên dữ liệu
+            </button>
+          )}
+          <button className={btnSecondary} onClick={load} title="Nạp lại">
+            <Icon name="refresh" />
           </button>
           {canEdit && ts && (
             <button className={btnSecondary} onClick={toggleLock}>
@@ -277,8 +386,13 @@ export default function HrTimesheetPage() {
         />
       </KpiGrid>
       <p className="px-4 py-1.5 text-[11px] text-slate-500 bg-white border-b border-slate-100">
-        Ký hiệu: <b>1</b> = số công · <b>4,5h</b> = giờ (ca tính giờ, đã làm tròn) · <b>P</b> phép · <b>KP</b> không lương · <b>CT</b> công tác · <b>L</b> lễ ·{' '}
-        <b className="text-rose-700">V</b> vắng · <b>?</b> thiếu giờ ra · chữ đỏ = đi muộn / về sớm. Rê chuột vào ô để xem chi tiết, bấm tên để xem tổng hợp.
+        <b className="text-slate-700">{VIEWS.find((v) => v.id === view)?.label}</b>
+        {view === 'unitsReq' || view === 'hoursReq' ? (
+          <>
+            {' '}· <b>P</b> phép · <b>KP</b> không lương · <b>CT</b> công tác · <b>L</b> lễ · <b>V</b> vắng · <b>?</b> thiếu giờ ra · <b>!</b> thiếu ca đã xếp
+          </>
+        ) : null}
+        {' '}· Rê chuột vào ô để xem chi tiết, bấm tên để xem tổng hợp.
       </p>
       <div className="flex-1 overflow-auto bg-white">
         {!ts ? (
@@ -297,15 +411,20 @@ export default function HrTimesheetPage() {
                     <th
                       key={d}
                       title={hol?.Name}
-                      className={`px-0.5 py-1 font-medium border-b border-slate-200 w-9 text-center ${hol ? 'text-rose-600' : wd === 7 ? 'text-slate-700' : ''}`}
+                      className={`px-0.5 py-1 font-medium border-b border-slate-200 text-center ${view === 'detail' ? 'min-w-[92px]' : 'min-w-[38px]'} ${
+                        hol ? 'text-rose-600' : wd === 7 ? 'text-slate-400' : ''
+                      }`}
                     >
                       <div>{d.slice(8)}</div>
                       <div className="font-normal">{WEEKDAY_SHORT[wd]}</div>
                     </th>
                   );
                 })}
-                {['Công', 'Giờ', 'P', 'KP', 'CT', 'Lễ', 'Muộn', 'Sớm', 'Vắng'].map((h) => (
-                  <th key={h} className="px-2 py-1 font-medium border-b border-l border-slate-200 text-right">
+                {[isHoursView ? 'Giờ thực tế' : 'Công thực tế', isHoursView ? 'Công' : 'Giờ', 'P', 'KP', 'CT', 'Lễ', 'Muộn', 'Sớm', 'Vắng'].map((h, i) => (
+                  <th
+                    key={h}
+                    className={`px-2 py-1 font-medium border-b border-l border-slate-200 text-right whitespace-nowrap ${i === 0 ? 'bg-[#fdf6ec] text-[#a35f2c]' : ''}`}
+                  >
                     {h}
                   </th>
                 ))}
@@ -323,19 +442,30 @@ export default function HrTimesheetPage() {
                 <tr key={r.UserId} className="hover:bg-slate-50/60">
                   <td className="sticky left-0 z-10 bg-white px-3 py-1 border-b border-r border-slate-100">
                     <button className="text-left" onClick={() => setDetail(r)}>
-                      <div className="font-semibold text-slate-900 hover:text-[#a35f2c]">{r.Name}</div>
+                      <div className="font-semibold text-slate-900 hover:text-[#a35f2c]">
+                        {r.Name}
+                        {r.EmployeeCode && <span className="ml-1.5 text-[10px] font-normal text-[#a35f2c]">{r.EmployeeCode}</span>}
+                      </div>
                       <div className="text-[10px] text-slate-400">
                         {r.Department || '—'} · {EMPLOYMENT_LABELS[r.EmploymentType as EmploymentType] || r.EmploymentType}
                       </div>
                     </button>
                   </td>
                   {r.days.map((d) => (
-                    <td key={d.date} title={dayTitle(d)} className={`px-0.5 py-1 text-center border-b border-slate-100 font-mono ${cellCls(d)}`}>
-                      {d.code}
+                    <td
+                      key={d.date}
+                      title={d.date > today ? undefined : dayTitle(d)}
+                      className={`px-1 py-1.5 text-center border-b border-r border-white font-mono whitespace-nowrap ${TONE_CLS[toneOf(d, today)]}`}
+                    >
+                      {cellText(d, view, today)}
                     </td>
                   ))}
-                  <td className="px-2 py-1 text-right border-b border-l border-slate-100 font-mono font-semibold">{n2(r.totals.units)}</td>
-                  <td className="px-2 py-1 text-right border-b border-l border-slate-100 font-mono">{r.totals.hours ? n2(r.totals.hours) : ''}</td>
+                  <td className="px-2 py-1 text-right border-b border-l border-slate-100 font-mono font-semibold bg-[#fdf6ec] text-[#a35f2c]">
+                    {isHoursView ? n2(r.totals.hours) : n2(r.totals.units)}
+                  </td>
+                  <td className="px-2 py-1 text-right border-b border-l border-slate-100 font-mono">
+                    {isHoursView ? (r.totals.units ? n2(r.totals.units) : '') : r.totals.hours ? n2(r.totals.hours) : ''}
+                  </td>
                   <td className="px-2 py-1 text-right border-b border-l border-slate-100 font-mono">{r.totals.paidLeave || ''}</td>
                   <td className="px-2 py-1 text-right border-b border-l border-slate-100 font-mono">{r.totals.unpaidLeave || ''}</td>
                   <td className="px-2 py-1 text-right border-b border-l border-slate-100 font-mono">{r.totals.business || ''}</td>
@@ -355,7 +485,26 @@ export default function HrTimesheetPage() {
           </table>
         )}
       </div>
+      <div className="px-4 py-1.5 border-t border-slate-200 bg-white flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
+        {LEGEND.map((l) => (
+          <span key={l.tone} className="flex items-center gap-1.5">
+            <span className={`inline-block w-3 h-3 rounded-sm border border-slate-200 ${TONE_CLS[l.tone]}`} />
+            {l.label}
+          </span>
+        ))}
+      </div>
       {detail && ts && <RowDetail row={detail} rules={ts.rules} month={month} onClose={() => setDetail(null)} />}
+      {importOpen && ts && (
+        <HrImportPunchesModal
+          month={month}
+          rows={ts.rows}
+          onClose={() => setImportOpen(false)}
+          onDone={() => {
+            setImportOpen(false);
+            load();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -368,7 +517,7 @@ function RowDetail({ row, rules, month, onClose }: { row: TsRow; rules: HrRules;
       <span className="font-mono">{value}</span>
     </div>
   );
-  const issues = row.days.filter((d) => d.lateMinutes || d.earlyMinutes || d.absent || d.missingOut);
+  const issues = row.days.filter((d) => d.lateMinutes || d.earlyMinutes || d.absent || d.missingOut || d.missingShifts?.length);
   return (
     <Modal title={row.Name} subtitle={`Bảng công tháng ${monthLabel(month)}`} onClose={onClose} width="max-w-xl">
       <div className="p-5">
@@ -414,6 +563,7 @@ function RowDetail({ row, rules, month, onClose }: { row: TsRow; rules: HrRules;
                         d.earlyMinutes ? `về sớm ${d.earlyMinutes}'${d.earlyExcused ? ' (có đơn)' : ''}` : '',
                         d.absent ? 'vắng' : '',
                         d.missingOut ? 'thiếu giờ ra' : '',
+                        d.missingShifts?.length ? `thiếu ${d.missingShifts.join(', ')}` : '',
                       ]
                         .filter(Boolean)
                         .join(' · ')}

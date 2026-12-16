@@ -103,6 +103,7 @@ export function ensureHrSchema(): Promise<void> {
         CREATE INDEX IX_HrPunches_Date ON HrPunches (WorkDate);
       END`)
       .then(() => executeNonQuery(SCHEMA_V2))
+      .then(() => executeNonQuery(SEED_NOPUNCH_SHIFT))
       .then(() => undefined)
       .catch((e) => {
         ready = null;
@@ -111,6 +112,21 @@ export function ensureHrSchema(): Promise<void> {
   }
   return ready;
 }
+
+/**
+ * Ca mặc định "Hành chính 8h–17h (không chấm công)" = 1 công — tạo 1 lần (cờ HrSettings `seed_nopunch_shift`),
+ * xoá đi không tự tạo lại. Batch riêng vì cột NoPunch vừa thêm ở SCHEMA_V2.
+ */
+const SEED_NOPUNCH_SHIFT = `
+  IF NOT EXISTS (SELECT 1 FROM HrSettings WHERE [Key] = 'seed_nopunch_shift')
+  BEGIN
+    IF NOT EXISTS (SELECT 1 FROM HrShifts WHERE NoPunch = 1) AND NOT EXISTS (SELECT 1 FROM HrShifts WHERE Code = 'HC')
+      INSERT INTO HrShifts (Code, Name, Kind, StartTime, EndTime, BreakMinutes, BreakStart, BreakEnd, WorkUnits,
+        LateGraceMin, EarlyGraceMin, CheckinBeforeMin, WeekDays, Color, IsActive, NoPunch, CreatedBy)
+      VALUES ('HC', N'Hành chính (không chấm công)', 'fixed', '08:00', '17:00', 60, '12:00', '13:00', 1,
+        0, 0, 60, '[1,2,3,4,5,6]', NULL, 1, 1, N'Hệ thống');
+    INSERT INTO HrSettings ([Key], Value, UpdatedBy, UpdatedAt) VALUES ('seed_nopunch_shift', '1', N'Hệ thống', SYSUTCDATETIME());
+  END`;
 
 /**
  * Giai đoạn 2–3: xếp ca, đơn từ, ngày lễ, khoá bảng công, quy định (key/value), hồ sơ + lương, bảng lương,
@@ -248,6 +264,12 @@ const SCHEMA_V2 = `
     ALTER TABLE HrRequests ADD
       Attachments NVARCHAR(MAX) NULL, CreatedBy NVARCHAR(100) NULL,
       OtFrom CHAR(5) NULL, OtTo CHAR(5) NULL, BreakMinutes INT NULL;
+  IF COL_LENGTH('HrShifts', 'BreakStart') IS NULL
+    ALTER TABLE HrShifts ADD BreakStart CHAR(5) NULL, BreakEnd CHAR(5) NULL;
+  IF COL_LENGTH('HrShifts', 'NoPunch') IS NULL
+    ALTER TABLE HrShifts ADD NoPunch BIT NOT NULL CONSTRAINT DF_HrShifts_NoPunch DEFAULT 0;
+  IF COL_LENGTH('Users', 'HrExcluded') IS NULL
+    ALTER TABLE Users ADD HrExcluded BIT NOT NULL CONSTRAINT DF_Users_HrExcluded DEFAULT 0;
   IF OBJECT_ID('HrStatusHistory') IS NULL
     CREATE TABLE HrStatusHistory (
       Id INT IDENTITY(1,1) PRIMARY KEY,

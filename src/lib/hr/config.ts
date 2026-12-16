@@ -47,6 +47,12 @@ export interface HrShift {
   StartTime: string | null;
   EndTime: string | null;
   BreakMinutes: number;
+  /**
+   * Nghỉ giữa ca (HH:mm, cả 2 cùng có hoặc cùng null). Có khung nghỉ → nhân viên chấm ra / vào lại giữa ca được:
+   * ra trước giờ nghỉ mới tính về sớm, vào lại tính muộn so với giờ hết nghỉ. Người không chấm giữa ca vẫn đủ công.
+   */
+  BreakStart: string | null;
+  BreakEnd: string | null;
   /** Số công của ca (1 = 1 ngày công, 0.5 = nửa công). */
   WorkUnits: number;
   LateGraceMin: number;
@@ -57,6 +63,11 @@ export interface HrShift {
   WeekDays: number[];
   Color: string;
   IsActive: boolean;
+  /**
+   * Ca KHÔNG cần chấm công (vd hành chính 08:00–17:00): ngày áp dụng ca (xếp lịch hoặc ca mặc định của NV)
+   * đã qua / hôm nay → tự tính đủ WorkUnits, không vắng, không muộn / sớm. Có chấm công cũng không ảnh hưởng.
+   */
+  NoPunch: boolean;
   UpdatedBy: string | null;
   UpdatedAt: string | null;
 }
@@ -75,6 +86,8 @@ export interface HrEmployee {
   AvatarUrl: string | null;
   /** Đã có dòng thiết lập trong HrEmployees chưa. */
   Configured: boolean;
+  /** Không phải nhân sự (tài khoản máy chung...) → không có trong bảng công, bảng lương, gắn mã chấm công. */
+  NotStaff: boolean;
   Enabled: boolean;
   EmployeeCode: string;
   Department: string;
@@ -302,6 +315,8 @@ function mapShift(r: any): HrShift {
     StartTime: r.StartTime ? String(r.StartTime).trim() : null,
     EndTime: r.EndTime ? String(r.EndTime).trim() : null,
     BreakMinutes: Number(r.BreakMinutes) || 0,
+    BreakStart: r.BreakStart && r.BreakEnd ? String(r.BreakStart).trim() : null,
+    BreakEnd: r.BreakStart && r.BreakEnd ? String(r.BreakEnd).trim() : null,
     WorkUnits: Number(r.WorkUnits) || 0,
     LateGraceMin: Number(r.LateGraceMin) || 0,
     EarlyGraceMin: Number(r.EarlyGraceMin) || 0,
@@ -309,6 +324,7 @@ function mapShift(r: any): HrShift {
     WeekDays: days.sort((a, b) => a - b),
     Color: r.Color || 'orange',
     IsActive: !!r.IsActive,
+    NoPunch: r.Kind !== 'flex' && !!r.NoPunch,
     UpdatedBy: r.UpdatedBy || r.CreatedBy || null,
     UpdatedAt: iso(r.UpdatedAt || r.CreatedAt),
   };
@@ -345,6 +361,21 @@ export async function saveShift(input: any, actor: string): Promise<HrShift> {
   if (kind === 'fixed' && start === end) throw httpError('Giờ vào và giờ ra không được trùng nhau');
   const days = (Array.isArray(input?.WeekDays) ? input.WeekDays : []).map(Number).filter((d: number) => d >= 1 && d <= 7);
   if (!days.length) throw httpError('Chọn ít nhất 1 ngày áp dụng');
+  // Nghỉ giữa ca: cả 2 giờ cùng có, nằm trong ca → số phút nghỉ = độ dài khung nghỉ
+  let breakStart: string | null = null;
+  let breakEnd: string | null = null;
+  if (kind === 'fixed' && (input?.BreakStart || input?.BreakEnd)) {
+    if (!isHhmm(input?.BreakStart) || !isHhmm(input?.BreakEnd)) throw httpError('Nhập giờ nghỉ giữa ca dạng HH:mm (cả bắt đầu và kết thúc)');
+    const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+    const rel = (t: string) => (toMin(t) - toMin(start) + 1440) % 1440;
+    const span = rel(end) || 1440;
+    const bs = rel(input.BreakStart);
+    const be = rel(input.BreakEnd);
+    if (!(bs > 0 && be > bs && be < span)) throw httpError('Giờ nghỉ giữa ca phải nằm trong ca và giờ kết thúc sau giờ bắt đầu');
+    breakStart = input.BreakStart;
+    breakEnd = input.BreakEnd;
+    input = { ...input, BreakMinutes: be - bs };
+  }
   const dup = await executeQuery<any>('SELECT Id FROM HrShifts WHERE Code = @Code AND Id <> @Id', {
     Code: { type: sql.NVarChar(20), value: code },
     Id: { type: sql.Int, value: id },
@@ -359,34 +390,37 @@ export async function saveShift(input: any, actor: string): Promise<HrShift> {
     StartTime: { type: sql.Char(5), value: start },
     EndTime: { type: sql.Char(5), value: end },
     BreakMinutes: { type: sql.Int, value: kind === 'fixed' ? int(input?.BreakMinutes, 0, 600, 0) : 0 },
+    BreakStart: { type: sql.Char(5), value: breakStart },
+    BreakEnd: { type: sql.Char(5), value: breakEnd },
     WorkUnits: { type: sql.Decimal(4, 2), value: Number.isFinite(units) ? units : 1 },
     LateGraceMin: { type: sql.Int, value: int(input?.LateGraceMin, 0, 120, 5) },
     EarlyGraceMin: { type: sql.Int, value: int(input?.EarlyGraceMin, 0, 120, 5) },
     CheckinBeforeMin: { type: sql.Int, value: int(input?.CheckinBeforeMin, 0, 360, 60) },
     WeekDays: { type: sql.VarChar(30), value: JSON.stringify(Array.from(new Set(days)).sort()) },
     Color: { type: sql.VarChar(20), value: str(input?.Color, 20) || 'orange' },
+    NoPunch: { type: sql.Bit, value: kind === 'fixed' && input?.NoPunch ? 1 : 0 },
     IsActive: { type: sql.Bit, value: input?.IsActive === false ? 0 : 1 },
     By: { type: sql.NVarChar(100), value: actor },
   };
   let newId = id;
   if (id) {
     const rows = await executeQuery<any>(
-      `UPDATE HrShifts SET Code=@Code, Name=@Name, Kind=@Kind, StartTime=@StartTime, EndTime=@EndTime, BreakMinutes=@BreakMinutes,
+      `UPDATE HrShifts SET Code=@Code, Name=@Name, Kind=@Kind, StartTime=@StartTime, EndTime=@EndTime, BreakMinutes=@BreakMinutes, BreakStart=@BreakStart, BreakEnd=@BreakEnd,
          WorkUnits=@WorkUnits, LateGraceMin=@LateGraceMin, EarlyGraceMin=@EarlyGraceMin, CheckinBeforeMin=@CheckinBeforeMin,
-         WeekDays=@WeekDays, Color=@Color, IsActive=@IsActive, UpdatedBy=@By, UpdatedAt=SYSUTCDATETIME()
+         WeekDays=@WeekDays, Color=@Color, IsActive=@IsActive, NoPunch=@NoPunch, UpdatedBy=@By, UpdatedAt=SYSUTCDATETIME()
        OUTPUT inserted.Id WHERE Id=@Id`,
       P
     );
     if (!rows.length) throw httpError('Không tìm thấy ca', 404);
   } else {
     const rows = await executeQuery<any>(
-      `INSERT INTO HrShifts (Code, Name, Kind, StartTime, EndTime, BreakMinutes, WorkUnits, LateGraceMin, EarlyGraceMin, CheckinBeforeMin, WeekDays, Color, IsActive, CreatedBy)
-       OUTPUT inserted.Id VALUES (@Code, @Name, @Kind, @StartTime, @EndTime, @BreakMinutes, @WorkUnits, @LateGraceMin, @EarlyGraceMin, @CheckinBeforeMin, @WeekDays, @Color, @IsActive, @By)`,
+      `INSERT INTO HrShifts (Code, Name, Kind, StartTime, EndTime, BreakMinutes, BreakStart, BreakEnd, WorkUnits, LateGraceMin, EarlyGraceMin, CheckinBeforeMin, WeekDays, Color, IsActive, NoPunch, CreatedBy)
+       OUTPUT inserted.Id VALUES (@Code, @Name, @Kind, @StartTime, @EndTime, @BreakMinutes, @BreakStart, @BreakEnd, @WorkUnits, @LateGraceMin, @EarlyGraceMin, @CheckinBeforeMin, @WeekDays, @Color, @IsActive, @NoPunch, @By)`,
       P
     );
     newId = Number(rows[0].Id);
   }
-  await logAudit(actor, actor, id ? 'update' : 'create', 'HrShift', String(newId), `${code} ${name} ${start || ''}-${end || ''}`);
+  await logAudit(actor, actor, id ? 'update' : 'create', 'HrShift', String(newId), `${code} ${name} ${start || ''}-${end || ''}${breakStart ? ` nghỉ ${breakStart}-${breakEnd}` : ''}${kind === 'fixed' && input?.NoPunch ? ' · không cần chấm công' : ''}`);
   const rows = await executeQuery<any>('SELECT * FROM HrShifts WHERE Id=@Id', { Id: { type: sql.Int, value: newId } });
   return mapShift(rows[0]);
 }
@@ -422,7 +456,8 @@ function mapEmployee(r: any, groups: Map<number, string[]>): HrEmployee {
     Phone: r.Phone || '',
     AvatarUrl: r.AvatarUrl || null,
     Configured: configured,
-    Enabled: configured && !!r.Enabled,
+    NotStaff: !!r.HrExcluded,
+    Enabled: configured && !!r.Enabled && !r.HrExcluded,
     EmployeeCode: r.EmployeeCode || '',
     Department: r.Department || '',
     EmploymentType: type,
@@ -470,7 +505,7 @@ async function loadGroupNames(): Promise<Map<number, string[]>> {
   return map;
 }
 
-const EMP_SELECT = `SELECT u.Id, u.Username, u.FullName, u.Role, u.Position, u.Phone, u.AvatarUrl, u.Birthday, u.Email, u.Address,
+const EMP_SELECT = `SELECT u.Id, u.Username, u.FullName, u.Role, u.HrExcluded, u.Position, u.Phone, u.AvatarUrl, u.Birthday, u.Email, u.Address,
     e.UserId AS HrUserId, e.Enabled, e.EmployeeCode, e.Department, e.EmploymentType, e.StartDate, e.ShiftIds, e.LocationIds, e.Note,
     e.UpdatedBy AS HrUpdatedBy, e.UpdatedAt AS HrUpdatedAt,
     e.SalaryType, e.BaseSalary, e.HourlyRate, e.Allowances, e.InsuranceSalary, e.Gender, e.IdNumber, e.IdIssueDate, e.IdIssuePlace,
@@ -500,8 +535,11 @@ export async function getEmployee(userId: number): Promise<HrEmployee | null> {
 /** Có được chấm công không (đã thiết lập + bật) — dùng cho ô Chấm công trên app. */
 export async function isAttendanceEnabled(userId: number): Promise<boolean> {
   await ensureHrSchema();
-  const rows = await executeQuery<any>('SELECT Enabled FROM HrEmployees WHERE UserId = @Id', { Id: { type: sql.Int, value: userId } });
-  return !!rows[0]?.Enabled;
+  const rows = await executeQuery<any>(
+    'SELECT e.Enabled, u.HrExcluded FROM HrEmployees e JOIN Users u ON u.Id = e.UserId WHERE e.UserId = @Id',
+    { Id: { type: sql.Int, value: userId } }
+  );
+  return !!rows[0]?.Enabled && !rows[0]?.HrExcluded;
 }
 
 export async function saveEmployee(userId: number, input: any, actor: string, opts: { canSalary?: boolean } = {}): Promise<HrEmployee> {
@@ -714,6 +752,29 @@ export async function listStatusHistory(userId: number): Promise<HrStatusEntry[]
       CreatedAt: new Date(r.CreatedAt).toISOString(),
     };
   });
+}
+
+/**
+ * Đánh dấu tài khoản KHÔNG phải nhân sự (tài khoản máy chung, máy POS...) — cột `Users.HrExcluded`.
+ * Không xoá gì: chỉ ẩn khỏi bảng công, bảng lương, lịch ca, gắn mã chấm công và chặn chấm công. Bỏ đánh dấu = như cũ.
+ */
+export async function setNotStaff(userIds: number[], notStaff: boolean, actor: string): Promise<number> {
+  await ensureHrSchema();
+  const ids = Array.from(new Set(userIds.map(Number).filter((n) => Number.isInteger(n) && n > 0))).slice(0, 500);
+  if (!ids.length) throw httpError('Chưa chọn tài khoản');
+  const rows = await executeQuery<any>(
+    `SELECT Id, ISNULL(NULLIF(FullName, ''), Username) AS Name FROM Users WHERE Id IN (${ids.join(',')}) AND HrExcluded <> @V`,
+    { V: { type: sql.Bit, value: notStaff ? 1 : 0 } }
+  );
+  if (!rows.length) return 0;
+  await executeNonQuery(`UPDATE Users SET HrExcluded = @V WHERE Id IN (${rows.map((r) => Number(r.Id)).join(',')})`, {
+    V: { type: sql.Bit, value: notStaff ? 1 : 0 },
+  });
+  for (const r of rows) {
+    await logAudit(actor, actor, 'update', 'HrEmployee', String(r.Id),
+      `${r.Name} | ${notStaff ? 'Đánh dấu KHÔNG phải nhân sự (bỏ khỏi bảng công, bảng lương)' : 'Bỏ đánh dấu không phải nhân sự'}`);
+  }
+  return rows.length;
 }
 
 /**

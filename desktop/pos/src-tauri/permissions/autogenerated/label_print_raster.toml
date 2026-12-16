@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-label-print-raster"
+description = "Enables the label_print_raster command without any pre-configured scope."
+commands.allow = ["label_print_raster"]
+
+[[permission]]
+identifier = "deny-label-print-raster"
+description = "Denies the label_print_raster command without any pre-configured scope."
+commands.deny = ["label_print_raster"]

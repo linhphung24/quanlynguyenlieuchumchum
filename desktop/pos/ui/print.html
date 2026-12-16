@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>In</title>
+  <style>
+    html, body { margin: 0; padding: 0; background: #fff; }
+    @page { margin: 0; }
+  </style>
+</head>
+<body>
+  <div id="job"></div>
+  <script>
+    /*
+     * Cửa sổ ẩn dùng để in không hộp thoại. App gửi sự kiện print-job {id, kind, styles, body, widthMm, heightMm}
+     * → dựng nội dung, đợi CSS / ảnh tải (tối đa 4 giây) → đo chiều cao bill → gọi print_page để app in cửa sổ này.
+     */
+    const T = window.__TAURI__;
+    const box = document.getElementById('job');
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    function waitLoads() {
+      const nodes = [...box.querySelectorAll('link[rel="stylesheet"], img')];
+      const one = (n) =>
+        new Promise((resolve) => {
+          if (n.tagName === 'IMG' && n.complete) return resolve();
+          if (n.tagName === 'LINK' && n.sheet) return resolve();
+          n.addEventListener('load', resolve, { once: true });
+          n.addEventListener('error', resolve, { once: true });
+        });
+      return Promise.race([Promise.all(nodes.map(one)), wait(4000)]);
+    }
+
+    let queue = Promise.resolve();
+
+    async function run(job) {
+      try {
+        box.innerHTML = (job.styles || '') + (job.body || '');
+        await waitLoads();
+        if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, wait(1500)]);
+        await wait(50);
+        let heightMm = Number(job.heightMm) || 0;
+        if (job.kind !== 'label') {
+          // Bill cuộn: chiều cao trang = chiều cao nội dung (+3mm) → máy in nhiệt chỉ đẩy giấy tới dòng cuối
+          const px = Math.max(document.documentElement.scrollHeight, box.scrollHeight);
+          heightMm = Math.max(40, Math.ceil((px * 25.4) / 96) + 3);
+        }
+        await T.core.invoke('print_page', { id: job.id, widthMm: Number(job.widthMm) || 80, heightMm });
+      } catch (err) {
+        const msg = typeof err === 'string' ? err : (err && err.message) || String(err);
+        await T.core.invoke('print_fail', { id: job.id, error: msg }).catch(() => {});
+      } finally {
+        box.innerHTML = '';
+      }
+    }
+
+    // Đăng ký nghe XONG mới báo sẵn sàng (không thì lệnh in đầu tiên có thể tới trước khi nghe)
+    T.event
+      .listen('print-job', (e) => {
+        queue = queue.then(() => run(e.payload)).catch(() => {});
+      })
+      .then(() => T.core.invoke('print_ready'));
+  </script>
+</body>
+</html>

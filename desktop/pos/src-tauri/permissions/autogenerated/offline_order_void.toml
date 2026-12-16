@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-offline-order-void"
+description = "Enables the offline_order_void command without any pre-configured scope."
+commands.allow = ["offline_order_void"]
+
+[[permission]]
+identifier = "deny-offline-order-void"
+description = "Denies the offline_order_void command without any pre-configured scope."
+commands.deny = ["offline_order_void"]

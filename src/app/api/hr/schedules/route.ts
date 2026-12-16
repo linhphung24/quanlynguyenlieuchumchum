@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
     ]);
     return NextResponse.json({
       entries,
-      employees: employees.filter((e) => e.Configured).map(stripSalary),
+      employees: employees.filter((e) => e.Configured && !e.NotStaff).map(stripSalary),
       shifts,
       holidays,
       leaves: requests.filter((r) => ['leave', 'unpaid', 'business'].includes(r.Type)),

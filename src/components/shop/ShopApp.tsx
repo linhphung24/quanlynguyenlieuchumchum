@@ -1,6 +1,7 @@
 'use client';
 
 import LegalFooter from './LegalFooter';
+import { ShopLogo } from './ShopLogo';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ProductImage,
@@ -299,8 +300,8 @@ export default function ShopApp() {
       {/* Header */}
       <header className="sticky top-0 z-30 bg-[#fbf8f3]/85 backdrop-blur border-b border-[#ece4d8]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <a href={base || '/'} className={`${SERIF} text-xl sm:text-2xl font-semibold tracking-tight truncate`}>
-            {shop.name}
+          <a href={base || '/'} aria-label={shop.name} className="block">
+            <ShopLogo name={shop.name} />
           </a>
           <div className="flex items-center gap-1 sm:gap-2">
             <a href={`${base}/dat-banh`} className="flex h-10 px-3 sm:px-4 items-center gap-2 rounded-full text-sm text-[#5c4a3a] hover:bg-[#f3ebdf]" aria-label="Đặt bánh theo mẫu">

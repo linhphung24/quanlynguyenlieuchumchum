@@ -1,0 +1,32 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "web-pos",
+  "description": "Trang web POS tren chumchumbakery.com: chi cac lenh in, ket, man khach, dong bo ban offline",
+  "local": false,
+  "windows": [
+    "main",
+    "customer"
+  ],
+  "remote": {
+    "urls": [
+      "https://*.chumchumbakery.com/*",
+      "http://localhost:3000/*"
+    ]
+  },
+  "permissions": [
+    "core:default",
+    "allow-heartbeat",
+    "allow-open-settings",
+    "allow-net-status",
+    "allow-go-offline",
+    "allow-display-open",
+    "allow-display-close",
+    "allow-print-html",
+    "allow-drawer-open",
+    "allow-label-status",
+    "allow-label-print-raster",
+    "allow-offline-cache-save",
+    "allow-offline-queue-list",
+    "allow-offline-queue-ack"
+  ]
+}

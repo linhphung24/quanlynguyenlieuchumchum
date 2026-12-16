@@ -11,7 +11,7 @@ import { ensureHrSchema } from './schema';
 import { getEmployee, getLocationSecret, HrLocation, HrShift, listLocations, listShifts, PunchMethod } from './config';
 import { addDays, atVn, distanceM, vnDateStr, vnTimeStr, weekdayOf } from './time';
 import { scheduledShifts } from './schedules';
-import { assertNotLocked } from './settings';
+import { assertNotLocked, getRules } from './settings';
 
 const httpError = (message: string, status = 400, extra: Record<string, unknown> = {}) =>
   Object.assign(new Error(message), { status, ...extra });
@@ -225,20 +225,58 @@ async function matchLocation(input: PunchInput, allowed: HrLocation[]): Promise<
 
 // ───────────────────────── Ca ─────────────────────────
 
-interface ShiftSlot {
+export interface ShiftSlot {
   shift: HrShift;
   workDate: string;
   start: Date | null;
   end: Date | null;
+  /** Khung nghỉ giữa ca (null = ca không khai báo nghỉ giữa ca). */
+  breakStart: Date | null;
+  breakEnd: Date | null;
 }
 
-/** Khung giờ của ca cố định vào ngày `workDate` (ca qua nửa đêm → giờ ra sang hôm sau). */
-function slotOf(shift: HrShift, workDate: string): ShiftSlot {
-  if (shift.Kind !== 'fixed' || !shift.StartTime || !shift.EndTime) return { shift, workDate, start: null, end: null };
+/** Khung giờ của ca cố định vào ngày `workDate` (ca qua nửa đêm → giờ ra / giờ nghỉ sang hôm sau). */
+export function slotOf(shift: HrShift, workDate: string): ShiftSlot {
+  if (shift.Kind !== 'fixed' || !shift.StartTime || !shift.EndTime) {
+    return { shift, workDate, start: null, end: null, breakStart: null, breakEnd: null };
+  }
   const start = atVn(workDate, shift.StartTime);
-  let end = atVn(workDate, shift.EndTime);
-  if (end <= start) end = new Date(end.getTime() + 86_400_000);
-  return { shift, workDate, start, end };
+  const after = (t: string) => {
+    const d = atVn(workDate, t);
+    return d <= start ? new Date(d.getTime() + 86_400_000) : d;
+  };
+  const end = after(shift.EndTime);
+  let breakStart: Date | null = null;
+  let breakEnd: Date | null = null;
+  if (shift.BreakStart && shift.BreakEnd) {
+    const bs = after(shift.BreakStart);
+    const be = after(shift.BreakEnd);
+    if (bs < be && be < end) {
+      breakStart = bs;
+      breakEnd = be;
+    }
+  }
+  return { shift, workDate, start, end, breakStart, breakEnd };
+}
+
+/** Số phút phải làm của khung ca (trừ khung nghỉ giữa ca nếu có, không thì trừ số phút nghỉ). */
+export function slotWorkMinutes(slot: ShiftSlot): number {
+  if (!slot.start || !slot.end) return 0;
+  const span = Math.round((slot.end.getTime() - slot.start.getTime()) / 60_000);
+  const brk =
+    slot.breakStart && slot.breakEnd
+      ? Math.round((slot.breakEnd.getTime() - slot.breakStart.getTime()) / 60_000)
+      : slot.shift.BreakMinutes || 0;
+  return Math.max(0, span - brk);
+}
+
+/** Số phút của khoảng [a, b] nằm trong giờ làm của khung ca (bỏ phần trùng khung nghỉ giữa ca). */
+export function overlapWorkMinutes(slot: ShiftSlot, a: Date, b: Date): number {
+  if (!slot.start || !slot.end) return 0;
+  const ov = (x1: number, x2: number, y1: number, y2: number) => Math.max(0, Math.min(x2, y2) - Math.max(x1, y1));
+  let ms = ov(a.getTime(), b.getTime(), slot.start.getTime(), slot.end.getTime());
+  if (slot.breakStart && slot.breakEnd) ms -= ov(a.getTime(), b.getTime(), slot.breakStart.getTime(), slot.breakEnd.getTime());
+  return Math.max(0, Math.floor(ms / 60_000));
 }
 
 /**
@@ -274,10 +312,34 @@ function pickShiftForIn(
   }
   if (best) return best.slot;
   const flex = shiftsForDate(allShifts, defaultIds, sched, today).find((s) => s.Kind === 'flex' && (!wanted || s.Id === wanted));
-  return flex ? { shift: flex, workDate: today, start: null, end: null } : null;
+  return flex ? { shift: flex, workDate: today, start: null, end: null, breakStart: null, breakEnd: null } : null;
 }
 
 const minutesBetween = (a: Date, b: Date) => Math.floor((b.getTime() - a.getTime()) / 60_000);
+
+/**
+ * Ca dùng để tính VỀ SỚM cho lượt ra lúc `at` (lượt vào thuộc `openSlot`).
+ * Làm nối nhiều ca trong ngày (vd ca 5 + ca 6, chỉ chấm vào đầu ca 5 và ra cuối ca 6): lấy ca muộn nhất đã bắt đầu
+ * trước giờ ra mà còn thiếu ≤ `tolerance` phút → về sớm so với giờ hết ca đó. Thiếu nhiều hơn = không làm ca đó.
+ */
+export function shiftForOut(daySlots: ShiftSlot[], openSlot: ShiftSlot, at: Date, tolerance: number): ShiftSlot {
+  if (!openSlot.start) return openSlot;
+  const chain = daySlots
+    .filter((x) => x.start && x.end && x.shift.Id !== openSlot.shift.Id && x.start >= openSlot.start! && x.start < at)
+    .sort((a, b) => b.start!.getTime() - a.start!.getTime());
+  for (const c of chain) {
+    if (minutesBetween(at, c.end!) <= tolerance) return c;
+  }
+  return openSlot;
+}
+
+/** Số phút về sớm của lượt ra lúc `at` so với khung ca `slot` (ra trước / trong giờ nghỉ giữa ca → so với giờ bắt đầu nghỉ). */
+export function earlyMinutesFor(slot: ShiftSlot, at: Date): number {
+  if (!slot.end) return 0;
+  const ref = slot.breakStart && slot.breakEnd && at < slot.breakEnd ? slot.breakStart : slot.end;
+  const m = minutesBetween(at, ref);
+  return m > slot.shift.EarlyGraceMin ? m : 0;
+}
 
 export interface PunchClass {
   workDate: string;
@@ -290,8 +352,9 @@ export interface PunchClass {
 
 /**
  * Gắn ca + tính đi muộn / về sớm cho 1 lượt chấm lúc `at` (dùng chung cho app và máy chấm công).
- * Lượt VÀO: ca cố định gần giờ vào nhất (xét cả hôm trước cho ca qua đêm), không có thì ca tính giờ.
- * Lượt RA: theo ca của lượt vào đang mở `open`.
+ * Lượt VÀO: vào lại sau nghỉ giữa ca (lượt trước `prev` là RA của ca có khung nghỉ) → cùng ca, muộn so với giờ hết nghỉ;
+ *   không thì ca cố định gần giờ vào nhất (xét cả hôm trước cho ca qua đêm), không có thì ca tính giờ.
+ * Lượt RA: theo ca của lượt vào đang mở `open`; làm nối ca (ca 5 + 6) → về sớm so với giờ hết ca sau (`shiftForOut`).
  */
 export async function classifyPunch(
   userId: number,
@@ -299,9 +362,10 @@ export async function classifyPunch(
   kind: 'in' | 'out',
   at: Date,
   open: Punch | null,
-  wantedShiftId: number | null = null
+  wantedShiftId: number | null = null,
+  prev: Punch | null = null
 ): Promise<PunchClass> {
-  const allShifts = await listShifts();
+  const [allShifts, rules] = await Promise.all([listShifts(), getRules()]);
   const day0 = vnDateStr(at);
   const sched = await scheduledShifts(userId, [addDays(day0, -1), day0]);
   let workDate = day0;
@@ -310,31 +374,54 @@ export async function classifyPunch(
   let early = 0;
   let offShift = false;
   const notes: string[] = [];
+  const findShift = async (id: number | null) =>
+    id ? allShifts.find((s) => s.Id === id) || (await listShifts({ includeInactive: true })).find((s) => s.Id === id) || null : null;
 
   if (kind === 'in') {
-    const slot = pickShiftForIn(allShifts, defaultShiftIds, sched, at, wantedShiftId);
-    if (slot) {
-      shift = slot.shift;
-      workDate = slot.workDate;
-      if (slot.start) {
-        const m = minutesBetween(slot.start, at);
-        if (m > shift.LateGraceMin) late = m;
+    // Vào lại sau nghỉ giữa ca: lượt trước là RA (trước giờ hết nghỉ) của ca có khung nghỉ, giờ vào còn trong ca
+    let back: ShiftSlot | null = null;
+    if (prev?.Kind === 'out' && prev.ShiftId && !wantedShiftId) {
+      const ps = await findShift(prev.ShiftId);
+      if (ps?.BreakStart && ps.BreakEnd) {
+        const slot = slotOf(ps, prev.WorkDate);
+        const prevAt = new Date(prev.PunchAt);
+        if (slot.breakEnd && slot.end && slot.start && prevAt >= slot.start && prevAt < slot.breakEnd && at < slot.end) back = slot;
       }
+    }
+    if (back) {
+      shift = back.shift;
+      workDate = back.workDate;
+      const m = minutesBetween(back.breakEnd!, at);
+      if (m > shift.LateGraceMin) late = m;
+      notes.push('Vào lại sau nghỉ giữa ca');
     } else {
-      offShift = true;
-      notes.push('Chấm vào ngoài giờ ca');
+      const slot = pickShiftForIn(allShifts, defaultShiftIds, sched, at, wantedShiftId);
+      if (slot) {
+        shift = slot.shift;
+        workDate = slot.workDate;
+        if (slot.start) {
+          const m = minutesBetween(slot.start, at);
+          if (m > shift.LateGraceMin) late = m;
+        }
+      } else {
+        offShift = true;
+        notes.push('Chấm vào ngoài giờ ca');
+      }
     }
     if (open) notes.push(`Lượt vào trước (${vnTimeStr(new Date(open.PunchAt))}) chưa chấm ra`);
   } else if (open) {
     workDate = open.WorkDate;
-    shift = allShifts.find((s) => s.Id === open.ShiftId) || (await listShifts({ includeInactive: true })).find((s) => s.Id === open.ShiftId) || null;
+    shift = await findShift(open.ShiftId);
     offShift = open.OffShift;
     if (shift) {
-      const slot = slotOf(shift, workDate);
-      if (slot.end) {
-        const m = minutesBetween(at, slot.end);
-        if (m > shift.EarlyGraceMin) early = m;
-      }
+      const openSlot = slotOf(shift, workDate);
+      const daySlots = shiftsForDate(allShifts, defaultShiftIds, sched, workDate)
+        .filter((s) => s.Kind === 'fixed')
+        .map((s) => slotOf(s, workDate));
+      const target = shiftForOut(daySlots, openSlot, at, rules.shiftToleranceMin);
+      early = earlyMinutesFor(target, at);
+      if (target.shift.Id !== shift.Id) notes.push(`Làm nối sang ${target.shift.Name}`);
+      else if (target.breakStart && target.breakEnd && at < target.breakEnd) notes.push('Ra nghỉ giữa ca');
     }
   } else {
     offShift = true;
@@ -375,7 +462,8 @@ export async function punch(input: PunchInput): Promise<{ punch: Punch; message:
     kind,
     now,
     open,
-    input.shiftId ? Number(input.shiftId) : null
+    input.shiftId ? Number(input.shiftId) : null,
+    last
   );
 
   if (match.method === 'photo') {
@@ -478,7 +566,7 @@ export async function insertDevicePunch(opts: {
   const prev = prevRows[0] ? mapPunch(prevRows[0]) : null;
   const open = prev?.Kind === 'in' ? prev : null;
   const kind: 'in' | 'out' = open ? 'out' : 'in';
-  const c = await classifyPunch(opts.userId, opts.shiftIds, kind, opts.at, open);
+  const c = await classifyPunch(opts.userId, opts.shiftIds, kind, opts.at, open, null, prev);
   await assertNotLocked([c.workDate]);
 
   const note = [String(opts.note ?? '').trim().slice(0, 300), ...c.notes].filter(Boolean).join(' · ') || null;
@@ -507,6 +595,65 @@ export async function insertDevicePunch(opts: {
     }
   );
   return { status: 'imported', punchId: Number(rows[0].Id), kind };
+}
+
+/**
+ * Ghi 1 lượt chấm nhập từ file Excel (Source 'import', Method 'manual') — loại VÀO / RA lấy theo cột trong file.
+ * Trùng ±DEVICE_DUP_SECONDS với lượt đã có (vd máy vân tay đã gửi) → bỏ qua. Tháng đã khoá → ném lỗi 409.
+ * `dryRun` = chỉ kiểm tra (trùng / khoá sổ), không ghi.
+ */
+export async function insertImportPunch(opts: {
+  userId: number;
+  userName: string;
+  shiftIds: number[];
+  at: Date;
+  kind: 'in' | 'out';
+  actor: string;
+  note?: string | null;
+  dryRun?: boolean;
+}): Promise<{ status: 'imported' | 'duplicate'; punchId: number }> {
+  await ensureHrSchema();
+  const U = { type: sql.Int, value: opts.userId };
+  const At = { type: sql.DateTime2, value: opts.at };
+  const dup = await executeQuery<any>(
+    `SELECT TOP 1 Id FROM HrPunches WHERE UserId = @U AND IsVoid = 0
+       AND PunchAt BETWEEN DATEADD(SECOND, -${DEVICE_DUP_SECONDS}, @At) AND DATEADD(SECOND, ${DEVICE_DUP_SECONDS}, @At)`,
+    { U, At }
+  );
+  if (dup[0]) return { status: 'duplicate', punchId: Number(dup[0].Id) };
+  const prevRows = await executeQuery<any>(
+    `SELECT TOP 1 * FROM HrPunches WHERE UserId = @U AND IsVoid = 0
+       AND PunchAt < @At AND PunchAt > DATEADD(HOUR, -${OPEN_WINDOW_HOURS}, @At)
+     ORDER BY PunchAt DESC, Id DESC`,
+    { U, At }
+  );
+  const prev = prevRows[0] ? mapPunch(prevRows[0]) : null;
+  const open = opts.kind === 'out' && prev?.Kind === 'in' ? prev : null;
+  const c = await classifyPunch(opts.userId, opts.shiftIds, opts.kind, opts.at, open, null, prev);
+  await assertNotLocked([c.workDate]);
+  if (opts.dryRun) return { status: 'imported', punchId: 0 };
+  const note = ['Nhập từ file Excel', String(opts.note ?? '').trim().slice(0, 200), ...c.notes].filter(Boolean).join(' · ');
+  const rows = await executeQuery<any>(
+    `INSERT INTO HrPunches (UserId, UserName, PunchAt, WorkDate, Kind, ShiftId, ShiftName, Method,
+       LateMinutes, EarlyMinutes, OffShift, Source, Note, CreatedBy)
+     OUTPUT inserted.Id
+     VALUES (@U, @Name, @At, @WD, @Kind, @ShiftId, @ShiftName, 'manual', @Late, @Early, @Off, 'import', @Note, @By)`,
+    {
+      U,
+      At,
+      Name: { type: sql.NVarChar(100), value: opts.userName },
+      WD: { type: sql.Date, value: c.workDate },
+      Kind: { type: sql.VarChar(5), value: opts.kind },
+      ShiftId: { type: sql.Int, value: c.shift?.Id ?? null },
+      ShiftName: { type: sql.NVarChar(100), value: c.shift ? `${c.shift.Name}${c.shift.StartTime ? ` (${c.shift.StartTime}-${c.shift.EndTime})` : ''}` : null },
+      Late: { type: sql.Int, value: c.late },
+      Early: { type: sql.Int, value: c.early },
+      Off: { type: sql.Bit, value: c.offShift ? 1 : 0 },
+      Note: { type: sql.NVarChar(500), value: note.slice(0, 500) },
+      By: { type: sql.NVarChar(100), value: opts.actor },
+    }
+  );
+  return { status: 'imported', punchId: Number(rows[0].Id) };
 }
 
 /** Huỷ 1 lượt chấm sai (quản lý). Không xoá để còn dấu vết. */
@@ -696,7 +843,7 @@ export async function todayBoard() {
   const today = vnDateStr();
   const rows = await executeQuery<any>(
     `SELECT u.Id, u.Username, u.FullName, e.Department, e.EmploymentType, e.ShiftIds
-     FROM HrEmployees e JOIN Users u ON u.Id = e.UserId WHERE e.Enabled = 1 ORDER BY u.FullName, u.Username`
+     FROM HrEmployees e JOIN Users u ON u.Id = e.UserId WHERE e.Enabled = 1 AND u.HrExcluded = 0 ORDER BY u.FullName, u.Username`
   );
   const punches = await listPunches({ from: addDays(today, -1), to: today });
   const lastByUser = new Map<number, Punch>();
@@ -749,10 +896,7 @@ export async function insertRequestPunch(opts: {
       const m = minutesBetween(slot.start, at);
       if (m > shift.LateGraceMin) late = m;
     }
-    if (opts.kind === 'out' && slot.end) {
-      const m = minutesBetween(at, slot.end);
-      if (m > shift.EarlyGraceMin) early = m;
-    }
+    if (opts.kind === 'out' && slot.end) early = earlyMinutesFor(slot, at);
   }
   const rows = await executeQuery<any>(
     `INSERT INTO HrPunches (UserId, UserName, PunchAt, WorkDate, Kind, ShiftId, ShiftName, Method, LateMinutes, EarlyMinutes, OffShift, Source, Note, CreatedBy)

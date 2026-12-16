@@ -14,6 +14,7 @@ import { saveSchedules, scheduledShifts } from './schedules';
 import { assertNotLocked, getRules, listHolidays } from './settings';
 import { addDays, isDateStr, isHhmm, vnDateStr } from './time';
 import { notifyHrUsers } from './push';
+import { notifyRequestToGroup } from './zaloGroup';
 
 export const REQUEST_TYPES = {
   leave: 'Nghỉ phép năm',
@@ -287,6 +288,8 @@ export async function createRequest(
   if (opts.createdBy) {
     void notifyHrUsers([userId], `Đơn tạo hộ: ${req.TypeLabel}`, `${opts.createdBy} tạo hộ bạn · ${describe(req)}`, { hr: 'requests', requestId: String(req.Id) });
   }
+  // Báo lên nhóm Zalo chung (nếu bật ở Ca làm & Quy định → Quy định) — không chặn tạo đơn
+  void notifyRequestToGroup(req, 'created');
   return req;
 }
 
@@ -489,6 +492,7 @@ export async function decideRequest(id: number, action: 'approve' | 'reject' | '
   }
   const after = (await getRequest(id))!;
   await logAudit(a.name, a.name, action === 'approve' ? 'approve' : action === 'reject' ? 'reject' : 'cancel', 'HrRequest', String(id), `${after.UserName} · ${after.TypeLabel} ${describe(after)}${memo ? ' — ' + memo : ''}`);
+  void notifyRequestToGroup(after, action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : 'cancelled', a.name, memo);
   if (r.UserId !== a.userId) {
     const verb = action === 'approve' ? 'đã được duyệt' : action === 'reject' ? 'bị từ chối' : 'đã bị huỷ';
     void notifyHrUsers([r.UserId], `Đơn ${after.TypeLabel} ${verb}`, `${describe(after)}${memo ? ' · ' + memo : ''} (${a.name})`, {

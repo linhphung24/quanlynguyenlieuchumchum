@@ -44,7 +44,9 @@ export default function HrEmployeesPage() {
     canCreate?: boolean;
   } | null>(null);
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<'all' | 'active' | 'resigned' | 'enabled' | 'none'>('active');
+  const [filter, setFilter] = useState<'all' | 'active' | 'resigned' | 'enabled' | 'none' | 'notstaff'>('active');
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [marking, setMarking] = useState(false);
   const [statusOf, setStatusOf] = useState<Emp | null>(null);
   const [dept, setDept] = useState('');
   const [edit, setEdit] = useState<Emp | 'new' | null>(null);
@@ -69,6 +71,9 @@ export default function HrEmployeesPage() {
     const s = stripVn(q.trim());
     return (data?.employees || []).filter((e) => {
       const resigned = workStatusOf(e) === 'resigned';
+      if (filter === 'notstaff') {
+        if (!e.NotStaff) return false;
+      } else if (filter !== 'all' && e.NotStaff) return false;
       if (filter === 'active' && resigned) return false;
       if (filter === 'resigned' && !resigned) return false;
       if (filter === 'enabled' && !e.Enabled) return false;
@@ -79,9 +84,44 @@ export default function HrEmployeesPage() {
     });
   }, [data, q, filter, dept]);
 
-  const all = data?.employees || [];
+  const everyone = data?.employees || [];
+  const all = everyone.filter((e) => !e.NotStaff);
+  const notStaffCount = everyone.length - all.length;
   const enabled = all.filter((e) => e.Enabled);
   const resignedCount = all.filter((e) => workStatusOf(e) === 'resigned').length;
+
+  const togglePick = (id: number) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const allShownPicked = rows.length > 0 && rows.every((e) => picked.has(e.UserId));
+
+  const markNotStaff = async (ids: number[], value: boolean) => {
+    if (!ids.length) return;
+    if (
+      value &&
+      !window.confirm(
+        `Đánh dấu ${ids.length} tài khoản là KHÔNG phải nhân sự?\n\nCác tài khoản này sẽ không còn trong bảng công, bảng lương, xếp ca, gắn mã chấm công và không chấm công được. Dữ liệu cũ giữ nguyên, bỏ đánh dấu là trở lại như cũ.`
+      )
+    )
+      return;
+    setMarking(true);
+    try {
+      const r = await api<{ changed: number }>('/api/hr/employees', { method: 'PATCH', body: { action: 'not_staff', userIds: ids, value } });
+      toast(value ? `Đã đánh dấu ${r.changed} tài khoản không phải nhân sự` : `Đã đưa ${r.changed} tài khoản về danh sách nhân sự`);
+      setPicked(new Set());
+      await load();
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setMarking(false);
+    }
+  };
+  const pickedIds = Array.from(picked);
+  const pickedNotStaff = everyone.filter((e) => picked.has(e.UserId) && e.NotStaff).length;
 
   if (edit && data) {
     return (
@@ -128,13 +168,39 @@ export default function HrEmployeesPage() {
         </div>
       </div>
 
-      <KpiGrid cols={5}>
-        <Kpi label="Tài khoản" value={all.length} active={filter === 'all'} onClick={() => setFilter('all')} />
+      <KpiGrid cols={6}>
+        <Kpi label="Tài khoản" value={everyone.length} active={filter === 'all'} onClick={() => setFilter('all')} />
         <Kpi label="Đang làm việc" value={all.length - resignedCount} tone="text-emerald-700" active={filter === 'active'} onClick={() => setFilter('active')} />
         <Kpi label="Đã nghỉ việc" value={resignedCount} active={filter === 'resigned'} onClick={() => setFilter('resigned')} />
         <Kpi label="Đang chấm công" value={enabled.length} tone="text-emerald-700" active={filter === 'enabled'} onClick={() => setFilter('enabled')} />
         <Kpi label="Chưa bật chấm công" value={all.length - enabled.length} active={filter === 'none'} onClick={() => setFilter('none')} />
+        <Kpi
+          label="Không phải nhân sự"
+          value={notStaffCount}
+          hint="Tài khoản máy chung — ngoài bảng công, lương"
+          active={filter === 'notstaff'}
+          onClick={() => setFilter('notstaff')}
+        />
       </KpiGrid>
+
+      {canEdit && picked.size > 0 && (
+        <div className="px-4 py-2 border-b border-slate-200 bg-[#fdf6ec] flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-semibold text-slate-700">Đã chọn {picked.size} tài khoản</span>
+          {pickedNotStaff < picked.size && (
+            <button className={btnSecondary} disabled={marking} onClick={() => markNotStaff(pickedIds, true)}>
+              <Icon name="x" /> Không phải nhân sự
+            </button>
+          )}
+          {pickedNotStaff > 0 && (
+            <button className={btnSecondary} disabled={marking} onClick={() => markNotStaff(pickedIds, false)}>
+              <Icon name="check" /> Là nhân sự
+            </button>
+          )}
+          <button className={btnSecondary} onClick={() => setPicked(new Set())}>
+            Bỏ chọn
+          </button>
+        </div>
+      )}
 
       <div className="flex-1 overflow-auto bg-white">
         {!data ? (
@@ -145,6 +211,25 @@ export default function HrEmployeesPage() {
           <table className="w-full text-xs">
             <thead className={theadCls}>
               <tr className="text-left">
+                {canEdit && (
+                  <th className={`${thCls} w-8`}>
+                    <input
+                      type="checkbox"
+                      title="Chọn tất cả đang hiện"
+                      checked={allShownPicked}
+                      onChange={() =>
+                        setPicked((prev) => {
+                          const next = new Set(prev);
+                          for (const e of rows) {
+                            if (allShownPicked) next.delete(e.UserId);
+                            else next.add(e.UserId);
+                          }
+                          return next;
+                        })
+                      }
+                    />
+                  </th>
+                )}
                 <th className={thCls}>Nhân viên</th>
                 <th className={thCls}>Mã NV</th>
                 <th className={thCls}>Bộ phận / Tổ</th>
@@ -160,13 +245,22 @@ export default function HrEmployeesPage() {
             <tbody className="divide-y divide-slate-100">
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={10} className="p-8 text-center text-slate-400">
+                  <td colSpan={11} className="p-8 text-center text-slate-400">
                     Không có nhân viên phù hợp
                   </td>
                 </tr>
               )}
               {rows.map((e) => (
-                <tr key={e.UserId} className={`hover:bg-slate-50 ${workStatusOf(e) === 'resigned' ? 'opacity-60' : ''}`} onDoubleClick={() => canEdit && setEdit(e)}>
+                <tr
+                  key={e.UserId}
+                  className={`hover:bg-slate-50 ${workStatusOf(e) === 'resigned' || e.NotStaff ? 'opacity-60' : ''}`}
+                  onDoubleClick={() => canEdit && setEdit(e)}
+                >
+                  {canEdit && (
+                    <td className={tdCls} onDoubleClick={(ev) => ev.stopPropagation()}>
+                      <input type="checkbox" checked={picked.has(e.UserId)} onChange={() => togglePick(e.UserId)} />
+                    </td>
+                  )}
                   <td className={tdCls}>
                     <div className="font-semibold text-slate-900">{e.Name}</div>
                     <div className="text-[11px] text-slate-500">
@@ -210,7 +304,9 @@ export default function HrEmployeesPage() {
                     </td>
                   )}
                   <td className={tdCls}>
-                    {e.Enabled ? (
+                    {e.NotStaff ? (
+                      <Badge>Không phải nhân sự</Badge>
+                    ) : e.Enabled ? (
                       <Badge tone="green">Đang bật</Badge>
                     ) : e.Configured ? (
                       <Badge>Đã tắt</Badge>
@@ -222,6 +318,16 @@ export default function HrEmployeesPage() {
                     {canEdit && e.Configured && (
                       <button className={rowIconBtn} title="Cập nhật trạng thái (đi làm / nghỉ việc)" onClick={() => setStatusOf(e)}>
                         <Icon name="calendar" />
+                      </button>
+                    )}
+                    {canEdit && (
+                      <button
+                        className={rowIconBtn}
+                        disabled={marking}
+                        title={e.NotStaff ? 'Đưa về danh sách nhân sự' : 'Không phải nhân sự (tài khoản máy chung) — bỏ khỏi bảng công, bảng lương'}
+                        onClick={() => markNotStaff([e.UserId], !e.NotStaff)}
+                      >
+                        <Icon name={e.NotStaff ? 'check' : 'x'} />
                       </button>
                     )}
                     {canEdit && (

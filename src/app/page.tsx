@@ -8,6 +8,7 @@ import Nav from '@/components/layout/Nav';
 import Header from '@/components/layout/Header';
 import Toast from '@/components/shared/Toast';
 import PushBridge from '@/components/chat/PushBridge';
+import DesktopBridge from '@/components/pos/DesktopBridge';
 
 import dynamic from 'next/dynamic';
 
@@ -258,6 +259,7 @@ export default function Home() {
       </div>
 
       <PushBridge />
+      <DesktopBridge />
 
       {/* Toast Notification Container */}
       <div className="print:hidden no-print">

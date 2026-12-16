@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { SERIF, SIcon, useShopBase } from './shopCommon';
+import { ShopLogo } from './ShopLogo';
 
 /** Tài khoản khách cửa hàng online (cookie httpOnly do server đặt) — dùng chung cho /dat-banh, /tai-khoan, header. */
 
@@ -51,8 +52,8 @@ export function ShopTopBar({ shopName, account, active }: { shopName: string; ac
   return (
     <header className="sticky top-0 z-30 bg-[#fbf8f3]/85 backdrop-blur border-b border-[#ece4d8]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-        <a href={base || '/'} className={`${SERIF} text-xl sm:text-2xl font-semibold tracking-tight truncate`}>
-          {shopName}
+        <a href={base || '/'} aria-label={shopName} className="block">
+          <ShopLogo name={shopName} />
         </a>
         <nav className="flex items-center gap-1">
           <a href={base || '/'} className={link(false) + ' hidden sm:flex'}>

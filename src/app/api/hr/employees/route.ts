@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRights, requirePermission } from '@/lib/serverAuth';
-import { createEmployee, listEmployees, listLocations, listShifts, listStatusHistory, saveEmployee, setEmployeeStatus, stripSalary } from '@/lib/hr/config';
+import { createEmployee, listEmployees, listLocations, listShifts, listStatusHistory, saveEmployee, setEmployeeStatus, setNotStaff, stripSalary } from '@/lib/hr/config';
 import { leaveBalance } from '@/lib/hr/requests';
 import { vnDateStr } from '@/lib/hr/time';
 
@@ -64,12 +64,19 @@ export async function POST(req: NextRequest) {
   }
 }
 
-/** Cập nhật trạng thái làm việc `{ UserId, action: 'working'|'resign'|'cancel', date, reason }` — quyền Sửa `Menu_HR`. */
+/**
+ * Cập nhật trạng thái làm việc `{ UserId, action: 'working'|'resign'|'cancel', date, reason }` — quyền Sửa `Menu_HR`.
+ * `{ action: 'not_staff', userIds: number[], value: boolean }` = đánh dấu / bỏ đánh dấu "không phải nhân sự".
+ */
 export async function PATCH(req: NextRequest) {
   const a = await requirePermission(req, 'Menu_HR', 'edit');
   if (a instanceof NextResponse) return a;
   try {
     const body = await req.json();
+    if (body?.action === 'not_staff') {
+      const ids = Array.isArray(body.userIds) ? body.userIds : [body.UserId];
+      return NextResponse.json({ changed: await setNotStaff(ids, !!body.value, a.user) });
+    }
     const userId = Number(body?.UserId);
     if (!userId) return NextResponse.json({ error: 'Thiếu UserId' }, { status: 400 });
     const emp = await setEmployeeStatus(userId, body, a.user);

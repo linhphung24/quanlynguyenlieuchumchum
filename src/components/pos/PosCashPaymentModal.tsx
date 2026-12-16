@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { desktopOpenDrawer } from '@/lib/desktop';
 import { PosOrder } from '@/types';
 import { fmtPrice } from '@/lib/utils';
 import { playPaymentSuccessSound } from './sound';
@@ -76,6 +77,8 @@ export default function PosCashPaymentModal({
         };
         playPaymentSuccessSound();
         broadcastPaymentSuccess(completedOrder);
+        // App máy POS: mở két ngay khi thu tiền mặt xong (máy in bill có cổng két)
+        void desktopOpenDrawer('cash');
         onPaymentSuccess(completedOrder);
       } else {
         const data = await res.json();

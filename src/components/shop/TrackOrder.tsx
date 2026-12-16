@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { RecentOrder, SERIF, SIcon, TransferPanel, WebPayment, fmtVnDateTime, readRecentOrders, useShopBase, vnd } from './shopCommon';
+import { ShopLogo } from './ShopLogo';
 import LegalFooter from './LegalFooter';
 
 interface TrackedOrder {
@@ -75,6 +76,9 @@ export default function TrackOrder() {
         <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <a href={base || '/'} className="flex items-center gap-2 text-sm text-[#5c4a3a] hover:text-[#1a0f07]">
             <SIcon name="arrowLeft" size={18} /> Cửa hàng
+          </a>
+          <a href={base || '/'} aria-label="Chum Chum Bakery" className="block">
+            <ShopLogo />
           </a>
         </div>
       </header>

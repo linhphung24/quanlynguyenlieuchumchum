@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Màn hình khách</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    /* Màn hình khách khi BÁN OFFLINE (online thì cửa sổ này mở trang /customer-display của web) */
+    body { background: linear-gradient(160deg, #351500 0%, #1a0f07 100%); color: #fdf6ec; overflow: hidden; cursor: none; }
+    .idle { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    .idle h1 { font-size: 64px; margin: 0; letter-spacing: 2px; font-family: Georgia, serif; }
+    .idle p { font-size: 26px; color: #e7d8c3; }
+    .wrap { display: grid; grid-template-columns: 1fr 42%; height: 100%; }
+    .lines { padding: 32px 40px; overflow: hidden; }
+    .lines h2 { margin: 0 0 16px; font-size: 26px; color: #e7d8c3; font-weight: 600; }
+    .line { display: flex; justify-content: space-between; gap: 16px; font-size: 24px; padding: 10px 0; border-bottom: 1px solid rgba(253,246,236,.12); }
+    .line .q { color: #e7d8c3; margin-right: 10px; }
+    .side { background: #fdf6ec; color: #1a0f07; display: flex; flex-direction: column; justify-content: center; padding: 40px; gap: 18px; }
+    .side .lbl { font-size: 24px; color: #57534e; }
+    .side .big { font-size: 64px; font-weight: 800; color: #c8773a; }
+    .side .mid { font-size: 40px; font-weight: 700; }
+    .thanks { font-size: 44px; font-weight: 800; color: #15803d; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="common.js"></script>
+  <script>
+    const root = document.getElementById('root');
+    let shop = 'CHUM CHUM BAKERY';
+    let holdUntil = 0;
+    let timer = null;
+
+    function idle() {
+      root.innerHTML = `<div class="idle"><h1>${cc.esc(shop)}</h1><p>Xin chào quý khách!</p></div>`;
+    }
+
+    function render(v) {
+      if (!v || v.mode === 'idle' || !v.lines || !v.lines.length) {
+        if (Date.now() < holdUntil) return;
+        return idle();
+      }
+      const lines = v.lines
+        .slice(-12)
+        .map((l) => `<div class="line"><span><span class="q">${cc.num(l.qty)} ×</span>${cc.esc(l.name)}</span><b>${cc.vnd(l.subtotal)}</b></div>`)
+        .join('');
+      let side = `<div class="lbl">Tổng cộng</div><div class="big">${cc.vnd(v.total)}</div>`;
+      if ((v.mode === 'cash' || v.mode === 'paid') && v.cash) {
+        side += `<div class="lbl">Khách đưa</div><div class="mid">${cc.vnd(v.cash.received)}</div>`;
+        side += `<div class="lbl">Tiền thừa</div><div class="mid">${cc.vnd(v.cash.change)}</div>`;
+      }
+      if (v.mode === 'paid') side += `<div class="thanks">Cảm ơn quý khách!</div>`;
+      root.innerHTML = `<div class="wrap"><div class="lines"><h2>Hóa đơn của bạn</h2>${lines}</div><div class="side">${side}</div></div>`;
+      if (v.mode === 'paid') {
+        holdUntil = Date.now() + 8000;
+        clearTimeout(timer);
+        timer = setTimeout(() => { holdUntil = 0; idle(); }, 8000);
+      } else {
+        holdUntil = 0;
+      }
+    }
+
+    cc.invoke('offline_cache_get').then((c) => {
+      if (c && c.template && c.template.ShopName) shop = c.template.ShopName;
+      idle();
+    }).catch(idle);
+    cc.listen('cc-offline-display', render);
+  </script>
+</body>
+</html>

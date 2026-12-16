@@ -29,7 +29,7 @@ export async function hrDashboard() {
     executeQuery<any>(`SELECT TOP 1 YearMonth, Status, TotalNet FROM HrPayrolls ORDER BY YearMonth DESC`),
   ]);
 
-  const active = employees.filter((e) => e.Configured && (!e.EndDate || e.EndDate >= today));
+  const active = employees.filter((e) => e.Configured && !e.NotStaff && (!e.EndDate || e.EndDate >= today));
   const enabled = active.filter((e) => e.Enabled);
   const punchedIds = new Set(punches.map((p) => p.UserId));
   const isHoliday = holidays.length > 0;
@@ -42,7 +42,7 @@ export async function hrDashboard() {
       const sched = new Map<string, number[]>();
       const ids = schedules.filter((s) => s.UserId === e.UserId).map((s) => s.ShiftId);
       if (ids.length) sched.set(today, ids);
-      const has = shiftsForDate(shifts, e.ShiftIds, sched, today).some((s) => s.Kind === 'fixed');
+      const has = shiftsForDate(shifts, e.ShiftIds, sched, today).some((s) => s.Kind === 'fixed' && !s.NoPunch);
       const onLeave = leaves.some((r) => r.UserId === e.UserId && ['leave', 'unpaid', 'business'].includes(r.Type) && !r.HalfDay);
       if (!has || onLeave) continue;
       expected++;

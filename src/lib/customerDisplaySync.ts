@@ -1,4 +1,5 @@
 import { PosOrder } from '@/types';
+import { desktopEmit, desktopInvoke, desktopListen, isDesktopApp } from '@/lib/desktop';
 
 /**
  * Màn hình phụ (khách nhìn):
@@ -127,6 +128,8 @@ function post(type: string, payload: CustomerDisplayPayload) {
       channel.close();
     } catch (e) {}
   }
+  // App máy POS: gửi thêm qua sự kiện của app (cửa sổ màn hình phụ là cửa sổ riêng của app)
+  desktopEmit('cc-display', { type, payload });
 }
 
 /**
@@ -199,6 +202,13 @@ export function broadcastRequestFullscreen() {
 export async function openCustomerDisplayWindow(orderId?: number): Promise<Window | null> {
   if (typeof window === 'undefined') return null;
 
+  // App máy POS: app tự đặt cửa sổ khách toàn màn hình ở màn 2 (không cần quyền "quản lý cửa sổ" của trình duyệt)
+  if (isDesktopApp()) {
+    await desktopInvoke('display_open').catch((e) => alert(`Không mở được màn hình phụ: ${(e as Error).message}`));
+    setTimeout(() => rebroadcastLatestCustomerDisplay(), 800);
+    return null;
+  }
+
   const targetUrl = orderId && orderId > 0
     ? `/customer-display?orderId=${orderId}&autoFullscreen=1`
     : `/customer-display?autoFullscreen=1`;
@@ -261,6 +271,10 @@ export async function openCustomerDisplayWindow(orderId?: number): Promise<Windo
  * Close secondary window if open
  */
 export function closeCustomerDisplayWindow(): void {
+  if (isDesktopApp()) {
+    void desktopInvoke('display_close').catch(() => undefined);
+    return;
+  }
   if (customerDisplayWindowRef && !customerDisplayWindowRef.closed) {
     try {
       customerDisplayWindowRef.close();
@@ -295,10 +309,22 @@ export function subscribeCustomerDisplay(
 
   const channel = getChannel();
 
+  // Cùng 1 tin có thể tới qua nhiều đường (BroadcastChannel, localStorage, sự kiện app máy POS) → bỏ bản trùng theo timestamp
+  let lastKey = '';
+  const deliver = (type: string, payload: CustomerDisplayPayload) => {
+    const key = `${payload?.mode ?? type}:${payload?.timestamp ?? ''}`;
+    if (payload?.timestamp && key === lastKey) return;
+    lastKey = key;
+    onUpdate(payload);
+  };
+  const offDesktop = desktopListen<{ type: string; payload: CustomerDisplayPayload }>('cc-display', (m) => {
+    if (m && (m.type === 'SYNC_ORDER' || m.type === 'PAYMENT_SUCCESS' || m.type === 'CLEAR_ORDER')) deliver(m.type, m.payload);
+  });
+
   const handleMessage = (event: MessageEvent) => {
     if (!event.data) return;
     if (event.data.type === 'SYNC_ORDER' || event.data.type === 'PAYMENT_SUCCESS' || event.data.type === 'CLEAR_ORDER') {
-      onUpdate(event.data.payload);
+      deliver(event.data.type, event.data.payload);
     } else if (event.data.type === 'REQUEST_LATEST_ORDER' && onRequestSync) {
       onRequestSync();
     } else if (event.data.type === 'REQUEST_FULLSCREEN' && onRequestFullscreen) {
@@ -314,7 +340,7 @@ export function subscribeCustomerDisplay(
     if (e.key === STORAGE_KEY && e.newValue) {
       try {
         const payload: CustomerDisplayPayload = JSON.parse(e.newValue);
-        onUpdate(payload);
+        deliver('storage', payload);
       } catch (err) {}
     }
   };
@@ -329,6 +355,7 @@ export function subscribeCustomerDisplay(
   }
 
   return () => {
+    offDesktop();
     if (channel) {
       channel.removeEventListener('message', handleMessage);
       channel.close();

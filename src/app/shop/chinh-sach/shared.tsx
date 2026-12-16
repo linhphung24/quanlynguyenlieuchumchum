@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
 import type { LegalInfo } from '@/lib/site/legal';
 import { POLICY_LINKS } from '@/lib/site/policies';
+import { ShopLogo } from '@/components/shop/ShopLogo';
 
 export const SERIF = 'font-[family-name:var(--font-shop-serif)]';
 
@@ -17,8 +18,8 @@ export function PolicyShell({ base, legal, active, children }: { base: string; l
     <div className="min-h-[100dvh]">
       <header className="sticky top-0 z-30 border-b border-[#ece4d8] bg-[#fbf8f3]/85 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
-          <a href={base || '/'} className={`${SERIF} text-xl font-bold`}>
-            Chum Chum Bakery
+          <a href={base || '/'} aria-label="Chum Chum Bakery" className="block">
+            <ShopLogo />
           </a>
           <a href={base || '/'} className="rounded-full bg-[#c8773a] px-4 py-2 text-sm font-medium text-white">
             Đặt bánh

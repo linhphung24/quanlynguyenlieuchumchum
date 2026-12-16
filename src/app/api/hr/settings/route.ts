@@ -6,6 +6,7 @@ import {
 } from '@/lib/hr/settings';
 import { samplePayslip } from '@/lib/hr/payroll';
 import { vnDateStr } from '@/lib/hr/time';
+import { getZaloGroupConfig, listZaloGroups, saveZaloGroupConfig, testZaloGroup } from '@/lib/hr/zaloGroup';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,14 +16,20 @@ export async function GET(req: NextRequest) {
   if (a instanceof NextResponse) return a;
   try {
     const year = Number(req.nextUrl.searchParams.get('year')) || new Date().getFullYear();
-    const [rules, holidays, locks] = await Promise.all([getRules(), listHolidays(`${year}-01-01`, `${year}-12-31`), lockedMonths()]);
-    return NextResponse.json({ year, rules, holidays, locks, fixedHolidays: FIXED_VN_HOLIDAYS });
+    const [rules, holidays, locks, zaloGroup, zaloGroups] = await Promise.all([
+      getRules(),
+      listHolidays(`${year}-01-01`, `${year}-12-31`),
+      lockedMonths(),
+      getZaloGroupConfig(),
+      listZaloGroups(),
+    ]);
+    return NextResponse.json({ year, rules, holidays, locks, fixedHolidays: FIXED_VN_HOLIDAYS, zaloGroup, zaloGroups });
   } catch (e) {
     return hrError(e);
   }
 }
 
-/** { action: 'rules', rules } | { action: 'preview_payslip', rules } | { action: 'holiday', holiday } | { action: 'delete_holiday', id } | { action: 'add_fixed', year } */
+/** { action: 'zalo_group', config } | { action: 'zalo_group_test', threadId } | { action: 'rules', rules } | { action: 'preview_payslip', rules } | { action: 'holiday', holiday } | { action: 'delete_holiday', id } | { action: 'add_fixed', year } */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   // Xem trước phiếu mẫu không ghi gì → chỉ cần quyền xem
@@ -35,6 +42,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ detail: samplePayslip(normalizeRules(body.rules), vnDateStr().slice(0, 7)) });
       case 'rules':
         return NextResponse.json({ rules: await saveRules(body.rules, a.user) });
+      case 'zalo_group':
+        return NextResponse.json({ zaloGroup: await saveZaloGroupConfig(body.config, a.user) });
+      case 'zalo_group_test':
+        await testZaloGroup(Number(body.threadId), a.user);
+        return NextResponse.json({ ok: true });
       case 'holiday':
         await saveHoliday(body.holiday, a.user);
         return NextResponse.json({ ok: true });

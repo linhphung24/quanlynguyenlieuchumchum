@@ -24,14 +24,20 @@ export const ADJ_KINDS = {
   tax: 'Thuế TNCN (nhập tay)',
 } as const;
 
-/** Biểu thuế TNCN luỹ tiến từng phần (5 bậc, áp dụng từ 2026): [đến mức, thuế suất]. */
+/**
+ * Biểu thuế TNCN luỹ tiến từng phần — Luật Thuế TNCN 109/2025/QH15, áp dụng cho tiền lương từ kỳ tính thuế 2026:
+ * đến 10tr 5% · 10–30tr 10% · 30–60tr 20% · 60–100tr 30% · trên 100tr 35% (thu nhập tính thuế / tháng).
+ * Công thức Excel rút gọn tương ứng ở payrollExcel.ts (PIT_EXCEL) — sửa thì sửa cả 2.
+ */
 export const PIT_BRACKETS: [number, number][] = [
   [10_000_000, 0.05],
   [30_000_000, 0.1],
-  [50_000_000, 0.2],
-  [80_000_000, 0.3],
+  [60_000_000, 0.2],
+  [100_000_000, 0.3],
   [Infinity, 0.35],
 ];
+/** Thuế suất khấu trừ lao động không HĐLĐ / HĐ dưới 3 tháng. */
+export const CASUAL_TAX_RATE = 0.1;
 export function progressiveTax(taxable: number): number {
   let tax = 0;
   let prev = 0;
@@ -70,6 +76,13 @@ export interface PaySheetData {
   dependents: number;
   familyDeduction: number;
   taxFree: number;
+  /** Thu nhập chịu thuế trước giảm trừ (gồm thưởng / ngày lễ nếu bật). Phiếu trước 12/2026 không có. */
+  taxIncome?: number;
+  /** Phần tăng ca / ngày lễ cao hơn ngày thường được miễn thuế (đã gồm trong taxFree). */
+  premiumFree?: number;
+  /** Khấu trừ 10% (lao động thời vụ / cộng tác viên) thay biểu luỹ tiến. */
+  casual?: boolean;
+  /** Thu nhập tính thuế (sau giảm trừ) — có thể âm. Lao động thời vụ: số tiền trả trong tháng. */
   taxable: number;
   tax: number;
   taxManual: boolean;
@@ -89,6 +102,10 @@ export interface PaySheetData {
     prorateFixedAllowances: boolean;
     rateIncludesAllowances: boolean;
     autoTax: boolean;
+    taxBonusHoliday?: boolean;
+    mealTaxFreeCap?: number;
+    otPremiumTaxFree?: boolean;
+    casualTaxThreshold?: number;
   };
 }
 export type AdjKind = keyof typeof ADJ_KINDS;
@@ -335,17 +352,34 @@ export function computePayslip(emp: HrEmployee, ts: TsRow, rules: HrRules, adjus
     deduct('insurance', 'BHXH, BHYT, BHTN', insurance, `${fmtN(rules.insuranceRate)}% × ${fmtN(sal.InsuranceSalary)}`);
   } else deduct('insurance', 'BHXH, BHYT, BHTN', 0, sal.InsuranceSalary ? undefined : 'Không đóng bảo hiểm', true);
 
-  // Thuế TNCN (cách tính của bảng lương tiệm): lương ngày công (lương + phụ cấp + ăn ca + tăng ca) − BHXH
-  //   − ăn ca / phụ cấp miễn thuế (chưa chia công) − giảm trừ gia cảnh. Lương ngày lễ, thưởng, lương bổ sung không tính.
+  // Thuế TNCN (Luật 109/2025/QH15 + NĐ 253/2026):
+  //   Thu nhập chịu thuế = lương ngày công (lương + phụ cấp + ăn ca + tăng ca) [+ lương ngày lễ + thưởng + lương bổ sung nếu taxBonusHoliday]
+  //   − ăn ca (tối đa mealTaxFreeCap) − phụ cấp tích miễn thuế − phần tăng ca / ngày lễ cao hơn ngày thường (otPremiumTaxFree).
+  //   Thu nhập tính thuế = chịu thuế − BHXH − giảm trừ gia cảnh → biểu luỹ tiến 5 bậc.
+  //   Loại HĐ trong casualTaxTypes: khấu trừ 10% trên tổng tiền trả khi ≥ casualTaxThreshold (cam kết 08 → nhập tay thuế 0).
   const fixedTaxFree = fixedAllowances.filter((a) => a.taxFree).reduce((s, a) => s + a.amount, 0);
-  const taxFree = mealTaxFree + (workedSomething ? fixedTaxFree : 0);
+  const mealPaidFree = mealTaxFree * mealOtFactor;
+  const mealFree = rules.mealTaxFreeCap > 0 ? Math.min(mealPaidFree, rules.mealTaxFreeCap) : mealPaidFree;
+  const premiumFree = rules.otPremiumTaxFree
+    ? (otNormalHours > 0 ? otNormalHours * hourlyRate * Math.max(0, rules.otMultiplier - 1) * mealOtFactor : 0) +
+      (rules.taxBonusHoliday
+        ? holidayWorkUnits * dailyRate * Math.max(0, rules.holidayWorkMultiplier - 1) + otHolidayHours * hourlyRate * Math.max(0, rules.otHolidayMultiplier - 1)
+        : 0)
+    : 0;
+  const taxFree = round(mealFree + (workedSomething ? fixedTaxFree : 0) + premiumFree);
+  const taxIncome = round(workPay + (rules.taxBonusHoliday ? holidayPay + bonusTotal + supplement : 0));
   const familyDeduction = rules.taxSelfDeduction + (sal.Dependents || 0) * rules.taxDependentDeduction;
-  const taxable = round(workPay - insurance - taxFree - familyDeduction);
+  const casual = rules.casualTaxTypes.includes(emp.EmploymentType);
+  const payment = round(workPay + holidayPay + bonusTotal + supplement);
+  const taxable = casual ? payment : round(taxIncome - taxFree - insurance - familyDeduction);
   const taxes = adjustments.filter((x) => x.Kind === 'tax');
   let tax = 0;
   if (taxes.length) {
     for (const a of taxes) deduct('tax', 'Thuế TNCN', a.Amount, a.Note || 'Nhập tay');
     tax = taxes.reduce((a, x) => a + x.Amount, 0);
+  } else if (rules.autoTax && casual) {
+    tax = payment >= rules.casualTaxThreshold ? round(payment * CASUAL_TAX_RATE) : 0;
+    deduct('tax', 'Thuế TNCN', tax, tax ? `Khấu trừ 10% × ${fmtN(payment)}` : `Dưới ${fmtN(rules.casualTaxThreshold)} — không khấu trừ`, true);
   } else if (rules.autoTax) {
     tax = taxable > 0 ? progressiveTax(taxable) : 0;
     deduct('tax', 'Thuế TNCN', tax, `Thu nhập tính thuế ${fmtN(taxable)}${sal.Dependents ? ` (${sal.Dependents} người phụ thuộc)` : ''}`, true);
@@ -418,7 +452,10 @@ export function computePayslip(emp: HrEmployee, ts: TsRow, rules: HrRules, adjus
       bonus: bonusTotal,
       dependents: sal.Dependents || 0,
       familyDeduction,
-      taxFree: round(taxFree),
+      taxFree: casual ? 0 : taxFree,
+      taxIncome: casual ? payment : taxIncome,
+      premiumFree: round(premiumFree),
+      casual,
       taxable,
       tax,
       taxManual: taxes.length > 0,
@@ -438,6 +475,10 @@ export function computePayslip(emp: HrEmployee, ts: TsRow, rules: HrRules, adjus
         prorateFixedAllowances: rules.prorateFixedAllowances,
         rateIncludesAllowances: rules.rateIncludesAllowances,
         autoTax: rules.autoTax,
+        taxBonusHoliday: rules.taxBonusHoliday,
+        mealTaxFreeCap: rules.mealTaxFreeCap,
+        otPremiumTaxFree: rules.otPremiumTaxFree,
+        casualTaxThreshold: rules.casualTaxThreshold,
       },
     },
   };
@@ -493,7 +534,7 @@ function payrollEmployees(employees: HrEmployee[], rows: TsRow[], month: string)
   const out: { emp: HrEmployee; ts: TsRow }[] = [];
   for (const ts of rows) {
     const emp = employees.find((e) => e.UserId === ts.UserId);
-    if (!emp?.Configured) continue;
+    if (!emp?.Configured || emp.NotStaff) continue;
     if (emp.StartDate && emp.StartDate > to) continue;
     if (emp.EndDate && emp.EndDate < from) continue;
     out.push({ emp, ts });

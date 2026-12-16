@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-label-test"
+description = "Enables the label_test command without any pre-configured scope."
+commands.allow = ["label_test"]
+
+[[permission]]
+identifier = "deny-label-test"
+description = "Denies the label_test command without any pre-configured scope."
+commands.deny = ["label_test"]

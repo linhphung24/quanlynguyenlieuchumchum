@@ -37,8 +37,8 @@ export function Divider() {
   return <div className="h-5 w-px bg-slate-200 mx-1" />;
 }
 
-export function KpiGrid({ children, cols = 4 }: { children: React.ReactNode; cols?: 2 | 3 | 4 | 5 }) {
-  const colCls = { 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4', 5: 'md:grid-cols-5' }[cols];
+export function KpiGrid({ children, cols = 4 }: { children: React.ReactNode; cols?: 2 | 3 | 4 | 5 | 6 }) {
+  const colCls = { 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4', 5: 'md:grid-cols-5', 6: 'md:grid-cols-3 lg:grid-cols-6' }[cols];
   return <div className={`grid grid-cols-2 ${colCls} gap-px bg-slate-200 border-b border-slate-200`}>{children}</div>;
 }
 

@@ -7,6 +7,7 @@
  * Mẫu lưu localStorage của từng máy (mỗi quầy 1 máy in, không cần lưu DB).
  */
 import { code128Svg } from '@/lib/barcode128';
+import { desktopInvoke, desktopPrintPages, isDesktopApp } from '@/lib/desktop';
 
 export interface LabelTemplate {
   widthMm: number;
@@ -203,6 +204,16 @@ export interface LabelAgentStatus {
 
 /** Kiểm tra app in tem trên máy này (không có app → ok:false). */
 export async function pingLabelAgent(timeoutMs = 1500): Promise<LabelAgentStatus> {
+  // App máy POS (desktop/pos) có sẵn phần in tem — không cần app "ChumChum In Tem" riêng
+  if (isDesktopApp()) {
+    try {
+      const d = await desktopInvoke<{ ready: boolean; printer?: string; mode?: string; version?: string }>('label_status');
+      if (!d.ready) return { ok: false, version: d.version, error: 'App máy POS chưa chọn máy in tem (Cài đặt máy POS)' };
+      return { ok: true, printer: d.printer, mode: d.mode, version: `POS ${d.version || ''}`.trim() };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+  }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -309,6 +320,45 @@ export async function printLabels(labels: LabelData[], t: LabelTemplate): Promis
     printLabelsBrowser(labels, t);
     return '';
   }
+  if (isDesktopApp()) {
+    const n = await printLabelsViaDesktop(labels, t);
+    return `Đã gửi ${n} tem tới máy in`;
+  }
   const n = await printLabelsViaAgent(labels, t);
   return `Đã gửi ${n} tem tới máy in`;
+}
+
+/**
+ * App máy POS: TSPL → vẽ ảnh 1-bit như app In tem rồi app gửi lệnh RAW; driver → in các trang HTML khổ tem không hộp thoại.
+ */
+async function printLabelsViaDesktop(labels: LabelData[], t: LabelTemplate): Promise<number> {
+  const st = await desktopInvoke<{ ready: boolean; mode?: string }>('label_status');
+  if (!st.ready) throw new Error('App máy POS chưa chọn máy in tem — mở Cài đặt máy POS (Ctrl+Alt+S)');
+  if (st.mode === 'driver') {
+    const pages = labels
+      .map((l) => `<div class="cc-page"><div class="cc-off">${labelHtml(l, t)}</div></div>`)
+      .join('');
+    const styles = `<style>
+html, body { margin:0; padding:0; background:#fff; }
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.cc-page { width:${t.widthMm}mm; height:${t.heightMm}mm; overflow:hidden; page-break-after:always; break-after:page; position:relative; }
+.cc-page:last-child { page-break-after:auto; break-after:auto; }
+.cc-off > .cc-label { position:relative; left:${t.offsetXMm}mm; top:${t.offsetYMm}mm; }
+${LABEL_CSS(t)}
+</style>`;
+    await desktopPrintPages(styles, pages, t.widthMm, t.heightMm);
+    return labels.length;
+  }
+  const groups: { d: LabelData; copies: number }[] = [];
+  for (const l of labels) {
+    const last = groups[groups.length - 1];
+    if (last && JSON.stringify(last.d) === JSON.stringify(l)) last.copies++;
+    else groups.push({ d: l, copies: 1 });
+  }
+  const out = [];
+  for (const g of groups) out.push({ ...(await rasterizeLabel(g.d, t)), copies: g.copies });
+  const d = await desktopInvoke<{ printed: number }>('label_print_raster', {
+    job: { widthMm: t.widthMm, heightMm: t.heightMm, dpi: t.dpi, labels: out },
+  });
+  return Number(d?.printed) || labels.length;
 }

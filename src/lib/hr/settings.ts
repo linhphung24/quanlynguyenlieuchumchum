@@ -54,12 +54,27 @@ export interface HrRules {
   taxDependentDeduction: number;
   /** Ăn ca + tăng ca cũng chia theo công thực tế / công chuẩn (giống file Excel lương cũ của tiệm). */
   prorateMealOt: boolean;
+  /** Thưởng, lương ngày lễ, lương bổ sung tính vào thu nhập chịu thuế (đúng Luật Thuế TNCN). false = cách HappyTime cũ (bỏ qua). */
+  taxBonusHoliday: boolean;
+  /** Mức tiền ăn giữa ca chi bằng tiền được miễn thuế / tháng (NĐ 253/2026: 1.200.000 từ 01/7/2026). 0 = không giới hạn. */
+  mealTaxFreeCap: number;
+  /** Phần tiền tăng ca / làm ngày lễ trả cao hơn ngày thường được miễn thuế. */
+  otPremiumTaxFree: boolean;
+  /** Loại hợp đồng khấu trừ 10% (không HĐLĐ / HĐ dưới 3 tháng) thay cho biểu luỹ tiến. */
+  casualTaxTypes: string[];
+  /** Ngưỡng khấu trừ 10% mỗi lần trả (NĐ 253/2026: 5.000.000 từ 01/7/2026). */
+  casualTaxThreshold: number;
   /** Nhắc chấm công qua thông báo đẩy. */
   remindEnabled: boolean;
   remindBeforeMin: number;
   remindAfterMin: number;
   /** Trưởng tổ (Công việc bếp) được duyệt đơn của thành viên tổ. */
   leaderApproves: boolean;
+  /**
+   * Làm nối nhiều ca trong ngày (vd ca 5 + ca 6) mà chỉ chấm vào đầu / ra cuối: ca sau vẫn tính đủ công
+   * nếu thiếu ≤ N phút (phần thiếu tính thành về sớm). Thiếu nhiều hơn = không tính ca đó.
+   */
+  shiftToleranceMin: number;
 }
 
 export const DEFAULT_RULES: HrRules = {
@@ -87,10 +102,16 @@ export const DEFAULT_RULES: HrRules = {
   taxSelfDeduction: 15_500_000,
   taxDependentDeduction: 6_200_000,
   prorateMealOt: false,
+  taxBonusHoliday: true,
+  mealTaxFreeCap: 1_200_000,
+  otPremiumTaxFree: true,
+  casualTaxTypes: ['seasonal', 'collaborator'],
+  casualTaxThreshold: 5_000_000,
   remindEnabled: true,
   remindBeforeMin: 10,
   remindAfterMin: 30,
   leaderApproves: true,
+  shiftToleranceMin: 30,
 };
 
 const num = (v: unknown, def: number, min: number, max: number) => {
@@ -128,10 +149,16 @@ export function normalizeRules(raw: any): HrRules {
     taxSelfDeduction: num(r.taxSelfDeduction, d.taxSelfDeduction, 0, 1_000_000_000),
     taxDependentDeduction: num(r.taxDependentDeduction, d.taxDependentDeduction, 0, 1_000_000_000),
     prorateMealOt: !!r.prorateMealOt,
+    taxBonusHoliday: r.taxBonusHoliday === undefined ? d.taxBonusHoliday : !!r.taxBonusHoliday,
+    mealTaxFreeCap: num(r.mealTaxFreeCap, d.mealTaxFreeCap, 0, 100_000_000),
+    otPremiumTaxFree: r.otPremiumTaxFree === undefined ? d.otPremiumTaxFree : !!r.otPremiumTaxFree,
+    casualTaxTypes: types(r.casualTaxTypes, d.casualTaxTypes),
+    casualTaxThreshold: num(r.casualTaxThreshold, d.casualTaxThreshold, 0, 1_000_000_000),
     remindEnabled: r.remindEnabled === undefined ? d.remindEnabled : !!r.remindEnabled,
     remindBeforeMin: num(r.remindBeforeMin, d.remindBeforeMin, 0, 120),
     remindAfterMin: num(r.remindAfterMin, d.remindAfterMin, 5, 240),
     leaderApproves: r.leaderApproves === undefined ? d.leaderApproves : !!r.leaderApproves,
+    shiftToleranceMin: num(r.shiftToleranceMin, d.shiftToleranceMin, 0, 240),
   };
 }
 

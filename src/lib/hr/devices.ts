@@ -83,7 +83,9 @@ export function ensureDeviceSchema(): Promise<void> {
             CREATE INDEX IX_HrDeviceLogs_Status ON HrDeviceLogs (Status, PunchAt);
           END
           IF COL_LENGTH('HrEmployees', 'AttendanceCode') IS NULL
-            ALTER TABLE HrEmployees ADD AttendanceCode NVARCHAR(20) NULL;`)
+            ALTER TABLE HrEmployees ADD AttendanceCode NVARCHAR(20) NULL;
+          IF COL_LENGTH('HrDeviceUsers', 'SortNo') IS NULL
+            ALTER TABLE HrDeviceUsers ADD SortNo INT NULL;`)
       )
       .then(() => undefined)
       .catch((e) => {
@@ -359,12 +361,13 @@ export async function receiveSync(deviceId: number, p: SyncPayload) {
 
   // Danh sách mã chấm công trên máy (thay toàn bộ)
   if (Array.isArray(p.users)) {
-    const users = new Map<string, { name: string | null; role: number | null; card: string | null }>();
+    // SortNo = vị trí trong danh sách app gửi (đúng thứ tự lưu trên máy vân tay, như app máy tính hiển thị)
+    const users = new Map<string, { name: string | null; role: number | null; card: string | null; sort: number }>();
     for (const u of p.users.slice(0, 5000)) {
       const code = normCode(u?.userId);
-      if (!code) continue;
+      if (!code || users.has(code)) continue;
       const card = u?.cardno !== undefined && u?.cardno !== null && String(u.cardno) !== '0' ? String(u.cardno).slice(0, 20) : null;
-      users.set(code, { name: str(u?.name, 50), role: int(u?.role), card });
+      users.set(code, { name: str(u?.name, 50), role: int(u?.role), card, sort: users.size + 1 });
     }
     await withLock(async () => {
       await executeNonQuery('DELETE FROM HrDeviceUsers WHERE DeviceId = @D', { D });
@@ -377,9 +380,10 @@ export async function receiveSync(deviceId: number, p: SyncPayload) {
           params[`n${j}`] = { type: sql.NVarChar(50), value: u.name };
           params[`r${j}`] = { type: sql.Int, value: u.role };
           params[`k${j}`] = { type: sql.VarChar(20), value: u.card };
-          return `(@D, @c${j}, @n${j}, @r${j}, @k${j})`;
+          params[`s${j}`] = { type: sql.Int, value: u.sort };
+          return `(@D, @c${j}, @n${j}, @r${j}, @k${j}, @s${j})`;
         });
-        await executeNonQuery(`INSERT INTO HrDeviceUsers (DeviceId, DeviceUserId, Name, Role, CardNo) VALUES ${values.join(',')}`, params);
+        await executeNonQuery(`INSERT INTO HrDeviceUsers (DeviceId, DeviceUserId, Name, Role, CardNo, SortNo) VALUES ${values.join(',')}`, params);
       }
     });
   }
@@ -455,7 +459,8 @@ interface MappedEmp {
 
 async function employeesByCode(): Promise<Map<string, MappedEmp>> {
   const rows = await executeQuery<any>(
-    `SELECT e.UserId, e.AttendanceCode, e.Enabled, e.EndDate, e.ShiftIds, ISNULL(NULLIF(u.FullName, ''), u.Username) AS Name
+    `SELECT e.UserId, e.AttendanceCode, CASE WHEN u.HrExcluded = 1 THEN 0 ELSE e.Enabled END AS Enabled, e.EndDate, e.ShiftIds,
+       ISNULL(NULLIF(u.FullName, ''), u.Username) AS Name
      FROM HrEmployees e JOIN Users u ON u.Id = e.UserId WHERE e.AttendanceCode IS NOT NULL AND e.AttendanceCode <> ''`
   );
   const map = new Map<string, MappedEmp>();
@@ -601,13 +606,15 @@ export interface DeviceUserRow {
   Unmapped: number;
   Imported: number;
   LastPunch: string | null;
+  /** Thứ tự trên máy vân tay (1 = đầu danh sách); null = mã không còn trên máy. */
+  SortNo: number | null;
 }
 
 export async function listDeviceUsers(deviceId: number) {
   await ensureDeviceSchema();
   const D = { type: sql.Int, value: deviceId };
   const [users, stats, emps, staff] = await Promise.all([
-    executeQuery<any>('SELECT DeviceUserId, Name, CardNo, Role FROM HrDeviceUsers WHERE DeviceId = @D', { D }),
+    executeQuery<any>('SELECT DeviceUserId, Name, CardNo, Role, SortNo FROM HrDeviceUsers WHERE DeviceId = @D', { D }),
     executeQuery<any>(
       `SELECT DeviceUserId, SUM(CASE WHEN Status = 'unmapped' THEN 1 ELSE 0 END) AS Unmapped,
          SUM(CASE WHEN Status = 'imported' THEN 1 ELSE 0 END) AS Imported, MAX(LocalTime) AS LastPunch
@@ -617,7 +624,7 @@ export async function listDeviceUsers(deviceId: number) {
     employeesByCode(),
     executeQuery<any>(
       `SELECT e.UserId, e.Enabled, e.AttendanceCode, e.EmployeeCode, ISNULL(NULLIF(u.FullName, ''), u.Username) AS Name
-       FROM HrEmployees e JOIN Users u ON u.Id = e.UserId ORDER BY Name`
+       FROM HrEmployees e JOIN Users u ON u.Id = e.UserId WHERE u.HrExcluded = 0 ORDER BY Name`
     ),
   ]);
   const map = new Map<string, DeviceUserRow>();
@@ -635,11 +642,18 @@ export async function listDeviceUsers(deviceId: number) {
       Unmapped: 0,
       Imported: 0,
       LastPunch: null,
+      SortNo: null,
     };
   };
   for (const u of users) {
     const row = blank(String(u.DeviceUserId));
-    Object.assign(row, { DeviceName: u.Name || null, CardNo: u.CardNo || null, Role: u.Role === null ? null : Number(u.Role), OnDevice: true });
+    Object.assign(row, {
+      DeviceName: u.Name || null,
+      CardNo: u.CardNo || null,
+      Role: u.Role === null ? null : Number(u.Role),
+      OnDevice: true,
+      SortNo: u.SortNo === null || u.SortNo === undefined ? null : Number(u.SortNo),
+    });
     map.set(row.DeviceUserId, row);
   }
   for (const s of stats) {
@@ -648,7 +662,11 @@ export async function listDeviceUsers(deviceId: number) {
     Object.assign(row, { Unmapped: Number(s.Unmapped) || 0, Imported: Number(s.Imported) || 0, LastPunch: wall(s.LastPunch) });
     map.set(code, row);
   }
+  // Mã trên máy: đúng thứ tự trên máy (như app máy tính); mã đã xoá khỏi máy xuống cuối, xếp theo mã
   const rows = Array.from(map.values()).sort((a, b) => {
+    const sa = a.SortNo ?? (a.OnDevice ? 1e6 : 2e6);
+    const sb = b.SortNo ?? (b.OnDevice ? 1e6 : 2e6);
+    if (sa !== sb) return sa - sb;
     const na = Number(a.DeviceUserId);
     const nb = Number(b.DeviceUserId);
     return Number.isFinite(na) && Number.isFinite(nb) ? na - nb : a.DeviceUserId.localeCompare(b.DeviceUserId);

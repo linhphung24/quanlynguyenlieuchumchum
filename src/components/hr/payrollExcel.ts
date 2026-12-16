@@ -18,7 +18,12 @@ export interface ExcelPayRow {
 const PARAMS = 'Tham số';
 const P = (row: number) => `'${PARAMS}'!$B$${row}`;
 // Dòng của từng tham số trong sheet "Tham số"
-const PR = { hpd: 2, ot: 3, otHol: 4, holWork: 5, ins: 6, late: 7, early: 8, self: 9, dep: 10, mealOt: 11, fixedPro: 12, rateAllow: 13 };
+const PR = {
+  hpd: 2, ot: 3, otHol: 4, holWork: 5, ins: 6, late: 7, early: 8, self: 9, dep: 10, mealOt: 11, fixedPro: 12, rateAllow: 13,
+  taxBH: 14, mealCap: 15, otPrem: 16, casualThr: 17, casualRate: 18,
+};
+/** Thuế luỹ tiến 5 bậc (Luật 109/2025/QH15) dạng rút gọn — khớp PIT_BRACKETS ở src/lib/hr/payroll.ts. */
+const PIT_EXCEL = (x: string) => `ROUND(MAX(0,${x}*5%,${x}*10%-500000,${x}*20%-3500000,${x}*30%-9500000,${x}*35%-14500000),0)`;
 
 function colName(i: number) {
   let s = '';
@@ -85,9 +90,10 @@ export function exportPayrollExcel(opts: { month: string; rows: ExcelPayRow[]; c
     { key: 'total', header: 'Tổng thu nhập', width: 13 },
     { key: 'deps', header: 'Số người phụ thuộc', width: 8 },
     { key: 'family', header: 'Tổng giảm trừ gia cảnh', width: 13 },
-    { key: 'free', header: 'Thu nhập miễn thuế (ăn ca, PC miễn thuế)', width: 13 },
-    { key: 'taxable', header: 'Thu nhập chịu thuế', width: 13 },
-    { key: 'tax', header: 'Thuế TNCN tạm tính', width: 11 },
+    { key: 'taxInc', header: 'Thu nhập chịu thuế (trước miễn, giảm trừ)', width: 13 },
+    { key: 'free', header: 'Thu nhập miễn thuế (ăn ca, PC miễn thuế, phần TC / lễ cao hơn ngày thường)', width: 14 },
+    { key: 'taxable', header: 'Thu nhập tính thuế', width: 13 },
+    { key: 'tax', header: 'Thuế TNCN khấu trừ', width: 11 },
     { key: 'adv', header: 'Tạm ứng', width: 11 },
     { key: 'life', header: 'Đóng bảo hiểm nhân thọ', width: 11 },
     { key: 'net', header: 'Lương thực lĩnh (chuyển khoản)', width: 14 },
@@ -117,7 +123,7 @@ export function exportPayrollExcel(opts: { month: string; rows: ExcelPayRow[]; c
   infoLines.forEach((t, i) => put(2 + i, 0, { v: t }));
   cols.forEach((c, i) => put(headerRow, i, { v: c.header }));
 
-  const MONEY = new Set(['lcb', 'comp', 'meal', 'otPay', 'gross', 'work', 'holPay', 'insBase', 'ins', 'fine', 'fine2', 'supp', 'bonus', 'total', 'family', 'free', 'taxable', 'tax', 'adv', 'life', 'net', ...fixedNames.map((_, i) => `fx${i}`)]);
+  const MONEY = new Set(['lcb', 'comp', 'meal', 'otPay', 'gross', 'work', 'holPay', 'insBase', 'ins', 'fine', 'fine2', 'supp', 'bonus', 'total', 'family', 'taxInc', 'free', 'taxable', 'tax', 'adv', 'life', 'net', ...fixedNames.map((_, i) => `fx${i}`)]);
   const NUM = new Set(['std', 'act', 'prob', 'hol', 'holWork', 'otH', 'otHolH', 'late', 'early', 'deps']);
 
   rows.forEach((r, i) => {
@@ -188,15 +194,47 @@ export function exportPayrollExcel(opts: { month: string; rows: ExcelPayRow[]; c
     });
     set('deps', { v: s?.dependents || 0 });
     set('family', { f: `${P(PR.self)}+${c('deps')}*${P(PR.dep)}`, v: s?.familyDeduction || 0 });
-    // Miễn thuế = ăn ca (phần miễn thuế) + các phụ cấp cố định được đánh dấu miễn thuế
-    const freeParts: string[] = [];
-    if (s && s.mealTaxFree) freeParts.push(s.mealTaxFree === s.mealRaw ? c('meal') : String(s.mealTaxFree));
-    fixedNames.forEach((n, k) => fx[n]?.taxFree && freeParts.push(c(`fx${k}`)));
-    set('free', freeParts.length ? { f: freeParts.join('+'), v: s?.taxFree || 0 } : { v: 0 });
-    set('taxable', { f: `${c('work')}-${c('ins')}-${c('free')}-${c('family')}`, v: s?.taxable || 0 });
+    // Phiếu tính từ 12/2026 (có taxIncome) theo Luật 109/2025 + NĐ 253/2026 — công thức đọc công tắc ở sheet Tham số.
+    // Phiếu cũ: giữ cách cũ (chịu thuế = lương ngày công, miễn = ăn ca + PC miễn thuế) để khớp số đã tính.
+    const legal = !!s && s.taxIncome !== undefined;
+    const casual = legal && !!s!.casual;
+    const prorate = `IF(${P(PR.mealOt)}=1,${c('act')}/${c('std')},1)`;
+    if (casual) {
+      set('taxInc', { f: `${c('work')}+${c('holPay')}+${c('supp')}+${c('bonus')}`, v: s!.taxIncome });
+      set('free', { v: 0 });
+      set('taxable', { f: c('taxInc'), v: s!.taxable });
+    } else if (legal) {
+      set('taxInc', { f: `${c('work')}+IF(${P(PR.taxBH)}=1,${c('holPay')}+${c('supp')}+${c('bonus')},0)`, v: s!.taxIncome });
+      const freeParts: string[] = [];
+      if (s!.mealTaxFree) {
+        const mealBase = s!.mealTaxFree === s!.mealRaw ? c('meal') : String(s!.mealTaxFree);
+        freeParts.push(`IF(${P(PR.mealCap)}>0,MIN(${mealBase}*${prorate},${P(PR.mealCap)}),${mealBase}*${prorate})`);
+      }
+      fixedNames.forEach((n, k) => fx[n]?.taxFree && freeParts.push(c(`fx${k}`)));
+      if (monthly) {
+        const rateBase = `IF(${P(PR.rateAllow)}=1,${c('lcb')},${c('comp')})`;
+        const hourly = `${rateBase}/${c('std')}/${P(PR.hpd)}`;
+        freeParts.push(
+          `IF(${P(PR.otPrem)}=1,${c('otH')}*${hourly}*MAX(0,${P(PR.ot)}-1)*${prorate}` +
+            `+IF(${P(PR.taxBH)}=1,${rateBase}/${c('std')}*${c('holWork')}*MAX(0,${P(PR.holWork)}-1)+${c('otHolH')}*${hourly}*MAX(0,${P(PR.otHol)}-1),0),0)`,
+        );
+      } else if (s!.premiumFree) freeParts.push(String(s!.premiumFree));
+      set('free', freeParts.length ? { f: `ROUND(${freeParts.join('+')},0)`, v: s!.taxFree } : { v: 0 });
+      set('taxable', { f: `${c('taxInc')}-${c('free')}-${c('ins')}-${c('family')}`, v: s!.taxable });
+    } else {
+      set('taxInc', { f: c('work'), v: s?.workPay || 0 });
+      const freeParts: string[] = [];
+      if (s && s.mealTaxFree) freeParts.push(s.mealTaxFree === s.mealRaw ? c('meal') : String(s.mealTaxFree));
+      fixedNames.forEach((n, k) => fx[n]?.taxFree && freeParts.push(c(`fx${k}`)));
+      set('free', freeParts.length ? { f: freeParts.join('+'), v: s?.taxFree || 0 } : { v: 0 });
+      set('taxable', { f: `${c('taxInc')}-${c('free')}-${c('ins')}-${c('family')}`, v: s?.taxable || 0 });
+    }
     const X = c('taxable');
     if (s && !s.taxManual && s.rules.autoTax) {
-      set('tax', { f: `ROUND(MAX(0,${X}*5%,${X}*10%-500000,${X}*20%-3500000,${X}*30%-8500000,${X}*35%-12500000),0)`, v: s.tax });
+      set('tax', {
+        f: casual ? `IF(${X}>=${P(PR.casualThr)},ROUND(${X}*${P(PR.casualRate)},0),0)` : PIT_EXCEL(X),
+        v: s.tax,
+      });
     } else set('tax', { v: s?.tax || 0 });
     set('adv', { v: s?.advance || 0 });
     set('life', { v: s?.lifeInsurance || 0 });
@@ -236,6 +274,11 @@ export function exportPayrollExcel(opts: { month: string; rows: ExcelPayRow[]; c
     ['Chia ăn ca + tăng ca theo công (1 = có, 0 = trả đủ)', rl.prorateMealOt ? 1 : 0, '1 = giống file lương cũ: (ăn ca + tăng ca) × công thực tế ÷ công chuẩn'],
     ['Chia phụ cấp cố định theo công (1 = có, 0 = trả đủ)', rl.prorateFixedAllowances ? 1 : 0, ''],
     ['Đơn giá ngày / giờ gồm phụ cấp cố định (1 = có, 0 = chỉ lương thành phần)', rl.rateIncludesAllowances ? 1 : 0, 'Dùng cho tăng ca + ngày lễ'],
+    ['Thưởng, lương ngày lễ, lương bổ sung chịu thuế TNCN (1 = có, 0 = không)', rl.taxBonusHoliday ? 1 : 0, 'Luật Thuế TNCN: thưởng và tiền lương ngày lễ là thu nhập chịu thuế → nên để 1'],
+    ['Tiền ăn ca miễn thuế tối đa / tháng (0 = không giới hạn)', rl.mealTaxFreeCap ?? 0, 'NĐ 253/2026/NĐ-CP: 1.200.000đ từ 01/7/2026 (chi bằng tiền)'],
+    ['Miễn thuế phần tăng ca / ngày lễ cao hơn ngày thường (1 = có, 0 = không)', rl.otPremiumTaxFree ? 1 : 0, 'Tăng ca trả 100% thì không có phần chênh'],
+    ['Ngưỡng khấu trừ 10% lao động thời vụ / cộng tác viên (đ / lần trả)', rl.casualTaxThreshold ?? 5_000_000, 'NĐ 253/2026/NĐ-CP: 5.000.000đ từ 01/7/2026; có cam kết → nhập tay thuế 0'],
+    ['Thuế suất khấu trừ lao động thời vụ', 0.1, '10%'],
   ];
   const pws = XLSX.utils.aoa_to_sheet([['Tham số', 'Giá trị', 'Ghi chú'], ...params.map((p) => [p[0], p[1], p[2]])]);
   for (let r = 2; r <= params.length + 1; r++) if (pws[`B${r}`] && Number(pws[`B${r}`].v) >= 1000) pws[`B${r}`].z = '#,##0';
@@ -251,8 +294,11 @@ export function exportPayrollExcel(opts: { month: string; rows: ExcelPayRow[]; c
       ['Lương ngày công = (Lương thành phần + Phụ cấp cố định) ÷ Công chuẩn × Công thực tế + Ăn ca + Lương tăng ca'],
       ['Lương ngày lễ = Đơn giá ngày × Công ngày lễ + Đơn giá ngày × Công đi làm ngày lễ × Hệ số + Giờ tăng ca lễ × Đơn giá giờ × Hệ số'],
       ['Tổng thu nhập = Lương ngày công + Lương ngày lễ − BHXH − Trừ lương − Phạt + Lương bổ sung + Thưởng'],
-      ['Thu nhập chịu thuế = Lương ngày công − BHXH − Thu nhập miễn thuế − Giảm trừ gia cảnh'],
-      ['Thuế TNCN: biểu luỹ tiến 5 bậc 5% / 10% / 20% / 30% / 35% (đến 10 / 30 / 50 / 80 triệu)'],
+      ['Thu nhập chịu thuế = Lương ngày công + (Lương ngày lễ + Lương bổ sung + Thưởng nếu tham số = 1)'],
+      ['Thu nhập miễn thuế = Ăn ca (tối đa mức miễn) + phụ cấp tích miễn thuế + phần tăng ca / ngày lễ cao hơn ngày thường'],
+      ['Thu nhập tính thuế = Thu nhập chịu thuế − Miễn thuế − BHXH − Giảm trừ gia cảnh'],
+      ['Thuế TNCN: biểu luỹ tiến 5 bậc (Luật 109/2025/QH15) 5% / 10% / 20% / 30% / 35% — đến 10 / 30 / 60 / 100 triệu, trên 100 triệu'],
+      ['Lao động thời vụ / cộng tác viên: khấu trừ 10% × tổng tiền trả nếu ≥ ngưỡng'],
       ['Lương thực lĩnh = Tổng thu nhập − Thuế TNCN − Tạm ứng − Bảo hiểm nhân thọ'],
     ],
     { origin: `A${note}` }

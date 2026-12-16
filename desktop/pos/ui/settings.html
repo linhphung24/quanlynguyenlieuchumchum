@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Cài đặt máy POS</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    body { background: #fff; display: flex; flex-direction: column; }
+    header { padding: 14px 20px; border-bottom: 1px solid #e7e5e4; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    header h1 { font-size: 18px; margin: 0; }
+    .layout { flex: 1; display: grid; grid-template-columns: 190px 1fr; min-height: 0; }
+    nav { border-right: 1px solid #e7e5e4; padding: 10px; display: flex; flex-direction: column; gap: 4px; background: #fafaf9; }
+    nav button { text-align: left; border: 0; background: transparent; padding: 10px 12px; border-radius: 8px; min-height: 44px; font-weight: 600; color: #44403c; }
+    nav button.on { background: #fdf6ec; color: #c8773a; box-shadow: inset 3px 0 0 #c8773a; }
+    main { overflow: auto; padding: 20px 24px; }
+    section h2 { font-size: 16px; margin: 0 0 14px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+    .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; }
+    .check input { width: 20px; height: 20px; accent-color: #c8773a; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 16px; }
+    footer { padding: 12px 20px; border-top: 1px solid #e7e5e4; display: flex; gap: 8px; justify-content: space-between; align-items: center; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    td, th { padding: 8px; border-bottom: 1px solid #f0efed; text-align: left; }
+    #lock { position: fixed; inset: 0; background: #fff; display: flex; align-items: center; justify-content: center; z-index: 50; }
+  </style>
+</head>
+<body>
+  <div id="lock" class="hidden">
+    <div style="width:320px;text-align:center">
+      <h2>Nhập mã PIN quản lý</h2>
+      <input id="lockPin" class="input" type="password" inputmode="numeric" style="text-align:center;font-size:22px" />
+      <div class="row" style="justify-content:center"><button class="btn btn-primary" id="lockOk">Mở cài đặt</button><button class="btn" id="lockCancel">Đóng</button></div>
+      <div id="lockErr" class="muted" style="color:#b91c1c"></div>
+    </div>
+  </div>
+  <header>
+    <h1>Cài đặt máy POS</h1>
+    <span class="muted" id="info"></span>
+  </header>
+  <div class="layout">
+    <nav id="tabs">
+      <button data-t="general" class="on">Chung</button>
+      <button data-t="receipt">In bill & két</button>
+      <button data-t="label">In tem</button>
+      <button data-t="display">Màn hình khách</button>
+      <button data-t="offline">Bán offline</button>
+    </nav>
+    <main>
+      <section data-s="general">
+        <h2>Chung</h2>
+        <label class="field"><span>Địa chỉ máy chủ</span><input class="input" id="serverUrl" placeholder="https://kho.chumchumbakery.com" /></label>
+        <label class="field"><span>Trang mở khi có mạng</span><input class="input" id="startPath" placeholder="/?tab=pos-tables" /></label>
+        <label class="field"><span>Mã máy (in trên số đơn bán offline, 2–4 ký tự)</span><input class="input" id="deviceId" maxlength="4" style="text-transform:uppercase;max-width:160px" /></label>
+        <label class="check"><input type="checkbox" id="kiosk" /> Toàn màn hình, khoá cửa sổ (kiosk)</label>
+        <label class="check"><input type="checkbox" id="autostart" /> Tự chạy khi bật máy</label>
+        <div class="grid2">
+          <label class="field"><span>Mã PIN mới (để trống = giữ nguyên)</span><input class="input" id="newPin" type="password" inputmode="numeric" maxlength="12" /></label>
+          <label class="check" style="margin-top:22px"><input type="checkbox" id="clearPin" /> Bỏ mã PIN</label>
+        </div>
+        <p class="muted">Mã PIN dùng để mở cài đặt và thoát app. Phím tắt mở cài đặt: <b>Ctrl + Alt + S</b>.</p>
+        <div class="row">
+          <button class="btn" id="reload">Tải lại trang bán hàng</button>
+          <button class="btn" id="goOnline">Về bán online</button>
+          <button class="btn" id="goOffline">Chuyển sang bán offline</button>
+        </div>
+      </section>
+
+      <section data-s="receipt" class="hidden">
+        <h2>In bill & két tiền</h2>
+        <label class="field"><span>Máy in bill</span><select class="input" id="receiptPrinter"></select></label>
+        <label class="field"><span>Số liên mỗi lần in</span><select class="input" id="receiptCopies" style="max-width:160px"><option>1</option><option>2</option><option>3</option></select></label>
+        <label class="check"><input type="checkbox" id="drawerEnabled" /> Mở két khi thu tiền mặt</label>
+        <div class="grid2">
+          <label class="field"><span>Chân két</span><select class="input" id="drawerPin"><option value="0">Chân 2 (phổ biến)</option><option value="1">Chân 5</option></select></label>
+          <label class="field"><span>Máy in nối két</span><select class="input" id="drawerPrinter"></select></label>
+        </div>
+        <div class="row"><button class="btn" id="testReceipt">In bill thử</button><button class="btn" id="testDrawer">Mở két thử</button></div>
+        <p class="muted">Bill in thẳng ra máy, không hiện hộp thoại. Khổ giấy (K80 / K57) theo Mẫu hóa đơn trên web.</p>
+      </section>
+
+      <section data-s="label" class="hidden">
+        <h2>In tem mã vạch</h2>
+        <label class="field"><span>Máy in tem</span><select class="input" id="labelPrinter"></select></label>
+        <label class="field"><span>Cách in</span>
+          <select class="input" id="labelMode"><option value="tspl">Lệnh TSPL gửi thẳng (khuyên dùng)</option><option value="driver">Qua driver Windows</option></select></label>
+        <div class="grid2">
+          <label class="field"><span>Khoảng cách giữa 2 tem (mm)</span><input class="input" id="labelGapMm" type="number" step="0.5" min="0" max="20" /></label>
+          <label class="field"><span>Độ đậm (0–15)</span><input class="input" id="labelDensity" type="number" min="0" max="15" /></label>
+          <label class="field"><span>Tốc độ (1–6)</span><input class="input" id="labelSpeed" type="number" min="1" max="6" /></label>
+        </div>
+        <label class="check"><input type="checkbox" id="labelInvert" /> Đảo đen trắng (tem in ra bị âm bản)</label>
+        <label class="check"><input type="checkbox" id="labelDirection" /> Xoay 180°</label>
+        <div class="grid2">
+          <label class="field"><span>Khổ tem thử (rộng × cao mm)</span>
+            <div style="display:flex;gap:6px"><input class="input" id="tw" type="number" value="37.5" step="0.5" /><input class="input" id="th" type="number" value="30" step="0.5" /></div></label>
+          <label class="field"><span>Độ phân giải đầu in</span><select class="input" id="tdpi"><option value="203">203 dpi</option><option value="300">300 dpi</option></select></label>
+        </div>
+        <div class="row"><button class="btn" id="testLabel">In tem thử (TSPL)</button></div>
+        <p class="muted">Tem thử có khung viền sát 4 mép + chữ thập giữa: đủ khung là chuẩn. Ra giấy trắng / ký tự lạ → máy không hiểu TSPL, đổi sang "Qua driver Windows".
+          Không cần cài app "ChumChum In Tem" riêng trên máy này.</p>
+      </section>
+
+      <section data-s="display" class="hidden">
+        <h2>Màn hình khách</h2>
+        <label class="check"><input type="checkbox" id="displayEnabled" /> Bật màn hình khách (tự mở toàn màn hình ở màn thứ 2)</label>
+        <label class="field"><span>Màn hình dành cho khách</span><select class="input" id="displayMonitor"></select></label>
+        <div class="row"><button class="btn" id="openDisplay">Mở lại màn hình khách</button><button class="btn" id="closeDisplay">Tắt màn hình khách</button></div>
+        <table id="monitors"></table>
+      </section>
+
+      <section data-s="offline" class="hidden">
+        <h2>Bán offline</h2>
+        <label class="check"><input type="checkbox" id="offlineAutoPrint" /> In bill ngay sau khi thu tiền</label>
+        <div id="offStats" class="muted" style="margin:10px 0"></div>
+        <table id="offErrors"></table>
+        <p class="muted">Khi có mạng, trang bán hàng tự gửi các đơn offline lên máy chủ mỗi phút. Đơn lỗi (vd món đã bị xoá khỏi Menu bán) giữ lại để thử lần sau.</p>
+      </section>
+    </main>
+  </div>
+  <footer>
+    <button class="btn btn-danger" id="exit">Thoát ứng dụng</button>
+    <div style="display:flex;gap:8px"><button class="btn" id="close">Đóng</button><button class="btn btn-primary" id="save">Lưu cài đặt</button></div>
+  </footer>
+  <script src="common.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let cfg = null;
+    let pin = '';
+
+    document.querySelectorAll('#tabs button').forEach((b) => {
+      b.onclick = () => {
+        document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
+        document.querySelectorAll('main section').forEach((s) => s.classList.toggle('hidden', s.dataset.s !== b.dataset.t));
+        if (b.dataset.t === 'offline') loadOffline();
+      };
+    });
+
+    function fillPrinters(list) {
+      const opts = (empty) =>
+        `<option value="">${empty}</option>` +
+        list.map((p) => `<option value="${cc.esc(p.name)}">${cc.esc(p.name)}${p.isDefault ? ' (mặc định)' : ''}</option>`).join('');
+      $('receiptPrinter').innerHTML = opts('Máy in mặc định của Windows');
+      $('drawerPrinter').innerHTML = opts('Cùng máy in bill');
+      $('labelPrinter').innerHTML = opts('— Chưa chọn —');
+    }
+
+    function fillMonitors(list) {
+      $('displayMonitor').innerHTML =
+        '<option value="">Tự chọn (màn không phải màn chính)</option>' +
+        list.map((m) => `<option value="${cc.esc(m.name)}">${cc.esc(m.name)} — ${m.width}×${m.height}${m.primary ? ' (màn chính)' : ''}</option>`).join('');
+      $('monitors').innerHTML =
+        '<tr><th>Màn hình</th><th>Độ phân giải</th><th>Vị trí</th></tr>' +
+        list.map((m) => `<tr><td>${cc.esc(m.name)}${m.primary ? ' — màn chính' : ''}</td><td>${m.width}×${m.height}</td><td>${m.x}, ${m.y}</td></tr>`).join('');
+    }
+
+    const FIELDS = ['serverUrl', 'startPath', 'deviceId', 'kiosk', 'autostart', 'receiptPrinter', 'receiptCopies', 'drawerEnabled', 'drawerPin',
+      'drawerPrinter', 'labelPrinter', 'labelMode', 'labelGapMm', 'labelDensity', 'labelSpeed', 'labelInvert', 'labelDirection',
+      'displayEnabled', 'displayMonitor', 'offlineAutoPrint'];
+    const NUMS = { receiptCopies: 1, drawerPin: 1, labelGapMm: 1, labelDensity: 1, labelSpeed: 1 };
+
+    function setOpt(sel, val) {
+      if (val && ![...sel.options].some((o) => o.value === val)) sel.insertAdjacentHTML('beforeend', `<option value="${cc.esc(val)}">${cc.esc(val)} (không thấy)</option>`);
+      sel.value = val;
+    }
+
+    function show() {
+      for (const f of FIELDS) {
+        const el = $(f);
+        if (el.type === 'checkbox') el.checked = !!cfg[f];
+        else if (el.tagName === 'SELECT') setOpt(el, String(cfg[f] ?? ''));
+        else el.value = cfg[f] ?? '';
+      }
+    }
+
+    function collect() {
+      const out = { ...cfg };
+      for (const f of FIELDS) {
+        const el = $(f);
+        out[f] = el.type === 'checkbox' ? el.checked : NUMS[f] ? Number(el.value) || 0 : el.value.trim();
+      }
+      delete out.hasPin;
+      return out;
+    }
+
+    async function load() {
+      const [c, printers, monitors, info] = await Promise.all([
+        cc.invoke('get_config'),
+        cc.invoke('list_printers').catch(() => []),
+        cc.invoke('list_monitors').catch(() => []),
+        cc.invoke('app_info').catch(() => ({})),
+      ]);
+      cfg = c;
+      fillPrinters(printers);
+      fillMonitors(monitors);
+      show();
+      $('info').textContent = `Phiên bản ${info.version || ''} · mã máy ${info.deviceId || ''} · ${info.online ? 'đang có mạng' : 'mất kết nối máy chủ'}`;
+    }
+
+    async function loadOffline() {
+      const s = await cc.invoke('offline_stats').catch(() => null);
+      if (!s) return;
+      const t = (ms) => (ms ? new Date(Number(ms)).toLocaleString('vi-VN') : 'chưa có');
+      $('offStats').innerHTML = `Dữ liệu offline lưu lúc: <b>${t(s.cacheSavedAt)}</b>${s.cacheStore ? ' · ' + cc.esc(s.cacheStore) : ''}<br>
+        Đơn chờ đồng bộ: <b>${s.pending}</b>${s.errors ? ` · <span style="color:#b91c1c">${s.errors} đơn lỗi</span>` : ''} · đồng bộ gần nhất: ${t(s.lastSync)}`;
+      $('offErrors').innerHTML = s.errorList && s.errorList.length
+        ? '<tr><th>Số đơn</th><th>Giờ bán</th><th>Lỗi</th></tr>' + s.errorList.map((e) => `<tr><td>${cc.esc(e.code)}</td><td>${cc.esc(cc.fmtWall(e.paidAt))}</td><td>${cc.esc(e.error)}</td></tr>`).join('')
+        : '';
+    }
+
+    async function unlock() {
+      try {
+        await cc.invoke('check_pin_cmd', { pin: $('lockPin').value });
+        pin = $('lockPin').value;
+        $('lock').classList.add('hidden');
+        load();
+      } catch (e) {
+        $('lockErr').textContent = e.message;
+      }
+    }
+    $('lockOk').onclick = unlock;
+    $('lockPin').onkeydown = (e) => e.key === 'Enter' && unlock();
+    $('lockCancel').onclick = () => cc.invoke('close_window');
+
+    $('save').onclick = async () => {
+      try {
+        const newPin = $('clearPin').checked ? '' : $('newPin').value.trim() || null;
+        const r = await cc.invoke('save_config', { cfg: collect(), pin, newPin });
+        if (newPin !== null) pin = newPin;
+        cc.toast('Đã lưu cài đặt', 'success');
+        if (r.restart && confirm('Đã đổi địa chỉ máy chủ — khởi động lại app để áp dụng?')) cc.invoke('restart');
+        load();
+      } catch (e) {
+        cc.toast(e.message, 'error');
+      }
+    };
+    $('close').onclick = () => cc.invoke('close_window');
+    $('exit').onclick = async () => {
+      if (!confirm('Thoát ChumChum POS? Máy sẽ không bán hàng được cho tới khi mở lại.')) return;
+      try { await cc.invoke('app_exit', { pin }); } catch (e) { cc.toast(e.message, 'error'); }
+    };
+    $('reload').onclick = () => cc.invoke('reload_main').catch((e) => cc.toast(e.message, 'error'));
+    $('goOnline').onclick = () => cc.invoke('go_online').catch((e) => cc.toast(e.message, 'error'));
+    $('goOffline').onclick = () => cc.invoke('go_offline').catch((e) => cc.toast(e.message, 'error'));
+    $('openDisplay').onclick = () => cc.invoke('display_open').then(() => cc.toast('Đã mở màn hình khách', 'success')).catch((e) => cc.toast(e.message, 'error'));
+    $('closeDisplay').onclick = () => cc.invoke('display_close');
+    $('testDrawer').onclick = () => cc.invoke('drawer_open', { reason: 'test' }).then(() => cc.toast('Đã gửi lệnh mở két', 'success')).catch((e) => cc.toast(e.message, 'error'));
+    $('testLabel').onclick = () =>
+      cc.invoke('label_test', { widthMm: Number($('tw').value) || 37.5, heightMm: Number($('th').value) || 30, dpi: Number($('tdpi').value) })
+        .then(() => cc.toast('Đã gửi tem thử', 'success'))
+        .catch((e) => cc.toast(e.message, 'error'));
+    $('testReceipt').onclick = () => {
+      const now = new Date().toLocaleString('vi-VN');
+      const body = `<div style="width:72mm;font-family:Arial,sans-serif;font-size:13px;color:#000;padding:2mm 0">
+        <div style="text-align:center;font-weight:700;font-size:16px">IN THỬ — CHUMCHUM POS</div>
+        <div style="text-align:center">${cc.esc(now)}</div>
+        <div style="border-top:1px dashed #000;margin:6px 0"></div>
+        <div style="display:flex;justify-content:space-between"><span>Bánh mẫu × 2</span><b>50.000</b></div>
+        <div style="display:flex;justify-content:space-between"><span>Trà sữa × 1</span><b>35.000</b></div>
+        <div style="border-top:1px dashed #000;margin:6px 0"></div>
+        <div style="display:flex;justify-content:space-between;font-size:16px"><b>TỔNG</b><b>85.000 đ</b></div>
+        <div style="text-align:center;margin-top:8px">Bill in sát mép trên, không có ngày giờ / địa chỉ trang ở đầu là đúng.</div></div>`;
+      cc.invoke('print_html', { job: { kind: 'receipt', styles: '', body, widthMm: 80 } })
+        .then(() => cc.toast('Đã in bill thử', 'success'))
+        .catch((e) => cc.toast(e.message, 'error'));
+    };
+
+    cc.invoke('get_config').then((c) => {
+      if (c.hasPin) {
+        $('lock').classList.remove('hidden');
+        $('lockPin').focus();
+      } else {
+        load();
+      }
+    });
+  </script>
+</body>
+</html>

@@ -21,7 +21,7 @@ import {
   theadCls,
 } from '@/components/shared/ui';
 import { fmtDate } from '@/lib/utils';
-import { EMPLOYMENT_LABELS, EmploymentType, HrHoliday, HrRules, PayslipDetail } from './hrTypes';
+import { EMPLOYMENT_LABELS, EmploymentType, HrHoliday, HrRules, PayslipDetail, REQUEST_TYPE_LABELS, RequestType } from './hrTypes';
 import { PayslipView } from './PayslipView';
 import DateInput from '@/components/shared/DateInput';
 
@@ -342,6 +342,7 @@ export function HrRulesTab({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div className="max-w-4xl">
+      <HrZaloGroupSection canEdit={canEdit} />
       {section(
         'Phạt đi muộn / về sớm',
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -377,6 +378,16 @@ export function HrRulesTab({ canEdit }: { canEdit: boolean }) {
             {types('leaveEmploymentTypes')}
           </div>
           <p className="text-[11px] text-slate-500">Năm đầu tính theo số tháng làm việc (vào làm tháng 7 → 6/12 × 12 = 6 ngày).</p>
+        </div>,
+      )}
+      {section(
+        'Làm nối ca trong ngày',
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          {num('shiftToleranceMin', 'Ca sau vẫn tính đủ công nếu thiếu không quá', 'phút')}
+          <p className="text-[11px] text-slate-500 md:col-span-2 self-end">
+            Vd xếp ca 5 (6:30–14:30) + ca 6 (14:30–22:00), chỉ chấm vào 6:30 và ra 21:45 → đủ 2 công, về sớm 15 phút. Ra trước 21:30 → chỉ
+            tính ca 5. Nhân viên chấm ra 14:30 rồi vào lại vẫn tính đúng (vào ca 6 muộn bị tính đi muộn).
+          </p>
         </div>,
       )}
       {section(
@@ -445,6 +456,149 @@ export function HrRulesTab({ canEdit }: { canEdit: boolean }) {
 // ───────────────────────── Thiết lập phiếu lương ─────────────────────────
 
 /** Cách tính + bố cục phiếu lương gửi nhân viên, kèm phiếu mẫu xem trước theo thiết lập đang sửa. */
+interface ZaloGroupConfig {
+  enabled: boolean;
+  threadId: number | null;
+  types: RequestType[];
+  notifyDecision: boolean;
+  status?: { at: string; ok: boolean; message: string } | null;
+}
+interface ZaloGroupOption {
+  threadId: number;
+  name: string;
+  accountName: string;
+  accountStatus: string;
+}
+
+/** Báo đơn từ lên nhóm Zalo chung (gửi bằng tài khoản Zalo cá nhân đã kết nối ở Chat). Lưu riêng, không chung nút "Lưu quy định". */
+function HrZaloGroupSection({ canEdit }: { canEdit: boolean }) {
+  const { toast } = useApp();
+  const api = useChatApi();
+  const [f, setF] = useState<ZaloGroupConfig | null>(null);
+  const [orig, setOrig] = useState('');
+  const [groups, setGroups] = useState<ZaloGroupOption[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await api<{ zaloGroup: ZaloGroupConfig; zaloGroups: ZaloGroupOption[] }>('/api/hr/settings');
+      const { status, ...cfg } = r.zaloGroup;
+      setF({ ...cfg, status });
+      setOrig(JSON.stringify(cfg));
+      setGroups(r.zaloGroups || []);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    }
+  }, [api, toast]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (!f) return null;
+  const { status, ...cfg } = f;
+  const dirty = JSON.stringify(cfg) !== orig;
+  const set = <K extends keyof ZaloGroupConfig>(k: K, v: ZaloGroupConfig[K]) => setF({ ...f, [k]: v });
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api('/api/hr/settings', { method: 'POST', body: { action: 'zalo_group', config: cfg } });
+      toast('Đã lưu thông báo nhóm Zalo', 'success');
+      await load();
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const test = async () => {
+    if (!f.threadId) return toast('Chọn nhóm Zalo trước', 'error');
+    setBusy(true);
+    try {
+      await api('/api/hr/settings', { method: 'POST', body: { action: 'zalo_group_test', threadId: f.threadId } });
+      toast('Đã gửi tin thử vào nhóm', 'success');
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setBusy(false);
+      load();
+    }
+  };
+
+  return (
+    <section className="border-b border-slate-100 px-4 py-4 space-y-3">
+      <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wide">Báo đơn từ lên nhóm Zalo chung</h3>
+      <label className="flex items-center gap-2 text-xs">
+        <input type="checkbox" disabled={!canEdit} checked={f.enabled} onChange={(e) => set('enabled', e.target.checked)} />
+        Khi nhân viên tạo đơn, tự gửi tin vào nhóm Zalo
+      </label>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className={labelCls}>Nhóm Zalo</label>
+          <select
+            className={fieldCls}
+            disabled={!canEdit}
+            value={f.threadId ?? ''}
+            onChange={(e) => set('threadId', e.target.value ? Number(e.target.value) : null)}
+          >
+            <option value="">— Chọn nhóm —</option>
+            {groups.map((g) => (
+              <option key={g.threadId} value={g.threadId}>
+                {g.name} · gửi từ {g.accountName}
+                {g.accountStatus !== 'connected' ? ' (tài khoản mất kết nối)' : ''}
+              </option>
+            ))}
+          </select>
+          <p className="text-[10px] text-slate-400 mt-0.5">
+            {groups.length
+              ? 'Danh sách nhóm của các tài khoản Zalo cá nhân đã kết nối ở Chat. Tin gửi đi cũng hiện trong Hộp thư.'
+              : 'Chưa có nhóm nào trong Hộp thư. Kết nối Zalo cá nhân "Chum Chum" ở Cài đặt kênh chat, nhắn 1 tin trong nhóm (hoặc bấm Đồng bộ) rồi tải lại trang.'}
+          </p>
+        </div>
+        <div>
+          <label className={labelCls}>Loại đơn cần báo</label>
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {(Object.keys(REQUEST_TYPE_LABELS) as RequestType[]).map((t) => (
+              <label key={t} className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="checkbox"
+                  disabled={!canEdit}
+                  checked={f.types.includes(t)}
+                  onChange={(e) => set('types', e.target.checked ? [...f.types, t] : f.types.filter((x) => x !== t))}
+                />
+                {REQUEST_TYPE_LABELS[t]}
+              </label>
+            ))}
+          </div>
+        </div>
+      </div>
+      <label className="flex items-center gap-2 text-xs">
+        <input type="checkbox" disabled={!canEdit} checked={f.notifyDecision} onChange={(e) => set('notifyDecision', e.target.checked)} />
+        Báo thêm khi đơn được duyệt / từ chối / huỷ
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        {canEdit && (
+          <>
+            <button className={btnPrimary} onClick={save} disabled={!dirty || busy}>
+              <Icon name="save" /> Lưu
+            </button>
+            <button className={btnSecondary} onClick={test} disabled={!f.threadId || busy}>
+              Gửi tin thử
+            </button>
+          </>
+        )}
+        {dirty && <span className="text-xs text-[#a35f2c]">Có thay đổi chưa lưu</span>}
+        {status && (
+          <span className={`text-[11px] ${status.ok ? 'text-slate-500' : 'text-rose-700'}`}>
+            Lần gửi gần nhất {new Date(status.at).toLocaleString('vi-VN')}: {status.message}
+          </span>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function HrPayslipSetupTab({ canEdit }: { canEdit: boolean }) {
   const { toast } = useApp();
   const api = useChatApi();
@@ -515,7 +669,11 @@ export function HrPayslipSetupTab({ canEdit }: { canEdit: boolean }) {
       '%',
       hint,
     );
-  const check = (k: 'prorateFixedAllowances' | 'rateIncludesAllowances' | 'showZeroLines' | 'autoTax' | 'prorateMealOt', label: string, hint?: string) => (
+  const check = (
+    k: 'prorateFixedAllowances' | 'rateIncludesAllowances' | 'showZeroLines' | 'autoTax' | 'prorateMealOt' | 'taxBonusHoliday' | 'otPremiumTaxFree',
+    label: string,
+    hint?: string,
+  ) => (
     <label className="flex items-start gap-2 text-xs">
       <input type="checkbox" className="mt-0.5" disabled={!canEdit} checked={f[k]} onChange={(e) => set(k, e.target.checked)} />
       <span>
@@ -585,14 +743,39 @@ export function HrPayslipSetupTab({ canEdit }: { canEdit: boolean }) {
         {section(
           'Thuế TNCN',
           <div className="space-y-3">
-            {check('autoTax', 'Tự tính thuế TNCN theo biểu luỹ tiến 5 bậc (5% / 10% / 20% / 30% / 35%)', 'Nhập "Thuế TNCN (nhập tay)" ở Bảng lương → thay số tự tính cho người đó')}
+            {check(
+              'autoTax',
+              'Tự tính thuế TNCN theo biểu luỹ tiến 5 bậc (Luật 109/2025/QH15)',
+              '5% đến 10tr · 10% đến 30tr · 20% đến 60tr · 30% đến 100tr · 35% trên 100tr (thu nhập tính thuế / tháng). Nhập "Thuế TNCN (nhập tay)" ở Bảng lương → thay số tự tính',
+            )}
             <div className="grid grid-cols-2 gap-4">
-              {num('taxSelfDeduction', 'Giảm trừ bản thân', 'đ / tháng')}
-              {num('taxDependentDeduction', 'Giảm trừ mỗi người phụ thuộc', 'đ / tháng', 'Số người phụ thuộc khai ở hồ sơ nhân viên')}
+              {num('taxSelfDeduction', 'Giảm trừ bản thân', 'đ / tháng', 'NQ 110/2025/UBTVQH15: 15.500.000')}
+              {num('taxDependentDeduction', 'Giảm trừ mỗi người phụ thuộc', 'đ / tháng', 'NQ 110/2025: 6.200.000. Số người phụ thuộc khai ở hồ sơ nhân viên')}
+              {num('mealTaxFreeCap', 'Tiền ăn ca miễn thuế tối đa', 'đ / tháng', 'NĐ 253/2026: 1.200.000 từ 01/7/2026 (chi bằng tiền). 0 = không giới hạn')}
+              {num('casualTaxThreshold', 'Ngưỡng khấu trừ 10% lao động thời vụ', 'đ / lần', 'NĐ 253/2026: 5.000.000 từ 01/7/2026')}
+            </div>
+            {check('taxBonusHoliday', 'Thưởng, lương ngày lễ, lương bổ sung tính vào thu nhập chịu thuế', 'Đúng Luật Thuế TNCN. Bỏ chọn = cách cũ của HappyTime (chỉ tính lương ngày công)')}
+            {check('otPremiumTaxFree', 'Miễn thuế phần tiền tăng ca / làm ngày lễ trả cao hơn ngày thường', 'Tăng ca trả 100% thì không có phần chênh')}
+            <div>
+              <label className={labelCls}>Khấu trừ 10% thay biểu luỹ tiến (không HĐLĐ / HĐ dưới 3 tháng)</label>
+              <div className="flex flex-wrap gap-3">
+                {(Object.keys(EMPLOYMENT_LABELS) as EmploymentType[]).map((t) => (
+                  <label key={t} className="flex items-center gap-1.5 text-xs">
+                    <input
+                      type="checkbox"
+                      disabled={!canEdit}
+                      checked={f.casualTaxTypes.includes(t)}
+                      onChange={(e) => set('casualTaxTypes', e.target.checked ? [...f.casualTaxTypes, t] : f.casualTaxTypes.filter((x) => x !== t))}
+                    />
+                    {EMPLOYMENT_LABELS[t]}
+                  </label>
+                ))}
+              </div>
+              <p className="text-[10px] text-slate-400 mt-0.5">Người có cam kết thu nhập chưa đến mức chịu thuế → nhập tay Thuế TNCN = 0 ở Bảng lương.</p>
             </div>
             <p className="text-[11px] text-slate-500">
-              Thu nhập chịu thuế = Lương ngày công − BHXH − ăn ca và phụ cấp miễn thuế (tích ở hồ sơ) − giảm trừ gia cảnh. Lương ngày lễ, thưởng, lương bổ sung không tính
-              (giống bảng lương cũ).
+              Thu nhập tính thuế = Lương ngày công (+ lương ngày lễ, thưởng, lương bổ sung) − ăn ca (tối đa mức miễn) − phụ cấp tích miễn thuế ở hồ sơ − phần tăng ca / ngày
+              lễ cao hơn ngày thường − BHXH − giảm trừ gia cảnh.
             </p>
           </div>,
         )}

@@ -1,3 +1,5 @@
+import favicon from '@/assets/brand/favicon-64.png';
+import appleIcon from '@/assets/brand/apple-180.png';
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 
@@ -24,6 +26,8 @@ export const metadata: Metadata = {
   // Trang công khai: không dùng manifest / biểu tượng app nội bộ
   manifest: null,
   appleWebApp: { capable: false },
+  // Logo tiệm trên tab trình duyệt (thay biểu tượng mặc định)
+  icons: { icon: [{ url: favicon.src, type: 'image/png', sizes: '64x64' }], apple: [{ url: appleIcon.src, sizes: '180x180' }] },
   openGraph: {
     title: 'Chum Chum Bakery — Bánh làm mỗi ngày',
     description: 'Bánh làm mỗi ngày. Đặt online, nhận tại tiệm hoặc giao tận nơi.',

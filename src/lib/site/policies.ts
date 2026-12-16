@@ -29,6 +29,7 @@ export interface Policy {
 
 export const POLICY_LINKS: { slug: string; title: string }[] = [
   { slug: 'dieu-kien-giao-dich', title: 'Điều kiện giao dịch chung' },
+  { slug: 'gia', title: 'Chính sách giá' },
   { slug: 'thanh-toan', title: 'Chính sách thanh toán' },
   { slug: 'giao-hang', title: 'Chính sách giao hàng' },
   { slug: 'doi-tra-hoan-tien', title: 'Chính sách đổi trả & hoàn tiền' },
@@ -133,6 +134,52 @@ export function buildPolicy(slug: string, l: LegalInfo, f: PolicyFacts): Policy 
             ],
           },
           { heading: '8. Liên hệ', blocks: [contact] },
+        ],
+      };
+
+    case 'gia':
+      return {
+        slug,
+        title: 'Chính sách giá',
+        summary: 'Cách niêm yết giá, thuế, phí và thay đổi giá trên website.',
+        sections: [
+          {
+            heading: '1. Niêm yết giá',
+            blocks: [
+              [
+                'Giá sản phẩm được niêm yết bằng đồng Việt Nam (VNĐ) ngay tại từng sản phẩm trên website.',
+                'Giá niêm yết là giá bán lẻ cuối cùng, ĐÃ BAO GỒM thuế giá trị gia tăng (VAT), CHƯA bao gồm phí giao hàng (nếu có).',
+                'Giá bánh có sẵn trên website bằng giá bán tại cửa hàng.',
+                f.cakeEnabled
+                  ? 'Bánh đặt theo mẫu có giá theo từng kích thước (size) của mẫu; giá hiển thị khi khách chọn kích thước, trước khi xác nhận đặt hàng.'
+                  : '',
+              ].filter(Boolean),
+            ],
+          },
+          {
+            heading: '2. Phí phát sinh',
+            blocks: [
+              [
+                f.allowDelivery
+                  ? f.shippingFee
+                    ? `Phí giao hàng ${vnd(f.shippingFee)}/đơn, hiển thị trước khi khách xác nhận đặt hàng.`
+                    : 'Phí giao hàng tính theo quãng đường thực tế của đối tác vận chuyển, được cửa hàng báo cho khách trước khi giao.'
+                  : 'Đơn nhận tại cửa hàng không phát sinh phí giao hàng.',
+                'Ngoài giá sản phẩm và phí giao hàng (nếu có), cửa hàng không thu thêm bất kỳ khoản phí nào khác. Yêu cầu trang trí, chữ trên bánh theo mẫu đã được tính trong giá niêm yết; yêu cầu riêng phát sinh chi phí sẽ được báo giá và khách đồng ý trước khi làm.',
+              ],
+            ],
+          },
+          {
+            heading: '3. Thay đổi giá và khuyến mãi',
+            blocks: [
+              [
+                'Giá có thể thay đổi theo thời điểm. Đơn hàng đã được xác lập (website hiển thị mã đơn) giữ nguyên giá tại thời điểm đặt.',
+                'Chương trình khuyến mãi (nếu có) được công bố rõ thời gian, điều kiện áp dụng trên website hoặc kênh chính thức của cửa hàng.',
+                'Trường hợp giá hiển thị sai do lỗi kỹ thuật, cửa hàng sẽ liên hệ báo lại cho khách; khách có quyền tiếp tục mua theo giá đúng hoặc huỷ đơn và được hoàn lại toàn bộ số tiền đã thanh toán.',
+              ],
+            ],
+          },
+          { heading: '4. Liên hệ', blocks: [contact] },
         ],
       };
 

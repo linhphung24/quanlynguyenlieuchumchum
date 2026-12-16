@@ -56,7 +56,7 @@ export async function runAttendanceReminders(): Promise<{ sent: number }> {
     for (const date of [yesterday, today]) {
       if (holiday.has(date) || onLeave(date)) continue;
       for (const s of shiftsForDate(shifts, emp.ShiftIds, sched, date)) {
-        if (s.Kind !== 'fixed' || !s.StartTime || !s.EndTime) continue;
+        if (s.Kind !== 'fixed' || s.NoPunch || !s.StartTime || !s.EndTime) continue;
         const start = atVn(date, s.StartTime).getTime();
         let end = atVn(date, s.EndTime).getTime();
         if (end <= start) end += 86_400_000;

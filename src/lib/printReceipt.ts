@@ -1,3 +1,5 @@
+import { desktopPrintReceipt, isDesktopApp } from '@/lib/desktop';
+
 /**
  * In 1 phần tử (bill K80/K57) qua iframe ẩn thay vì window.print() cả trang.
  * - Chỉ in nội dung bill (không in sidebar / ngăn kéo bàn → không ra nhiều tờ)
@@ -8,6 +10,18 @@
  * - Bề rộng nội dung = vùng in được của đầu in (80mm → 72mm, 58mm → 48mm)
  */
 export function printReceiptElement(el: HTMLElement, paperWidthMm: number) {
+  // App máy POS: in thẳng ra máy in bill đã chọn trong app, không hộp thoại. Lỗi → báo + dùng hộp thoại in như cũ
+  if (isDesktopApp()) {
+    desktopPrintReceipt(el, paperWidthMm).catch((e) => {
+      alert(`Không in được qua app máy POS: ${(e as Error).message}\nChuyển sang hộp thoại in của trình duyệt.`);
+      printReceiptInBrowser(el, paperWidthMm);
+    });
+    return;
+  }
+  printReceiptInBrowser(el, paperWidthMm);
+}
+
+function printReceiptInBrowser(el: HTMLElement, paperWidthMm: number) {
   const printableMm = paperWidthMm >= 80 ? 72 : 48;
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-offline-queue-ack"
+description = "Enables the offline_queue_ack command without any pre-configured scope."
+commands.allow = ["offline_queue_ack"]
+
+[[permission]]
+identifier = "deny-offline-queue-ack"
+description = "Denies the offline_queue_ack command without any pre-configured scope."
+commands.deny = ["offline_queue_ack"]
