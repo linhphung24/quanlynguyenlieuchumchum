@@ -128,8 +128,11 @@ fn get_config(state: State<'_, AppState>) -> Value {
     v
 }
 
+// Lệnh có tạo / đóng cửa sổ hoặc chờ I/O PHẢI là async: lệnh đồng bộ chạy trên luồng giao diện,
+// tạo cửa sổ trong đó bị deadlock trên Windows (wry#583) → cả app "Not Responding".
 #[tauri::command]
-fn save_config(app: AppHandle, state: State<'_, AppState>, cfg: Config, pin: String, new_pin: Option<String>) -> Result<Value, String> {
+async fn save_config(app: AppHandle, cfg: Config, pin: String, new_pin: Option<String>) -> Result<Value, String> {
+    let state = app.state::<AppState>();
     check_pin(&state, &pin)?;
     let old = state.cfg();
     let mut next = cfg;
@@ -202,7 +205,7 @@ fn heartbeat(window: WebviewWindow, state: State<'_, AppState>) {
 }
 
 #[tauri::command]
-fn open_settings(app: AppHandle) -> Result<(), String> {
+async fn open_settings(app: AppHandle) -> Result<(), String> {
     open_settings_window(&app)
 }
 
@@ -212,13 +215,16 @@ fn close_window(window: WebviewWindow) {
 }
 
 #[tauri::command]
-fn list_printers() -> Result<Vec<printing::PrinterInfo>, String> {
-    printing::list_printers()
+async fn list_printers() -> Result<Vec<printing::PrinterInfo>, String> {
+    // EnumPrinters gồm máy in mạng có thể chờ rất lâu khi máy in chia sẻ không phản hồi
+    tauri::async_runtime::spawn_blocking(printing::list_printers)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn list_monitors(app: AppHandle) -> Vec<display::MonitorInfo> {
-    display::list(&app)
+async fn list_monitors(app: AppHandle) -> Result<Vec<display::MonitorInfo>, String> {
+    Ok(display::list(&app))
 }
 
 // ───────────────────────────── Lệnh: mạng / điều hướng ─────────────────────────────
@@ -242,7 +248,7 @@ async fn net_check(app: AppHandle) -> Result<bool, String> {
 }
 
 #[tauri::command]
-fn go_online(app: AppHandle) -> Result<(), String> {
+async fn go_online(app: AppHandle) -> Result<(), String> {
     #[cfg(debug_assertions)]
     eprintln!("[go_online]");
     nav::go_online(&app)?;
@@ -251,24 +257,24 @@ fn go_online(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn go_offline(app: AppHandle) -> Result<(), String> {
+async fn go_offline(app: AppHandle) -> Result<(), String> {
     nav::go_offline(&app)?;
     ensure_display(&app);
     Ok(())
 }
 
 #[tauri::command]
-fn reload_main(app: AppHandle) -> Result<(), String> {
+async fn reload_main(app: AppHandle) -> Result<(), String> {
     nav::reload_main(&app)
 }
 
 #[tauri::command]
-fn display_open(app: AppHandle) -> Result<(), String> {
+async fn display_open(app: AppHandle) -> Result<(), String> {
     display::open(&app)
 }
 
 #[tauri::command]
-fn display_close(app: AppHandle) {
+async fn display_close(app: AppHandle) {
     display::close(&app);
 }
 
@@ -339,44 +345,51 @@ async fn label_test(app: AppHandle, width_mm: f64, height_mm: f64, dpi: u32) -> 
 
 // ───────────────────────────── Lệnh: bán offline ─────────────────────────────
 
-#[tauri::command]
-fn offline_cache_save(state: State<'_, AppState>, cache: Value) -> Result<(), String> {
-    offline::cache_save(&state, cache)
+/// Đọc / ghi tệp offline (JSON có thể lớn) ngoài luồng giao diện
+async fn offline_io<T: Send + 'static>(app: AppHandle, f: impl FnOnce(&AppState) -> T + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || f(app.state::<AppState>().inner()))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn offline_cache_get(state: State<'_, AppState>) -> Option<Value> {
-    offline::cache_get(&state)
+async fn offline_cache_save(app: AppHandle, cache: Value) -> Result<(), String> {
+    offline_io(app, move |s| offline::cache_save(s, cache)).await?
 }
 
 #[tauri::command]
-fn offline_order_save(state: State<'_, AppState>, order: Value) -> Result<Value, String> {
-    offline::order_save(&state, order)
+async fn offline_cache_get(app: AppHandle) -> Result<Option<Value>, String> {
+    offline_io(app, offline::cache_get).await
 }
 
 #[tauri::command]
-fn offline_orders_list(state: State<'_, AppState>) -> Value {
-    offline::orders_list(&state)
+async fn offline_order_save(app: AppHandle, order: Value) -> Result<Value, String> {
+    offline_io(app, move |s| offline::order_save(s, order)).await?
 }
 
 #[tauri::command]
-fn offline_order_void(state: State<'_, AppState>, offline_id: String, reason: String) -> Result<Value, String> {
-    offline::order_void(&state, &offline_id, &reason)
+async fn offline_orders_list(app: AppHandle) -> Result<Value, String> {
+    offline_io(app, offline::orders_list).await
 }
 
 #[tauri::command]
-fn offline_queue_list(state: State<'_, AppState>) -> Value {
-    offline::queue_list(&state)
+async fn offline_order_void(app: AppHandle, offline_id: String, reason: String) -> Result<Value, String> {
+    offline_io(app, move |s| offline::order_void(s, &offline_id, &reason)).await?
 }
 
 #[tauri::command]
-fn offline_queue_ack(state: State<'_, AppState>, results: Vec<offline::AckResult>) -> Result<u32, String> {
-    offline::queue_ack(&state, results)
+async fn offline_queue_list(app: AppHandle) -> Result<Value, String> {
+    offline_io(app, offline::queue_list).await
 }
 
 #[tauri::command]
-fn offline_stats(state: State<'_, AppState>) -> Value {
-    offline::stats(&state)
+async fn offline_queue_ack(app: AppHandle, results: Vec<offline::AckResult>) -> Result<u32, String> {
+    offline_io(app, move |s| offline::queue_ack(s, results)).await?
+}
+
+#[tauri::command]
+async fn offline_stats(app: AppHandle) -> Result<Value, String> {
+    offline_io(app, offline::stats).await
 }
 
 // ───────────────────────────── Khởi động ─────────────────────────────
@@ -396,9 +409,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, ev| match ev.id().as_ref() {
             "open" => show_main(app),
-            "settings" | "quit" => {
-                let _ = open_settings_window(app);
-            }
+            "settings" | "quit" => spawn_settings(app),
             "reload" => {
                 let _ = nav::reload_main(app);
             }
@@ -417,6 +428,16 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     }
     tb.build(app)?;
     Ok(())
+}
+
+/// Mở Cài đặt từ event handler (khay, nút đóng): KHÔNG tạo cửa sổ ngay trong handler (deadlock trên Windows)
+fn spawn_settings(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = open_settings_window(&app) {
+            eprintln!("[settings] {e}");
+        }
+    });
 }
 
 fn show_main(app: &AppHandle) {
@@ -488,7 +509,7 @@ fn main() {
                 // Kiosk: Alt+F4 / nút đóng ở cửa sổ chính không thoát app — mở Cài đặt (thoát phải nhập PIN)
                 if window.label() == MAIN_WINDOW {
                     api.prevent_close();
-                    let _ = open_settings_window(window.app_handle());
+                    spawn_settings(window.app_handle());
                 }
             }
         })

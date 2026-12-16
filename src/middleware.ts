@@ -11,6 +11,8 @@ import { SESSION_COOKIE, verifyAccessToken } from '@/lib/authToken';
  */
 const PUBLIC_EXACT = new Set([
   '/api/auth/login',
+  // Đăng nhập nhanh bằng PIN trên máy đã ghi nhớ (token máy + PIN, khoá sau 5 lần sai)
+  '/api/auth/pin',
   '/api/auth/token',
   '/api/auth/refresh',
   '/api/auth/logout',

@@ -3,6 +3,7 @@ import { authedUser } from '@/lib/serverAuth';
 import { clearLoginFailures, loginBlocked, recordLoginFailure } from '@/lib/loginRateLimit';
 import { changeOwnPassword } from '@/services/profileService';
 import { revokeOtherRefreshTokens } from '@/services/mobileAuthService';
+import { revokeQuickLogins } from '@/services/quickLoginService';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,7 @@ export async function POST(req: NextRequest) {
     await changeOwnPassword(a.userId, String(b.currentPassword ?? ''), String(b.newPassword ?? ''), a.user);
     clearLoginFailures(req, key);
     await revokeOtherRefreshTokens(a.userId, typeof b.refreshToken === 'string' ? b.refreshToken : null);
+    await revokeQuickLogins(a.userId).catch(() => {});
     return NextResponse.json({ ok: true });
   } catch (e: any) {
     if (e?.code === 'wrong_password') recordLoginFailure(req, key);

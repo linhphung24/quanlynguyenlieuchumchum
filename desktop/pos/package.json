@@ -1,7 +1,7 @@
 {
   "name": "chumchum-pos-desktop",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "App máy POS ChumChum (Tauri 2) — bọc trang POS web + in thẳng, màn hình phụ, bán offline",
   "scripts": {
     "tauri": "tauri",

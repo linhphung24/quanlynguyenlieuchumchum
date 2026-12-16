@@ -10,7 +10,11 @@ import React, {
   useRef,
 } from 'react';
 import { User, RolePermission, PageName, Toast, AppModule } from '@/types';
+import { isDesktopApp } from '@/lib/desktop';
 import { canApproveExpense, canReviewSales, isChatOnlyRole, isPosOnlyRole, isProductionOnlyRole } from '@/lib/constants';
+
+/** Dấu "đã đăng nhập trong lần mở app máy POS này" (sessionStorage) */
+const DESKTOP_SESSION_KEY = 'cc_desktop_session';
 
 interface PermissionEntry {
   canView: boolean;
@@ -38,7 +42,16 @@ interface AppContextValue {
   loading: boolean;
   startLoading: () => void;
   stopLoading: () => void;
-  login: (username: string, pass: string) => Promise<{ success: boolean; error?: string }>;
+  login: (
+    username: string,
+    pass: string,
+    opts?: { remember?: boolean; pin?: string; deviceName?: string }
+  ) => Promise<{ success: boolean; error?: string; code?: string; quick?: { token: string; card: any } | null }>;
+  /** Đăng nhập nhanh bằng mã PIN trên máy đã ghi nhớ (xem services/quickLoginService) */
+  loginWithPin: (
+    token: string,
+    pin: string
+  ) => Promise<{ success: boolean; error?: string; code?: string; left?: number; card?: any }>;
   logout: () => void;
   initialized: boolean;
   /** Menu trái dạng ngăn kéo trên màn hình nhỏ (< md) */
@@ -531,6 +544,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Initialize session from localStorage
   useEffect(() => {
     try {
+      // App máy POS (Windows): mỗi lần mở app phải đăng nhập lại (mật khẩu hoặc mã PIN).
+      // Dấu phiên nằm trong sessionStorage → còn khi tải lại trang / chuyển offline rồi về, mất khi thoát app.
+      if (isDesktopApp() && !sessionStorage.getItem(DESKTOP_SESSION_KEY)) {
+        if (localStorage.getItem('chumchum_session')) {
+          localStorage.removeItem('chumchum_session');
+          fetch('/api/auth/logout', { method: 'POST', keepalive: true }).catch(() => {});
+        }
+        setInitialized(true);
+        return;
+      }
       const saved = localStorage.getItem('chumchum_session');
       if (saved) {
         const parsed = JSON.parse(saved);
@@ -603,37 +626,67 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [currentModule]);
 
+  const applyLogin = useCallback(
+    (data: any) => {
+      setUser(data.user);
+      initModuleAndPageForUser(data.user.Role, data.permissions || {});
+      setPermissions(data.permissions || {});
+      localStorage.setItem('chumchum_session', JSON.stringify({ user: data.user, permissions: data.permissions }));
+      try {
+        if (isDesktopApp()) sessionStorage.setItem(DESKTOP_SESSION_KEY, '1');
+      } catch {}
+      toast(`Xin chào, ${data.user.FullName || data.user.Username}!`, 'success');
+    },
+    [toast, initModuleAndPageForUser]
+  );
+
   const login = useCallback(
-    async (username: string, pass: string) => {
+    async (username: string, pass: string, opts?: { remember?: boolean; pin?: string; deviceName?: string }) => {
       startLoading();
       try {
         const res = await fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password: pass }),
+          body: JSON.stringify({ username, password: pass, ...(opts || {}) }),
         });
 
         const data = await res.json();
         if (!res.ok) {
-          return { success: false, error: data.error || 'Đăng nhập không thành công.' };
+          return { success: false, error: data.error || 'Đăng nhập không thành công.', code: data.code };
         }
-
-        setUser(data.user);
-        initModuleAndPageForUser(data.user.Role, data.permissions || {});
-        setPermissions(data.permissions || {});
-        localStorage.setItem(
-          'chumchum_session',
-          JSON.stringify({ user: data.user, permissions: data.permissions })
-        );
-        toast(`Xin chào, ${data.user.FullName || data.user.Username}!`, 'success');
-        return { success: true };
+        applyLogin(data);
+        return { success: true, quick: data.quick || null };
       } catch (err: any) {
         return { success: false, error: err.message || 'Lỗi kết nối máy chủ.' };
       } finally {
         stopLoading();
       }
     },
-    [startLoading, stopLoading, toast, initModuleAndPageForUser]
+    [startLoading, stopLoading, applyLogin]
+  );
+
+  const loginWithPin = useCallback(
+    async (token: string, pin: string) => {
+      startLoading();
+      try {
+        const res = await fetch('/api/auth/pin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, pin }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          return { success: false, error: data.error || 'Đăng nhập không thành công.', code: data.code, left: data.left };
+        }
+        applyLogin(data);
+        return { success: true, card: data.card };
+      } catch (err: any) {
+        return { success: false, error: err.message || 'Lỗi kết nối máy chủ.' };
+      } finally {
+        stopLoading();
+      }
+    },
+    [startLoading, stopLoading, applyLogin]
   );
 
   const logout = useCallback(() => {
@@ -643,6 +696,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setPermissions({});
     localStorage.removeItem('chumchum_session');
     localStorage.removeItem('chumchum_active_page');
+    try {
+      sessionStorage.removeItem(DESKTOP_SESSION_KEY);
+    } catch {}
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.delete('tab');
@@ -709,6 +765,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         startLoading,
         stopLoading,
         login,
+        loginWithPin,
         logout,
         initialized,
         navOpen,

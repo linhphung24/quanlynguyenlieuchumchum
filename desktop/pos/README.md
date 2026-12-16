@@ -56,5 +56,6 @@ Bản debug không chạy watchdog và không đăng ký tự khởi động.
 
 - `ui/` — trang cục bộ: `index.html` (khởi động), `offline.*` (bán offline), `customer.html` (màn khách khi offline), `print.html` (cửa sổ ẩn in HTML), `settings.html`.
 - `src-tauri/src/` — `main.rs` (lệnh + cửa sổ + khay), `printing.rs` (winspool: liệt kê máy in, in RAW, TSPL, két), `webprint.rs` (in im lặng WebView2), `display.rs` (màn 2), `net.rs` (theo dõi mạng + heartbeat), `offline.rs` (lưu đơn offline), `watchdog.rs`, `config.rs`.
+- **Lệnh tạo cửa sổ / chờ I/O phải `async`**: lệnh `#[tauri::command]` đồng bộ và event handler (khay, đóng cửa sổ) chạy trên luồng giao diện; gọi `WebviewWindowBuilder::build()` trong đó bị deadlock trên Windows (wry#583) → app "Not Responding". Event handler mở cửa sổ qua `tauri::async_runtime::spawn` (xem `spawn_settings`).
 - **Quyền gọi lệnh**: trang web từ xa chỉ được gọi các lệnh trong `capabilities/web-pos.json` (+ `REMOTE_COMMANDS` trong `main.rs` khi đổi server). Thêm lệnh mới phải khai báo ở `build.rs` và capability tương ứng, nếu không Tauri từ chối.
 - Phía web: `src/lib/desktop.ts`, `src/components/pos/DesktopBridge.tsx`, `src/lib/pos/offlineOrders.ts`, API `/api/pos/offline-cache`, `/api/pos/offline-orders`.

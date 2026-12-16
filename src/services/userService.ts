@@ -12,6 +12,7 @@ import { APP_ROLES } from '@/lib/constants';
 import { ensureChatAccessColumn, parseChatAccess, serializeChatAccess } from '@/lib/chat/access';
 import { ensureMobileTilesColumn, parseMobileTiles, serializeMobileTiles } from '@/services/mobileAuthService';
 import { ensureProfileColumns } from '@/services/profileService';
+import { revokeQuickLogins } from '@/services/quickLoginService';
 
 let roleConstraintChecked = false;
 
@@ -150,6 +151,8 @@ export async function saveUser(
         UpdatedBy: { type: sql.NVarChar(100), value: currentUser },
         Id: { type: sql.Int, value: user.Id },
       });
+      // Quản trị đặt lại mật khẩu → các máy đã ghi nhớ (đăng nhập PIN) phải đăng nhập lại
+      await revokeQuickLogins(Number(user.Id)).catch(() => {});
     }
 
     await logAudit(currentUser, currentUser, 'UPDATE', 'User', String(user.Id), `Sửa tài khoản: ${user.Username}`);

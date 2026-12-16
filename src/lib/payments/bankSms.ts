@@ -131,6 +131,7 @@ export type SmsStatus =
   | 'no_amount'
   | 'debit'
   | 'duplicate'
+  | 'untrusted_sender'
   | 'test'
   | 'error';
 
@@ -142,6 +143,17 @@ export interface SmsResult {
 }
 
 const SMS_USER = 'Chuyển khoản (SMS ngân hàng)';
+
+/**
+ * Chỉ tin có người gửi là tên ngân hàng mới được xác nhận đơn. Tên người gửi dạng chữ ("OCB") không giả được bằng
+ * SMS từ số điện thoại / iMessage → chặn người nhắn tin giả mẫu biến động số dư. Phím tắt iPhone phải gửi trường
+ * `sender` = Người gửi; thiếu / khác → vẫn ghi nhật ký nhưng KHÔNG xác nhận đơn.
+ */
+const TRUSTED_SMS_SENDERS = ['OCB'];
+export function isTrustedSmsSender(sender: string | null | undefined): boolean {
+  const s = String(sender || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return !!s && TRUSTED_SMS_SENDERS.includes(s);
+}
 const vnd = (n: number) => n.toLocaleString('vi-VN') + 'đ';
 
 /** dryRun = chỉ phân tích, không xác nhận đơn, không ghi nhật ký (nút "Thử" trên trang cấu hình) */
@@ -163,12 +175,24 @@ export async function handleBankSms(input: { text: string; sender?: string; dryR
   else if (!credit) result = { status: 'debit', message: `Tin trừ tiền ${vnd(amount)} — bỏ qua`, amount };
   else if (!code) result = { status: 'no_code', message: `Nhận ${vnd(amount)} nhưng nội dung không có mã đơn`, amount };
   else if (input.dryRun) result = { status: 'test', message: `Đọc được: +${vnd(amount)}, mã đơn ${code}`, amount, code };
+  else if (!isTrustedSmsSender(sender))
+    result = {
+      status: 'untrusted_sender',
+      message: `Người gửi "${sender || 'không rõ'}" không phải ngân hàng (chỉ nhận ${TRUSTED_SMS_SENDERS.join(', ')}) — không xác nhận đơn ${code}`,
+      amount,
+      code,
+    };
   else result = { status: 'not_found', message: '', amount, code };
 
   if (input.dryRun) return result;
 
   // Chống trùng: chiếm chỗ trong nhật ký TRƯỚC khi xác nhận đơn
-  const hash = crypto.createHash('sha256').update(text.replace(/\s+/g, ' ')).digest('hex');
+  // Tin không phải từ ngân hàng băm kèm người gửi → không chiếm chỗ của tin OCB thật cùng nội dung
+  const hashSrc = text.replace(/\s+/g, ' ');
+  const hash = crypto
+    .createHash('sha256')
+    .update(isTrustedSmsSender(sender) ? hashSrc : `untrusted|${sender || ''}|${hashSrc}`)
+    .digest('hex');
   let logId: number | null = null;
   try {
     logId = await executeScalar<number>(

@@ -31,6 +31,7 @@ const STATUS: Record<string, { label: string; tone: 'green' | 'red' | 'amber' | 
   no_code: { label: 'Không có mã đơn', tone: 'neutral' },
   no_amount: { label: 'Không đọc được', tone: 'red' },
   debit: { label: 'Tiền ra', tone: 'neutral' },
+  untrusted_sender: { label: 'Sai người gửi', tone: 'red' },
   error: { label: 'Lỗi', tone: 'red' },
   processing: { label: 'Đang xử lý', tone: 'blue' },
 };
@@ -170,7 +171,7 @@ export default function BankSmsSettings() {
               </li>
               <li>
                 Bấm mũi tên mở rộng: <b>Phương thức</b> = POST, <b>Phần thân yêu cầu</b> = JSON, thêm trường văn bản <code>text</code> = biến <b>Đầu vào phím tắt</b> → chọn{' '}
-                <b>Nội dung</b>. (Tuỳ chọn trường <code>sender</code> = Người gửi.)
+                <b>Nội dung</b>; thêm trường văn bản <code>sender</code> = biến <b>Đầu vào phím tắt</b> → chọn <b>Người gửi</b> (BẮT BUỘC — server chỉ xác nhận đơn khi người gửi là <b>OCB</b>, chặn tin nhắn giả).
               </li>
               <li>Xong. Chuyển thử 1 khoản ≥ 50.000đ vào tài khoản rồi xem Nhật ký bên dưới.</li>
             </ol>
