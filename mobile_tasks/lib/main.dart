@@ -46,7 +46,7 @@ class ChumChumApp extends StatelessWidget {
         home: ListenableBuilder(
           listenable: session,
           builder: (context, _) =>
-              session.isLoggedIn ? HubShell(key: ValueKey(session.user['Id'])) : const LoginScreen(),
+              session.isLoggedIn ? HubShell(key: ValueKey('${session.baseUrl}#${session.user['Id']}')) : const LoginScreen(),
         ),
       ),
     );

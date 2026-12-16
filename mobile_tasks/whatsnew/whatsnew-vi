@@ -1,3 +1,2 @@
-- Nhiều cửa hàng: chọn cửa hàng đang làm việc ở góc Dashboard
-- Chuyển hàng xưởng → cửa hàng không cần giấy tờ: kho đi soạn giao, cửa hàng chụp ảnh + đếm số thực nhận
-- Nhận lệch: báo cáo lệch gửi quản lý, quản lý xử lý ngay trên app
+- Đăng nhập không cần chọn server: app tự nhận công ty theo tài khoản
+- Tài khoản ở nhiều công ty: chọn công ty sau khi đăng nhập, đổi lại ở Cài đặt

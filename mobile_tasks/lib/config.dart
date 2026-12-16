@@ -1,19 +1,21 @@
-/// Server bản thật.
+/// Server bản thật (Công ty TNHH Chum Chum).
 const String kProdServerUrl = 'https://kho.chumchumbakery.com';
 
-/// Địa chỉ server mặc định (sửa được ở màn hình đăng nhập). Bản cho người thử (Google Play Closed testing) build kèm
-/// `--dart-define=SERVER_URL=https://test.chumchumbakery.com` → trỏ vào môi trường thử nghiệm (CSDL riêng).
-const String kDefaultServerUrl = String.fromEnvironment('SERVER_URL', defaultValue: kProdServerUrl);
+/// Server thử nghiệm (CSDL demo riêng — tài khoản test1…, Apple review).
+const String kTestServerUrl = 'https://test.chumchumbakery.com';
 
-/// Bản build trỏ vào server thử nghiệm → màn đăng nhập hiện nhãn "Bản thử nghiệm".
-const bool kIsTestBuild = kDefaultServerUrl != kProdServerUrl;
+/// Các server (= công ty) app thử đăng nhập. Tài khoản có ở server nào thì thuộc công ty đó; có ở nhiều server
+/// → chọn công ty sau khi đăng nhập. Không còn ô "Đổi địa chỉ server": người dùng (kể cả Apple review) chỉ cần
+/// tên đăng nhập + mật khẩu. Ghi đè khi build: `--dart-define=COMPANY_SERVERS=https://a,https://b`.
+const String _kServersDefine = String.fromEnvironment('COMPANY_SERVERS');
 
-/// Bản iOS gửi TestFlight / Apple review (`--dart-define=HIDE_TEST_LABEL=true`): ẩn nhãn "Bản thử nghiệm"
-/// (Apple hay từ chối app trông như bản beta). Vẫn trỏ [kDefaultServerUrl] và vẫn đổi được server.
-const bool kHideTestLabel = bool.fromEnvironment('HIDE_TEST_LABEL');
-
-/// Hiện nhãn "Bản thử nghiệm" ở màn đăng nhập.
-const bool kShowTestLabel = kIsTestBuild && !kHideTestLabel;
+List<String> get kCompanyServers {
+  final custom = [
+    for (final s in _kServersDefine.split(','))
+      if (s.trim().isNotEmpty) s.trim().replaceAll(RegExp(r'/+$'), ''),
+  ];
+  return custom.isNotEmpty ? custom : const [kProdServerUrl, kTestServerUrl];
+}
 
 /// Bảng màu tiệm bánh — giống bản web.
 class Brand {

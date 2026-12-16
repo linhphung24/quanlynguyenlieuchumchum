@@ -13,27 +13,17 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _server = TextEditingController();
   final _user = TextEditingController();
   final _pass = TextEditingController();
   bool _busy = false;
-  bool _showServer = false;
+
+  /// Tài khoản có ở nhiều công ty → chọn công ty để vào.
+  List<CompanyLogin>? _choices;
   bool _hidePass = true;
   String? _error;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_server.text.isEmpty) {
-      final saved = AppScope.of(context).baseUrl;
-      // Bản web luôn gọi server của chính tên miền đang mở (kho. / test.) — không gọi chéo tên miền
-      _server.text = kIsWeb ? Uri.base.origin : (saved.isNotEmpty ? saved : kDefaultServerUrl);
-    }
-  }
-
-  @override
   void dispose() {
-    _server.dispose();
     _user.dispose();
     _pass.dispose();
     super.dispose();
@@ -49,13 +39,85 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      await AppScope.of(context).login(_server.text, _user.text, _pass.text);
+      final list = await AppScope.of(context).login(_user.text, _pass.text);
+      if (list.length > 1 && mounted) setState(() => _choices = list);
     } catch (e) {
       if (mounted) setState(() => _error = errorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  Future<void> _choose(int i) async {
+    final list = _choices;
+    if (list == null) return;
+    setState(() => _busy = true);
+    try {
+      await AppScope.of(context).chooseCompany(list, i);
+    } catch (e) {
+      if (mounted) setState(() => _error = errorMessage(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Bước 2: chọn công ty (tài khoản có ở nhiều công ty).
+  List<Widget> _companyPicker(List<CompanyLogin> list) => [
+    const Text(
+      'Chọn công ty',
+      style: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        color: Color(Brand.brown),
+      ),
+    ),
+    const SizedBox(height: 4),
+    Text(
+      'Tài khoản ${_user.text.trim()} có ở ${list.length} công ty. Chọn công ty để làm việc — đổi lại được ở Cài đặt.',
+      style: const TextStyle(color: Colors.black54),
+    ),
+    const SizedBox(height: 16),
+    for (var i = 0; i < list.length; i++)
+      Card(
+        margin: const EdgeInsets.only(bottom: 10),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: Colors.black.withValues(alpha: 0.12)),
+        ),
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 6,
+          ),
+          leading: CircleAvatar(
+            backgroundColor: const Color(Brand.orange).withValues(alpha: 0.12),
+            child: const Icon(
+              Icons.business_outlined,
+              color: Color(Brand.orange),
+            ),
+          ),
+          title: Text(
+            list[i].name,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(
+            list[i].test ? 'Dữ liệu thử nghiệm' : 'Dữ liệu chính thức',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: _busy ? null : () => _choose(i),
+        ),
+      ),
+    if (_error != null) ...[
+      const SizedBox(height: 4),
+      _Banner(text: _error!, color: Colors.red.shade700),
+    ],
+    const SizedBox(height: 8),
+    TextButton(
+      onPressed: _busy ? null : () => setState(() => _choices = null),
+      child: const Text('Đăng nhập tài khoản khác'),
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -81,13 +143,21 @@ class _LoginScreenState extends State<LoginScreen> {
                           color: const Color(Brand.orange),
                           borderRadius: BorderRadius.circular(18),
                         ),
-                        child: const Icon(Icons.cake_outlined, color: Color(Brand.cream), size: 38),
+                        child: const Icon(
+                          Icons.cake_outlined,
+                          color: Color(Brand.cream),
+                          size: 38,
+                        ),
                       ),
                     ),
                     const Text(
                       'Chum Chum',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(Brand.brown)),
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        color: Color(Brand.brown),
+                      ),
                     ),
                     const SizedBox(height: 4),
                     const Text(
@@ -96,67 +166,74 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: TextStyle(color: Colors.black54),
                     ),
                     const SizedBox(height: 28),
-                    if (kShowTestLabel || (kIsWeb && Uri.base.host.startsWith('test.'))) ...[
+                    if (kIsWeb && Uri.base.host.startsWith('test.')) ...[
                       const _Banner(
                         text: 'Bản thử nghiệm — dữ liệu demo, không phải dữ liệu thật của tiệm.',
                         color: Color(Brand.orange),
                       ),
                       const SizedBox(height: 12),
                     ],
-                    if (notice != null) ...[
-                      _Banner(text: notice, color: Colors.amber.shade800),
-                      const SizedBox(height: 12),
-                    ],
-                    TextField(
-                      controller: _user,
-                      autofillHints: const [AutofillHints.username],
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(labelText: 'Tên đăng nhập', border: OutlineInputBorder()),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _pass,
-                      obscureText: _hidePass,
-                      autofillHints: const [AutofillHints.password],
-                      onSubmitted: (_) => _submit(),
-                      decoration: InputDecoration(
-                        labelText: 'Mật khẩu',
-                        border: const OutlineInputBorder(),
-                        suffixIcon: IconButton(
-                          icon: Icon(_hidePass ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                          onPressed: () => setState(() => _hidePass = !_hidePass),
+                    if (_choices != null)
+                      ..._companyPicker(_choices!)
+                    else ...[
+                      if (notice != null) ...[
+                        _Banner(text: notice, color: Colors.amber.shade800),
+                        const SizedBox(height: 12),
+                      ],
+                      TextField(
+                        controller: _user,
+                        autofillHints: const [AutofillHints.username],
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: 'Tên đăng nhập',
+                          border: OutlineInputBorder(),
                         ),
                       ),
-                    ),
-                    if (_showServer) ...[
                       const SizedBox(height: 12),
                       TextField(
-                        controller: _server,
-                        keyboardType: TextInputType.url,
-                        decoration: const InputDecoration(labelText: 'Địa chỉ server', border: OutlineInputBorder()),
+                        controller: _pass,
+                        obscureText: _hidePass,
+                        autofillHints: const [AutofillHints.password],
+                        onSubmitted: (_) => _submit(),
+                        decoration: InputDecoration(
+                          labelText: 'Mật khẩu',
+                          border: const OutlineInputBorder(),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _hidePass
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                            onPressed: () =>
+                                setState(() => _hidePass = !_hidePass),
+                          ),
+                        ),
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        _Banner(text: _error!, color: Colors.red.shade700),
+                      ],
+                      const SizedBox(height: 20),
+                      FilledButton(
+                        onPressed: _busy ? null : _submit,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(50),
+                        ),
+                        child: _busy
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text(
+                                'Đăng nhập',
+                                style: TextStyle(fontSize: 16),
+                              ),
                       ),
                     ],
-                    if (_error != null) ...[
-                      const SizedBox(height: 12),
-                      _Banner(text: _error!, color: Colors.red.shade700),
-                    ],
-                    const SizedBox(height: 20),
-                    FilledButton(
-                      onPressed: _busy ? null : _submit,
-                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                      child: _busy
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Text('Đăng nhập', style: TextStyle(fontSize: 16)),
-                    ),
-                    if (!kIsWeb)
-                      TextButton(
-                        onPressed: () => setState(() => _showServer = !_showServer),
-                        child: Text(_showServer ? 'Ẩn địa chỉ server' : 'Đổi địa chỉ server'),
-                      ),
                   ],
                 ),
               ),

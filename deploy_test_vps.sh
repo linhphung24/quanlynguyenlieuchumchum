@@ -69,6 +69,10 @@ if [ ! -f "$ENV_FILE" ]; then
   } > "$ENV_FILE"
   chmod 600 "$ENV_FILE"
 fi
+# Tên công ty app hiện khi tài khoản thử nghiệm đăng nhập (app tự chọn server theo tài khoản)
+if ! grep -qE '^APP_COMPANY_NAME=' "$ENV_FILE"; then
+  { echo "APP_COMPANY_NAME=Công ty ABC (thử nghiệm)"; echo "APP_COMPANY_TEST=1"; } >> "$ENV_FILE"
+fi
 # Chặn nhầm: env test KHÔNG được trỏ vào CSDL thật
 TEST_ENV_DB=$(grep -E '^MSSQL_DATABASE=' "$ENV_FILE" | cut -d= -f2-)
 if [ "$TEST_ENV_DB" = "$(get_prod_env MSSQL_DATABASE)" ] || [ -z "$TEST_ENV_DB" ]; then

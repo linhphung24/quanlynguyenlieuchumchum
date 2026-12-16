@@ -23,11 +23,6 @@ on:
         description: 'Ghi đè versionCode (để trống = theo pubspec.yaml)'
         type: string
         required: false
-      server:
-        description: 'Server app trỏ vào (test = bản cho người thử Closed testing, xem mobile_tasks/TEST_ENV.md)'
-        type: choice
-        options: [prod, test]
-        default: prod
   push:
     tags: ['android-v*']
 
@@ -103,13 +98,10 @@ jobs:
       - name: Build .aab
         run: |
           flutter pub get
-          SERVER_URL=https://kho.chumchumbakery.com
-          if [ "${{ inputs.server }}" = "test" ]; then SERVER_URL=https://test.chumchumbakery.com; fi
-          echo "Server mặc định trong app: $SERVER_URL"
+          # App tự chọn server theo tài khoản (kho. thật / test. thử nghiệm) — 1 bản cho mọi người
           flutter build appbundle --release \
             --build-name=${{ steps.ver.outputs.name }} \
-            --build-number=${{ steps.ver.outputs.code }} \
-            --dart-define=SERVER_URL=$SERVER_URL
+            --build-number=${{ steps.ver.outputs.code }}
           ls -la build/app/outputs/bundle/release
           # Chặn nhầm khoá debug (Play từ chối, và báo lỗi khó hiểu)
           if jarsigner -verify -verbose -certs build/app/outputs/bundle/release/app-release.aab | grep -q "CN=Android Debug"; then
@@ -118,7 +110,7 @@ jobs:
 
       - uses: actions/upload-artifact@v5
         with:
-          name: chumchum-android-${{ steps.ver.outputs.name }}-${{ steps.ver.outputs.code }}${{ inputs.server == 'test' && '-test' || '' }}
+          name: chumchum-android-${{ steps.ver.outputs.name }}-${{ steps.ver.outputs.code }}
           path: |
             mobile_tasks/build/app/outputs/bundle/release/app-release.aab
             mobile_tasks/build/app/outputs/mapping/release/mapping.txt
@@ -152,7 +144,7 @@ jobs:
           releaseFiles: mobile_tasks/build/app/outputs/bundle/release/app-release.aab
           track: ${{ steps.play.outputs.track }}
           status: ${{ steps.play.outputs.status }}
-          releaseName: ${{ steps.ver.outputs.name }} (${{ steps.ver.outputs.code }})${{ inputs.server == 'test' && ' test' || '' }}
+          releaseName: ${{ steps.ver.outputs.name }} (${{ steps.ver.outputs.code }})
           whatsNewDirectory: ${{ steps.play.outputs.whatsnew }}
 
       - name: Dọn khoá

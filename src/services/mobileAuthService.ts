@@ -10,6 +10,19 @@ import { User } from '@/types';
 import { canReviewSales } from '@/lib/constants';
 import { profileBadge } from '@/services/profileService';
 import { isAttendanceEnabled } from '@/lib/hr/config';
+import { getCompanyInfo } from '@/services/companyInfoService';
+
+/**
+ * Công ty của server này (app hiện để chọn khi 1 tài khoản có ở nhiều server: bản thật + bản thử nghiệm).
+ * Env `APP_COMPANY_NAME` ghi đè (bản test đặt "Công ty ABC (thử nghiệm)"), không có thì lấy Thông tin công ty.
+ */
+export async function appCompany(): Promise<{ name: string; test: boolean }> {
+  const test = process.env.APP_COMPANY_TEST === '1';
+  const env = (process.env.APP_COMPANY_NAME || '').trim();
+  if (env) return { name: env, test };
+  const info = await getCompanyInfo().catch(() => null);
+  return { name: info?.Name || 'Chum Chum Bakery', test };
+}
 
 const REFRESH_TTL_DAYS = 60;
 
@@ -180,7 +193,9 @@ export async function issueTokens(user: User, deviceName: string | null, app: Mo
   const access = await signAccessToken({ sub: user.Id, name: displayName(user), username: user.Username, role: user.Role });
   // Ảnh đại diện + chức vụ để app hiện ở góc màn hình (lỗi đọc hồ sơ không chặn đăng nhập)
   const badge = await profileBadge(user.Id);
+  const company = await appCompany();
   return {
+    company,
     accessToken: access.token,
     accessTokenExpiresAt: access.expiresAt,
     refreshToken,

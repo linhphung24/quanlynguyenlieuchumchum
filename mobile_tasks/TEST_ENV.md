@@ -10,7 +10,7 @@ Người thử không phải nhân viên → cho họ dùng **server + CSDL riê
 | CSDL | ChumChumDB | **ChumChumDB_Test** (bản sao đã làm sạch) |
 | Env | `.env.local` → `.env.production` | `/var/www/chumchum-secrets/chumchum-test.env` (chỉ nằm trên VPS) |
 | Tệp tải lên | `/var/www/chumchum-uploads/chat` | `/var/www/chumchum-test-uploads/chat` |
-| App | build mặc định | build `--dart-define=SERVER_URL=https://test.chumchumbakery.com` (màn đăng nhập có nhãn "Bản thử nghiệm") |
+| App | 1 bản chung (từ 2.14.0): app thử đăng nhập cả 2 server, tài khoản có ở đâu thì vào công ty đó | tài khoản test tự vào "Công ty ABC (thử nghiệm)" (env `APP_COMPANY_NAME`) |
 
 ## 1. DNS (làm 1 lần)
 Nơi quản lý tên miền `chumchumbakery.com` → thêm bản ghi **A**: tên `test` → `103.163.214.101`. Chờ vài phút (kiểm tra: `nslookup test.chumchumbakery.com`).
@@ -54,8 +54,7 @@ Chạy SAU bước làm sạch: `node --env-file=.env.local scripts/create_test_
 
 ## 4. Build app bản thử nghiệm và đưa lên Closed testing
 1. Tăng `version:` trong `mobile_tasks/pubspec.yaml` (versionCode phải lớn hơn mọi bản đã tải lên).
-2. GitHub → Actions → **Android build** → Run workflow: **server = test**, **track = alpha** (Closed testing), status = completed.
-   (Build ở máy: `flutter build appbundle --release --dart-define=SERVER_URL=https://test.chumchumbakery.com`.)
+2. GitHub → Actions → **Android build** → Run workflow: **track = alpha** (Closed testing), status = completed. Từ 2.14.0 không còn chọn server — cùng 1 bản với bản thật, người thử đăng nhập tài khoản test là vào server test.
 3. Play Console → Kiểm thử → **Kiểm thử kín (Closed testing)** → tab Người kiểm thử: thêm danh sách email Gmail của ≥ 12 người → gửi **link tham gia**. Mỗi người phải bấm tham gia + cài app từ Play, và **giữ app ≥ 14 ngày liên tục**.
 4. Sau 14 ngày: Bảng điều khiển → **Đăng ký quyền truy cập bản phát hành công khai** (trả lời bảng câu hỏi về đợt thử).
 
