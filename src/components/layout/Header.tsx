@@ -4,6 +4,7 @@ import React from 'react';
 import { useApp } from '@/contexts/AppContext';
 
 import { Icon, IconName } from '@/components/shared/ui';
+import DesktopWindowControls from './DesktopWindowControls';
 const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   'accounting-dashboard': {
     title: 'Tổng quan Tài chính & Kế toán',
@@ -323,6 +324,7 @@ export default function Header() {
           <Icon name="logout" size={13} />
           <span className="hidden sm:inline">Đăng xuất</span>
         </button>
+        <DesktopWindowControls onError={(m) => toast(m, 'error')} />
       </div>
     </header>
   );

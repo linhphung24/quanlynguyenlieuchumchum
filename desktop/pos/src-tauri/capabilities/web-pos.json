@@ -27,6 +27,10 @@
     "allow-label-print-raster",
     "allow-offline-cache-save",
     "allow-offline-queue-list",
-    "allow-offline-queue-ack"
+    "allow-offline-queue-ack",
+    "allow-app-quit",
+    "allow-window-minimize",
+    "allow-update-status",
+    "allow-update-install"
   ]
 }

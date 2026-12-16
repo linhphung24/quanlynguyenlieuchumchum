@@ -11,6 +11,7 @@ mod net;
 mod offline;
 mod printing;
 mod state;
+mod updater;
 mod watchdog;
 mod webprint;
 
@@ -24,7 +25,7 @@ use serde_json::{json, Value};
 const REMOTE_COMMANDS: &[&str] = &[
     "heartbeat", "open_settings", "net_status", "go_offline", "display_open", "display_close",
     "print_html", "drawer_open", "label_status", "label_print_raster", "offline_cache_save",
-    "offline_queue_list", "offline_queue_ack",
+    "offline_queue_list", "offline_queue_ack", "window_minimize", "app_quit", "update_status", "update_install",
 ];
 use tauri::ipc::CapabilityBuilder;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
@@ -178,8 +179,52 @@ fn check_pin_cmd(state: State<'_, AppState>, pin: String) -> Result<(), String> 
 #[tauri::command]
 fn app_exit(app: AppHandle, state: State<'_, AppState>, pin: String) -> Result<(), String> {
     check_pin(&state, &pin)?;
-    app.exit(0);
+    quit(&app);
     Ok(())
+}
+
+/// Thoát app; có bản cập nhật đã tải sẵn thì cài luôn (trình cài mở lại app sau khi xong)
+fn quit(app: &AppHandle) {
+    if !updater::install_pending(app) {
+        app.exit(0);
+    }
+}
+
+/// Nút ✕ trên trang bán hàng. Máy có đặt PIN: lần gọi không kèm PIN trả "PIN_REQUIRED" để trang hỏi PIN.
+#[tauri::command]
+async fn app_quit(app: AppHandle, pin: Option<String>) -> Result<(), String> {
+    {
+        let state = app.state::<AppState>();
+        if !state.cfg().exit_pin.is_empty() {
+            match pin {
+                None => return Err("PIN_REQUIRED".into()),
+                Some(p) => check_pin(&state, &p)?,
+            }
+        }
+    }
+    quit(&app);
+    Ok(())
+}
+
+/// Nút – trên trang bán hàng: thu nhỏ cửa sổ (mở lại bằng thanh tác vụ / biểu tượng khay)
+#[tauri::command]
+async fn window_minimize(window: WebviewWindow) -> Result<(), String> {
+    window.minimize().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn update_check(app: AppHandle) -> Result<Value, String> {
+    updater::check_now(&app).await
+}
+
+#[tauri::command]
+async fn update_status(app: AppHandle) -> Result<Value, String> {
+    Ok(updater::status(&app))
+}
+
+#[tauri::command]
+async fn update_install(app: AppHandle) -> Result<(), String> {
+    updater::install_now(&app).await
 }
 
 #[tauri::command]
@@ -472,6 +517,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
+    app.manage(updater::UpdateState::default());
     app.manage(AppState::new(cfg, config_dir, data_dir, watchdog::is_supervised()));
     offline::cleanup(&app.state::<AppState>());
 
@@ -492,6 +538,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     build_tray(&handle)?;
     apply_autostart(&handle, autostart);
     net::spawn_monitor(handle.clone());
+    updater::spawn_loop(handle.clone());
     Ok(())
 }
 
@@ -503,6 +550,7 @@ fn main() {
         // Mở lần 2 (bấm lối tắt khi app đang chạy) → chỉ đưa cửa sổ chính lên
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(setup)
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
@@ -548,6 +596,11 @@ fn main() {
             offline_queue_list,
             offline_queue_ack,
             offline_stats,
+            app_quit,
+            window_minimize,
+            update_check,
+            update_status,
+            update_install,
         ])
         .run(tauri::generate_context!())
         .expect("Không khởi động được ChumChum POS");

@@ -59,3 +59,16 @@ Bản debug không chạy watchdog và không đăng ký tự khởi động.
 - **Lệnh tạo cửa sổ / chờ I/O phải `async`**: lệnh `#[tauri::command]` đồng bộ và event handler (khay, đóng cửa sổ) chạy trên luồng giao diện; gọi `WebviewWindowBuilder::build()` trong đó bị deadlock trên Windows (wry#583) → app "Not Responding". Event handler mở cửa sổ qua `tauri::async_runtime::spawn` (xem `spawn_settings`).
 - **Quyền gọi lệnh**: trang web từ xa chỉ được gọi các lệnh trong `capabilities/web-pos.json` (+ `REMOTE_COMMANDS` trong `main.rs` khi đổi server). Thêm lệnh mới phải khai báo ở `build.rs` và capability tương ứng, nếu không Tauri từ chối.
 - Phía web: `src/lib/desktop.ts`, `src/components/pos/DesktopBridge.tsx`, `src/lib/pos/offlineOrders.ts`, API `/api/pos/offline-cache`, `/api/pos/offline-orders`.
+
+## Tự cập nhật
+
+- App kiểm tra `{máy chủ}/api/pos-desktop/update` khi mở máy (có bản mới → cài trước khi vào bán) và mỗi 3 giờ (tải sẵn → trang bán hàng hiện nút **Cập nhật**; tự cài khi tắt app bằng nút ✕). Cài: trình cài NSIS chế độ passive, app tắt rồi tự mở lại. Cài đặt máy POS → Chung → "Kiểm tra cập nhật".
+- Bộ cài ký bằng khoá updater: khoá riêng `D:\source_code\chumchum-keys\pos-updater.key` (mật khẩu trong `pos-updater-README.txt`), khoá công khai trong `tauri.conf.json` → `plugins.updater.pubkey`. **Mất khoá = máy đã cài không cập nhật được nữa.**
+- Phát hành: đẩy tag `pos-vX.Y.Z` → workflow `pos-desktop.yml` build bản X.Y.Z, ký, gửi lên `POST /api/pos-desktop/releases` (header `x-release-key` = env `POS_RELEASE_KEY` trên máy chủ). Máy chủ lưu ở env `POS_UPDATE_DIR` hoặc thư mục `pos-desktop` cạnh thư mục tệp chat (`/var/www/chumchum-uploads/pos-desktop`).
+- Secrets GitHub cần có: `TAURI_SIGNING_PRIVATE_KEY` (nội dung tệp .key), `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `POS_RELEASE_URL` (`https://kho.chumchumbakery.com`), `POS_RELEASE_KEY`.
+- Từ 1.0.2 cài theo người dùng (`installMode: currentUser`, vào `%LOCALAPPDATA%`) để cập nhật không hỏi quyền quản trị (UAC). Máy đã cài bản 1.0.0/1.0.1 (cài cho mọi người dùng) phải **gỡ bản cũ 1 lần** rồi cài bản mới.
+- Trang web chỉ cập nhật cùng máy chủ (deploy web), không cần phát hành app; chỉ phát hành app khi sửa `desktop/pos/`.
+
+## Nút – / ✕
+
+Kiosk không có thanh tiêu đề → trang POS web (Header + màn đăng nhập, `DesktopWindowControls`) và màn bán offline có nút thu nhỏ (`window_minimize`) và tắt app (`app_quit`, máy có PIN phải nhập PIN). Mở lại cửa sổ đã thu nhỏ bằng thanh tác vụ / biểu tượng khay.

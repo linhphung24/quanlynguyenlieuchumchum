@@ -30,13 +30,28 @@
   <script>
     const $ = (id) => document.getElementById(id);
     let tries = 0;
+    let checkedUpdate = false;
     async function connect() {
       $('spin').classList.remove('hidden');
       $('actions').classList.add('hidden');
       $('msg').textContent = 'Đang kết nối máy chủ…';
       let ok = false;
       try { ok = await cc.invoke('net_check'); } catch (e) { ok = false; }
-      if (ok) return cc.invoke('go_online').catch((e) => fail(e.message));
+      if (ok) {
+        if (!checkedUpdate) {
+          checkedUpdate = true;
+          // Có bản mới → cài trước khi vào bán (app tắt rồi tự mở lại). Lỗi kiểm tra → vào bán bình thường.
+          const u = await cc.invoke('update_check').catch(() => null);
+          if (u && u.available) {
+            $('msg').textContent = `Đang cập nhật lên bản ${u.version}…`;
+            const off = cc.listen('cc-update-progress', (p) => {
+              if (p && p.percent >= 0) $('msg').textContent = `Đang tải bản cập nhật ${u.version}… ${p.percent}%`;
+            });
+            try { await cc.invoke('update_install'); return; } catch (e) { off(); }
+          }
+        }
+        return cc.invoke('go_online').catch((e) => fail(e.message));
+      }
       tries++;
       // Mất mạng lúc mở máy: có dữ liệu offline → vào thẳng màn bán offline sau 2 lần thử
       const cache = await cc.invoke('offline_cache_get').catch(() => null);

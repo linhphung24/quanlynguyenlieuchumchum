@@ -44,6 +44,11 @@
     "allow-offline-order-void",
     "allow-offline-queue-list",
     "allow-offline-queue-ack",
-    "allow-offline-stats"
+    "allow-offline-stats",
+    "allow-app-quit",
+    "allow-window-minimize",
+    "allow-update-status",
+    "allow-update-install",
+    "allow-update-check"
   ]
 }

@@ -31,7 +31,8 @@ const PUBLIC_EXACT = new Set([
 // Cửa hàng online cho khách (/shop): xem món, đặt hàng, tra cứu đơn — không đăng nhập (giới hạn tần suất trong route)
 // /api/hoa-don/: khách quét QR trên phiếu POS tự xuất hóa đơn công ty (link có chữ ký HMAC, hạn 3 giờ)
 // /api/delivery/webhook/: Ahamove / Lalamove báo trạng thái chuyến ship (xác thực bằng khoá ?key= trong route)
-const PUBLIC_PREFIX = ['/api/chat/files/', '/api/shop/', '/api/hoa-don/', '/api/delivery/webhook/'];
+// /api/pos-desktop/: tự cập nhật app máy POS (bộ cài đã ký; đăng bản mới cần khoá POS_RELEASE_KEY)
+const PUBLIC_PREFIX = ['/api/chat/files/', '/api/shop/', '/api/hoa-don/', '/api/delivery/webhook/', '/api/pos-desktop/'];
 
 function isPublic(req: NextRequest) {
   const p = req.nextUrl.pathname.replace(/\/+$/, '');

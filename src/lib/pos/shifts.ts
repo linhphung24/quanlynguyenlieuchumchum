@@ -228,6 +228,32 @@ export async function getPendingOrders(storeId: number): Promise<any[]> {
   );
 }
 
+/**
+ * Huỷ 1 đơn treo (chưa thanh toán) — chỉ admin gọi (kiểm tra ở route).
+ * "Giành" bằng WHERE PaymentStatus='unpaid' → không bao giờ huỷ đơn đã thu tiền. Trả bàn nếu bàn còn trỏ vào đơn.
+ */
+export async function cancelPendingOrder(orderId: number, storeId: number): Promise<{ OrderCode: string; TableName: string | null; FinalAmount: number }> {
+  const [o] = await executeQuery<any>(
+    `SELECT Id, OrderCode, TableId, TableName, FinalAmount, PaymentStatus, OrderStatus, StoreId FROM PosOrders WHERE Id = @Id`,
+    { Id: { type: sql.Int, value: orderId } }
+  );
+  if (!o || Number(o.StoreId) !== storeId) throw new ShiftError('Không tìm thấy đơn', 404);
+  if (o.PaymentStatus === 'paid') throw new ShiftError('Đơn đã thanh toán, không huỷ được', 400);
+  if (o.OrderStatus === 'cancelled') throw new ShiftError('Đơn đã được huỷ trước đó', 400);
+  const done = await executeQuery<any>(
+    `UPDATE PosOrders SET OrderStatus = 'cancelled', PaymentStatus = 'cancelled', UpdatedAt = GETDATE()
+     OUTPUT INSERTED.Id
+     WHERE Id = @Id AND PaymentStatus = 'unpaid' AND OrderStatus <> 'cancelled'`,
+    { Id: { type: sql.Int, value: orderId } }
+  );
+  if (done.length === 0) throw new ShiftError('Đơn vừa thay đổi trạng thái — tải lại trang', 409);
+  await executeQuery<any>(
+    `UPDATE PosTables SET Status = 'available', CurrentOrderId = NULL OUTPUT INSERTED.Id WHERE CurrentOrderId = @Id`,
+    { Id: { type: sql.Int, value: orderId } }
+  );
+  return { OrderCode: o.OrderCode, TableName: o.TableName || null, FinalAmount: Number(o.FinalAmount) || 0 };
+}
+
 /** Số đơn đã thanh toán hôm nay khi không có ca nào mở (không thuộc ca nào). */
 export async function countPaidOutsideShiftToday(storeId: number): Promise<{ count: number; amount: number }> {
   const [r] = await executeQuery<any>(

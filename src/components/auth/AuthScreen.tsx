@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { Icon } from '@/components/shared/ui';
+import DesktopWindowControls from '@/components/layout/DesktopWindowControls';
 
 /**
  * Màn đăng nhập.
@@ -288,6 +289,8 @@ export default function AuthScreen() {
 
   return (
     <div className="min-h-[100dvh] bg-[#fdf6ec] flex items-center justify-center p-4">
+      {/* App máy POS (kiosk toàn màn): thu nhỏ / tắt app ngay từ màn đăng nhập */}
+      <DesktopWindowControls className="fixed top-3 right-3 z-40" onError={(m) => setError(m)} />
       <div className={`w-full ${mode === 'pick' ? 'max-w-2xl' : 'max-w-sm'} bg-white border border-[#ead9c4] rounded-2xl p-6 sm:p-8 shadow-sm`}>
         {header}
 

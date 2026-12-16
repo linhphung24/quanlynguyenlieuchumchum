@@ -96,11 +96,39 @@ function DiffBadge({ diff }: { diff: number | null | undefined }) {
   return diff > 0 ? <Badge tone="amber">Thừa {fmtMoney(diff)}</Badge> : <Badge tone="red">Thiếu {fmtMoney(-diff)}</Badge>;
 }
 
+/** Huỷ đơn treo chưa thanh toán (CHỈ admin — server kiểm tra lại). Trả danh sách đơn treo mới, null nếu bỏ / lỗi. */
+async function cancelPendingOrderReq(o: any, toast: (m: string, t?: any) => void): Promise<any[] | null> {
+  const reason = window.prompt(
+    `Huỷ đơn ${o.OrderCode} (${o.TableName || 'Mang về'}, ${Math.round(Number(o.FinalAmount) || 0).toLocaleString('vi-VN')}đ)?\nNhập lý do huỷ:`
+  );
+  if (reason === null) return null;
+  if (!reason.trim()) {
+    toast('Vui lòng ghi lý do huỷ', 'error');
+    return null;
+  }
+  try {
+    const res = await fetch('/api/pos/shifts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'cancel_pending', orderId: o.Id, reason: reason.trim() }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Lỗi huỷ đơn');
+    toast(data.message || 'Đã huỷ đơn', 'success');
+    return data.pendingOrders || [];
+  } catch (e) {
+    toast((e as Error).message, 'error');
+    return null;
+  }
+}
+
 export default function PosShiftsPage() {
   const { user, toast, setActivePage, hasPermission } = useApp();
   const canOperate = hasPermission('Menu_POSShifts', 'create');
   // Sửa đơn đã thanh toán: chỉ Quản lý / Kế toán / Thủ kho (theo vai trò)
   const canEditOrders = canReviewSales(user?.Role);
+  // Huỷ đơn treo chưa thanh toán: CHỈ admin
+  const isAdmin = user?.Role === 'admin';
   const [tab, setTab] = useState<'current' | 'history'>('current');
   const [section, setSection] = useState<'orders' | 'items' | 'cash'>('orders');
 
@@ -380,16 +408,40 @@ export default function PosShiftsPage() {
             </KpiGrid>
 
             {pendingOrders.length > 0 && (
-              <div className="mx-4 mt-3 text-sm text-[#a35f2c] bg-[#fdf6ec] border border-[#ecd3b8] rounded-xl px-3 py-2 flex gap-2">
-                <Icon name="alert" />
-                <span>
-                  Còn <b>{pendingOrders.length}</b> đơn chưa thanh toán (
-                  {pendingOrders
-                    .slice(0, 5)
-                    .map((o) => o.TableName || o.OrderCode)
-                    .join(', ')}
-                  {pendingOrders.length > 5 ? '…' : ''}). Đơn thanh toán sau khi chốt sẽ tính cho ca kế tiếp.
-                </span>
+              <div className="mx-4 mt-3 text-sm text-[#a35f2c] bg-[#fdf6ec] border border-[#ecd3b8] rounded-xl px-3 py-2">
+                <div className="flex gap-2">
+                  <Icon name="alert" />
+                  <span>
+                    Còn <b>{pendingOrders.length}</b> đơn chưa thanh toán (
+                    {pendingOrders
+                      .slice(0, 5)
+                      .map((o) => o.TableName || o.OrderCode)
+                      .join(', ')}
+                    {pendingOrders.length > 5 ? '…' : ''}). Đơn thanh toán sau khi chốt sẽ tính cho ca kế tiếp.
+                  </span>
+                </div>
+                {isAdmin && (
+                  <ul className="mt-2 space-y-1">
+                    {pendingOrders.map((o) => (
+                      <li key={o.Id} className="flex items-center justify-between gap-3 bg-white/70 rounded-lg pl-3 pr-1 py-1">
+                        <span className="min-w-0 truncate">
+                          {o.TableName || 'Mang về'} · {o.OrderCode} · <span className="font-mono">{fmtMoney(o.FinalAmount)}</span>
+                          {o.CreatedAt && <span className="text-slate-500"> · tạo {fmtDateTime(o.CreatedAt)}</span>}
+                        </span>
+                        <button
+                          type="button"
+                          className="shrink-0 min-h-10 px-3 rounded-lg border border-red-200 text-red-600 bg-white hover:bg-red-50 text-sm font-medium"
+                          onClick={async () => {
+                            const next = await cancelPendingOrderReq(o, toast);
+                            if (next) setPendingOrders(next);
+                          }}
+                        >
+                          Huỷ đơn
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
 
@@ -491,6 +543,7 @@ export default function PosShiftsPage() {
           shift={shift}
           orders={orders}
           pendingOrders={pendingOrders}
+          onPendingChange={setPendingOrders}
           onClose={() => setShowClose(false)}
           onClosed={async (rep) => {
             setShowClose(false);
@@ -776,16 +829,19 @@ function CloseShiftModal({
   shift,
   orders,
   pendingOrders,
+  onPendingChange,
   onClose,
   onClosed,
 }: {
   shift: any;
   orders: ShiftOrder[];
   pendingOrders: any[];
+  onPendingChange?: (list: any[]) => void;
   onClose: () => void;
   onClosed: (report: ShiftReport) => void;
 }) {
-  const { toast } = useApp();
+  const { toast, user } = useApp();
+  const isAdmin = user?.Role === 'admin';
   const [denoms, setDenoms] = useState<Record<number, number>>(emptyDenoms);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
@@ -864,13 +920,30 @@ function CloseShiftModal({
         {pending.length > 0 && (
           <div className="text-sm text-[#a35f2c] bg-[#fdf6ec] border border-[#ecd3b8] rounded-xl px-4 py-3 space-y-2">
             <p className="font-semibold">Còn {pending.length} đơn chưa thanh toán:</p>
-            <ul className="max-h-24 overflow-y-auto custom-scrollbar space-y-0.5">
+            <ul className="max-h-40 overflow-y-auto custom-scrollbar space-y-0.5">
               {pending.map((o) => (
-                <li key={o.Id} className="flex justify-between gap-2">
+                <li key={o.Id} className="flex items-center justify-between gap-2">
                   <span>
                     {o.TableName || 'Mang về'} · {o.OrderCode}
                   </span>
-                  <span className="font-mono">{fmtMoney(o.FinalAmount)}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="font-mono">{fmtMoney(o.FinalAmount)}</span>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        className="min-h-9 px-2.5 rounded-lg border border-red-200 text-red-600 bg-white hover:bg-red-50 text-xs font-medium"
+                        onClick={async () => {
+                          const next = await cancelPendingOrderReq(o, toast);
+                          if (next) {
+                            setPending(next);
+                            onPendingChange?.(next);
+                          }
+                        }}
+                      >
+                        Huỷ đơn
+                      </button>
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>

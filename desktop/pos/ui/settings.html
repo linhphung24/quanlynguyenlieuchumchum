@@ -63,6 +63,13 @@
           <button class="btn" id="goOnline">Về bán online</button>
           <button class="btn" id="goOffline">Chuyển sang bán offline</button>
         </div>
+        <h2>Cập nhật phần mềm</h2>
+        <p class="muted">App tự kiểm tra bản mới mỗi 3 giờ và khi mở máy, tải sẵn rồi cài khi thoát app hoặc khi bấm "Cập nhật" trên trang bán hàng.</p>
+        <div class="row">
+          <button class="btn" id="updCheck">Kiểm tra cập nhật</button>
+          <button class="btn btn-primary hidden" id="updInstall">Cập nhật ngay</button>
+          <span class="muted" id="updMsg" style="align-self:center"></span>
+        </div>
       </section>
 
       <section data-s="receipt" class="hidden">
@@ -238,6 +245,24 @@
       if (!confirm('Thoát ChumChum POS? Máy sẽ không bán hàng được cho tới khi mở lại.')) return;
       try { await cc.invoke('app_exit', { pin }); } catch (e) { cc.toast(e.message, 'error'); }
     };
+    $('updCheck').onclick = async () => {
+      $('updMsg').textContent = 'Đang kiểm tra…';
+      $('updInstall').classList.add('hidden');
+      try {
+        const r = await cc.invoke('update_check');
+        if (r.available) {
+          $('updMsg').textContent = `Có bản mới ${r.version} (đang dùng ${r.current})`;
+          $('updInstall').classList.remove('hidden');
+        } else $('updMsg').textContent = `Đang dùng bản mới nhất (${r.current})`;
+      } catch (e) { $('updMsg').textContent = e.message; }
+    };
+    $('updInstall').onclick = async () => {
+      if (!confirm('Cài bản mới ngay? App sẽ tắt và tự mở lại sau khoảng 1 phút.')) return;
+      $('updInstall').disabled = true;
+      $('updMsg').textContent = 'Đang tải bản cập nhật…';
+      try { await cc.invoke('update_install'); } catch (e) { $('updMsg').textContent = e.message; $('updInstall').disabled = false; }
+    };
+    cc.listen('cc-update-progress', (p) => { if (p && p.percent >= 0) $('updMsg').textContent = `Đang tải bản cập nhật… ${p.percent}%`; });
     $('reload').onclick = () => cc.invoke('reload_main').catch((e) => cc.toast(e.message, 'error'));
     $('goOnline').onclick = () => cc.invoke('go_online').catch((e) => cc.toast(e.message, 'error'));
     $('goOffline').onclick = () => cc.invoke('go_offline').catch((e) => cc.toast(e.message, 'error'));

@@ -482,6 +482,18 @@
     }
   };
   $('btnSettings').onclick = () => cc.invoke('open_settings');
+  $('btnMin').onclick = () => cc.invoke('window_minimize').catch((e) => cc.toast(e.message, 'error'));
+  $('btnQuit').onclick = async () => {
+    if (!confirm('Tắt phần mềm bán hàng?')) return;
+    try {
+      await cc.invoke('app_quit', { pin: null });
+    } catch (e) {
+      if (e.message !== 'PIN_REQUIRED') return cc.toast(e.message, 'error');
+      const pin = prompt('Nhập mã PIN để tắt phần mềm');
+      if (pin == null) return;
+      cc.invoke('app_quit', { pin }).catch((err) => cc.toast(err.message, 'error'));
+    }
+  };
 
   cc.listen('cc-net', (s) => setNet(s && s.online));
   load().then(() => cc.invoke('net_status').then((s) => setNet(s.online)).catch(() => {}));

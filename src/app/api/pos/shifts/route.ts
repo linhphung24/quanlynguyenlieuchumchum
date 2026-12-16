@@ -6,6 +6,7 @@ import { getStore, resolveStoreId, storeErrorResponse } from '@/lib/stores';
 import {
   ShiftError,
   buildShiftReport,
+  cancelPendingOrder,
   closeShift,
   computeShiftStats,
   countPaidOutsideShiftToday,
@@ -98,6 +99,7 @@ export async function GET(req: NextRequest) {
  * POST { action: 'open', openingCash, notes }
  * POST { action: 'close', denominations, closingCashActual?, transferActual?, notes, confirmPending? }
  *      → 409 { pendingOrders } nếu còn đơn chưa thanh toán và chưa xác nhận
+ * POST { action: 'cancel_pending', orderId, reason } → huỷ đơn treo chưa thanh toán (CHỈ admin)
  * Thu/chi két trên web đã bỏ → phiếu chi bán hàng lập trên app (/api/pos/expense-vouchers).
  */
 export async function POST(req: NextRequest) {
@@ -123,6 +125,26 @@ export async function POST(req: NextRequest) {
       });
       await logAudit(user, user, 'CREATE', 'PosShifts', String(shift.Id), `Mở ca ${shift.ShiftCode} (${storeLabel}) — tiền đầu ca ${vnd(shift.OpeningCash)}`);
       return NextResponse.json({ success: true, message: 'Mở ca bán hàng thành công!', shift });
+    }
+
+    if (action === 'cancel_pending') {
+      if (auth.role !== 'admin') {
+        return NextResponse.json({ error: 'Chỉ quản trị viên được huỷ đơn treo' }, { status: 403 });
+      }
+      const orderId = Number(body.orderId) || 0;
+      const reason = String(body.reason || '').trim();
+      if (!orderId) return NextResponse.json({ error: 'Thiếu mã đơn' }, { status: 400 });
+      if (!reason) return NextResponse.json({ error: 'Vui lòng ghi lý do huỷ' }, { status: 400 });
+      const o = await cancelPendingOrder(orderId, storeId);
+      await logAudit(
+        user,
+        user,
+        'DELETE',
+        'PosOrders',
+        String(orderId),
+        `Huỷ đơn treo ${o.OrderCode} (${o.TableName || 'mang về'}, ${vnd(o.FinalAmount)}, ${storeLabel}) — lý do: ${reason}`
+      );
+      return NextResponse.json({ success: true, message: `Đã huỷ đơn ${o.OrderCode}`, pendingOrders: await getPendingOrders(storeId) });
     }
 
     if (action === 'close') {

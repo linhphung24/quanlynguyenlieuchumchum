@@ -35,6 +35,11 @@ const COMMANDS: &[&str] = &[
     "offline_queue_list",
     "offline_queue_ack",
     "offline_stats",
+    "app_quit",
+    "window_minimize",
+    "update_check",
+    "update_status",
+    "update_install",
 ];
 
 fn main() {
