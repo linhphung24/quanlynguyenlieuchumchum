@@ -1,9 +1,8 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -17,9 +16,12 @@ import '../../ui/widgets.dart';
 import '../sales/sales_format.dart';
 import 'hr_common.dart';
 import 'hr_timesheet_screen.dart';
+import 'presence.dart';
 
-/// Chấm công: vào / ra bằng GPS, Wi-Fi, mã QR, chụp ảnh khuôn mặt (ngoài vùng) + selfie; lượt chấm hôm nay. Bảng công tháng ở màn Bảng công.
-/// Server: `GET /api/hr/attendance/me`, `POST /api/hr/attendance/punch`.
+/// Chấm công: 1 nút "CHẤM CÔNG" (server tự biết là vào hay ra) bằng GPS, Wi-Fi, mã QR, chụp ảnh khuôn mặt (ngoài vùng) + selfie;
+/// chấm xong hiện popup "Chấm công thành công". Kèm xác minh điện thoại (tên máy + mã máy) — máy đã được quản lý xác minh
+/// thì hết ca mà quên chấm ra, hệ thống tự chấm ra. Bảng công tháng ở màn Bảng công.
+/// Server: `GET /api/hr/attendance/me?deviceId=`, `POST /api/hr/attendance/punch`, `POST /api/hr/attendance/device`.
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key});
 
@@ -40,7 +42,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   void initState() {
     super.initState();
     _clock = Timer.periodic(const Duration(seconds: 1), (_) => setState(() => _now = DateTime.now()));
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _load();
+      _checkLocPerm();
+    });
   }
 
   @override
@@ -51,7 +56,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   Future<void> _load() async {
     try {
-      final d = await AppScope.of(context).api.get('/api/hr/attendance/me');
+      final api = AppScope.of(context).api;
+      final d = await api.get('/api/hr/attendance/me', query: {'deviceId': await _deviceId()});
       if (!mounted) return;
       setState(() {
         _d = (d as Map).cast<String, dynamic>();
@@ -76,7 +82,32 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   bool _anyMethod(String m) => _locations.any((l) => (l['Methods'] as List? ?? const []).contains(m));
   bool get _needSelfie => _locations.any((l) => l['RequireSelfie'] == true);
-  bool get _isIn => _d?['state'] == 'in';
+  Map<String, dynamic>? get _device => _d?['device'] is Map ? (_d!['device'] as Map).cast<String, dynamic>() : null;
+  Map<String, dynamic> get _policy =>
+      _d?['devicePolicy'] is Map ? (_d!['devicePolicy'] as Map).cast<String, dynamic>() : const {};
+
+  static String get _platform => kIsWeb ? 'pwa' : (defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android');
+
+  /// Gửi yêu cầu quản lý xác minh điện thoại này.
+  Future<void> _requestDevice() async {
+    final s = AppScope.of(context);
+    try {
+      await s.api.post(
+        '/api/hr/attendance/device',
+        data: {'deviceId': await _deviceId(), 'deviceName': deviceName(), 'platform': _platform},
+      );
+      if (mounted) showSnack(context, 'Đã gửi yêu cầu — chờ quản lý xác minh');
+      _load();
+    } catch (e) {
+      if (mounted) {
+        showSnack(
+          context,
+          e is ApiException && e.status == 404 ? 'Server chưa hỗ trợ — cần cập nhật server' : errorMessage(e),
+          error: true,
+        );
+      }
+    }
+  }
 
   // ───────────────────────── Chấm công ─────────────────────────
 
@@ -131,13 +162,35 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         () => FormData.fromMap({...fields, if (selfie != null) 'selfie': xfilePart(selfie, filename: 'selfie.jpg')}),
       );
       if (!mounted) return;
-      final msg = '${(res as Map)['message'] ?? 'Đã chấm công'}';
+      final p = (res as Map)['punch'] is Map ? (res['punch'] as Map) : const {};
+      final at = parseTime(p['PunchAt']) ?? DateTime.now();
+      final shift = '${p['ShiftName'] ?? ''}';
       await showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
-          icon: const Icon(Icons.check_circle, color: Color(Brand.goodMid), size: 48),
-          title: Text(msg, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17)),
-          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+          icon: const Icon(Icons.check_circle, color: Color(Brand.goodMid), size: 56),
+          title: const Text('Chấm công thành công', textAlign: TextAlign.center),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                DateFormat('HH:mm').format(at),
+                style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: Color(Brand.brown)),
+              ),
+              Text(DateFormat('dd/MM/yyyy').format(at), style: const TextStyle(color: Color(Brand.muted))),
+              if (shift.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(shift, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
+                ),
+            ],
+          ),
+          actions: [
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK')),
+            ),
+          ],
         ),
       );
       _load();
@@ -170,6 +223,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           ],
         ),
       );
+      if (e is ApiException && e.status == 403) _load(); // vd máy chưa xác minh → hiện trạng thái mới
     } finally {
       if (mounted) {
         setState(() {
@@ -223,17 +277,47 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     }
   }
 
-  static const _storage = FlutterSecureStorage();
-
   /// Mã ngẫu nhiên riêng của máy (cài lại app → mã mới) — để quản lý biết chấm từ máy nào.
-  Future<String> _deviceId() async {
-    var id = await _storage.read(key: 'hr_device_id');
-    if (id == null || id.isEmpty) {
-      final r = Random.secure();
-      id = List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
-      await _storage.write(key: 'hr_device_id', value: id);
+  Future<String> _deviceId() => hrDeviceId();
+
+  LocationPermission? _locPerm;
+
+  Future<void> _checkLocPerm() async {
+    if (kIsWeb) return;
+    final p = await Geolocator.checkPermission();
+    if (mounted) setState(() => _locPerm = p);
+  }
+
+  /// Tự chấm ra cần đọc Wi-Fi khi app ở nền → quyền vị trí "Luôn cho phép".
+  Future<void> _askAlwaysLocation() async {
+    var p = await Geolocator.checkPermission();
+    if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
+    // Android 11+ / iPhone: "Luôn cho phép" phải chọn trong Cài đặt
+    if (p != LocationPermission.always) {
+      if (mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('Cho phép vị trí "Luôn luôn"'),
+            content: const Text(
+              'Để hệ thống tự chấm ra khi bạn quên, app cần kiểm tra Wi-Fi cửa hàng lúc hết ca kể cả khi app đang tắt.\n\n'
+              'Mở Cài đặt → Quyền → Vị trí → chọn "Luôn cho phép" (iPhone: "Luôn luôn").',
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c), child: const Text('Để sau')),
+              FilledButton(
+                onPressed: () {
+                  Navigator.pop(c);
+                  Geolocator.openAppSettings();
+                },
+                child: const Text('Mở Cài đặt'),
+              ),
+            ],
+          ),
+        );
+      }
     }
-    return id;
+    _checkLocPerm();
   }
 
   Future<void> _scanQr() async {
@@ -312,6 +396,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           if (d != null && d['enabled'] == true) ...[
             _punchCard(d),
             const SizedBox(height: 12),
+            _deviceCard(),
+            const SizedBox(height: 12),
             _todayCard(d),
             const SizedBox(height: 12),
             _Card(
@@ -336,7 +422,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final last = d['lastPunch'] is Map ? (d['lastPunch'] as Map).cast<String, dynamic>() : null;
     final lastAt = parseTime(last?['PunchAt']);
     final shifts = [for (final s in (d['todayShifts'] as List? ?? const [])) (s as Map).cast<String, dynamic>()];
-    final color = _isIn ? const Color(0xFFB45309) : const Color(Brand.orange);
+    const color = Color(Brand.orange);
     return _Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
@@ -354,8 +440,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             Text(DateFormat("EEEE, dd/MM/yyyy", 'vi').format(_now), style: const TextStyle(color: Color(Brand.muted))),
             const SizedBox(height: 10),
             Text(
-              _isIn && lastAt != null ? 'Đang trong ca từ ${DateFormat('HH:mm').format(lastAt)}' : 'Chưa chấm vào',
-              style: TextStyle(fontWeight: FontWeight.w600, color: _isIn ? Color(Brand.good) : Color(Brand.muted)),
+              lastAt != null && DateUtils.isSameDay(lastAt, _now)
+                  ? 'Chấm gần nhất lúc ${DateFormat('HH:mm').format(lastAt)}'
+                  : 'Hôm nay chưa chấm công',
+              style: const TextStyle(fontWeight: FontWeight.w600, color: Color(Brand.muted)),
             ),
             if (shifts.isNotEmpty)
               Padding(
@@ -387,15 +475,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                           Text(_status, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
                         ],
                       )
-                    : Column(
+                    : const Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(_isIn ? Icons.logout : Icons.fingerprint, size: 52),
-                          const SizedBox(height: 6),
-                          Text(
-                            _isIn ? 'CHẤM RA' : 'CHẤM VÀO',
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                          ),
+                          Icon(Icons.fingerprint, size: 56),
+                          SizedBox(height: 6),
+                          Text('CHẤM CÔNG', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                         ],
                       ),
               ),
@@ -425,6 +510,103 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Điện thoại này: tên máy, mã máy, trạng thái xác minh của quản lý.
+  Widget _deviceCard() {
+    final dev = _device;
+    final status = '${dev?['Status'] ?? ''}';
+    final autoOut = _policy['autoOutEnabled'] == true;
+    final (label, fg, bg) = switch (status) {
+      'approved' => ('Đã xác minh', Brand.good, Brand.goodBg),
+      'pending' => ('Chờ quản lý xác minh', Brand.warn, Brand.warnBg),
+      'rejected' => ('Bị từ chối', Brand.danger, Brand.dangerBg),
+      'revoked' => ('Đã bị thu hồi', Brand.danger, Brand.dangerBg),
+      _ => ('Chưa xác minh', Brand.muted, Brand.line),
+    };
+    final canRequest = dev == null || status == 'rejected' || status == 'revoked';
+    return _Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.phone_android, color: hrBrand),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text('Điện thoại chấm công', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: Color(bg), borderRadius: BorderRadius.circular(8)),
+                  child: Text(
+                    label,
+                    style: TextStyle(color: Color(fg), fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text('Tên máy: ${dev?['DeviceName'] ?? deviceName()}', style: const TextStyle(fontSize: 13)),
+            FutureBuilder<String>(
+              future: _deviceId(),
+              builder: (_, snap) => SelectableText(
+                'Mã máy (device ID): ${snap.data ?? '…'}',
+                style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
+              ),
+            ),
+            if (status == 'approved' && dev?['DecidedBy'] != null)
+              Text(
+                'Xác minh bởi ${dev!['DecidedBy']}',
+                style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
+              ),
+            if ((status == 'rejected' || status == 'revoked') && (dev?['Note'] ?? '').toString().isNotEmpty)
+              Text('Lý do: ${dev!['Note']}', style: const TextStyle(fontSize: 12, color: Color(Brand.danger))),
+            const SizedBox(height: 6),
+            Text(
+              status == 'approved'
+                  ? (autoOut
+                        ? 'Hết ca mà quên chấm ra, hệ thống kiểm tra máy còn bắt Wi-Fi cửa hàng rồi mới tự chấm ra. Về trước giờ hết ca thì KHÔNG được chấm hộ.'
+                        : 'Máy này đã được xác minh.')
+                  : 'Gửi yêu cầu để quản lý xác minh máy này${autoOut ? ' — máy đã xác minh được tự chấm ra khi hết ca nếu bạn quên chấm' : ''}.'
+                        '${_policy['requireVerifiedDevice'] == true ? ' Tiệm chỉ cho chấm công từ máy đã xác minh.' : ''}',
+              style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
+            ),
+            if (status == 'approved' && autoOut && !kIsWeb && _locPerm != null && _locPerm != LocationPermission.always)
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: const Color(Brand.warnBg), borderRadius: BorderRadius.circular(10)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Chưa bật vị trí "Luôn cho phép" — lúc hết ca app không kiểm tra được Wi-Fi cửa hàng nên hệ thống sẽ KHÔNG tự chấm ra giúp bạn.',
+                      style: TextStyle(fontSize: 12, color: Color(Brand.warn)),
+                    ),
+                    TextButton.icon(
+                      onPressed: _askAlwaysLocation,
+                      icon: const Icon(Icons.location_on_outlined),
+                      label: const Text('Bật "Luôn cho phép"'),
+                    ),
+                  ],
+                ),
+              ),
+            if (canRequest)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: OutlinedButton.icon(
+                  onPressed: _requestDevice,
+                  icon: const Icon(Icons.verified_user_outlined),
+                  label: Text(dev == null ? 'Gửi yêu cầu xác minh' : 'Gửi lại yêu cầu xác minh'),
+                ),
+              ),
           ],
         ),
       ),
@@ -484,6 +666,7 @@ const _methodLabels = {
   'photo': 'Chụp ảnh',
   'manual': 'Thủ công',
   'device': 'Máy vân tay',
+  'auto': 'Tự chấm ra',
 };
 
 class _PunchTile extends StatelessWidget {

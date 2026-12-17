@@ -10,6 +10,7 @@ import { ensureGroupSchema } from '@/lib/production/groups';
 import { ensureHrSchema, parseIdList, parseJson } from './schema';
 import { isDateStr, isHhmm } from './time';
 import { HrProfileExt, normalizeProfile } from './profileShape';
+import { findOverlap, overlapMessage } from './shiftOverlap';
 
 /** `photo` = chụp ảnh khuôn mặt ở bất cứ đâu (không cần trong vùng) — quản lý xem lại ảnh + vị trí. */
 export type PunchMethod = 'gps' | 'wifi' | 'qr' | 'photo';
@@ -554,6 +555,8 @@ export async function saveEmployee(userId: number, input: any, actor: string, op
   if (shiftIds.length) {
     const ok = await executeQuery<any>(`SELECT Id FROM HrShifts WHERE Id IN (${shiftIds.join(',')})`);
     if (ok.length !== shiftIds.length) throw httpError('Có ca không tồn tại');
+    const p = findOverlap((await listShifts({ includeInactive: true })).filter((s) => shiftIds.includes(s.Id)), true);
+    if (p) throw httpError(overlapMessage(p));
   }
   const P = {
     U: { type: sql.Int, value: userId },
@@ -701,6 +704,11 @@ export async function createEmployee(input: any, actor: string, opts: { canSalar
   if (input?.Enabled !== false && !(parseIdList(Array.isArray(input?.ShiftIds) ? input.ShiftIds : []) || []).length) {
     throw httpError('Chọn ít nhất 1 ca làm việc (hoặc tích "Không yêu cầu chấm công")');
   }
+  {
+    const ids = parseIdList(Array.isArray(input?.ShiftIds) ? input.ShiftIds : []) || [];
+    const p = findOverlap((await listShifts({ includeInactive: true })).filter((s) => ids.includes(s.Id)), true);
+    if (p) throw httpError(overlapMessage(p));
+  }
   const dup = await executeQuery<any>('SELECT Id FROM Users WHERE Username = @U', { U: { type: sql.NVarChar(50), value: username } });
   if (dup.length) throw httpError(`Tên đăng nhập "${username}" đã có`);
   const { saveUser } = await import('@/services/userService');
@@ -843,4 +851,62 @@ export async function setEmployeeStatus(userId: number, input: any, actor: strin
   await logAudit(actor, actor, 'update', 'HrEmployee', String(userId),
     `${before.Name} | ${STATUS_KIND_LABELS[kind]} ${vn(effective)} (vào làm ${vn(before.StartDate)} → ${vn(start)}; nghỉ việc ${vn(before.EndDate)} → ${vn(end)})${reason ? ` — ${reason}` : ''}`);
   return (await getEmployee(userId))!;
+}
+
+/**
+ * Đổi họ tên / tên đăng nhập từ hồ sơ nhân viên. Tên hiển thị (FullName || Username) dùng để khớp người được giao việc bếp,
+ * người phụ trách chat, thiết bị nhận thông báo → đổi tên thì cập nhật luôn các chỗ đó (chỗ nào lỗi bỏ qua).
+ * Quyền: họ tên = Sửa `Menu_HR` (route); tên đăng nhập = thêm Sửa `Menu_Users` (`canUsername`). Chỉ admin sửa tài khoản admin.
+ */
+export async function renameEmployeeAccount(
+  userId: number,
+  input: { FullName?: unknown; Username?: unknown },
+  actor: string,
+  opts: { canUsername: boolean; actorRole: string }
+): Promise<boolean> {
+  const rows = await executeQuery<any>('SELECT Id, Username, FullName, Role FROM Users WHERE Id = @Id', { Id: { type: sql.Int, value: userId } });
+  const u = rows[0];
+  if (!u) throw httpError('Không tìm thấy tài khoản', 404);
+  const oldFull = String(u.FullName || '');
+  const oldUser = String(u.Username || '');
+  const fullName = input.FullName === undefined ? oldFull : str(input.FullName, 255);
+  const username = input.Username === undefined ? oldUser : str(input.Username, 50);
+  if (fullName === oldFull && username === oldUser) return false;
+  if (u.Role === 'admin' && opts.actorRole !== 'admin') throw httpError('Chỉ quản trị viên được sửa tài khoản quản trị', 403);
+  if (!fullName) throw httpError('Nhập họ và tên');
+  if (username !== oldUser) {
+    if (!opts.canUsername) throw httpError('Cần quyền Sửa ở Quản trị → Người dùng để đổi tên đăng nhập', 403);
+    if (!/^[A-Za-z0-9._@-]{3,50}$/.test(username)) throw httpError('Tên đăng nhập 3–50 ký tự, chỉ gồm chữ không dấu, số và . _ @ -');
+    const dup = await executeQuery<any>('SELECT Id FROM Users WHERE Username = @U AND Id <> @Id', {
+      U: { type: sql.NVarChar(50), value: username },
+      Id: { type: sql.Int, value: userId },
+    });
+    if (dup.length) throw httpError(`Tên đăng nhập "${username}" đã có`);
+  }
+  await executeNonQuery('UPDATE Users SET FullName = @F, Username = @U, UpdatedBy = @By, UpdatedAt = GETDATE() WHERE Id = @Id', {
+    F: { type: sql.NVarChar(255), value: fullName },
+    U: { type: sql.NVarChar(50), value: username },
+    By: { type: sql.NVarChar(100), value: actor },
+    Id: { type: sql.Int, value: userId },
+  });
+
+  // Tên hiển thị đổi → cập nhật các chỗ lưu tên dạng chữ
+  const oldName = oldFull || oldUser;
+  const newName = fullName || username;
+  if (oldName && oldName !== newName) {
+    const N = { O: { type: sql.NVarChar(100), value: oldName }, N: { type: sql.NVarChar(100), value: newName } };
+    const updates = [
+      `UPDATE ProductionTasks SET AssignedTo = @N WHERE AssignedTo = @O AND Status NOT IN ('cancelled')`,
+      `UPDATE ChatThreads SET AssignedTo = @N WHERE AssignedTo = @O`,
+      `UPDATE ChatPushSubscriptions SET UserName = @N WHERE UserName = @O`,
+      `UPDATE ProductionPushDevices SET UserName = @N WHERE UserName = @O`,
+      `UPDATE HrPunches SET UserName = @N WHERE UserId = ${Number(userId)}`,
+    ];
+    for (const q of updates) await executeNonQuery(q, N).catch(() => {});
+  }
+  const changes: string[] = [];
+  if (fullName !== oldFull) changes.push(`họ tên: ${oldFull || '—'} → ${fullName}`);
+  if (username !== oldUser) changes.push(`tên đăng nhập: ${oldUser} → ${username}`);
+  await logAudit(actor, actor, 'update', 'User', String(userId), `Sửa từ hồ sơ nhân viên | ${changes.join('; ')}`);
+  return true;
 }

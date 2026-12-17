@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { shiftsOverlapTime } from '@/lib/hr/shiftOverlap';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import DateInput from '@/components/shared/DateInput';
@@ -71,6 +72,8 @@ export default function HrSchedulePage() {
   const [q, setQ] = useState('');
   const [dept, setDept] = useState('');
   const [shiftFilter, setShiftFilter] = useState(0);
+  const [grp, setGrp] = useState('');
+  const [assigned, setAssigned] = useState<'' | 'yes' | 'no'>('');
   const [status, setStatus] = useState<'working' | 'all'>('working');
   const [cell, setCell] = useState<{ emp: HrEmployee; date: string } | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -110,6 +113,7 @@ export default function HrSchedulePage() {
     return m;
   }, [data]);
   const depts = useMemo(() => Array.from(new Set((data?.employees || []).map((e) => e.Department).filter(Boolean))).sort(), [data]);
+  const groups = useMemo(() => Array.from(new Set((data?.employees || []).flatMap((e) => e.Groups || []))).sort((a, b) => a.localeCompare(b, 'vi')), [data]);
 
   const cellShifts = useCallback((userId: number, date: string) => entryMap.get(`${userId}|${date}`) || [], [entryMap]);
   const defaultShifts = useCallback(
@@ -140,12 +144,19 @@ export default function HrSchedulePage() {
         if (e.StartDate && e.StartDate > to) return false;
       }
       if (dept && e.Department !== dept) return false;
+      if (grp && !(e.Groups || []).includes(grp)) return false;
+      if (assigned) {
+        // Đã gán ca = có ca mặc định đang dùng hoặc có ít nhất 1 ngày được xếp ca trong kỳ đang xem
+        const has =
+          e.ShiftIds.some((id) => shiftById.get(id)?.IsActive) || dates.some((d) => cellShifts(e.UserId, d).some((id) => id > 0));
+        if (assigned === 'yes' ? !has : has) return false;
+      }
       if (s && !stripVn(`${e.Name} ${e.Department} ${e.EmployeeCode}`).includes(s)) return false;
       if (shiftFilter && !dates.some((d) => shiftsOfCell(e, d).list.some((x) => x.Id === shiftFilter))) return false;
       return true;
     });
     return list.sort((a, b) => (a.EmployeeCode || '~').localeCompare(b.EmployeeCode || '~', 'vi', { numeric: true }) || a.Name.localeCompare(b.Name, 'vi'));
-  }, [data, dept, s, status, from, to, shiftFilter, dates, shiftsOfCell]);
+  }, [data, dept, grp, assigned, s, status, from, to, shiftFilter, dates, shiftsOfCell, shiftById, cellShifts]);
 
   const saveCells = async (cells: { userId: number; date: string; shiftIds: number[] }[]) => {
     if (!cells.length) return;
@@ -270,6 +281,19 @@ export default function HrSchedulePage() {
             <option value="working">Đang làm việc</option>
             <option value="all">Tất cả trạng thái</option>
           </select>
+          <select className={selectCls} value={assigned} onChange={(e) => setAssigned(e.target.value as '' | 'yes' | 'no')} title="Có ca mặc định hoặc đã được xếp ca trong kỳ">
+            <option value="">Đã / chưa gán ca</option>
+            <option value="yes">Đã gán ca</option>
+            <option value="no">Chưa gán ca</option>
+          </select>
+          {groups.length > 0 && (
+            <select className={selectCls} value={grp} onChange={(e) => setGrp(e.target.value)}>
+              <option value="">Mọi tổ / nhóm</option>
+              {groups.map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </select>
+          )}
           <select className={selectCls} value={dept} onChange={(e) => setDept(e.target.value)}>
             <option value="">Mọi bộ phận</option>
             {depts.map((d) => (
@@ -502,12 +526,19 @@ function ShiftChecklist({
         {list.length === 0 && <p className="p-3 text-center text-slate-400 text-xs">Không có ca phù hợp</p>}
         {list.map((x) => {
           const on = ids.includes(x.Id);
+          // 1 người không được có 2 ca trùng giờ cùng ngày
+          const clash = on ? null : shifts.find((o) => ids.includes(o.Id) && shiftsOverlapTime(o, x));
           return (
-            <label key={x.Id} className={`flex items-center gap-2 px-3 py-2 text-xs cursor-pointer hover:bg-slate-50 ${on ? 'bg-[#fdf6ec]' : ''}`}>
+            <label
+              key={x.Id}
+              title={clash ? `Trùng giờ với ca đã chọn ${clash.Name} — không xếp 2 ca trùng giờ cùng ngày` : undefined}
+              className={`flex items-center gap-2 px-3 py-2 text-xs ${clash ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-slate-50'} ${on ? 'bg-[#fdf6ec]' : ''}`}
+            >
               <input
                 type="checkbox"
                 className="accent-[#c8773a]"
                 checked={on}
+                disabled={!!clash}
                 onChange={(e) => setIds(e.target.checked ? [...ids, x.Id] : ids.filter((y) => y !== x.Id))}
               />
               <span className="w-3 h-3 rounded shrink-0" style={{ background: colorOf(x) }} />
@@ -516,6 +547,7 @@ function ShiftChecklist({
                 <span className="text-slate-500"> · {x.Name}</span>
                 {x.Kind === 'fixed' && x.BreakStart && x.BreakEnd && <span className="text-slate-400"> · nghỉ {x.BreakStart}–{x.BreakEnd}</span>}
               </span>
+              {clash && <span className="text-[10px] text-rose-700 whitespace-nowrap">trùng giờ</span>}
               {x.NoPunch && <Badge tone="amber">Không cần chấm công</Badge>}
               {highlight?.includes(x.Id) && <Badge>Mặc định</Badge>}
             </label>
@@ -641,8 +673,16 @@ function BulkAssignModal({
   const [ids, setIds] = useState<number[]>([]);
   const [users, setUsers] = useState<number[]>(employees.map((e) => e.UserId));
   const [q, setQ] = useState('');
+  const [grp, setGrp] = useState('');
   const s = stripVn(q.trim());
-  const shown = employees.filter((e) => !s || stripVn(`${e.Name} ${e.EmployeeCode} ${e.Department}`).includes(s));
+  const shown = employees.filter(
+    (e) => (!grp || (e.Groups || []).includes(grp)) && (!s || stripVn(`${e.Name} ${e.EmployeeCode} ${e.Department}`).includes(s)),
+  );
+  const groups = useMemo(() => {
+    const m = new Map<string, number[]>();
+    for (const e of employees) for (const g of e.Groups || []) m.set(g, [...(m.get(g) || []), e.UserId]);
+    return Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0], 'vi'));
+  }, [employees]);
 
   const dates = useMemo(() => {
     const out: string[] = [];
@@ -725,7 +765,40 @@ function BulkAssignModal({
               </button>
             </div>
           </div>
-          <input className="w-full h-8 border border-slate-300 rounded px-2 text-xs mb-1" placeholder="Tìm nhân viên" value={q} onChange={(e) => setQ(e.target.value)} />
+          {groups.length > 0 && (
+            <div className="mb-2">
+              <div className="text-[11px] text-slate-500 mb-1">Phân ca theo tổ / nhóm — bấm để chọn đúng các thành viên của tổ:</div>
+              <div className="flex flex-wrap gap-1">
+                {groups.map(([g, members]) => {
+                  const all = members.every((u) => users.includes(u)) && users.length === members.length;
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => {
+                        setUsers(members);
+                        setGrp(g);
+                      }}
+                      className={`px-2 py-1 rounded border text-[11px] ${all ? 'bg-[#1a0f07] border-[#1a0f07] text-white' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}`}
+                    >
+                      {g} ({members.length})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div className="flex gap-1 mb-1">
+            {groups.length > 0 && (
+              <select className="h-8 border border-slate-300 rounded px-1 text-xs" value={grp} onChange={(e) => setGrp(e.target.value)}>
+                <option value="">Mọi tổ</option>
+                {groups.map(([g]) => (
+                  <option key={g}>{g}</option>
+                ))}
+              </select>
+            )}
+            <input className="flex-1 h-8 border border-slate-300 rounded px-2 text-xs" placeholder="Tìm nhân viên" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
           <div className="border border-slate-200 rounded max-h-[420px] overflow-auto divide-y divide-slate-50">
             {shown.map((e) => (
               <label key={e.UserId} className="flex items-center gap-2 px-3 py-1.5 cursor-pointer hover:bg-slate-50">
@@ -736,7 +809,7 @@ function BulkAssignModal({
                   onChange={(ev) => setUsers(ev.target.checked ? [...users, e.UserId] : users.filter((u) => u !== e.UserId))}
                 />
                 <span className="flex-1 truncate">{e.Name}</span>
-                <span className="text-[10px] text-slate-400">{[e.EmployeeCode, e.Department].filter(Boolean).join(' · ')}</span>
+                <span className="text-[10px] text-slate-400">{[e.EmployeeCode, (e.Groups || []).join(', ') || e.Department].filter(Boolean).join(' · ')}</span>
               </label>
             ))}
           </div>

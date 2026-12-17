@@ -4,7 +4,7 @@
  * nên ca qua nửa đêm vẫn tính về ngày bắt đầu ca.
  */
 import crypto from 'crypto';
-import { executeQuery, sql } from '@/lib/db';
+import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { saveUpload, imageSize, MAX_FILE_BYTES } from '@/lib/chat/files';
 import { ensureHrSchema } from './schema';
@@ -12,12 +12,18 @@ import { getEmployee, getLocationSecret, HrLocation, HrShift, listLocations, lis
 import { addDays, atVn, distanceM, vnDateStr, vnTimeStr, weekdayOf } from './time';
 import { scheduledShifts } from './schedules';
 import { assertNotLocked, getRules } from './settings';
+import { getMyDevice, requestDevice, touchDevice } from './mobileDevices';
 
 const httpError = (message: string, status = 400, extra: Record<string, unknown> = {}) =>
   Object.assign(new Error(message), { status, ...extra });
 
 /** Lượt chấm trước còn "mở" (chưa chấm ra) nếu trong vòng này. Quá → coi như quên chấm ra. */
 const OPEN_WINDOW_HOURS = 20;
+/**
+ * Lượt RA tự động (hệ thống chấm hộ khi hết ca) bị THAY bằng lượt chấm thật nếu người đó chấm trong vòng này
+ * sau giờ ra tự động (vd ở lại làm thêm rồi mới chấm về). Quá → lượt chấm mới là VÀO ca sau.
+ */
+export const AUTO_OUT_REPLACE_HOURS = 4;
 /** Chống bấm 2 lần. */
 const MIN_GAP_SECONDS = 60;
 /** Sai số GPS được cộng thêm vào bán kính tối đa (mét). */
@@ -65,7 +71,7 @@ export interface Punch {
   ShiftName: string | null;
   LocationId: number | null;
   LocationName: string | null;
-  Method: PunchMethod | 'manual' | 'device';
+  Method: PunchMethod | 'manual' | 'device' | 'auto';
   DistanceM: number | null;
   AccuracyM: number | null;
   WifiSsid: string | null;
@@ -150,6 +156,38 @@ interface LocationMatch {
   location: HrLocation;
   method: PunchMethod;
   distance: number | null;
+}
+
+/**
+ * Điện thoại có đang ở địa điểm không (kiểm tra còn ở cửa hàng lúc hết ca, xem autoPunchOut.ts) — cùng cách so
+ * Wi-Fi / GPS như lúc chấm công. Chỉ xét địa điểm có bật cách tương ứng. `gps: false` = chỉ nhận Wi-Fi.
+ * Trả null = không khớp địa điểm nào.
+ */
+export function matchPresence(
+  allowed: HrLocation[],
+  input: { wifiSsid?: string | null; wifiBssid?: string | null; lat?: number | null; lng?: number | null; accuracy?: number | null },
+  opts: { gps: boolean }
+): { location: HrLocation; method: 'wifi' | 'gps'; distance: number | null } | null {
+  const bssid = cleanBssid(input.wifiBssid);
+  const ssid = cleanSsid(input.wifiSsid);
+  for (const loc of allowed) {
+    if (!loc.Methods.includes('wifi')) continue;
+    const ok = loc.Wifi.some((w) =>
+      w.bssid ? !BOGUS_BSSID.has(bssid) && w.bssid === bssid : !!w.ssid && !!ssid && w.ssid.toLowerCase() === ssid.toLowerCase()
+    );
+    if (ok) return { location: loc, method: 'wifi', distance: null };
+  }
+  if (!opts.gps) return null;
+  const lat = Number(input.lat);
+  const lng = Number(input.lng);
+  if (input.lat === null || input.lat === undefined || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const tolerance = Math.min(Math.max(Number(input.accuracy) || 0, 0), GPS_TOLERANCE_CAP_M);
+  for (const loc of allowed) {
+    if (!loc.Methods.includes('gps') || loc.Lat === null || loc.Lng === null) continue;
+    const d = distanceM(lat, lng, loc.Lat, loc.Lng);
+    if (d <= loc.RadiusM + tolerance) return { location: loc, method: 'gps', distance: Math.round(d) };
+  }
+  return null;
 }
 
 async function matchLocation(input: PunchInput, allowed: HrLocation[]): Promise<LocationMatch> {
@@ -350,6 +388,15 @@ export interface PunchClass {
   notes: string[];
 }
 
+/** Dữ liệu nạp sẵn cho classifyPunch khi xử lý hàng loạt (gắn lại ca) — tránh truy vấn lại mỗi lượt. */
+export interface ClassifyContext {
+  allShifts: HrShift[];
+  allShiftsInclInactive: HrShift[];
+  rules: Awaited<ReturnType<typeof getRules>>;
+  /** Ca đã xếp của người này — Map ngày → [ShiftId] (phủ đủ khoảng đang xử lý). */
+  sched: Map<string, number[]>;
+}
+
 /**
  * Gắn ca + tính đi muộn / về sớm cho 1 lượt chấm lúc `at` (dùng chung cho app và máy chấm công).
  * Lượt VÀO: vào lại sau nghỉ giữa ca (lượt trước `prev` là RA của ca có khung nghỉ) → cùng ca, muộn so với giờ hết nghỉ;
@@ -363,11 +410,12 @@ export async function classifyPunch(
   at: Date,
   open: Punch | null,
   wantedShiftId: number | null = null,
-  prev: Punch | null = null
+  prev: Punch | null = null,
+  ctx: ClassifyContext | null = null
 ): Promise<PunchClass> {
-  const [allShifts, rules] = await Promise.all([listShifts(), getRules()]);
+  const [allShifts, rules] = ctx ? [ctx.allShifts, ctx.rules] : await Promise.all([listShifts(), getRules()]);
   const day0 = vnDateStr(at);
-  const sched = await scheduledShifts(userId, [addDays(day0, -1), day0]);
+  const sched = ctx ? ctx.sched : await scheduledShifts(userId, [addDays(day0, -1), day0]);
   let workDate = day0;
   let shift: HrShift | null = null;
   let late = 0;
@@ -375,7 +423,11 @@ export async function classifyPunch(
   let offShift = false;
   const notes: string[] = [];
   const findShift = async (id: number | null) =>
-    id ? allShifts.find((s) => s.Id === id) || (await listShifts({ includeInactive: true })).find((s) => s.Id === id) || null : null;
+    id
+      ? allShifts.find((s) => s.Id === id) ||
+        (ctx ? ctx.allShiftsInclInactive : await listShifts({ includeInactive: true })).find((s) => s.Id === id) ||
+        null
+      : null;
 
   if (kind === 'in') {
     // Vào lại sau nghỉ giữa ca: lượt trước là RA (trước giờ hết nghỉ) của ca có khung nghỉ, giờ vào còn trong ca
@@ -440,9 +492,43 @@ export async function punch(input: PunchInput): Promise<{ punch: Punch; message:
     throw httpError(`Bạn đã nghỉ việc từ sau ngày ${emp.EndDate.split('-').reverse().join('/')} — không chấm công được`, 403, { code: 'resigned' });
   }
 
+  const rules = await getRules();
+  if (rules.requireVerifiedDevice) {
+    const dev = input.deviceId ? await getMyDevice(input.userId, input.deviceId) : null;
+    if (dev?.Status !== 'approved') {
+      // Chưa đăng ký → tự gửi yêu cầu xác minh để quản lý duyệt
+      if (!dev && input.deviceId) await requestDevice(input.userId, { deviceId: input.deviceId, deviceName: input.deviceName, platform: null }).catch(() => null);
+      throw httpError(
+        dev?.Status === 'pending' || !dev
+          ? 'Điện thoại này chưa được quản lý xác minh — đã gửi yêu cầu, chờ quản lý duyệt rồi chấm lại'
+          : 'Điện thoại này không được phép chấm công — liên hệ quản lý',
+        403,
+        { code: 'device_unverified' }
+      );
+    }
+  }
+  touchDevice(input.userId, input.deviceId, input.deviceName);
+
   const now = new Date();
-  const last = await lastPunch(input.userId);
-  if (last && now.getTime() - new Date(last.PunchAt).getTime() < MIN_GAP_SECONDS * 1000) {
+  let last = await lastPunch(input.userId);
+  // Hệ thống đã tự chấm RA lúc hết ca nhưng người này còn ở lại làm → lượt chấm này thay lượt tự động
+  let replaceAuto: Punch | null = null;
+  if (
+    last?.Kind === 'out' &&
+    last.Source === 'auto' &&
+    input.kind !== 'in' &&
+    now.getTime() - new Date(last.PunchAt).getTime() < AUTO_OUT_REPLACE_HOURS * 3_600_000
+  ) {
+    const before = await executeQuery<any>(
+      `SELECT TOP 1 * FROM HrPunches WHERE UserId = @U AND IsVoid = 0 AND PunchAt < @At ORDER BY PunchAt DESC, Id DESC`,
+      { U: { type: sql.Int, value: input.userId }, At: { type: sql.DateTime2, value: new Date(last.PunchAt) } }
+    );
+    if (before[0]?.Kind === 'in') {
+      replaceAuto = last;
+      last = mapPunch(before[0]);
+    }
+  }
+  if (!replaceAuto && last && now.getTime() - new Date(last.PunchAt).getTime() < MIN_GAP_SECONDS * 1000) {
     throw httpError(`Bạn vừa chấm ${last.Kind === 'in' ? 'vào' : 'ra'} lúc ${vnTimeStr(new Date(last.PunchAt))}`, 429);
   }
   const open = last?.Kind === 'in' ? last : null;
@@ -486,6 +572,13 @@ export async function punch(input: PunchInput): Promise<{ punch: Punch; message:
     selfieUrl = `/api/chat/files/${stored.id}`;
   }
 
+  if (replaceAuto) {
+    await executeNonQuery(
+      `UPDATE HrPunches SET IsVoid = 1, VoidBy = @By, VoidReason = N'Thay bằng lượt chấm ra thật' WHERE Id = @Id AND IsVoid = 0`,
+      { Id: { type: sql.BigInt, value: replaceAuto.Id }, By: { type: sql.NVarChar(100), value: input.userName } }
+    );
+    notes.push(`Thay lượt tự chấm ra lúc ${vnTimeStr(new Date(replaceAuto.PunchAt))}`);
+  }
   const note = [String(input.note ?? '').trim().slice(0, 300), ...notes].filter(Boolean).join(' · ') || null;
   const rows = await executeQuery<any>(
     `INSERT INTO HrPunches (UserId, UserName, PunchAt, WorkDate, Kind, ShiftId, ShiftName, LocationId, LocationName, Method,

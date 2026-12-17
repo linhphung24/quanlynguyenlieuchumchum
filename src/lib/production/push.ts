@@ -3,6 +3,7 @@
  * Thiết bị lưu bảng RIÊNG ProductionPushDevices → app Bếp không nhận thông báo tin nhắn chat và ngược lại.
  *
  * Gửi khi: có việc mới (bánh đặt tự sinh / quản lý giao việc), việc được giao cho người khác, bình luận mới.
+ * Thông báo gửi RIÊNG cho người / tổ còn được lưu vào chuông thông báo của từng người (inbox.ts) — kể cả khi chưa cấu hình FCM.
  * Việc có AssignedTo → chỉ gửi thiết bị của người đó; giao cho nhóm → các thành viên nhóm;
  * chưa giao ai → gửi mọi thiết bị (trừ người vừa tạo).
  */
@@ -10,6 +11,7 @@ import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { isFcmConfigured, sendFcm, type AppPlatform } from '@/lib/chat/fcm';
 import { fmtPickupTime } from '@/lib/chat/orderText';
 import { groupMemberNames } from './groups';
+import { recordNotifications } from './inbox';
 
 let tableReady: Promise<void> | null = null;
 function ensureTable(): Promise<void> {
@@ -99,7 +101,6 @@ export async function sendProductionTestPush(token: string) {
  */
 export async function notifyTask(taskId: number, reason: 'new' | 'assigned' | 'urgent' | 'changed', exceptUser?: string) {
   try {
-    if (!isFcmConfigured()) return;
     await ensureTable();
     const rows = await executeQuery<any>(
       `SELECT t.Id, t.Code, t.Kind, t.Title, t.DueAt, t.AssignedTo, t.Items, t.Status, t.Priority, t.AssignedGroupId, t.Steps, t.StepIndex,
@@ -117,20 +118,24 @@ export async function notifyTask(taskId: number, reason: 'new' | 'assigned' | 'u
       stepGroupId = Number(steps[(t.StepIndex != null ? Number(t.StepIndex) : -1) + 1]?.groupId) || 0;
     } catch {}
     let devices: DeviceRow[];
+    /** Người nhận cá nhân (lưu vào chuông thông báo); việc chưa giao ai báo mọi máy → không lưu. */
+    let personal: string[] = [];
     if (t.AssignedTo) {
       devices = await executeQuery<DeviceRow>('SELECT Id, Token, UserName FROM ProductionPushDevices WHERE UserName = @U', {
         U: { type: sql.NVarChar(100), value: t.AssignedTo },
       });
+      if (t.AssignedTo !== exceptUser) personal = [t.AssignedTo];
     } else if (t.AssignedGroupId || stepGroupId) {
       const members = new Set(await groupMemberNames(Number(t.AssignedGroupId) || stepGroupId));
       devices = (await executeQuery<DeviceRow>('SELECT Id, Token, UserName FROM ProductionPushDevices')).filter(
         (d) => members.has(d.UserName) && d.UserName !== exceptUser
       );
+      personal = Array.from(members).filter((m) => m !== exceptUser);
     } else {
       devices = await executeQuery<DeviceRow>('SELECT Id, Token, UserName FROM ProductionPushDevices');
       if (exceptUser) devices = devices.filter((d) => d.UserName !== exceptUser);
     }
-    if (!devices.length) return;
+    if (!devices.length && !personal.length) return;
 
     let items = '';
     try {
@@ -153,6 +158,7 @@ export async function notifyTask(taskId: number, reason: 'new' | 'assigned' | 'u
         ? `Việc thay đổi: ${t.Title}`
         : `${kind} mới: ${t.Title}`);
     const body = [due ? `Hạn ${due}` : '', items].filter(Boolean).join(' · ').slice(0, 200) || t.Code;
+    await recordNotifications(personal, { kind: reason === 'new' ? 'task_new' : `task_${reason}`, title, body, taskId: Number(t.Id) });
     await sendToDevices(devices, title, body, `task-${t.Id}`, { type: 'task', taskId: String(t.Id) });
   } catch (e) {
     console.error('[production-push] lỗi gửi thông báo', (e as Error).message);
@@ -165,7 +171,6 @@ export async function notifyTask(taskId: number, reason: 'new' | 'assigned' | 'u
  */
 export async function notifyStepGroup(taskId: number, groupId: number, stepLabel: string, exceptUser?: string) {
   try {
-    if (!isFcmConfigured()) return;
     await ensureTable();
     const rows = await executeQuery<any>(
       `SELECT t.Id, t.Code, t.Title, t.DueAt, t.Priority, (SELECT Name FROM ProductionGroups g WHERE g.Id = @G) AS GroupName
@@ -178,16 +183,15 @@ export async function notifyStepGroup(taskId: number, groupId: number, stepLabel
     const devices = (await executeQuery<DeviceRow>('SELECT Id, Token, UserName FROM ProductionPushDevices')).filter(
       (d) => members.has(d.UserName) && d.UserName !== exceptUser
     );
-    if (!devices.length) return;
     const due = t.DueAt ? fmtPickupTime(new Date(t.DueAt)) : '';
     const urgent = Number(t.Priority) >= 3 ? '🔴 GẤP · ' : '';
-    await sendToDevices(
-      devices,
-      `${urgent}${t.GroupName ? t.GroupName + ' · ' : ''}tới lượt "${stepLabel}": ${t.Title}`,
-      [due ? `Hạn ${due}` : '', t.Code].filter(Boolean).join(' · '),
-      `task-${t.Id}`,
-      { type: 'task', taskId: String(t.Id) }
+    const title = `${urgent}${t.GroupName ? t.GroupName + ' · ' : ''}tới lượt "${stepLabel}": ${t.Title}`;
+    const body = [due ? `Hạn ${due}` : '', t.Code].filter(Boolean).join(' · ');
+    await recordNotifications(
+      Array.from(members).filter((m) => m !== exceptUser),
+      { kind: 'task_step', title, body, taskId: Number(t.Id) }
     );
+    await sendToDevices(devices, title, body, `task-${t.Id}`, { type: 'task', taskId: String(t.Id) });
   } catch (e) {
     console.error('[production-push] lỗi gửi thông báo tổ', (e as Error).message);
   }
@@ -196,9 +200,10 @@ export async function notifyStepGroup(taskId: number, groupId: number, stepLabel
 /** Báo cho vài người cụ thể (theo tên đăng nhập / họ tên lưu trên thiết bị). Không ném lỗi. */
 export async function notifyUsers(taskId: number, users: string[], title: string, body: string) {
   try {
-    if (!isFcmConfigured() || !users.length) return;
+    if (!users.length) return;
     await ensureTable();
     const set = new Set(users.filter(Boolean));
+    await recordNotifications(set, { kind: 'task_info', title, body: body.slice(0, 200), taskId });
     const devices = (await executeQuery<DeviceRow>('SELECT Id, Token, UserName FROM ProductionPushDevices')).filter((d) => set.has(d.UserName));
     await sendToDevices(devices, title, body.slice(0, 200), `task-${taskId}`, { type: 'task', taskId: String(taskId) });
   } catch (e) {
@@ -212,7 +217,6 @@ export async function notifyUsers(taskId: number, users: string[], title: string
  */
 export async function notifyComment(taskId: number, author: string, text: string) {
   try {
-    if (!isFcmConfigured()) return;
     await ensureTable();
     const rows = await executeQuery<any>(
       `SELECT Id, Title, AssignedTo, CreatedBy, StartedBy, CompletedBy FROM ProductionTasks WHERE Id = @Id`,
@@ -230,6 +234,7 @@ export async function notifyComment(taskId: number, author: string, text: string
       )
     );
     if (!users.size) return;
+    await recordNotifications(users, { kind: 'task_comment', title: `${author} bình luận: ${t.Title}`, body: text.slice(0, 200), taskId: Number(t.Id) });
     const devices = (await executeQuery<DeviceRow>('SELECT Id, Token, UserName FROM ProductionPushDevices')).filter((d) =>
       users.has(d.UserName)
     );

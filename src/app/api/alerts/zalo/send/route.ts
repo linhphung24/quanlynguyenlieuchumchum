@@ -21,6 +21,9 @@ export async function GET(req: NextRequest) {
     // Crontab dự phòng cũng đi qua lịch báo hạn dùng bánh thành phẩm (tự chống gửi trùng)
     const fgExpiry = isCron ? await runScheduledFgExpiryAlert('cron').catch((e) => ({ skipped: true, message: e.message })) : undefined;
     const fgWaste = isCron ? await runScheduledWasteScan('cron').catch((e) => ({ skipped: true, message: e.message })) : undefined;
+    const hrAutoOut = isCron
+      ? await import('@/lib/hr/autoPunchOut').then((m) => m.runAutoPunchOut()).catch((e) => ({ punched: 0, message: e.message }))
+      : undefined;
     const hrRemind = isCron ? await runAttendanceReminders().catch((e) => ({ sent: 0, message: e.message })) : undefined;
     // Đơn web quá hạn chuyển khoản → tự huỷ
     const shopPayCancelled = isCron
@@ -30,7 +33,7 @@ export async function GET(req: NextRequest) {
     const groupAlerts = isCron
       ? await import('@/lib/production/groupAlerts').then((m) => m.runGroupAlerts()).catch((e) => ({ sent: 0, message: e.message }))
       : undefined;
-    return NextResponse.json({ ...result, fgExpiry, fgWaste, hrRemind, shopPayCancelled, groupAlerts });
+    return NextResponse.json({ ...result, fgExpiry, fgWaste, hrAutoOut, hrRemind, shopPayCancelled, groupAlerts });
   } catch (error: any) {
     console.error('GET /api/alerts/zalo/send error:', error);
     return NextResponse.json(

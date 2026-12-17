@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../features/attendance/hr_common.dart';
@@ -109,7 +110,10 @@ class _HubShellState extends State<HubShell> with WidgetsBindingObserver {
   }
 
   void _onForeground(String title, String body, PushTarget? t) {
-    if (t?.taskId != null) _s.taskPushTick.value++;
+    if (t?.taskId != null) {
+      _s.taskPushTick.value++; // chuông thông báo + màn Công việc tự tải lại
+      HapticFeedback.vibrate(); // app đang mở thì hệ điều hành không đổ chuông → rung báo
+    }
     // Đang mở đúng hội thoại đó → không hiện banner
     if (t?.threadId != null && t!.threadId == _s.chat.openThreadId) return;
     _s.messengerKey.currentState

@@ -7,6 +7,7 @@ import { Badge, Icon, Kpi, KpiGrid, Modal, SearchInput, Spinner, btnPrimary, btn
 import { fmtDate, todayStr } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook } from '@/lib/excelReport';
 import HrImportPunchesModal from './HrImportPunchesModal';
+import HrReassignShiftsModal from './HrReassignShiftsModal';
 import {
   EMPLOYMENT_LABELS,
   EmploymentType,
@@ -140,6 +141,7 @@ export default function HrTimesheetPage() {
   const [filter, setFilter] = useState<'all' | 'late' | 'absent' | 'missing'>('all');
   const [detail, setDetail] = useState<TsRow | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [reassignOpen, setReassignOpen] = useState(false);
   const [view, setViewState] = useState<ViewMode>('units');
   useEffect(() => {
     const v = localStorage.getItem(VIEW_KEY) as ViewMode | null;
@@ -345,6 +347,15 @@ export default function HrTimesheetPage() {
               <Icon name="upload" /> Tải lên dữ liệu
             </button>
           )}
+          {canEdit && (
+            <button
+              className={btnSecondary}
+              onClick={() => setReassignOpen(true)}
+              title="Tính lại ca + đi muộn / về sớm cho lượt chấm đã có theo ca mặc định và lịch xếp ca hiện tại"
+            >
+              <Icon name="clock" /> Gắn lại ca
+            </button>
+          )}
           <button className={btnSecondary} onClick={load} title="Nạp lại">
             <Icon name="refresh" />
           </button>
@@ -494,6 +505,14 @@ export default function HrTimesheetPage() {
         ))}
       </div>
       {detail && ts && <RowDetail row={detail} rules={ts.rules} month={month} onClose={() => setDetail(null)} />}
+      {reassignOpen && (
+        <HrReassignShiftsModal
+          month={month}
+          filteredUserIds={ts && (q.trim() || filter !== 'all') ? rows.map((r) => r.UserId) : null}
+          onClose={() => setReassignOpen(false)}
+          onDone={load}
+        />
+      )}
       {importOpen && ts && (
         <HrImportPunchesModal
           month={month}

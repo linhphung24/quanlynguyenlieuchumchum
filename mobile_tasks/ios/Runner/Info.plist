@@ -4,6 +4,8 @@
 <dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Chụp ảnh bánh đã làm xong, chụp ảnh khuôn mặt và quét mã QR khi chấm công.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Xác nhận bạn còn ở cửa hàng lúc hết ca để tự chấm công ra khi bạn quên chấm.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Xác nhận bạn đang ở cửa hàng / xưởng khi chấm công.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

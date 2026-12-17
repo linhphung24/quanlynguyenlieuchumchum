@@ -420,7 +420,7 @@ export function HrRulesTab({ canEdit }: { canEdit: boolean }) {
         </div>,
       )}
       {section(
-        'Nhắc chấm công & duyệt đơn',
+        'Nhắc chấm công, tự chấm ra & duyệt đơn',
         <div className="space-y-3">
           <label className="flex items-center gap-2 text-xs">
             <input type="checkbox" disabled={!canEdit} checked={f.remindEnabled} onChange={(e) => set('remindEnabled', e.target.checked)} />
@@ -430,6 +430,36 @@ export function HrRulesTab({ canEdit }: { canEdit: boolean }) {
             {num('remindBeforeMin', 'Nhắc trước giờ vào ca', 'phút')}
             {num('remindAfterMin', 'Nhắc quên chấm ra sau giờ ra ca', 'phút')}
           </div>
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" disabled={!canEdit} checked={f.autoOutEnabled} onChange={(e) => set('autoOutEnabled', e.target.checked)} />
+            Tự chấm RA khi hết ca mà quên chấm — chỉ cho lượt vào chấm từ điện thoại đã xác minh (tab Điện thoại chấm công)
+          </label>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            {num('autoOutCheckBeforeMin', 'Bắt đầu kiểm tra còn ở cửa hàng trước giờ hết ca', 'phút')}
+            {num('autoOutDelayMin', 'Chốt tự chấm ra sau giờ hết ca', 'phút')}
+            <div>
+              <label className={labelCls}>Bằng chứng còn ở cửa hàng</label>
+              <select
+                className={`${inputCls} w-full`}
+                value={f.autoOutPresence}
+                disabled={!canEdit}
+                onChange={(e) => set('autoOutPresence', e.target.value as HrRules['autoOutPresence'])}
+              >
+                <option value="wifi">Chỉ Wi-Fi của cửa hàng</option>
+                <option value="wifi_gps">Wi-Fi hoặc GPS trong bán kính</option>
+              </select>
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-500 -mt-1">
+            Gần giờ hết ca, hệ thống đánh thức app (thông báo ngầm) để điện thoại tự đọc Wi-Fi gửi về. Chỉ tự chấm ra khi máy còn bắt Wi-Fi cửa hàng
+            (khai báo Wi-Fi ở tab Địa điểm chấm công). Không chứng minh được → không chấm hộ. Còn ở cửa hàng lúc bắt đầu kiểm tra nhưng tới giờ hết ca đã ra
+            khỏi Wi-Fi → chấm ra lúc lần cuối còn ở cửa hàng (tính về sớm). Ở lại làm thêm rồi chấm về trong 4 giờ → thay bằng giờ chấm thật.
+            iPhone không đọc được tên Wi-Fi → chỉ dùng được khi chọn "Wi-Fi hoặc GPS".
+          </p>
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" disabled={!canEdit} checked={f.requireVerifiedDevice} onChange={(e) => set('requireVerifiedDevice', e.target.checked)} />
+            Chỉ cho chấm công trên app từ điện thoại đã được quản lý xác minh (chống chấm hộ)
+          </label>
           <label className="flex items-center gap-2 text-xs">
             <input type="checkbox" disabled={!canEdit} checked={f.leaderApproves} onChange={(e) => set('leaderApproves', e.target.checked)} />
             Trưởng tổ (App Bếp: tab &amp; nhóm) được duyệt đơn của thành viên tổ

@@ -80,6 +80,41 @@ export interface FcmMessage {
   data: Record<string, string>;
 }
 
+/**
+ * Tin NGẦM (chỉ data, không hiện thông báo) — đánh thức app ở nền để làm việc nhỏ (vd kiểm tra Wi-Fi lúc hết ca).
+ * Android: priority HIGH. iPhone: content-available (hệ điều hành có thể bỏ qua / trì hoãn). Không ném lỗi.
+ */
+export async function sendFcmData(deviceToken: string, data: Record<string, string>): Promise<'ok' | 'gone' | 'error'> {
+  const sa = getAccount();
+  if (!sa) return 'error';
+  try {
+    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await getAccessToken(sa)}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: {
+          token: deviceToken,
+          data,
+          android: { priority: 'HIGH', ttl: '600s' },
+          apns: {
+            headers: { 'apns-priority': '5', 'apns-push-type': 'background' },
+            payload: { aps: { 'content-available': 1 } },
+          },
+        },
+      }),
+    });
+    if (res.ok) return 'ok';
+    const d = await res.json().catch(() => ({}));
+    const code = d?.error?.details?.find?.((x: any) => x.errorCode)?.errorCode || d?.error?.status;
+    if (res.status === 404 || code === 'UNREGISTERED') return 'gone';
+    console.error('[fcm] data send failed', res.status, code, d?.error?.message);
+    return 'error';
+  } catch (e) {
+    console.error('[fcm] data send error', (e as Error).message);
+    return 'error';
+  }
+}
+
 /** Gửi tới 1 thiết bị. Trả 'ok' | 'gone' (token không còn dùng được → xoá) | 'error'. */
 export async function sendFcm(deviceToken: string, m: FcmMessage): Promise<'ok' | 'gone' | 'error'> {
   const sa = getAccount();

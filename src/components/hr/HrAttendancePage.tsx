@@ -51,6 +51,7 @@ function methodText(p: Punch) {
     return `Chụp ảnh · cách ${p.DistanceM >= 1000 ? `${(p.DistanceM / 1000).toFixed(1)} km` : `${p.DistanceM} m`}`;
   }
   if (p.Method === 'device') return `Máy vân tay${p.DeviceName ? ` · ${p.DeviceName}` : ''}`;
+  if (p.Method === 'auto') return `Tự chấm ra${p.DeviceName ? ` · ${p.DeviceName}` : ''}`;
   return METHOD_LABELS[p.Method] || p.Method;
 }
 

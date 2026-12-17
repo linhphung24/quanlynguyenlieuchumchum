@@ -25,6 +25,8 @@ const PUBLIC_EXACT = new Set([
   '/api/payments/bank-sms',
   // App Windows đồng bộ máy chấm công vân tay (xác thực bằng khoá máy x-device-key trong route)
   '/api/hr/device-sync',
+  // App bị đánh thức ở nền gửi kết quả kiểm tra Wi-Fi lúc hết ca — xác thực bằng token ký trong thông báo ngầm
+  '/api/hr/attendance/presence',
   '/api/alerts/zalo/webhook',
 ]);
 // Tệp đính kèm chat phải công khai để Facebook / Zalo tải được (tên tệp ngẫu nhiên 128 bit)

@@ -6,6 +6,7 @@
  * Thêm mới = tạo tài khoản đăng nhập + hồ sơ (POST /api/hr/employees); sửa = PUT.
  */
 import React, { useMemo, useRef, useState } from 'react';
+import { findOverlap } from '@/lib/hr/shiftOverlap';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { Icon, IconName, Modal, btnPrimary, btnSecondary, fieldCls, labelCls, rowIconBtnDanger, textareaCls } from '@/components/shared/ui';
@@ -145,6 +146,7 @@ export default function HrEmployeeForm({
   departments,
   canSeeSalary,
   canSalary,
+  canEditUsername = false,
   onClose,
   onSaved,
 }: {
@@ -156,6 +158,8 @@ export default function HrEmployeeForm({
   departments: string[];
   canSeeSalary: boolean;
   canSalary: boolean;
+  /** Được đổi tên đăng nhập (quyền Sửa ở Quản trị → Người dùng). */
+  canEditUsername?: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -224,6 +228,7 @@ export default function HrEmployeeForm({
       if (!acc.Username.trim()) return fail('Nhập tên đăng nhập', 'account');
       if (acc.Password.length < 6) return fail('Mật khẩu tối thiểu 6 ký tự', 'account');
     }
+    if (!isNew && !/^[A-Za-z0-9._@-]{3,50}$/.test(f.Username)) return fail('Tên đăng nhập 3–50 ký tự, chỉ gồm chữ không dấu, số và . _ @ -', 'account');
     if (f.Enabled && !f.ShiftIds.length) return fail('Chọn ít nhất 1 ca làm việc (hoặc tích "Không yêu cầu chấm công")', 'account');
     setSaving(true);
     try {
@@ -331,10 +336,7 @@ export default function HrEmployeeForm({
           <Card icon="user" title="Thông tin cá nhân">
             <AvatarPicker url={f.AvatarUrl} name={f.FullName} onUpload={(file) => upload(file, 'image').then((u) => set('AvatarUrl', u.url))} onRemove={() => set('AvatarUrl', null)} />
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
-              {T('Họ và tên', f.FullName, (v) => set('FullName', v), {
-                req: true,
-                disabled: !isNew,
-              })}
+              {T('Họ và tên', f.FullName, (v) => set('FullName', v), { req: true })}
               {T('Họ và tên (tiếng Anh)', P.englishName, (v) => setP({ englishName: v }))}
               {S('Giới tính', f.Gender, (v) => set('Gender', v), [['male', 'Nam'], ['female', 'Nữ'], ['other', 'Khác']])}
               {D('Ngày sinh', f.Birthday, (v) => set('Birthday', v || null))}
@@ -347,7 +349,11 @@ export default function HrEmployeeForm({
               {T('Số điện thoại cơ quan', P.workPhone, (v) => setP({ workPhone: v }), { type: 'tel' })}
               {T('Email cá nhân', f.Email, (v) => set('Email', v), { type: 'email' })}
             </div>
-            {!isNew && <p className="text-[11px] text-slate-500 mt-2">Họ tên dùng để khớp người được giao việc / phụ trách chat — sửa ở Quản trị → Người dùng.</p>}
+            {!isNew && value && f.FullName.trim() !== value.FullName && (
+              <p className="text-[11px] text-amber-700 mt-2">
+                Đổi họ tên: việc bếp đang giao, hội thoại chat đang phụ trách và thiết bị nhận thông báo của người này sẽ được chuyển sang tên mới khi lưu.
+              </p>
+            )}
             <div className="space-y-3 mt-4">
               {addrBlock('Địa chỉ thường trú', P.permanent, (a) => setP({ permanent: a }))}
               {addrBlock(
@@ -664,9 +670,19 @@ export default function HrEmployeeForm({
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-slate-600">
-                Tên đăng nhập <b>{f.Username}</b> · vai trò <b>{roleLabel(f.Role)}</b>. Đổi mật khẩu / vai trò / quyền ở Quản trị → Người dùng và Ma trận phân quyền.
-              </p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {T('Tên đăng nhập', f.Username, (v) => set('Username', v.trim()), {
+                  req: true,
+                  disabled: !canEditUsername,
+                })}
+                <div className="md:col-span-2 text-xs text-slate-600 self-end pb-2">
+                  Vai trò <b>{roleLabel(f.Role)}</b>.{' '}
+                  {canEditUsername
+                    ? 'Đổi tên đăng nhập: người này đăng nhập lần sau bằng tên mới (mật khẩu giữ nguyên).'
+                    : 'Cần quyền Sửa ở Quản trị → Người dùng để đổi tên đăng nhập.'}{' '}
+                  Đổi mật khẩu / vai trò / quyền ở Quản trị → Người dùng và Ma trận phân quyền.
+                </div>
+              </div>
             )}
 
             <SubTitle className="mt-6">Chấm công</SubTitle>
@@ -677,23 +693,33 @@ export default function HrEmployeeForm({
             {f.Enabled && (
               <div className="space-y-3 mt-3 text-xs">
                 <div>
-                  <label className={labelCls}>Ca làm việc mặc định * (nhiều ca → app tự chọn ca gần giờ chấm nhất; xếp ca theo ngày ở trang Xếp ca)</label>
+                  <label className={labelCls}>Ca làm việc mặc định * (nhiều ca → tự gắn ca gần giờ chấm nhất, ca không làm không tính vắng; 2 ca trùng giờ không chọn cùng nhau được; xếp ca theo ngày ở trang Xếp ca)</label>
                   {shifts.length === 0 ? (
                     <p className="text-rose-700">Chưa có ca nào — thêm ở trang Ca làm & Quy định.</p>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-1 border border-slate-200 rounded-md p-2">
-                      {shifts.map((s) => (
-                        <label key={s.Id} className="flex items-center gap-2 px-1 py-0.5 hover:bg-slate-50 rounded">
-                          <input
-                            type="checkbox"
-                            checked={f.ShiftIds.includes(s.Id)}
-                            onChange={() => set('ShiftIds', f.ShiftIds.includes(s.Id) ? f.ShiftIds.filter((x) => x !== s.Id) : [...f.ShiftIds, s.Id])}
-                            className="accent-[#c8773a]"
-                          />
-                          <span className="font-mono font-semibold w-12">{s.Code}</span>
-                          <span className="truncate">{shiftLabel(s)}</span>
-                        </label>
-                      ))}
+                      {shifts.map((s) => {
+                        const on = f.ShiftIds.includes(s.Id);
+                        const clash = on ? null : shifts.find((o) => f.ShiftIds.includes(o.Id) && findOverlap([o, s], true));
+                        return (
+                          <label
+                            key={s.Id}
+                            className={`flex items-center gap-2 px-1 py-0.5 rounded ${clash ? 'opacity-50 cursor-not-allowed' : 'hover:bg-slate-50'}`}
+                            title={clash ? `Trùng giờ với ca đã chọn ${clash.Code} — 1 người không được có 2 ca trùng giờ cùng ngày` : undefined}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={on}
+                              disabled={!!clash}
+                              onChange={() => set('ShiftIds', on ? f.ShiftIds.filter((x) => x !== s.Id) : [...f.ShiftIds, s.Id])}
+                              className="accent-[#c8773a]"
+                            />
+                            <span className="font-mono font-semibold w-12">{s.Code}</span>
+                            <span className="truncate">{shiftLabel(s)}</span>
+                            {clash && <span className="text-[10px] text-rose-700 whitespace-nowrap">trùng giờ {clash.Code}</span>}
+                          </label>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

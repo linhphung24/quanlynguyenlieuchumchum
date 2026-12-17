@@ -23,6 +23,7 @@ import {
 import { HrLocation, HrShift, METHOD_LABELS, PunchMethod, WEEKDAY_SHORT, fmtMinutes } from './hrTypes';
 import { HrHolidaysTab, HrPayslipSetupTab, HrRulesTab } from './HrRulesTabs';
 import { HrDevicesTab } from './HrDevicesTab';
+import { HrMobileDevicesTab } from './HrMobileDevicesTab';
 
 const FEATURE = 'Menu_HR';
 const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -88,7 +89,7 @@ export default function HrSettingsPage() {
   const { hasPermission, toast } = useApp();
   const api = useChatApi();
   const canEdit = hasPermission(FEATURE, 'edit');
-  const [tab, setTab] = useState<'shifts' | 'locations' | 'devices' | 'holidays' | 'rules' | 'payslip'>('shifts');
+  const [tab, setTab] = useState<'shifts' | 'locations' | 'devices' | 'phones' | 'holidays' | 'rules' | 'payslip'>('shifts');
   const [shifts, setShifts] = useState<HrShift[] | null>(null);
   const [locations, setLocations] = useState<HrLocation[] | null>(null);
   const [editShift, setEditShift] = useState<Partial<HrShift> | null>(null);
@@ -151,7 +152,7 @@ export default function HrSettingsPage() {
     <div className={pageCls}>
       <div className={toolbarCls}>
         <div className="flex items-center gap-1 text-xs">
-          {(['shifts', 'locations', 'devices', 'holidays', 'rules', 'payslip'] as const).map((t) => (
+          {(['shifts', 'locations', 'devices', 'phones', 'holidays', 'rules', 'payslip'] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -163,6 +164,8 @@ export default function HrSettingsPage() {
                   ? `Địa điểm chấm công${locations ? ` (${locations.filter((l) => l.IsActive).length})` : ''}`
                   : t === 'devices'
                     ? 'Máy chấm công'
+                    : t === 'phones'
+                    ? 'Điện thoại chấm công'
                     : t === 'holidays'
                     ? 'Ngày lễ'
                     : t === 'rules'
@@ -171,7 +174,7 @@ export default function HrSettingsPage() {
             </button>
           ))}
         </div>
-        <div className={`flex items-center gap-2 ${tab === 'devices' || tab === 'holidays' || tab === 'rules' || tab === 'payslip' ? 'hidden' : ''}`}>
+        <div className={`flex items-center gap-2 ${tab === 'devices' || tab === 'phones' || tab === 'holidays' || tab === 'rules' || tab === 'payslip' ? 'hidden' : ''}`}>
           <button className={btnSecondary} onClick={load}>
             <Icon name="refresh" /> Nạp lại
           </button>
@@ -190,6 +193,7 @@ export default function HrSettingsPage() {
 
       <div className="flex-1 overflow-auto bg-white">
         {tab === 'devices' && <HrDevicesTab canEdit={canEdit} />}
+        {tab === 'phones' && <HrMobileDevicesTab canEdit={canEdit} />}
         {tab === 'holidays' && <HrHolidaysTab canEdit={canEdit} />}
         {tab === 'rules' && <HrRulesTab canEdit={canEdit} />}
         {tab === 'payslip' && <HrPayslipSetupTab canEdit={canEdit} />}

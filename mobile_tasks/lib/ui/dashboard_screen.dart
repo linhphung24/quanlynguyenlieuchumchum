@@ -17,6 +17,7 @@ import 'task_detail_screen.dart';
 import 'tasks_screen.dart';
 import 'user_avatar.dart';
 import 'widgets.dart';
+import 'notifications_screen.dart';
 
 /// Màn chính của app "Chum Chum": mỗi phân hệ tài khoản được dùng là 1 ô (kèm số liệu nhanh từ
 /// `GET /api/mobile/dashboard`), bên dưới là việc bếp cần chú ý.
@@ -237,6 +238,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
         ),
         actions: [
           ListenableBuilder(listenable: s, builder: (context, _) => _storePicker(s)),
+          if (s.has(AppModule.tasks)) const NotificationBell(),
           IconButton(
             tooltip: 'Cài đặt',
             icon: const Icon(Icons.settings_outlined),

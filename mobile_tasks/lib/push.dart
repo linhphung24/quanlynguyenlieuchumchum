@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
 import 'api.dart';
+import 'features/attendance/presence.dart';
 import 'firebase_options.dart';
 
 /// Thông báo mở tới đâu: 1 việc bếp (`taskId`), 1 hội thoại chat (`threadId`)
@@ -157,6 +158,11 @@ class PushService {
     );
     _subs.add(
       FirebaseMessaging.onMessage.listen((m) {
+        // Kiểm tra Wi-Fi lúc hết ca: làm ngầm, không hiện banner
+        if (isPresenceMessage(m)) {
+          reportPresence(m.data);
+          return;
+        }
         onForeground(m.notification?.title ?? 'Thông báo mới', m.notification?.body ?? '', PushTarget.of(m));
       }),
     );

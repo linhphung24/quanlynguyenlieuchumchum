@@ -82,7 +82,7 @@ export interface Punch {
   ShiftName: string | null;
   LocationId: number | null;
   LocationName: string | null;
-  Method: PunchMethod | 'manual' | 'device';
+  Method: PunchMethod | 'manual' | 'device' | 'auto';
   DistanceM: number | null;
   AccuracyM: number | null;
   WifiSsid: string | null;
@@ -136,13 +136,14 @@ export const EMPLOYMENT_DESC: [EmploymentType, string][] = [
   ['parttime', 'Làm bán thời gian, không theo giờ hành chính đầy đủ.'],
 ];
 
-export const METHOD_LABELS: Record<PunchMethod | 'manual' | 'device', string> = {
+export const METHOD_LABELS: Record<PunchMethod | 'manual' | 'device' | 'auto', string> = {
   gps: 'GPS',
   wifi: 'Wi-Fi',
   qr: 'Mã QR',
   photo: 'Chụp ảnh',
   manual: 'Thủ công',
   device: 'Máy vân tay',
+  auto: 'Tự chấm ra',
 };
 
 export const DEPARTMENT_SUGGESTIONS = ['Hành chính', 'Xưởng sản xuất', 'Bán hàng', 'Kho', 'Giao hàng'];
@@ -248,6 +249,11 @@ export interface HrRules {
   remindAfterMin: number;
   leaderApproves: boolean;
   shiftToleranceMin: number;
+  autoOutEnabled: boolean;
+  autoOutDelayMin: number;
+  autoOutPresence: 'wifi' | 'wifi_gps';
+  autoOutCheckBeforeMin: number;
+  requireVerifiedDevice: boolean;
 }
 
 export interface HrHoliday {

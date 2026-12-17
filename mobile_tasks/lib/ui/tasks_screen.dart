@@ -17,6 +17,7 @@ import 'settings_screen.dart';
 import 'step_screen.dart';
 import 'task_detail_screen.dart';
 import 'widgets.dart';
+import 'notifications_screen.dart';
 
 /// Tab của bảng — cấu hình ở web: Quản trị → App Bếp: tab & nhóm (server trả `board` + `BoardTab` cho mỗi việc).
 /// Server cũ / chưa cấu hình: 7 tab mặc định giống bảng Trello "GATO HÀNG ĐẶT".
@@ -398,6 +399,7 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
       appBar: AppBar(
         title: const Text('Công việc', style: TextStyle(fontWeight: FontWeight.w700)),
         actions: [
+          const NotificationBell(),
           IconButton(
             tooltip: 'Cài đặt',
             icon: const Icon(Icons.settings_outlined),

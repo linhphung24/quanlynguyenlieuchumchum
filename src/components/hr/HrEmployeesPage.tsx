@@ -42,6 +42,7 @@ export default function HrEmployeesPage() {
     canSalary?: boolean;
     canSeeSalary?: boolean;
     canCreate?: boolean;
+    canEditUsername?: boolean;
   } | null>(null);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<'all' | 'active' | 'resigned' | 'enabled' | 'none' | 'notstaff'>('active');
@@ -49,6 +50,8 @@ export default function HrEmployeesPage() {
   const [marking, setMarking] = useState(false);
   const [statusOf, setStatusOf] = useState<Emp | null>(null);
   const [dept, setDept] = useState('');
+  const [shiftF, setShiftF] = useState('');
+  const [grp, setGrp] = useState('');
   const [edit, setEdit] = useState<Emp | 'new' | null>(null);
 
   const load = useCallback(async () => {
@@ -66,6 +69,9 @@ export default function HrEmployeesPage() {
   const shiftById = useMemo(() => new Map((data?.shifts || []).map((s) => [s.Id, s])), [data]);
   const locById = useMemo(() => new Map((data?.locations || []).map((l) => [l.Id, l])), [data]);
   const departments = useMemo(() => Array.from(new Set((data?.employees || []).map((e) => e.Department).filter(Boolean))).sort(), [data]);
+  const groups = useMemo(() => Array.from(new Set((data?.employees || []).flatMap((e) => e.Groups || []))).sort((a, b) => a.localeCompare(b, 'vi')), [data]);
+  /** Có ca mặc định đang dùng (ca đã ngừng dùng không tính). */
+  const hasShift = useCallback((e: Emp) => e.ShiftIds.some((id) => shiftById.get(id)), [shiftById]);
 
   const rows = useMemo(() => {
     const s = stripVn(q.trim());
@@ -79,10 +85,14 @@ export default function HrEmployeesPage() {
       if (filter === 'enabled' && !e.Enabled) return false;
       if (filter === 'none' && e.Enabled) return false;
       if (dept && e.Department !== dept) return false;
+      if (grp && !(e.Groups || []).includes(grp)) return false;
+      if (shiftF === 'assigned' && !hasShift(e)) return false;
+      if (shiftF === 'unassigned' && hasShift(e)) return false;
+      if (shiftF.startsWith('s:') && !e.ShiftIds.includes(Number(shiftF.slice(2)))) return false;
       if (s && !stripVn(`${e.Name} ${e.Username} ${e.EmployeeCode} ${e.Phone}`).includes(s)) return false;
       return true;
     });
-  }, [data, q, filter, dept]);
+  }, [data, q, filter, dept, grp, shiftF, hasShift]);
 
   const everyone = data?.employees || [];
   const all = everyone.filter((e) => !e.NotStaff);
@@ -134,6 +144,7 @@ export default function HrEmployeesPage() {
         departments={Array.from(new Set([...DEPARTMENT_SUGGESTIONS, ...departments]))}
         canSeeSalary={!!data.canSeeSalary}
         canSalary={!!data.canSalary}
+        canEditUsername={!!data.canEditUsername}
         onClose={() => setEdit(null)}
         onSaved={() => {
           setEdit(null);
@@ -158,6 +169,24 @@ export default function HrEmployeesPage() {
           <span className="text-[11px] text-slate-500">Mỗi nhân viên có 1 tài khoản đăng nhập (web + app).</span>
         </div>
         <div className="flex items-center gap-2">
+          <select className={fieldCls} value={shiftF} onChange={(e) => setShiftF(e.target.value)} title="Lọc theo ca mặc định">
+            <option value="">Mọi tình trạng ca</option>
+            <option value="assigned">Đã gán ca ({all.filter(hasShift).length})</option>
+            <option value="unassigned">Chưa gán ca ({all.filter((e) => !hasShift(e)).length})</option>
+            {(data?.shifts || []).map((x) => (
+              <option key={x.Id} value={`s:${x.Id}`}>
+                Ca {x.Code} · {x.Name}
+              </option>
+            ))}
+          </select>
+          {groups.length > 0 && (
+            <select className={fieldCls} value={grp} onChange={(e) => setGrp(e.target.value)}>
+              <option value="">Mọi tổ / nhóm</option>
+              {groups.map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </select>
+          )}
           <select className={fieldCls} value={dept} onChange={(e) => setDept(e.target.value)}>
             <option value="">Mọi bộ phận</option>
             {departments.map((d) => (

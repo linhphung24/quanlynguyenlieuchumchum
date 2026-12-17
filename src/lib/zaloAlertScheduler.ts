@@ -64,6 +64,14 @@ export function startZaloAlertScheduler() {
     } catch (err) {
       console.error('[group-alerts] scheduler error', err);
     }
+    // Tự chấm ra khi hết ca mà quên chấm (chỉ lượt vào từ điện thoại đã xác minh) — chạy trước nhắc chấm ra
+    try {
+      const { runAutoPunchOut } = await import('@/lib/hr/autoPunchOut');
+      const r = await runAutoPunchOut();
+      if (r.punched) console.log(`[hr-auto-out] punched ${r.punched}`);
+    } catch (err) {
+      console.error('[hr-auto-out] scheduler error', err);
+    }
     // Nhắc chấm công vào / ra ca (thông báo đẩy app)
     try {
       const { runAttendanceReminders } = await import('@/lib/hr/reminders');

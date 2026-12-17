@@ -9,6 +9,8 @@ import { logAudit } from '@/lib/audit';
 import { ensureHrSchema } from './schema';
 import { assertNotLocked } from './settings';
 import { addDays, isDateStr } from './time';
+import { listShifts } from './config';
+import { findOverlap, overlapMessage } from './shiftOverlap';
 
 export const DAY_OFF = 0;
 
@@ -48,6 +50,15 @@ export async function saveSchedules(cells: { userId: number; date: string; shift
   await ensureHrSchema();
   const valid = cells.filter((c) => Number(c.userId) > 0 && isDateStr(c.date)).slice(0, 2000);
   if (!valid.length) return 0;
+  // 1 người không được có 2 ca trùng giờ trong cùng ngày
+  if (valid.some((c) => (c.shiftIds || []).filter((n) => Number(n) > 0).length > 1)) {
+    const all = await listShifts({ includeInactive: true });
+    for (const c of valid) {
+      const list = all.filter((s) => (c.shiftIds || []).map(Number).includes(s.Id));
+      const p = findOverlap(list);
+      if (p) throw Object.assign(new Error(`Ngày ${c.date}: ${overlapMessage(p)}`), { status: 400 });
+    }
+  }
   await assertNotLocked(valid.map((c) => c.date));
   const pool = await getDbPool();
   const tx = new sql.Transaction(pool);

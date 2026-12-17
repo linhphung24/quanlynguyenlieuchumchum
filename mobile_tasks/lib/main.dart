@@ -1,14 +1,19 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'config.dart';
+import 'features/attendance/presence.dart';
 import 'session.dart';
 import 'ui/login_screen.dart';
 import 'ui/hub_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Thông báo ngầm kiểm tra Wi-Fi lúc hết ca (tự chấm ra) — chạy cả khi app ở nền / đã tắt
+  if (!kIsWeb) FirebaseMessaging.onBackgroundMessage(firebaseBackgroundHandler);
   await initializeDateFormatting('vi');
   final session = Session();
   await session.init();

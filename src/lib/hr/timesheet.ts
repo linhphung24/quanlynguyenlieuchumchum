@@ -7,6 +7,7 @@
  * Vắng: ngày ĐÃ XẾP CA (HrSchedules) đã qua mà không chấm, không có đơn, không phải lễ.
  * Ca "không cần chấm công" (`HrShift.NoPunch`): ngày áp dụng ca tự tính đủ công + giờ chuẩn, không vắng / muộn / sớm.
  */
+import { shiftsOverlapTime } from './shiftOverlap';
 import { ensureHrSchema } from './schema';
 import { HrEmployee, HrShift, listEmployees, listShifts, shiftMinutes } from './config';
 import { earlyMinutesFor, listPunches, overlapWorkMinutes, Punch, shiftsForDate, slotOf, slotWorkMinutes } from './punch';
@@ -159,6 +160,8 @@ function buildRow(
     const dayShifts = shiftsForDate(allShifts, emp.ShiftIds, schedules, date).filter((s) => s.Kind === 'fixed');
     for (const s of dayShifts) {
       if (doneShifts.has(s.Id) || !pairs.length) continue;
+      // Ca trùng giờ với ca đã tính (cấu hình cũ trước khi chặn) → không cộng công 2 lần
+      if (Array.from(doneShifts).some((id) => { const d = shiftById.get(id); return !!d && shiftsOverlapTime(d, s); })) continue;
       const slot = slotOf(s, date);
       const need = slotWorkMinutes(slot);
       if (!need) continue;

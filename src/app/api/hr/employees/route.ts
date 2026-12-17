@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRights, requirePermission } from '@/lib/serverAuth';
-import { createEmployee, listEmployees, listLocations, listShifts, listStatusHistory, saveEmployee, setEmployeeStatus, setNotStaff, stripSalary } from '@/lib/hr/config';
+import { createEmployee, renameEmployeeAccount, listEmployees, listLocations, listShifts, listStatusHistory, saveEmployee, setEmployeeStatus, setNotStaff, stripSalary } from '@/lib/hr/config';
 import { leaveBalance } from '@/lib/hr/requests';
 import { vnDateStr } from '@/lib/hr/time';
 
@@ -27,6 +27,7 @@ export async function GET(req: NextRequest) {
       canSalary: pay.edit,
       canSeeSalary: pay.view,
       canCreate: (await getRights(req, 'Menu_HR')).create && (await getRights(req, 'Menu_Users')).create,
+      canEditUsername: (await getRights(req, 'Menu_Users')).edit,
     });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message }, { status: e?.status || 500 });
@@ -41,6 +42,12 @@ export async function PUT(req: NextRequest) {
     const userId = Number(body?.UserId);
     if (!userId) return NextResponse.json({ error: 'Thiếu UserId' }, { status: 400 });
     const pay = await getRights(req, 'Menu_Payroll');
+    if (body?.FullName !== undefined || body?.Username !== undefined) {
+      await renameEmployeeAccount(userId, { FullName: body.FullName, Username: body.Username }, a.user, {
+        canUsername: (await getRights(req, 'Menu_Users')).edit,
+        actorRole: a.role,
+      });
+    }
     const emp = await saveEmployee(userId, body, a.user, { canSalary: pay.edit });
     return NextResponse.json({ employee: pay.view ? emp : stripSalary(emp) });
   } catch (e: any) {

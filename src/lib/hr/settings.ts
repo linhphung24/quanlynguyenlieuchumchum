@@ -75,6 +75,21 @@ export interface HrRules {
    * nếu thiếu ≤ N phút (phần thiếu tính thành về sớm). Thiếu nhiều hơn = không tính ca đó.
    */
   shiftToleranceMin: number;
+  /**
+   * Tự chấm RA khi hết ca mà quên chấm — chỉ áp cho lượt VÀO chấm từ điện thoại đã được quản lý xác minh.
+   * Chạy sau giờ hết ca `autoOutDelayMin` phút, giờ ra ghi = giờ hết ca.
+   */
+  autoOutEnabled: boolean;
+  autoOutDelayMin: number;
+  /**
+   * Bằng chứng còn ở cửa hàng lúc hết ca (app bị đánh thức bằng thông báo ngầm, tự đọc Wi-Fi / GPS gửi về):
+   * 'wifi' = chỉ nhận Wi-Fi của địa điểm · 'wifi_gps' = Wi-Fi hoặc GPS trong bán kính. Không có bằng chứng → không tự chấm ra.
+   */
+  autoOutPresence: 'wifi' | 'wifi_gps';
+  /** Bắt đầu kiểm tra trước giờ hết ca bao nhiêu phút. */
+  autoOutCheckBeforeMin: number;
+  /** Chỉ cho chấm công trên app từ điện thoại đã được quản lý xác minh. */
+  requireVerifiedDevice: boolean;
 }
 
 export const DEFAULT_RULES: HrRules = {
@@ -112,6 +127,11 @@ export const DEFAULT_RULES: HrRules = {
   remindAfterMin: 30,
   leaderApproves: true,
   shiftToleranceMin: 30,
+  autoOutEnabled: true,
+  autoOutDelayMin: 15,
+  autoOutPresence: 'wifi',
+  autoOutCheckBeforeMin: 15,
+  requireVerifiedDevice: false,
 };
 
 const num = (v: unknown, def: number, min: number, max: number) => {
@@ -159,6 +179,11 @@ export function normalizeRules(raw: any): HrRules {
     remindAfterMin: num(r.remindAfterMin, d.remindAfterMin, 5, 240),
     leaderApproves: r.leaderApproves === undefined ? d.leaderApproves : !!r.leaderApproves,
     shiftToleranceMin: num(r.shiftToleranceMin, d.shiftToleranceMin, 0, 240),
+    autoOutEnabled: r.autoOutEnabled === undefined ? d.autoOutEnabled : !!r.autoOutEnabled,
+    autoOutDelayMin: num(r.autoOutDelayMin, d.autoOutDelayMin, 5, 180),
+    autoOutPresence: r.autoOutPresence === 'wifi_gps' ? 'wifi_gps' : 'wifi',
+    autoOutCheckBeforeMin: num(r.autoOutCheckBeforeMin, d.autoOutCheckBeforeMin, 5, 60),
+    requireVerifiedDevice: !!r.requireVerifiedDevice,
   };
 }
 
