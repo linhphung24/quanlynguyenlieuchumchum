@@ -14,18 +14,14 @@ class AppUpdater {
   bool _busy = false;
   bool _downloaded = false;
 
-  static bool get supported =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   /// Gọi khi mở app và khi quay lại app (tối đa 1 lần / 3 giờ, trừ khi đã tải xong chờ cài).
   Future<void> check({bool force = false}) async {
     if (!supported || _busy) return;
     if (_downloaded) return _askInstall();
     final now = DateTime.now();
-    if (!force &&
-        _lastCheck != null &&
-        now.difference(_lastCheck!) < const Duration(hours: 3))
-      return;
+    if (!force && _lastCheck != null && now.difference(_lastCheck!) < const Duration(hours: 3)) return;
     _lastCheck = now;
     _busy = true;
     try {
@@ -35,8 +31,7 @@ class AppUpdater {
         _askInstall();
         return;
       }
-      if (info.updateAvailability ==
-          UpdateAvailability.developerTriggeredUpdateInProgress) {
+      if (info.updateAvailability == UpdateAvailability.developerTriggeredUpdateInProgress) {
         await InAppUpdate.performImmediateUpdate();
         return;
       }
@@ -67,10 +62,9 @@ class AppUpdater {
           content: const Text('Đã tải bản cập nhật mới của app'),
           action: SnackBarAction(
             label: 'Cài đặt',
-            onPressed: () =>
-                InAppUpdate.completeFlexibleUpdate().catchError((Object e) {
-                  debugPrint('[app-update] $e');
-                }),
+            onPressed: () => InAppUpdate.completeFlexibleUpdate().catchError((Object e) {
+              debugPrint('[app-update] $e');
+            }),
           ),
         ),
       );

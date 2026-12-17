@@ -7,15 +7,19 @@ import {
   Badge,
   Icon,
   Modal,
+  SearchInput,
   Spinner,
   btnDanger,
   btnPrimary,
   btnSecondary,
   fieldCls,
+  inputCls,
   labelCls,
   pageCls,
   rowIconBtn,
   rowIconBtnDanger,
+  thCls,
+  theadCls,
   toolbarCls,
 } from '@/components/shared/ui';
 import { KIND_LABELS, TASK_KINDS, TaskKind } from '@/components/production/taskTypes';
@@ -38,7 +42,7 @@ interface BoardTab {
 }
 interface BoardConfig {
   /** status = tab theo bộ lọc · group = mỗi tab là 1 tổ (nhóm nhân sự) */
-  mode?: 'status' | 'group';
+  mode?: 'status' | 'group' | 'flow';
   groupStatuses?: BoardStatus[];
   unassignedTab?: boolean;
   shipTab?: boolean;
@@ -123,7 +127,7 @@ const rid = () => Math.random().toString(36).slice(2, 7);
 
 /** Quản trị → App Bếp: tab trên điện thoại + nhóm nhân sự để giao việc theo nhóm. */
 export default function KitchenAppPage() {
-  const [view, setView] = useState<'tabs' | 'groups'>('tabs');
+  const [view, setView] = useState<'tabs' | 'groups' | 'members' | 'alerts'>('tabs');
   return (
     <div className={pageCls}>
       <div className={toolbarCls}>
@@ -132,6 +136,8 @@ export default function KitchenAppPage() {
             [
               ['tabs', 'Tab trên điện thoại', 'grid'],
               ['groups', 'Nhóm nhân sự', 'users'],
+              ['members', 'Lọc nhân sự theo nhóm', 'filter'],
+              ['alerts', 'Nhắc nhở nhóm Zalo', 'bell'],
             ] as const
           ).map(([k, label, icon]) => (
             <button
@@ -146,7 +152,17 @@ export default function KitchenAppPage() {
           ))}
         </div>
       </div>
-      <div className="flex-1 overflow-auto">{view === 'tabs' ? <BoardTabsEditor /> : <GroupsEditor />}</div>
+      <div className="flex-1 overflow-auto">
+        {view === 'tabs' ? (
+          <BoardTabsEditor />
+        ) : view === 'groups' ? (
+          <GroupsEditor />
+        ) : view === 'members' ? (
+          <MembersFilterView />
+        ) : (
+          <GroupAlertsEditor />
+        )}
+      </div>
     </div>
   );
 }
@@ -299,6 +315,7 @@ function BoardTabsEditor() {
         <div className="flex flex-wrap gap-4">
           {(
             [
+              ['flow', 'Đang làm · Chờ nhận việc · Dự kiến', 'Mỗi người chỉ thấy việc của tổ mình; Dự kiến = việc sẽ tới tổ ở bước sau. Mỗi tab chia 3 phần ưu tiên Cao → Bình thường → Thấp.'],
               ['group', 'Mỗi tab là 1 tổ', 'Tab = các nhóm nhân sự (tổ). Người mở app thấy sẵn tab tổ của mình.'],
               ['status', 'Theo trạng thái / hạn', 'Tab là các bộ lọc tự đặt bên dưới (Hôm sau, Tại CH hôm nay, Đang làm...).'],
             ] as const
@@ -323,6 +340,33 @@ function BoardTabsEditor() {
           trước); việc khác xếp theo <b>giờ cần sớm nhất lên đầu</b>, chưa hẹn giờ xuống cuối.
         </div>
       </div>
+
+      {mode === 'flow' && (
+        <div className="bg-white border border-slate-200 rounded-lg p-3 text-xs space-y-2">
+          <div className={labelCls}>Xem trước trên điện thoại</div>
+          <div className="flex gap-1 overflow-x-auto border-b border-slate-200 pb-0.5">
+            {['Đang làm', 'Chờ nhận việc', 'Dự kiến'].map((l, i) => (
+              <span
+                key={l}
+                className={`px-3 py-1.5 whitespace-nowrap border-b-2 ${i === 0 ? 'border-[#c8773a] text-[#c8773a] font-medium' : 'border-transparent text-slate-600'}`}
+              >
+                {l}
+              </span>
+            ))}
+          </div>
+          <ul className="list-disc pl-5 text-slate-500 leading-relaxed space-y-0.5">
+            <li>
+              Tổ đang giữ việc = tổ được chọn khi lên việc (việc chưa xong) → tổ của bước quy trình đang chờ → tổ của người được giao.
+            </li>
+            <li>
+              <b>Đang làm</b>: tổ mình đã bắt tay (đã làm bước trước đó hoặc người làm thuộc tổ). <b>Chờ nhận việc</b>: việc đã tới tổ mình nhưng chưa ai nhận.{' '}
+              <b>Dự kiến</b>: việc còn ở tổ khác, có bước sau thuộc tổ mình (hoặc giao tổ / giao chính mình).
+            </li>
+            <li>Người không thuộc tổ nào (vd quản lý) thấy mọi việc. Mỗi tab chia 3 phần: ưu tiên Cao (gồm Gấp) → Bình thường → Thấp.</li>
+          </ul>
+          {!activeGroups.length && <div className="text-amber-700">Chưa có tổ nào — tạo ở mục &quot;Nhóm nhân sự&quot;.</div>}
+        </div>
+      )}
 
       {mode === 'group' && (
         <div className="bg-white border border-slate-200 rounded-lg p-3 text-xs space-y-3">
@@ -615,6 +659,7 @@ function GroupsEditor() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [q, setQ] = useState('');
+  const [onlyFree, setOnlyFree] = useState(false);
   const [newUser, setNewUser] = useState(false);
 
   const load = useCallback(
@@ -660,14 +705,29 @@ function GroupsEditor() {
     setQ('');
   };
 
+  /** userId → tên các nhóm (đang dùng, khác nhóm đang sửa) mà người đó đã là thành viên */
+  const otherGroupsOf = useMemo(() => {
+    const m = new Map<number, string[]>();
+    for (const g of groups) {
+      if (!g.IsActive || g.Id === draft?.id) continue;
+      for (const mem of g.Members) m.set(mem.userId, [...(m.get(mem.userId) || []), g.Name]);
+    }
+    return m;
+  }, [groups, draft?.id]);
+
   const candidates = useMemo(() => {
     if (!draft) return [];
     const inGroup = new Set(draft.members.map((m) => m.userId));
     const s = q.trim().toLowerCase();
     return users
-      .filter((u) => !inGroup.has(u.id) && (!s || `${u.name} ${u.username} ${roleLabel(u.role)}`.toLowerCase().includes(s)))
+      .filter(
+        (u) =>
+          !inGroup.has(u.id) &&
+          (!onlyFree || !otherGroupsOf.has(u.id)) &&
+          (!s || `${u.name} ${u.username} ${roleLabel(u.role)}`.toLowerCase().includes(s))
+      )
       .slice(0, 30);
-  }, [draft, users, q]);
+  }, [draft, users, q, onlyFree, otherGroupsOf]);
 
   const save = async () => {
     if (!draft) return;
@@ -901,12 +961,18 @@ function GroupsEditor() {
               })}
               {editable && (
                 <div className="p-3 space-y-2">
-                  <input
-                    className={fieldCls}
-                    value={q}
-                    placeholder="Tìm nhân sự để thêm vào nhóm (tên, tài khoản, vai trò)"
-                    onChange={(e) => setQ(e.target.value)}
-                  />
+                  <div className="flex items-center gap-3">
+                    <input
+                      className={fieldCls}
+                      value={q}
+                      placeholder="Tìm nhân sự để thêm vào nhóm (tên, tài khoản, vai trò)"
+                      onChange={(e) => setQ(e.target.value)}
+                    />
+                    <label className="text-xs inline-flex items-center gap-1 text-slate-600 whitespace-nowrap">
+                      <input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} />
+                      Chỉ người chưa có nhóm
+                    </label>
+                  </div>
                   <div className="max-h-60 overflow-auto divide-y divide-slate-100 border border-slate-100 rounded">
                     {!candidates.length && <div className="px-3 py-2 text-xs text-slate-400">Không còn tài khoản phù hợp</div>}
                     {candidates.map((u) => (
@@ -920,7 +986,12 @@ function GroupsEditor() {
                         }
                       >
                         <Icon name="plus" />
-                        <span className="flex-1 truncate">{u.name}</span>
+                        <span className="flex-1 truncate">
+                          {u.name}
+                          {otherGroupsOf.has(u.id) && (
+                            <span className="ml-2 text-[11px] text-amber-700">đã ở: {otherGroupsOf.get(u.id)!.join(', ')}</span>
+                          )}
+                        </span>
                         <span className="text-[11px] text-slate-500">
                           {u.username} · {roleLabel(u.role)}
                         </span>
@@ -938,6 +1009,381 @@ function GroupsEditor() {
         )}
       </div>
       {newUser && <NewUserModal onClose={() => setNewUser(false)} onCreated={onUserCreated} />}
+    </div>
+  );
+}
+
+// ═════════════════════════ Lọc nhân sự theo nhóm ═════════════════════════
+
+/** Xem nhân sự đã / chưa vào nhóm nào, lọc theo nhóm, vai trò, tên. */
+function MembersFilterView() {
+  const { toast } = useApp();
+  const api = useChatApi();
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [users, setUsers] = useState<CandidateUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState('');
+  /** all | in = đã vào ≥1 nhóm | none = chưa vào nhóm nào | multi = ở ≥ 2 nhóm | <groupId> */
+  const [groupFilter, setGroupFilter] = useState<string>('in');
+  const [role, setRole] = useState('');
+  const [showInactive, setShowInactive] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const d = await api<{ groups: Group[]; users: CandidateUser[] }>('/api/production/groups?manage=1');
+        setGroups(d.groups);
+        setUsers(d.users);
+      } catch (e: any) {
+        toast('Không tải được nhân sự: ' + e.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [api, toast]);
+
+  const visibleGroups = useMemo(() => groups.filter((g) => showInactive || g.IsActive), [groups, showInactive]);
+  /** userId → các nhóm (kèm trưởng nhóm) */
+  const membership = useMemo(() => {
+    const m = new Map<number, { group: Group; isLeader: boolean }[]>();
+    for (const g of visibleGroups) for (const mem of g.Members) m.set(mem.userId, [...(m.get(mem.userId) || []), { group: g, isLeader: mem.isLeader }]);
+    return m;
+  }, [visibleGroups]);
+
+  const roles = useMemo(() => Array.from(new Set(users.map((u) => u.role))).filter(Boolean).sort(), [users]);
+  const counts = useMemo(() => {
+    const inAny = users.filter((u) => membership.has(u.id)).length;
+    return { all: users.length, in: inAny, none: users.length - inAny, multi: users.filter((u) => (membership.get(u.id)?.length || 0) >= 2).length };
+  }, [users, membership]);
+
+  const rows = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return users.filter((u) => {
+      const ms = membership.get(u.id) || [];
+      if (groupFilter === 'in' && !ms.length) return false;
+      if (groupFilter === 'none' && ms.length) return false;
+      if (groupFilter === 'multi' && ms.length < 2) return false;
+      if (/^\d+$/.test(groupFilter) && !ms.some((x) => x.group.Id === Number(groupFilter))) return false;
+      if (role && u.role !== role) return false;
+      if (s && !`${u.name} ${u.username} ${roleLabel(u.role)} ${ms.map((x) => x.group.Name).join(' ')}`.toLowerCase().includes(s)) return false;
+      return true;
+    });
+  }, [users, membership, q, groupFilter, role]);
+
+  if (loading) return <Spinner />;
+
+  const chip = (key: string, label: string, n: number) => (
+    <button
+      key={key}
+      onClick={() => setGroupFilter(key)}
+      className={`px-3 h-8 rounded-lg text-xs font-semibold border ${
+        groupFilter === key ? 'bg-[#1a0f07] text-white border-[#1a0f07]' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+      }`}
+    >
+      {label} <span className="opacity-70">({n})</span>
+    </button>
+  );
+
+  return (
+    <div className="p-4 space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {chip('in', 'Đã vào nhóm', counts.in)}
+        {chip('none', 'Chưa vào nhóm nào', counts.none)}
+        {chip('multi', 'Ở từ 2 nhóm', counts.multi)}
+        {chip('all', 'Tất cả', counts.all)}
+        <select
+          className={`${inputCls} w-48`}
+          value={/^\d+$/.test(groupFilter) ? groupFilter : ''}
+          onChange={(e) => setGroupFilter(e.target.value || 'in')}
+        >
+          <option value="">— Theo nhóm —</option>
+          {visibleGroups.map((g) => (
+            <option key={g.Id} value={g.Id}>
+              {g.Name} ({g.Members.length}){g.IsActive ? '' : ' · ngừng dùng'}
+            </option>
+          ))}
+        </select>
+        <select className={`${inputCls} w-40`} value={role} onChange={(e) => setRole(e.target.value)}>
+          <option value="">Mọi vai trò</option>
+          {roles.map((r) => (
+            <option key={r} value={r}>
+              {roleLabel(r)}
+            </option>
+          ))}
+        </select>
+        <label className="text-xs inline-flex items-center gap-1 text-slate-600">
+          <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
+          Tính cả nhóm ngừng dùng
+        </label>
+        <div className="ml-auto">
+          <SearchInput value={q} onChange={setQ} placeholder="Tên, tài khoản, nhóm..." />
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl overflow-auto">
+        <table className="w-full text-sm">
+          <thead className={theadCls}>
+            <tr>
+              <th className={`${thCls} text-left`}>Nhân sự</th>
+              <th className={`${thCls} text-left`}>Vai trò</th>
+              <th className={`${thCls} text-left`}>Nhóm</th>
+            </tr>
+          </thead>
+          <tbody>
+            {!rows.length && (
+              <tr>
+                <td colSpan={3} className="px-3 py-6 text-center text-xs text-slate-400">
+                  Không có nhân sự phù hợp
+                </td>
+              </tr>
+            )}
+            {rows.map((u) => {
+              const ms = membership.get(u.id) || [];
+              return (
+                <tr key={u.id} className="border-b border-slate-100">
+                  <td className="px-3 py-2">
+                    <div className="font-medium text-slate-900">{u.name}</div>
+                    <div className="text-[11px] text-slate-500">{u.username}</div>
+                  </td>
+                  <td className="px-3 py-2 text-xs text-slate-600">{roleLabel(u.role)}</td>
+                  <td className="px-3 py-2">
+                    {!ms.length ? (
+                      <span className="text-xs text-slate-400">Chưa vào nhóm</span>
+                    ) : (
+                      <div className="flex flex-wrap gap-1">
+                        {ms.map(({ group, isLeader }) => (
+                          <span
+                            key={group.Id}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 ${
+                              group.IsActive ? 'text-slate-800' : 'text-slate-400 line-through'
+                            }`}
+                          >
+                            <span className="w-2 h-2 rounded-full" style={{ background: GROUP_COLORS[group.Color] || GROUP_COLORS.orange }} />
+                            {group.Name}
+                            {isLeader && <span className="text-[#c8773a]">· trưởng</span>}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="text-[11px] text-slate-400">Thêm / bỏ thành viên ở tab &quot;Nhóm nhân sự&quot;.</div>
+    </div>
+  );
+}
+
+// ═════════════════════════ Nhắc nhở nhóm Zalo chung ═════════════════════════
+
+interface GroupAlertConfig {
+  enabled: boolean;
+  threadId: number | null;
+  shipReminder: boolean;
+  remindBeforeMin: number;
+  repeatMin: number;
+  overdue: boolean;
+  overdueScope: 'delivery' | 'all';
+  status?: { at: string; ok: boolean; message: string } | null;
+}
+interface ZaloGroupOption {
+  threadId: number;
+  name: string;
+  accountName: string;
+  accountStatus: string;
+}
+
+function GroupAlertsEditor() {
+  const { toast } = useApp();
+  const api = useChatApi();
+  const [cfg, setCfg] = useState<GroupAlertConfig | null>(null);
+  const [zaloGroups, setZaloGroups] = useState<ZaloGroupOption[]>([]);
+  const [canEdit, setCanEdit] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState<'' | 'save' | 'test' | 'run'>('');
+
+  const load = useCallback(async () => {
+    try {
+      const d = await api<{ config: GroupAlertConfig; zaloGroups: ZaloGroupOption[]; canEdit: boolean }>('/api/production/group-alerts');
+      setCfg(d.config);
+      setZaloGroups(d.zaloGroups);
+      setCanEdit(d.canEdit);
+      setDirty(false);
+    } catch (e: any) {
+      toast('Không tải được cấu hình: ' + e.message, 'error');
+    }
+  }, [api, toast]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (!cfg) return <Spinner />;
+  const change = (p: Partial<GroupAlertConfig>) => {
+    setCfg({ ...cfg, ...p });
+    setDirty(true);
+  };
+
+  const save = async () => {
+    setBusy('save');
+    try {
+      await api('/api/production/group-alerts', { method: 'PUT', body: cfg });
+      toast('Đã lưu nhắc nhở nhóm Zalo', 'success');
+      await load();
+    } catch (e: any) {
+      toast(e.message, 'error');
+    } finally {
+      setBusy('');
+    }
+  };
+  const test = async () => {
+    if (!cfg.threadId) return toast('Chọn nhóm Zalo trước', 'error');
+    setBusy('test');
+    try {
+      await api('/api/production/group-alerts', { method: 'POST', body: { action: 'test', threadId: cfg.threadId } });
+      toast('Đã gửi tin thử vào nhóm', 'success');
+      await load();
+    } catch (e: any) {
+      toast(e.message, 'error');
+    } finally {
+      setBusy('');
+    }
+  };
+  const runNow = async () => {
+    setBusy('run');
+    try {
+      const d = await api<{ result: { sent: number; message: string } }>('/api/production/group-alerts', { method: 'POST', body: { action: 'run' } });
+      toast(d.result.sent ? `Đã gửi: ${d.result.message}` : `Không có tin mới (${d.result.message})`, d.result.sent ? 'success' : 'info');
+      await load();
+    } catch (e: any) {
+      toast(e.message, 'error');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <div className="p-4 max-w-3xl space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Nhắc nhở vào nhóm Zalo chung</h2>
+          <div className="text-[11px] text-slate-500">
+            Gửi bằng tài khoản Zalo cá nhân đã kết nối ở Chat. Nhóm phải có trong Hộp thư (đã có tin nhắn hoặc đã đồng bộ).
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {dirty && <span className="text-[11px] text-amber-700">Có thay đổi chưa lưu</span>}
+          {canEdit && (
+            <button className={btnPrimary} onClick={save} disabled={!!busy || !dirty}>
+              <Icon name="save" /> {busy === 'save' ? 'Đang lưu...' : 'Lưu'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <fieldset disabled={!canEdit} className="bg-white rounded-2xl p-4 space-y-4 text-xs">
+        <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-900">
+          <input type="checkbox" checked={cfg.enabled} onChange={(e) => change({ enabled: e.target.checked })} />
+          Bật gửi nhắc nhở vào nhóm Zalo
+        </label>
+
+        <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-2 items-end">
+          <div>
+            <label className={labelCls}>Nhóm Zalo chung *</label>
+            <select
+              className={fieldCls}
+              value={cfg.threadId ?? ''}
+              onChange={(e) => change({ threadId: e.target.value ? Number(e.target.value) : null })}
+            >
+              <option value="">— Chọn nhóm —</option>
+              {zaloGroups.map((g) => (
+                <option key={g.threadId} value={g.threadId}>
+                  {g.name} · {g.accountName}
+                  {g.accountStatus && g.accountStatus !== 'active' ? ` (${g.accountStatus})` : ''}
+                </option>
+              ))}
+            </select>
+            {!zaloGroups.length && (
+              <div className="text-[11px] text-amber-700 mt-1">
+                Chưa có nhóm Zalo nào trong Hộp thư — kết nối Zalo cá nhân ở Cài đặt kênh chat rồi nhắn 1 tin trong nhóm.
+              </div>
+            )}
+          </div>
+          <button className={btnSecondary} onClick={test} disabled={!!busy || !cfg.threadId}>
+            <Icon name="send" /> {busy === 'test' ? 'Đang gửi...' : 'Gửi tin thử'}
+          </button>
+        </div>
+
+        <div className="border-t border-slate-100 pt-3 space-y-2">
+          <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-900">
+            <input type="checkbox" checked={cfg.shipReminder} onChange={(e) => change({ shipReminder: e.target.checked })} />
+            Nhắc đơn giao hàng (đi ship) trước giờ khách nhận
+          </label>
+          <div className="flex flex-wrap items-center gap-2 pl-6 text-slate-700">
+            Bắt đầu nhắc trước
+            <input
+              type="number"
+              min={15}
+              className={`${inputCls} w-20`}
+              value={cfg.remindBeforeMin}
+              onChange={(e) => change({ remindBeforeMin: Number(e.target.value) })}
+            />
+            phút, sau đó cứ
+            <input
+              type="number"
+              min={10}
+              className={`${inputCls} w-20`}
+              value={cfg.repeatMin}
+              onChange={(e) => change({ repeatMin: Number(e.target.value) })}
+            />
+            phút nhắc lại 1 lần
+          </div>
+          <div className="pl-6 text-[11px] text-slate-500">
+            Dừng nhắc khi việc đã xong quy trình / đã giao, tài xế hãng ship đã lấy hàng, hoặc tới giờ khách nhận. Đổi giờ nhận → nhắc lại từ
+            đầu.
+          </div>
+        </div>
+
+        <div className="border-t border-slate-100 pt-3 space-y-2">
+          <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-900">
+            <input type="checkbox" checked={cfg.overdue} onChange={(e) => change({ overdue: e.target.checked })} />
+            Báo tổ không hoàn thành đúng hạn
+          </label>
+          <div className="flex flex-wrap items-center gap-3 pl-6 text-slate-700">
+            <label className="inline-flex items-center gap-1">
+              <input type="radio" checked={cfg.overdueScope === 'delivery'} onChange={() => change({ overdueScope: 'delivery' })} />
+              Chỉ đơn giao hàng
+            </label>
+            <label className="inline-flex items-center gap-1">
+              <input type="radio" checked={cfg.overdueScope === 'all'} onChange={() => change({ overdueScope: 'all' })} />
+              Mọi việc có hạn
+            </label>
+          </div>
+          <div className="pl-6 text-[11px] text-slate-500">
+            Tới giờ hạn mà việc chưa xong quy trình → gửi 1 tin, gom theo tổ đang giữ bước chờ làm (tổ của bước quy trình, không có thì tổ được
+            giao).
+          </div>
+        </div>
+      </fieldset>
+
+      <div className="flex items-center justify-between gap-3 text-xs">
+        <div className="text-slate-500">
+          {cfg.status ? (
+            <span className={cfg.status.ok ? 'text-emerald-700' : 'text-rose-700'}>
+              Lần gửi gần nhất {new Date(cfg.status.at).toLocaleString('vi-VN')}: {cfg.status.message}
+            </span>
+          ) : (
+            'Chưa gửi lần nào'
+          )}
+        </div>
+        {canEdit && (
+          <button className={btnSecondary} onClick={runNow} disabled={!!busy || dirty || !cfg.enabled}>
+            <Icon name="refresh" /> {busy === 'run' ? 'Đang quét...' : 'Quét & gửi ngay'}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -27,9 +27,7 @@ class CloseShiftScreen extends StatefulWidget {
 
 class _CloseShiftScreenState extends State<CloseShiftScreen> {
   final Map<int, int> _counts = {for (final d in shiftDenominations) d: 0};
-  final Map<int, TextEditingController> _countCtrls = {
-    for (final d in shiftDenominations) d: TextEditingController(),
-  };
+  final Map<int, TextEditingController> _countCtrls = {for (final d in shiftDenominations) d: TextEditingController()};
   bool _byTotal = false;
   final _totalCtrl = TextEditingController();
   final _transferCtrl = TextEditingController();
@@ -41,9 +39,8 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
   num get _expected => asNum(s['ExpectedCash']);
   num get _qrSales => asNum(s['LiveQRSales']);
 
-  num get _actual => _byTotal
-      ? _parseMoney(_totalCtrl.text)
-      : shiftDenominations.fold<num>(0, (a, d) => a + d * (_counts[d] ?? 0));
+  num get _actual =>
+      _byTotal ? _parseMoney(_totalCtrl.text) : shiftDenominations.fold<num>(0, (a, d) => a + d * (_counts[d] ?? 0));
   bool get _counted => _byTotal ? _totalCtrl.text.trim().isNotEmpty : _counts.values.any((c) => c > 0);
   num? get _transferActual => _noTransfer || _transferCtrl.text.trim().isEmpty ? null : _parseMoney(_transferCtrl.text);
   num get _cashDiff => _actual - _expected;
@@ -132,7 +129,11 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
         '/api/pos/shifts',
         data: {
           'action': 'close',
-          if (!_byTotal) 'denominations': {for (final e in _counts.entries) if (e.value > 0) '${e.key}': e.value},
+          if (!_byTotal)
+            'denominations': {
+              for (final e in _counts.entries)
+                if (e.value > 0) '${e.key}': e.value,
+            },
           'closingCashActual': _actual,
           'transferActual': _transferActual,
           'notes': _notesCtrl.text.trim(),
@@ -165,7 +166,7 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final diffColor = _cashDiff == 0 ? Colors.green.shade700 : Colors.red.shade700;
+    final diffColor = _cashDiff == 0 ? Color(Brand.good) : Color(Brand.danger);
     final trDiff = _transferDiff;
     return Scaffold(
       appBar: AppBar(title: Text('Chốt ca ${s['ShiftCode'] ?? ''}')),
@@ -174,10 +175,10 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
         children: [
           if (widget.pendingCount > 0)
             Card(
-              color: Colors.amber.shade50,
+              color: Color(Brand.warnBgLight),
               elevation: 0,
               child: ListTile(
-                leading: Icon(Icons.warning_amber_rounded, color: Colors.amber.shade900),
+                leading: Icon(Icons.warning_amber_rounded, color: Color(Brand.warn)),
                 title: Text('Còn ${widget.pendingCount} đơn chưa thanh toán'),
                 subtitle: const Text('Nên thanh toán / huỷ ở máy POS trước khi chốt'),
               ),
@@ -214,7 +215,10 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
                   controller: _totalCtrl,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(labelText: 'Tổng tiền mặt đếm được (đ)', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                    labelText: 'Tổng tiền mặt đếm được (đ)',
+                    border: OutlineInputBorder(),
+                  ),
                   onChanged: (_) => setState(() {}),
                 )
               else
@@ -235,7 +239,7 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
               Text(
                 'Theo phần mềm: ${fmtMoney(_qrSales)}'
                 '${asNum(s['ManualQROrders']) > 0 ? ' · ${asNum(s['ManualQROrders']).toInt()} đơn xác nhận tay (${fmtMoney(s['ManualQRAmount'])})' : ''}',
-                style: const TextStyle(color: Colors.black54),
+                style: const TextStyle(color: Color(Brand.muted)),
               ),
               const SizedBox(height: 8),
               TextField(
@@ -261,7 +265,7 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
                 SalesRow(
                   'Chênh lệch chuyển khoản',
                   trDiff == 0 ? 'Khớp' : '${trDiff > 0 ? '+' : ''}${fmtMoney(trDiff)}',
-                  color: trDiff == 0 ? Colors.green.shade700 : Colors.red.shade700,
+                  color: trDiff == 0 ? Color(Brand.good) : Color(Brand.danger),
                   bold: true,
                 ),
             ],
@@ -295,7 +299,11 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
             ),
             onPressed: _saving ? null : _submit,
             icon: _saving
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  )
                 : const Icon(Icons.lock_outline),
             label: Text('Chốt ca · thực tế ${fmtMoney(_actual)}'),
           ),
@@ -310,7 +318,10 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          SizedBox(width: 82, child: Text(fmtMoney(d), style: const TextStyle(fontWeight: FontWeight.w600))),
+          SizedBox(
+            width: 82,
+            child: Text(fmtMoney(d), style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
           IconButton.outlined(
             visualDensity: VisualDensity.compact,
             onPressed: c > 0 ? () => _setCount(d, c - 1) : null,
@@ -341,7 +352,7 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
             child: Text(
               c > 0 ? fmtMoney(d * c) : '',
               textAlign: TextAlign.right,
-              style: const TextStyle(color: Colors.black54),
+              style: const TextStyle(color: Color(Brand.muted)),
             ),
           ),
         ],

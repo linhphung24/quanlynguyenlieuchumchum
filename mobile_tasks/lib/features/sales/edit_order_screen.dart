@@ -244,11 +244,11 @@ class _EditOrderScreenState extends State<EditOrderScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               margin: const EdgeInsets.only(bottom: 10),
-              decoration: BoxDecoration(color: Colors.amber.shade50, borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(color: Color(Brand.warnBgLight), borderRadius: BorderRadius.circular(8)),
               child: Text(
                 'Đơn đã có hóa đơn điện tử${inv['InvNo'] != null ? ' số ${inv['InvNo']}' : ''} — chỉ đổi được hình thức thanh toán. '
                 'Đổi món / số tiền cần lập hóa đơn thay thế trên web.',
-                style: TextStyle(color: Colors.amber.shade900),
+                style: TextStyle(color: Color(Brand.warn)),
               ),
             ),
           const Text('Hình thức thanh toán', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -294,7 +294,7 @@ class _EditOrderScreenState extends State<EditOrderScreen> {
           if (asNum(_order['VatAmount']) > 0) _total('VAT', fmtMoney(_order['VatAmount'])),
           _total('Tổng mới', fmtMoney(_final), bold: true),
           if ((_final - asNum(_order['FinalAmount'])).abs() >= 1)
-            _total('Chênh lệch', fmtMoney(_final - asNum(_order['FinalAmount'])), color: Colors.red.shade700),
+            _total('Chênh lệch', fmtMoney(_final - asNum(_order['FinalAmount'])), color: Color(Brand.danger)),
           const SizedBox(height: 16),
           TextField(
             controller: _reason,
@@ -350,7 +350,7 @@ class _EditOrderScreenState extends State<EditOrderScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: Colors.grey.shade200),
+        side: BorderSide(color: Color(Brand.line)),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
@@ -369,7 +369,7 @@ class _EditOrderScreenState extends State<EditOrderScreen> {
                         '${l.menuItemId == null ? ' · không thuộc Menu bán' : ''}',
                         style: TextStyle(
                           fontSize: 12,
-                          color: l.menuItemId == null ? Colors.red.shade700 : Colors.black54,
+                          color: l.menuItemId == null ? Color(Brand.danger) : Color(Brand.muted),
                         ),
                       ),
                     ],
@@ -379,7 +379,7 @@ class _EditOrderScreenState extends State<EditOrderScreen> {
                 if (!locked)
                   IconButton(
                     tooltip: 'Xoá món',
-                    icon: Icon(Icons.delete_outline, color: Colors.red.shade400),
+                    icon: Icon(Icons.delete_outline, color: Color(Brand.dangerMid)),
                     onPressed: () => _touch(() => _lines.remove(l)),
                   ),
               ],

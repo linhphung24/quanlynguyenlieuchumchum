@@ -234,64 +234,64 @@ export default function Nav() {
 
   const THEMES = {
     pos: {
-      header: 'bg-white',
+      header: 'bg-transparent',
       logo: 'bg-[#c8773a]',
       icon: 'coffee',
       label: 'Bán hàng (POS)',
-      labelText: 'text-slate-500',
-      active: 'bg-slate-900 text-white font-semibold',
-      idle: 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900',
-      avatar: 'bg-slate-100 border-slate-200 text-slate-800',
+      labelText: 'text-[#a8927c]',
+      active: 'bg-[#c8773a] text-white font-bold',
+      idle: 'text-[#e9d6c2] hover:bg-white/10 hover:text-white',
+      avatar: 'bg-[#c8773a] border-[#c8773a] text-white',
     },
     warehouse: {
-      header: 'bg-white',
+      header: 'bg-transparent',
       logo: 'bg-[#c8773a]',
       icon: 'box',
       label: 'Phân hệ Kho',
-      labelText: 'text-slate-500',
-      active: 'bg-slate-900 text-white font-semibold',
-      idle: 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900',
-      avatar: 'bg-slate-100 border-slate-200 text-slate-800',
+      labelText: 'text-[#a8927c]',
+      active: 'bg-[#c8773a] text-white font-bold',
+      idle: 'text-[#e9d6c2] hover:bg-white/10 hover:text-white',
+      avatar: 'bg-[#c8773a] border-[#c8773a] text-white',
     },
     accounting: {
-      header: 'bg-white',
+      header: 'bg-transparent',
       logo: 'bg-[#c8773a]',
       icon: 'chart',
       label: 'Phân hệ Kế toán',
-      labelText: 'text-slate-500',
-      active: 'bg-slate-900 text-white font-semibold',
-      idle: 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900',
-      avatar: 'bg-slate-100 border-slate-200 text-slate-800',
+      labelText: 'text-[#a8927c]',
+      active: 'bg-[#c8773a] text-white font-bold',
+      idle: 'text-[#e9d6c2] hover:bg-white/10 hover:text-white',
+      avatar: 'bg-[#c8773a] border-[#c8773a] text-white',
     },
     admin: {
-      header: 'bg-white',
+      header: 'bg-transparent',
       logo: 'bg-[#c8773a]',
       icon: 'settings',
       label: 'Phân hệ Quản trị',
-      labelText: 'text-slate-500',
-      active: 'bg-slate-900 text-white font-semibold',
-      idle: 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900',
-      avatar: 'bg-slate-100 border-slate-200 text-slate-800',
+      labelText: 'text-[#a8927c]',
+      active: 'bg-[#c8773a] text-white font-bold',
+      idle: 'text-[#e9d6c2] hover:bg-white/10 hover:text-white',
+      avatar: 'bg-[#c8773a] border-[#c8773a] text-white',
     },
     hr: {
-      header: 'bg-white',
+      header: 'bg-transparent',
       logo: 'bg-[#c8773a]',
       icon: 'users',
       label: 'Phân hệ Nhân sự',
-      labelText: 'text-slate-500',
-      active: 'bg-slate-900 text-white font-semibold',
-      idle: 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900',
-      avatar: 'bg-slate-100 border-slate-200 text-slate-800',
+      labelText: 'text-[#a8927c]',
+      active: 'bg-[#c8773a] text-white font-bold',
+      idle: 'text-[#e9d6c2] hover:bg-white/10 hover:text-white',
+      avatar: 'bg-[#c8773a] border-[#c8773a] text-white',
     },
     chat: {
-      header: 'bg-white',
+      header: 'bg-transparent',
       logo: 'bg-[#c8773a]',
       icon: 'chat',
       label: 'Chat đa kênh & CRM',
-      labelText: 'text-slate-500',
-      active: 'bg-slate-900 text-white font-semibold',
-      idle: 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900',
-      avatar: 'bg-slate-100 border-slate-200 text-slate-800',
+      labelText: 'text-[#a8927c]',
+      active: 'bg-[#c8773a] text-white font-bold',
+      idle: 'text-[#e9d6c2] hover:bg-white/10 hover:text-white',
+      avatar: 'bg-[#c8773a] border-[#c8773a] text-white',
     },
   } as const;
   const theme = THEMES[currentModule] || THEMES.warehouse;
@@ -301,36 +301,36 @@ export default function Nav() {
   return (
     <>
     {/* Nền mờ khi mở menu trên điện thoại */}
-    {navOpen && <div className={`${posCompact ? 'xl:hidden' : 'md:hidden'} fixed inset-0 z-40 bg-slate-900/40 print:hidden`} onClick={() => setNavOpen(false)} aria-hidden />}
+    {navOpen && <div className={`${posCompact ? 'xl:hidden' : 'md:hidden'} fixed inset-0 z-40 bg-[#1a0f07]/50 print:hidden`} onClick={() => setNavOpen(false)} aria-hidden />}
     <aside
-      className={`w-64 bg-white border-r border-slate-200/70 flex flex-col h-full select-none print:hidden no-print
+      className={`w-64 bg-[#1a0f07] flex flex-col h-full select-none print:hidden no-print
         fixed inset-y-0 left-0 z-50 transition-transform duration-200
         ${posCompact ? 'xl:static xl:translate-x-0 xl:z-auto' : 'md:static md:translate-x-0 md:z-auto'}
         ${navOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'}`}
     >
       {/* Brand Header */}
-      <div className={`p-4 border-b border-slate-100 flex items-center gap-3 ${theme.header}`}>
-        <div className={`w-9 h-9 rounded-lg flex items-center justify-center text-white ${theme.logo}`}>
+      <div className={`px-4 pt-5 pb-4 flex items-center gap-3 ${theme.header}`}>
+        <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white ${theme.logo}`}>
           <Icon name={theme.icon} size={18} />
         </div>
         <div>
-          <h2 className="font-extrabold text-slate-900 text-sm tracking-wider leading-tight">CHUM CHUM</h2>
-          <span className={`text-[10px] font-medium tracking-wide block ${theme.labelText}`}>Tiệm Bánh &amp; Quản Lý</span>
+          <h2 className="font-extrabold text-white text-[15px] leading-tight">Chum Chum</h2>
+          <span className={`text-[11px] font-medium block ${theme.labelText}`}>{theme.label}</span>
         </div>
-        <button onClick={() => setNavOpen(false)} className={`${posCompact ? 'xl:hidden' : 'md:hidden'} ml-auto p-2 text-slate-500`} aria-label="Đóng menu">
+        <button onClick={() => setNavOpen(false)} className={`${posCompact ? 'xl:hidden' : 'md:hidden'} ml-auto p-2 text-[#c9b39c] hover:text-white`} aria-label="Đóng menu">
           <Icon name="x" size={18} />
         </button>
       </div>
 
       {/* Nav Menu */}
-      <div className="flex-1 overflow-y-auto py-3 px-2 space-y-5 custom-scrollbar">
+      <div className="flex-1 overflow-y-auto py-2 px-3 space-y-5 custom-scrollbar">
         {sections.map((sec, secIdx) => {
           const visibleItems = sec.items.filter((item) => canAccess(item.id));
           if (visibleItems.length === 0) return null;
 
           return (
             <div key={secIdx}>
-              <div className="px-3 mb-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+              <div className="px-3 mb-1.5 text-[10px] font-bold text-[#8a7562] uppercase tracking-[0.08em]">
                 {sec.title}
               </div>
               <div className="space-y-0.5">
@@ -343,16 +343,16 @@ export default function Nav() {
                         setActivePage(item.id);
                         setNavOpen(false);
                       }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors ${
+                      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-colors ${
                         isActive ? theme.active : theme.idle
                       }`}
                     >
-                      <span className={`shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`}>
+                      <span className={`shrink-0 ${isActive ? 'text-white' : 'text-[#a8927c]'}`}>
                         <Icon name={item.icon} size={15} />
                       </span>
                       <span className="truncate">{item.label}</span>
                       {item.badge && (
-                        <span className="ml-auto text-[9px] px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold">
+                        <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-[#b3261e] text-white font-bold">
                           {item.badge}
                         </span>
                       )}
@@ -366,16 +366,16 @@ export default function Nav() {
       </div>
 
       {/* User Footer */}
-      <div className="p-3 border-t border-slate-100 bg-slate-50/80">
+      <div className="p-3 m-3 rounded-xl bg-white/5">
         <div className="flex items-center gap-2.5">
-          <div className={`w-8 h-8 rounded-lg border flex items-center justify-center text-xs font-bold ${theme.avatar}`}>
+          <div className={`w-9 h-9 rounded-lg border flex items-center justify-center text-xs font-bold ${theme.avatar}`}>
             {user?.FullName ? user.FullName.charAt(0).toUpperCase() : 'U'}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold text-slate-800 truncate">
+            <p className="text-[13px] font-bold text-white truncate">
               {user?.FullName || user?.Username}
             </p>
-            <p className="text-[10px] text-slate-500 uppercase truncate font-medium">
+            <p className="text-[11px] text-[#a8927c] truncate font-medium">
               {roleLabel(user?.Role) || 'Nhân viên bán hàng'}
             </p>
           </div>

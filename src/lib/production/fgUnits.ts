@@ -94,7 +94,7 @@ export function unitCount(items: { qty: number }[]) {
 
 /**
  * Tạo 1 chiếc / ảnh. Ảnh gán cho món theo thứ tự dòng hàng (dòng 1 qty 2 → ảnh 1, 2; dòng 2 → ảnh 3...).
- * Món ngoài Menu bán → bỏ qua (không bán online được). Trả số chiếc đã tạo.
+ * Món ngoài Menu bán → bỏ qua (không bán online được). Trả các chiếc đã tạo (Id + món) — dùng để đẩy tem in từng chiếc.
  */
 export async function createUnitsForStep(
   task: { Id: number; Code: string; Items: { name: string; qty: number; menuItemId?: number | null }[] },
@@ -102,17 +102,18 @@ export async function createUnitsForStep(
   photos: { id: string; url: string }[],
   user: string,
   storeId: number
-): Promise<number> {
+): Promise<{ id: number; menuItemId: number }[]> {
   await ensureUnitSchema();
   const items = await resolveMenuItemIds(task.Items.filter((i) => Number(i.qty) > 0));
   const slots: { menuItemId: number | null | undefined; name: string }[] = [];
   for (const i of items) for (let k = 0; k < Math.round(Number(i.qty)); k++) slots.push({ menuItemId: i.menuItemId, name: i.name });
-  let n = 0;
+  const created: { id: number; menuItemId: number }[] = [];
   for (let p = 0; p < photos.length && p < slots.length; p++) {
     const s = slots[p];
     if (!s.menuItemId) continue;
-    await executeNonQuery(
+    const r = await executeQuery<{ Id: number }>(
       `INSERT INTO FgUnits (StoreId, MenuItemId, ItemName, TaskId, TaskCode, StepKey, PhotoId, PhotoUrl, CreatedBy)
+       OUTPUT INSERTED.Id
        VALUES (@St, @M, @N, @T, @C, @S, @PI, @PU, @U)`,
       {
         St: { type: sql.Int, value: storeId },
@@ -126,9 +127,9 @@ export async function createUnitsForStep(
         U: { type: sql.NVarChar(100), value: user },
       }
     );
-    n++;
+    if (r[0]) created.push({ id: Number(r[0].Id), menuItemId: Number(s.menuItemId) });
   }
-  return n;
+  return created;
 }
 
 /** Hoàn tác bước / huỷ việc: gỡ các chiếc CHƯA có khách đặt của việc (stepKey bỏ trống = mọi bước). */

@@ -32,7 +32,7 @@ Color channelColor(String channel) => switch (channel) {
   'facebook' => const Color(0xFF3B82F6),
   'zalo_oa' => const Color(0xFF0EA5E9),
   'zalo_personal' => const Color(0xFF06B6D4),
-  _ => Colors.grey,
+  _ => Color(Brand.faint),
 };
 
 String initialsOf(String? name) {
@@ -116,7 +116,7 @@ class AccountTag extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: fontSize,
-              color: Colors.black54,
+              color: Color(Brand.muted),
               fontWeight: bold ? FontWeight.w600 : FontWeight.normal,
             ),
           ),
@@ -130,7 +130,7 @@ void showSnack(BuildContext context, String msg, {bool error = false}) {
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(msg),
-      backgroundColor: error ? Colors.red.shade700 : null,
+      backgroundColor: error ? Color(Brand.danger) : null,
       behavior: SnackBarBehavior.floating,
     ),
   );

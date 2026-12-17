@@ -6,6 +6,7 @@ import { useApp } from '@/contexts/AppContext';
 import { DecimalInput } from '@/components/shared/DecimalInput';
 import { safeHeaderValue, fmtDate, todayStr } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook } from '@/lib/excelReport';
+import * as ui from '@/components/shared/ui';
 import { SearchInput } from '@/components/shared/ui';
 
 export default function ProductsPage() {
@@ -337,9 +338,9 @@ export default function ProductsPage() {
   }, [products, selectedCategory]);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden">
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] text-[#1a0f07] overflow-hidden">
       {/* Toolbar */}
-      <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <div className={ui.toolbarCls}>
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={handleOpenAdd} className={btnPrimary}>
             <Icon name="plus" />
@@ -383,7 +384,7 @@ export default function ProductsPage() {
       </div>
 
       {/* KPI */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-slate-200 border-b border-slate-200">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 px-4 md:px-5 pb-3">
         <Kpi
           label="Số mặt hàng"
           value={
@@ -424,7 +425,7 @@ export default function ProductsPage() {
       {/* Bảng sản phẩm */}
       <div className="flex-1 overflow-y-auto custom-scrollbar bg-white">
         <table className="w-full text-left text-xs border-collapse">
-          <thead className="sticky top-0 bg-slate-50 text-slate-500 border-b border-slate-200 z-10 text-[11px] uppercase tracking-wide">
+          <thead className="sticky top-0 bg-white text-[#5b4a3b] border-b-2 border-[#1a0f07] z-10 text-[11px] uppercase tracking-wide font-bold">
             <tr>
               <th className="px-3 py-2 w-10 text-center font-medium">#</th>
               <th className="px-3 py-2 w-24 font-medium">Mã SP</th>
@@ -753,56 +754,23 @@ function AuditCell({ by, at }: { by?: string; at?: string }) {
   );
 }
 
-const inputCls =
-  'h-8 bg-white border border-slate-300 rounded-md px-2.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-[#c8773a]';
-const fieldCls =
-  'w-full h-8 bg-white border border-slate-300 rounded-md px-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#c8773a]';
-const labelCls = 'block text-[11px] text-slate-500 mb-1';
-const btnPrimary =
-  'h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center gap-1.5 transition-colors';
-const btnSecondary =
-  'h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-md flex items-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
-const btnIcon =
-  'h-8 w-8 bg-white hover:bg-slate-50 text-slate-600 border border-slate-300 rounded-md flex items-center justify-center transition-colors';
+const inputCls = ui.inputCls;
+const fieldCls = ui.fieldCls;
+const labelCls = ui.labelCls;
+const btnPrimary = ui.btnPrimary;
+const btnSecondary = ui.btnSecondary;
+const btnIcon = ui.btnIcon;
 const pagerBtn =
   'h-7 w-7 border border-slate-300 rounded-md bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 disabled:cursor-not-allowed';
 
 function Kpi({ label, value, hint, tone }: { label: string; value: React.ReactNode; hint: string; tone: string }) {
-  return (
-    <div className="bg-white px-4 py-2.5">
-      <p className="text-[11px] text-slate-500">{label}</p>
-      <p className={`text-lg font-semibold font-mono leading-tight ${tone}`}>{value}</p>
-      <p className="text-[10px] text-slate-400">{hint}</p>
-    </div>
-  );
+  return <ui.Kpi label={label} value={value} hint={hint} tone={tone} />;
 }
 
-function KpiButton({
-  label,
-  value,
-  hint,
-  tone,
-  active,
-  onClick,
-}: {
-  label: string;
-  value: React.ReactNode;
-  hint: string;
-  tone: string;
-  active: boolean;
-  onClick: () => void;
+function KpiButton({ label, value, hint, tone, active, onClick }: {
+  label: string; value: React.ReactNode; hint: string; tone: string; active: boolean; onClick: () => void;
 }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`text-left px-4 py-2.5 transition-colors ${active ? 'bg-[#fdf6ec] shadow-[inset_0_-2px_0_#c8773a]' : 'bg-white hover:bg-slate-50'}`}
-    >
-      <p className="text-[11px] text-slate-500">{label}</p>
-      <p className={`text-lg font-semibold font-mono leading-tight ${tone}`}>{value}</p>
-      <p className="text-[10px] text-slate-400">{hint}</p>
-    </button>
-  );
+  return <ui.Kpi label={label} value={value} hint={hint} tone={tone} active={active} onClick={onClick} />;
 }
 
 // Icon đơn sắc (stroke = currentColor), không dùng thư viện ngoài

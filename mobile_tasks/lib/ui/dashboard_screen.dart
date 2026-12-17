@@ -91,10 +91,10 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
       // Nhiều cửa hàng: danh sách được làm việc + cửa hàng server đang dùng
       final st = _d?['stores'];
       if (st is List) {
-        await AppScope.of(context).updateStores(
-          [for (final e in st) if (e is Map) StoreBrief.fromJson(e.cast<String, dynamic>())],
-          (_d?['storeId'] as num?)?.toInt(),
-        );
+        await AppScope.of(context).updateStores([
+          for (final e in st)
+            if (e is Map) StoreBrief.fromJson(e.cast<String, dynamic>()),
+        ], (_d?['storeId'] as num?)?.toInt());
       }
     } catch (e) {
       // Server chưa cập nhật (404) → vẫn hiện các ô, chỉ không có số liệu
@@ -144,20 +144,20 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
         constraints: const BoxConstraints(maxWidth: 130),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          border: Border.all(color: const Color(Brand.orange)),
+          border: Border.all(color: Colors.white38),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.storefront_outlined, size: 16, color: Color(Brand.orange)),
+            const Icon(Icons.storefront_outlined, size: 16, color: Colors.white),
             const SizedBox(width: 4),
             Flexible(
               child: Text(
                 cur?.name ?? 'Chọn cửa hàng',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(Brand.orange)),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
               ),
             ),
           ],
@@ -188,7 +188,9 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 12,
-        toolbarHeight: 64,
+        toolbarHeight: 56,
+        backgroundColor: const Color(Brand.brown),
+        foregroundColor: Colors.white,
         // Góc trái: ảnh + tên + chức vụ (bấm để mở Tài khoản của tôi)
         title: ListenableBuilder(
           listenable: s,
@@ -201,7 +203,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                 children: [
                   Hero(
                     tag: 'me-avatar',
-                    child: UserAvatar(name: s.displayName, url: s.avatarUrl, size: 44),
+                    child: UserAvatar(name: s.displayName, url: s.avatarUrl, size: 38),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -211,19 +213,19 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                       children: [
                         Text(
                           '${_greeting()},',
-                          style: const TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w400),
+                          style: const TextStyle(fontSize: 12, color: Color(0xFFC9B39C), fontWeight: FontWeight.w400),
                         ),
                         Text(
                           s.displayName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: Color(Brand.brown)),
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Colors.white),
                         ),
                         Text(
                           s.positionLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, color: Color(Brand.orange), fontWeight: FontWeight.w600),
+                          style: const TextStyle(fontSize: 12, color: Color(0xFFE9A56E), fontWeight: FontWeight.w600),
                         ),
                       ],
                     ),
@@ -235,70 +237,140 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
         ),
         actions: [
           ListenableBuilder(listenable: s, builder: (context, _) => _storePicker(s)),
-          IconButton(tooltip: 'Cài đặt', icon: const Icon(Icons.settings_outlined), onPressed: () => _go(const SettingsScreen())),
+          IconButton(
+            tooltip: 'Cài đặt',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => _go(const SettingsScreen()),
+          ),
         ],
       ),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
-          padding: const EdgeInsets.all(12),
+          padding: EdgeInsets.zero,
           children: [
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(_error!, style: TextStyle(color: Colors.red.shade700)),
-              ),
-            LayoutBuilder(
-              builder: (context, c) {
-                // 2 cột trên điện thoại, 3 cột khi màn rộng
-                final cols = c.maxWidth >= 600 ? 3 : 2;
-                final w = (c.maxWidth - (cols - 1) * 10) / cols;
-                return Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [for (final t in tiles) SizedBox(width: w, child: t)],
-                );
-              },
-            ),
-            if (s.has(AppModule.tasks) && upcoming.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              const Padding(
-                padding: EdgeInsets.only(left: 4, bottom: 6),
-                child: Text('Việc bếp cần chú ý', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-              ),
-              Card(
-                elevation: 0,
-                color: Colors.white,
-                margin: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: Colors.grey.shade200),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
-                    for (final (i, t) in upcoming.whereType<Map>().indexed) ...[
-                      if (i > 0) const Divider(height: 1),
-                      _UpcomingTile(t.cast<String, dynamic>(), onTap: () => _go(TaskDetailScreen(taskId: asNum(t['Id']).toInt()))),
-                    ],
+            _hero(s),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(_error!, style: TextStyle(color: Color(Brand.danger))),
+                    ),
+                  LayoutBuilder(
+                    builder: (context, c) {
+                      // 2 cột trên điện thoại, 3 cột khi màn rộng
+                      final cols = c.maxWidth >= 600 ? 3 : 2;
+                      final w = (c.maxWidth - (cols - 1) * 10) / cols;
+                      return Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [for (final t in tiles) SizedBox(width: w, child: t)],
+                      );
+                    },
+                  ),
+                  if (s.has(AppModule.tasks) && upcoming.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    const Padding(
+                      padding: EdgeInsets.only(left: 4, bottom: 6),
+                      child: Text('Việc bếp cần chú ý', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                    ),
+                    Card(
+                      elevation: 0,
+                      color: Colors.white,
+                      margin: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          for (final (i, t) in upcoming.whereType<Map>().indexed) ...[
+                            if (i > 0) const Divider(height: 1),
+                            _UpcomingTile(
+                              t.cast<String, dynamic>(),
+                              onTap: () => _go(TaskDetailScreen(taskId: asNum(t['Id']).toInt())),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ],
-                ),
+                  if (_loading && _d == null)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                  const SizedBox(height: 20),
+                  const Padding(
+                    padding: EdgeInsets.only(left: 4, bottom: 6),
+                    child: Text('Tài khoản', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                  ),
+                  ListenableBuilder(listenable: s, builder: (context, _) => _accountCard(s)),
+                ],
               ),
-            ],
-            if (_loading && _d == null)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            const SizedBox(height: 20),
-            const Padding(
-              padding: EdgeInsets.only(left: 4, bottom: 6),
-              child: Text('Tài khoản', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
             ),
-            ListenableBuilder(listenable: s, builder: (context, _) => _accountCard(s)),
           ],
         ),
       ),
+    );
+  }
+
+  /// Phần đầu nền nâu (kiểu C): 1 con số quan trọng nhất của người dùng — doanh thu ca đang mở,
+  /// không có thì việc bếp cần làm, rồi tin chat chưa đọc.
+  Widget _hero(Session s) {
+    String? label;
+    String? value;
+    String? sub;
+    final sales = _part('sales');
+    final shift = sales?['shift'];
+    final tasks = _part('tasks');
+    final chat = _part('chat');
+    if (s.has(AppModule.sales) && shift is Map) {
+      label = 'Doanh thu ca đang mở';
+      value = fmtMoney(shift['TotalSales']);
+      sub =
+          'Tiền mặt ${fmtMoneyShort(shift['CashSales'])} · Chuyển khoản ${fmtMoneyShort(shift['QRSales'])} · '
+          '${asNum(shift['TotalOrders']).toInt()} đơn';
+    } else if (s.has(AppModule.tasks) && tasks != null) {
+      label = 'Việc bếp cần làm';
+      value = '${asNum(tasks['todo']).toInt()}';
+      sub = '${asNum(tasks['doing']).toInt()} đang làm · ${asNum(tasks['overdue']).toInt()} trễ hạn';
+    } else if (s.has(AppModule.chat) && chat != null) {
+      label = 'Tin chat chưa đọc';
+      value = '${asNum(chat['unread']).toInt()}';
+      sub = '${asNum(chat['open']).toInt()} hội thoại đang mở';
+    }
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 18),
+      decoration: const BoxDecoration(
+        color: Color(Brand.brown),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+      ),
+      child: value == null
+          ? const SizedBox(height: 4)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label!, style: const TextStyle(fontSize: 13, color: Color(0xFFC9B39C))),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      letterSpacing: -1,
+                    ),
+                  ),
+                ),
+                if (sub != null) Text(sub, style: const TextStyle(fontSize: 13, color: Color(0xFFC9B39C))),
+              ],
+            ),
     );
   }
 
@@ -307,10 +379,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
       elevation: 0,
       color: Colors.white,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade200),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
@@ -462,41 +531,47 @@ class _ModuleTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Kiểu C: ô có việc cần xử lý (alert) tô nền đỏ nhạt, chữ đỏ đậm; còn lại nền trắng
+    const ink = Color(Brand.brown);
+    final fg = alert ? const Color(0xFF8C1D16) : ink;
+    final muted = alert ? const Color(0xFF8C1D16) : const Color(0xFF7A6656);
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
+      color: alert ? const Color(0xFFFBD9D6) : Colors.white,
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 150),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
+          constraints: const BoxConstraints(minHeight: 118),
+          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-                    child: Icon(icon, color: color, size: 20),
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: alert ? Colors.white.withValues(alpha: 0.6) : color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(icon, color: color, size: 17),
                   ),
                   const Spacer(),
                   if (alert)
                     Container(
                       width: 10,
                       height: 10,
-                      decoration: BoxDecoration(color: Colors.red.shade600, shape: BoxShape.circle),
+                      decoration: const BoxDecoration(color: Color(0xFFB3261E), shape: BoxShape.circle),
                     ),
                 ],
               ),
-              const SizedBox(height: 10),
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: muted),
+              ),
               const SizedBox(height: 4),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -506,7 +581,13 @@ class _ModuleTile extends StatelessWidget {
                     child: Text(
                       big ?? '—',
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Color(Brand.brown)),
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        color: fg,
+                        letterSpacing: -0.8,
+                        height: 1.15,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -514,7 +595,7 @@ class _ModuleTile extends StatelessWidget {
                     child: Text(
                       bigLabel,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.black54),
+                      style: TextStyle(color: muted, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
@@ -524,7 +605,7 @@ class _ModuleTile extends StatelessWidget {
                   l,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                  style: TextStyle(fontSize: 12, color: muted),
                 ),
             ],
           ),
@@ -549,7 +630,7 @@ class _UpcomingTile extends StatelessWidget {
       onTap: onTap,
       leading: Icon(
         t['Status'] == 'doing' ? Icons.local_fire_department_outlined : Icons.radio_button_unchecked,
-        color: t['Status'] == 'doing' ? const Color(Brand.orange) : Colors.black38,
+        color: t['Status'] == 'doing' ? const Color(Brand.orange) : Color(Brand.faint),
       ),
       title: Text('${t['Title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
@@ -558,15 +639,15 @@ class _UpcomingTile extends StatelessWidget {
           if (due != null) fmtCountdown(due),
           if ((t['AssignedTo'] ?? '').toString().isNotEmpty) '${t['AssignedTo']}',
         ].join(' · '),
-        style: TextStyle(color: late ? Colors.red.shade700 : null),
+        style: TextStyle(color: late ? Color(Brand.danger) : null),
       ),
       trailing: urgent
           ? Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(color: Color(Brand.dangerBgLight), borderRadius: BorderRadius.circular(20)),
               child: Text(
                 'Gấp',
-                style: TextStyle(color: Colors.red.shade700, fontSize: 12, fontWeight: FontWeight.w600),
+                style: TextStyle(color: Color(Brand.danger), fontSize: 12, fontWeight: FontWeight.w600),
               ),
             )
           : const Icon(Icons.chevron_right),

@@ -8,6 +8,8 @@
  *              trực page), manager (quyền THÊM: người giao việc).
  *  - requirePhoto / minPhotos : bắt buộc chụp ảnh (vd "Gato đã xong" phải có ảnh bánh)
  *  - requireChecklist : phải tích hết checklist trước khi qua bước
+ *  - checklist : danh sách việc BẮT BUỘC của bước (cài sẵn trong quy trình). Tạo việc theo quy trình → các mục tự chép vào
+ *              checklist của việc (gắn stepKey); muốn qua bước phải tích hết các mục của bước đó.
  *  - notifyCustomer : bánh đặt gắn hội thoại chat → gửi ảnh của bước này cho khách
  *  - stock   : tăng (in) / giảm (out) kho thành phẩm theo món của việc khi qua bước (bảng FgMovements)
  *  - groupId : TỔ phụ trách bước (nhóm nhân sự). App Bếp chế độ "mỗi tab 1 tổ": việc hiện ở tab tổ của bước đang chờ làm,
@@ -16,6 +18,8 @@
  *              Bỏ trống ở quy trình Bánh bán sẵn = tự bật ở bước bắt buộc ảnh đầu tiên.
  *  - onlyDelivery : bước chỉ áp dụng cho hàng cần SHIP (hình thức nhận = giao hàng); đơn lấy tại cửa hàng tự bỏ qua
  *              (vd "Giao hàng": chụp ảnh lúc giao → gửi Zalo khách). Không tính kho, không được là bước cuối.
+ *  - printLabels : xong bước → đẩy SỐ TEM cần in (= số bánh của việc, bước chụp từng chiếc thì mỗi chiếc 1 tem riêng) sang
+ *              POS → In tem mã vạch ("Tem chờ in"). Bỏ trống ở Bánh lẻ / Bánh bán sẵn = tự bật ở bước "Đã xong" đầu tiên.
  *  - optional: được bỏ qua khi bấm bước sau (vd "CH đã nhận" khi bếp đưa thẳng shipper). Bước có tính kho không được tuỳ chọn.
  *
  * Việc lưu BẢN CHỤP các bước lúc tạo (ProductionTasks.Steps) → sửa quy trình không làm hỏng việc đang chạy.
@@ -65,6 +69,12 @@ export interface WorkflowStep {
   unitPhotos?: number;
   /** Chỉ áp dụng cho hàng cần ship (đơn lấy tại cửa hàng tự bỏ qua bước này) */
   onlyDelivery?: boolean;
+  /** Checklist bắt buộc của bước (cài trong quy trình) — chép vào checklist của việc khi tạo, phải tích hết mới qua bước */
+  checklist?: string[];
+  /** (server tính) Id các mục checklist của việc thuộc bước này (phải tích hết trước khi qua bước) */
+  checklistIds?: string[];
+  /** Xong bước → đẩy tem cần in sang POS. undefined = tự động (Bánh lẻ / Bánh bán sẵn: bước "Đã xong" đầu tiên) */
+  printLabels?: boolean;
   /** (server tính, chỉ để hiển thị) bước không áp dụng cho việc này — vd bước chỉ đơn ship ở đơn lấy tại CH */
   notApplicable?: boolean;
   /**
@@ -109,6 +119,30 @@ export function isUnitPhotoStep(steps: WorkflowStep[], idx: number, kind: TaskKi
   if (!s) return false;
   if (s.photoPerUnit !== undefined) return !!s.photoPerUnit;
   return kind === 'ready' && s.requirePhoto && steps.findIndex((x) => x.requirePhoto) === idx;
+}
+
+/** Loại việc có thể đẩy tem in (làm ra bánh bán được). */
+export const LABEL_KINDS: TaskKind[] = ['retail', 'ready', 'order', 'wholesale'];
+
+/** Bước có đẩy tem cần in không (xem WorkflowStep.printLabels). */
+export function isLabelStep(steps: WorkflowStep[], idx: number, kind: TaskKind) {
+  const s = steps[idx];
+  if (!s || !LABEL_KINDS.includes(kind)) return false;
+  if (s.printLabels !== undefined) return !!s.printLabels;
+  return (kind === 'ready' || kind === 'retail') && s.phase === 'done' && steps.findIndex((x) => x.phase === 'done') === idx;
+}
+
+export const MAX_STEP_CHECKLIST = 20;
+
+/** Chuẩn hoá checklist của 1 bước: bỏ dòng trống / trùng, tối đa MAX_STEP_CHECKLIST mục, mỗi mục ≤ 300 ký tự. */
+export function normalizeStepChecklist(raw: unknown): string[] {
+  const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/\r?\n/) : [];
+  const out: string[] = [];
+  for (const x of list) {
+    const t = String(x ?? '').trim().replace(/\s+/g, ' ').slice(0, 300);
+    if (t && !out.includes(t)) out.push(t);
+  }
+  return out.slice(0, MAX_STEP_CHECKLIST);
 }
 
 export interface Workflow {
@@ -460,6 +494,8 @@ export function normalizeSteps(raw: unknown, kind?: TaskKind): WorkflowStep[] {
     const requirePhoto = !!r?.requirePhoto || photoPerUnit === true;
     const groupId = Number(r?.groupId) > 0 ? Math.floor(Number(r.groupId)) : null;
     const onlyDelivery = r?.onlyDelivery === true;
+    const checklist = normalizeStepChecklist(r?.checklist);
+    const printLabels = r?.printLabels === true ? true : r?.printLabels === false ? false : undefined;
     const stock: StockEffect = onlyDelivery ? 'none' : STOCK_EFFECTS.includes(r?.stock) ? r.stock : 'none';
     return {
       key,
@@ -476,6 +512,8 @@ export function normalizeSteps(raw: unknown, kind?: TaskKind): WorkflowStep[] {
       ...(groupId ? { groupId } : {}),
       ...(photoPerUnit !== undefined ? { photoPerUnit } : {}),
       ...(onlyDelivery ? { onlyDelivery } : {}),
+      ...(checklist.length ? { checklist } : {}),
+      ...(printLabels !== undefined && (!kind || LABEL_KINDS.includes(kind)) ? { printLabels } : {}),
     } as WorkflowStep;
   });
   for (let i = 1; i < steps.length; i++) {
@@ -483,6 +521,7 @@ export function normalizeSteps(raw: unknown, kind?: TaskKind): WorkflowStep[] {
       throw new Error(`Bước "${steps[i].label}" có trạng thái lùi so với bước trước — trạng thái phải tăng dần`);
     }
   }
+  if (steps.reduce((n, s) => n + (s.checklist?.length || 0), 0) > 50) throw new Error('Tổng checklist của quy trình tối đa 50 mục');
   if (steps[steps.length - 1].optional) steps[steps.length - 1].optional = false; // bước cuối không bỏ qua được
   if (steps[steps.length - 1].onlyDelivery) throw new Error('Bước "chỉ đơn ship" không được là bước cuối — thêm bước "Đã giao khách" sau nó');
   const ins = steps.filter((s) => s.stock === 'in').length;

@@ -9,6 +9,7 @@ import '../session.dart';
 import 'create_task_screen.dart';
 import 'step_screen.dart';
 import 'task_extras.dart';
+import 'violations_screen.dart';
 import 'widgets.dart';
 
 class TaskDetailScreen extends StatefulWidget {
@@ -92,16 +93,16 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: r == null ? Colors.red.shade50 : Colors.green.shade50,
+        color: r == null ? Color(Brand.dangerBgLight) : Color(Brand.goodBg),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: r == null ? Colors.red.shade200 : Colors.green.shade200),
+        border: Border.all(color: r == null ? Color(Brand.dangerSoft) : Color(Brand.goodSoft)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             r == null ? 'BÁO CÁO LỆCH — chờ quản lý xử lý' : 'Báo cáo lệch đã xử lý',
-            style: TextStyle(fontWeight: FontWeight.w800, color: r == null ? Colors.red.shade800 : Colors.green.shade800),
+            style: TextStyle(fontWeight: FontWeight.w800, color: r == null ? Color(Brand.danger) : Color(Brand.good)),
           ),
           const SizedBox(height: 6),
           for (final l in d.lines)
@@ -110,13 +111,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               '${(l['unit'] ?? '').toString().isEmpty ? '' : ' ${l['unit']}'}',
             ),
           if (d.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Lý do: ${d.note}')),
-          Text('Báo bởi ${d.reportedBy}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          Text('Báo bởi ${d.reportedBy}', style: const TextStyle(fontSize: 12, color: Color(Brand.muted))),
           if (r != null) ...[
             const Divider(),
             if (r['shortage'] != null) Text('Phần thiếu: ${shortageLabels[r['shortage']] ?? r['shortage']}'),
             if (r['surplus'] != null) Text('Phần thừa: ${surplusLabels[r['surplus']] ?? r['surplus']}'),
             if ('${r['note'] ?? ''}'.isNotEmpty) Text('Ghi chú: ${r['note']}'),
-            Text('Xử lý bởi ${r['by'] ?? ''}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            Text('Xử lý bởi ${r['by'] ?? ''}', style: const TextStyle(fontSize: 12, color: Color(Brand.muted))),
           ],
           if (canResolve)
             Padding(
@@ -154,7 +155,12 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                     child: Column(
                       children: [
                         for (final e in shortageLabels.entries)
-                          RadioListTile<String>(dense: true, contentPadding: EdgeInsets.zero, value: e.key, title: Text(e.value)),
+                          RadioListTile<String>(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            value: e.key,
+                            title: Text(e.value),
+                          ),
                       ],
                     ),
                   ),
@@ -167,7 +173,12 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                     child: Column(
                       children: [
                         for (final e in surplusLabels.entries)
-                          RadioListTile<String>(dense: true, contentPadding: EdgeInsets.zero, value: e.key, title: Text(e.value)),
+                          RadioListTile<String>(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            value: e.key,
+                            title: Text(e.value),
+                          ),
                       ],
                     ),
                   ),
@@ -298,7 +309,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Không')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            style: FilledButton.styleFrom(backgroundColor: Color(Brand.danger)),
             onPressed: () => Navigator.pop(c, true),
             child: const Text('Huỷ việc'),
           ),
@@ -359,7 +370,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 PriorityChip(t.priority, showNormal: true),
-                if (session.canAssign && t.isOpen) const Icon(Icons.arrow_drop_down, size: 18, color: Colors.black45),
+                if (session.canAssign && t.isOpen)
+                  const Icon(Icons.arrow_drop_down, size: 18, color: Color(Brand.muted)),
               ],
             ),
           ),
@@ -376,7 +388,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       _InfoRow(
         icon: Icons.schedule,
         text: t.dueAt == null ? 'Chưa hẹn giờ' : '${fmtDue(t.dueAt)}  ·  ${fmtCountdown(t.dueAt)}',
-        color: t.overdue ? Colors.red.shade700 : null,
+        color: t.overdue ? Color(Brand.danger) : null,
         bold: true,
       ),
       if ((t.isOrder || t.isWholesale) && t.customerName != null)
@@ -402,20 +414,20 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           bold: true,
         )
       else if (t.storeName.isNotEmpty && AppScope.of(context).stores.length > 1)
-        _InfoRow(icon: Icons.storefront_outlined, text: 'Cửa hàng: ${t.storeName}', color: Colors.black54),
+        _InfoRow(icon: Icons.storefront_outlined, text: 'Cửa hàng: ${t.storeName}', color: Color(Brand.muted)),
       if (t.assignedTo != null) _InfoRow(icon: Icons.badge_outlined, text: 'Người làm: ${t.assignedTo}'),
       if (t.assignedGroupName != null) _InfoRow(icon: Icons.groups_outlined, text: 'Nhóm: ${t.assignedGroupName}'),
       if (t.createdBy.isNotEmpty)
         _InfoRow(
           icon: Icons.person_add_alt_outlined,
           text: 'Tạo bởi ${t.createdBy}${t.createdAt != null ? ' · ${fmtDateTime(t.createdAt)}' : ''}',
-          color: Colors.black54,
+          color: Color(Brand.muted),
         ),
       if (t.editedBy != null)
         _InfoRow(
           icon: Icons.edit_note,
           text: 'Sửa lần cuối: ${t.editedBy}${t.editedAt != null ? ' · ${fmtDateTime(t.editedAt)}' : ''}',
-          color: Colors.black54,
+          color: Color(Brand.muted),
         ),
       if (t.items.isNotEmpty) ...[
         _Heading(
@@ -450,13 +462,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                     children: [
                       Text(i.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
                       if (i.note != null && i.note!.isNotEmpty)
-                        Text(i.note!, style: const TextStyle(color: Colors.black54)),
+                        Text(i.note!, style: const TextStyle(color: Color(Brand.muted))),
                       if ((t.isMaterial || t.isTransfer) && i.receivedQty != null)
                         Text(
                           'Thực nhận ${fmtQty(i.receivedQty!)}${(i.unit ?? '').isEmpty ? '' : ' ${i.unit}'}',
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: i.receivedQty != i.qty ? Colors.orange.shade800 : Colors.green.shade700,
+                            color: i.receivedQty != i.qty ? Color(Brand.warn) : Color(Brand.good),
                           ),
                         ),
                       if (t.isStocktake)
@@ -468,8 +480,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
                             color: i.countedQty == null
-                                ? Colors.black45
-                                : (i.countedQty == i.qty ? Colors.green.shade700 : Colors.red.shade700),
+                                ? Color(Brand.muted)
+                                : (i.countedQty == i.qty ? Color(Brand.good) : Color(Brand.danger)),
                           ),
                         ),
                     ],
@@ -497,7 +509,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: t.invoiceError != null && t.invoiceCode == null ? Colors.red.shade50 : const Color(Brand.cream),
+            color: t.invoiceError != null && t.invoiceCode == null
+                ? Color(Brand.dangerBgLight)
+                : const Color(Brand.cream),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Text(
@@ -537,7 +551,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             padding: EdgeInsets.only(top: 4),
             child: Text(
               'Gọi ship được khi bánh đã xong (bước "Đã xong" trở đi).',
-              style: TextStyle(color: Colors.black54),
+              style: TextStyle(color: Color(Brand.muted)),
             ),
           ),
       ],
@@ -554,13 +568,14 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         const SizedBox(height: 12),
         _notifyBox(t),
       ],
+      ViolationsSection(key: ValueKey('vio-${t.id}'), task: t),
       CommentsSection(taskId: t.id, comments: _comments, onChanged: _loadComments),
     ];
   }
 
   Widget _notifyBox(ProductionTask t) {
     final ok = t.notifyError == null && t.customerNotifiedAt != null;
-    final color = ok ? Colors.green.shade800 : Colors.red.shade700;
+    final color = ok ? Color(Brand.good) : Color(Brand.danger);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -663,7 +678,7 @@ class _Heading extends StatelessWidget {
     padding: const EdgeInsets.only(top: 18, bottom: 8),
     child: Text(
       text.toUpperCase(),
-      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.black45, letterSpacing: 0.6),
+      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(Brand.muted), letterSpacing: 0.6),
     ),
   );
 }
@@ -683,7 +698,7 @@ class _InfoRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: color ?? Colors.black54),
+          Icon(icon, size: 18, color: color ?? Color(Brand.muted)),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -734,7 +749,7 @@ class _StepTile extends StatelessWidget {
           ? const Icon(Icons.check, size: 16, color: Colors.white)
           : Text(
               '${index + 1}',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isNext ? orange : Colors.black45),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isNext ? orange : Color(Brand.muted)),
             ),
     );
     final tags = <String>[
@@ -766,23 +781,23 @@ class _StepTile extends StatelessWidget {
                     step.label + (tags.isEmpty ? '' : '  ·  ${tags.join(' · ')}'),
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: done ? Colors.black87 : (isNext ? const Color(Brand.brown) : Colors.black45),
+                      color: done ? Colors.black87 : (isNext ? const Color(Brand.brown) : Color(Brand.muted)),
                     ),
                   ),
                   if (e != null)
                     Text(
                       '${e.by} · ${fmtDateTime(e.at)}${(e.note ?? '').isNotEmpty ? ' · ${e.note}' : ''}',
-                      style: const TextStyle(fontSize: 12, color: Colors.black54),
+                      style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
                     )
                   else if (!done)
                     Text(
                       'Do ${actorLabels[step.actor] ?? step.actor} xác nhận${step.hint != null ? ' · ${step.hint}' : ''}',
-                      style: const TextStyle(fontSize: 12, color: Colors.black38),
+                      style: const TextStyle(fontSize: 12, color: Color(Brand.faint)),
                     ),
                   if (e != null && e.stock.isNotEmpty)
                     Text(
                       'Kho thành phẩm: ${e.stock.join(', ')}',
-                      style: TextStyle(fontSize: 12, color: Colors.green.shade800),
+                      style: TextStyle(fontSize: 12, color: Color(Brand.good)),
                     ),
                   if (e != null && e.photos.isNotEmpty) ...[
                     const SizedBox(height: 6),

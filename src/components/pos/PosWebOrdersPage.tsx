@@ -180,7 +180,7 @@ export default function PosWebOrdersPage() {
   const runStep = useCallback(
     async (t: Task, step: WorkflowStep) => {
       if (!canDoStep(rights, step)) return toast(`Bước "${step.label}" không thuộc quyền của tài khoản này`, 'error');
-      if (step.requirePhoto || step.requireChecklist || step.stock !== 'none') return setStepping({ task: t, step });
+      if (step.requirePhoto || step.requireChecklist || !!step.checklistIds?.length || step.stock !== 'none') return setStepping({ task: t, step });
       const final = t.Steps[t.Steps.length - 1]?.key === step.key;
       if (final && !window.confirm(`Xác nhận "${step.label}" cho đơn ${t.OrderCode || t.Code}?\nĐơn sẽ chuyển "Hoàn thành" và tích điểm cho khách.`)) return;
       setBusyId(t.Id);

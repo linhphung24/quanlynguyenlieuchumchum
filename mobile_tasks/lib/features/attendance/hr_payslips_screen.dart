@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../config.dart';
+
 import '../../api.dart';
 import '../../session.dart';
 import '../../ui/widgets.dart';
@@ -103,7 +105,7 @@ class _PayslipsScreenState extends State<PayslipsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Thời gian', style: TextStyle(color: Colors.black54)),
+                          const Text('Thời gian', style: TextStyle(color: Color(Brand.muted))),
                           Text(
                             _periodLabel,
                             style: const TextStyle(color: hrBrand, fontSize: 17, fontWeight: FontWeight.w600),
@@ -184,7 +186,7 @@ class _PayslipCard extends StatelessWidget {
                         ? 'Đã phản hồi'
                         : 'Chưa xác nhận',
                   ].join(' · '),
-                  style: TextStyle(fontSize: 13, color: st == null ? const Color(0xFFD97706) : Colors.black54),
+                  style: TextStyle(fontSize: 13, color: st == null ? const Color(0xFFD97706) : Color(Brand.muted)),
                 ),
               ],
             ),
@@ -192,7 +194,7 @@ class _PayslipCard extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              const Text('Thực lĩnh', style: TextStyle(fontSize: 12, color: Colors.black45)),
+              const Text('Thực lĩnh', style: TextStyle(fontSize: 12, color: Color(Brand.muted))),
               Text(
                 fmtMoney(p['Net']),
                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: hrBrand),
@@ -270,7 +272,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
           const SizedBox(height: 18),
           const Text('Bảo mật 2 lớp', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
-          const Text('Nhập mật khẩu để tiếp tục', style: TextStyle(color: Colors.black54, fontSize: 15)),
+          const Text('Nhập mật khẩu để tiếp tục', style: TextStyle(color: Color(Brand.muted), fontSize: 15)),
           const SizedBox(height: 18),
           TextField(
             controller: _c,
@@ -391,7 +393,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
               children: [
                 Text(label, style: TextStyle(fontWeight: bold ? FontWeight.w700 : null)),
                 if (note != null && note.isNotEmpty)
-                  Text(note, style: const TextStyle(fontSize: 12, color: Colors.black45)),
+                  Text(note, style: const TextStyle(fontSize: 12, color: Color(Brand.muted))),
               ],
             ),
           ),
@@ -434,7 +436,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
           HrCard(
             child: Column(
               children: [
-                const Text('Tiền thực nhận', style: TextStyle(color: Colors.black54)),
+                const Text('Tiền thực nhận', style: TextStyle(color: Color(Brand.muted))),
                 Text(
                   fmtMoney(p['Net']),
                   style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: hrBrand),
@@ -447,7 +449,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
                       d['position'],
                     ].where((x) => x != null && '$x'.isNotEmpty).join(' · '),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13, color: Colors.black54),
+                    style: const TextStyle(fontSize: 13, color: Color(Brand.muted)),
                   ),
               ],
             ),
@@ -492,23 +494,23 @@ class _PayslipScreenState extends State<PayslipScreen> {
                 '${l['label']}',
                 asNum(l['amount']) == 0 ? '0' : '-${fmtMoney(l['amount'])}',
                 note: l['note'] as String?,
-                color: asNum(l['amount']) == 0 ? null : Colors.red.shade700,
+                color: asNum(l['amount']) == 0 ? null : Color(Brand.danger),
               ),
             const Divider(),
-            row('Tổng giảm trừ', '-${fmtMoney(p['Deductions'])}', bold: true, color: Colors.red.shade700),
+            row('Tổng giảm trừ', '-${fmtMoney(p['Deductions'])}', bold: true, color: Color(Brand.danger)),
           ]),
           const SizedBox(height: 12),
           HrCard(child: row('4. Tiền thực nhận', fmtMoney(p['Net']), bold: true, color: hrBrand)),
           if (note.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(note, style: const TextStyle(fontSize: 13, color: Colors.black54)),
+            Text(note, style: const TextStyle(fontSize: 13, color: Color(Brand.muted))),
           ],
           const SizedBox(height: 12),
           if (_status == 'confirmed')
             Text(
               'Bạn đã xác nhận phiếu lương này.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.green.shade700),
+              style: TextStyle(color: Color(Brand.good)),
             )
           else if (_status == 'feedback')
             const Text(

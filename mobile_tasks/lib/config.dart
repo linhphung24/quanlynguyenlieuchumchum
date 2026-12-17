@@ -22,4 +22,28 @@ class Brand {
   static const orange = 0xFFC8773A;
   static const cream = 0xFFFDF6EC;
   static const brown = 0xFF1A0F07;
+
+  // Phong cách C "Đậm & rõ" (16/12/2026) — khớp bảng màu Tailwind của web (tailwind.config.ts)
+  static const bg = 0xFFF4EFE8; // nền trang be
+  static const muted = 0xFF7A6656; // chữ phụ
+  static const faint = 0xFFA8968A; // chữ mờ / gợi ý
+  static const line = 0xFFE6DCCF; // đường kẻ, viền
+  static const lineStrong = 0xFFD6C7B6;
+  static const sub = 0xFF5B4A3B; // chữ phụ đậm
+  static const surface50 = 0xFFF8F4EF;
+  static const surface100 = 0xFFF1EAE1;
+  static const danger = 0xFF8C1D16; // chữ đỏ (hết / lỗi / quá hạn)
+  static const dangerMid = 0xFFB3261E;
+  static const dangerSoft = 0xFFF6B6B0;
+  static const dangerBg = 0xFFFBD9D6;
+  static const dangerBgLight = 0xFFFDEEEC;
+  static const good = 0xFF1F5E3A; // chữ xanh (tốt / đã duyệt)
+  static const goodMid = 0xFF2E7D4F;
+  static const goodSoft = 0xFFB9DFC6;
+  static const goodBg = 0xFFEEF7F1;
+  static const warn = 0xFF6B3A10; // chữ vàng cảnh báo
+  static const warnSoft = 0xFFFDD39A;
+  static const warnBg = 0xFFFFE7C7;
+  static const warnBgLight = 0xFFFFF7EC;
+  static const orangeBg = 0xFFFDF4EA;
 }

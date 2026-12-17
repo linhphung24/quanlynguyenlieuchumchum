@@ -45,9 +45,9 @@ String fmtItem(TaskItem i) => '${fmtQty(i.qty)}${(i.unit ?? '').isEmpty ? ' ×' 
 
 /// Màu theo mức ưu tiên: Gấp đỏ, Cao cam, Bình thường xám, Thấp xám nhạt.
 (Color fg, Color bg) priorityColors(int p) => switch (p) {
-  >= 3 => (Colors.red.shade700, Colors.red.shade50),
+  >= 3 => (Color(Brand.danger), Color(Brand.dangerBgLight)),
   2 => (const Color(0xFFB45309), const Color(0xFFFEF3C7)),
-  0 => (Colors.grey.shade600, Colors.grey.shade100),
+  0 => (Color(Brand.sub), Color(Brand.surface100)),
   _ => (Colors.blueGrey.shade700, Colors.blueGrey.shade50),
 };
 
@@ -89,10 +89,10 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final (Color fg, Color bg) = switch (task.status) {
       'doing' => (const Color(Brand.orange), const Color(0xFFFCEBDD)),
-      'done' => (Colors.green.shade800, Colors.green.shade50),
-      'received' => (Colors.teal.shade800, Colors.teal.shade50),
-      'delivered' => (Colors.grey.shade700, Colors.grey.shade100),
-      'cancelled' => (Colors.grey.shade700, Colors.grey.shade200),
+      'done' => (Color(Brand.good), Color(Brand.goodBg)),
+      'received' => (Color(Brand.warn), Color(Brand.orangeBg)),
+      'delivered' => (Color(Brand.sub), Color(Brand.surface100)),
+      'cancelled' => (Color(Brand.sub), Color(Brand.line)),
       _ => (Colors.blueGrey.shade800, Colors.blueGrey.shade50),
     };
     return Container(
@@ -129,12 +129,12 @@ class KindChip extends StatelessWidget {
             ? Icons.fact_check_outlined
             : Icons.bakery_dining_outlined,
         size: 14,
-        color: task.kind == 'waste' ? Colors.red.shade700 : Colors.black54,
+        color: task.kind == 'waste' ? Color(Brand.danger) : Color(Brand.muted),
       ),
       const SizedBox(width: 4),
       Text(
         taskKindLabels[task.kind] ?? task.kind,
-        style: TextStyle(fontSize: 12, color: task.kind == 'waste' ? Colors.red.shade700 : Colors.black54),
+        style: TextStyle(fontSize: 12, color: task.kind == 'waste' ? Color(Brand.danger) : Color(Brand.muted)),
       ),
     ],
   );
@@ -187,7 +187,7 @@ void showSnack(BuildContext context, String text, {bool error = false}) {
     ..showSnackBar(
       SnackBar(
         content: Text(text),
-        backgroundColor: error ? Colors.red.shade700 : null,
+        backgroundColor: error ? Color(Brand.danger) : null,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -209,17 +209,17 @@ class StepProgress extends StatelessWidget {
           children: [
             for (var i = 0; i < steps.length; i++)
               if (!steps[i].notApplicable) ...[
-              if (i > 0) const SizedBox(width: 3),
-              Expanded(
-                child: Container(
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: i <= task.stepIndex ? const Color(Brand.orange) : Colors.black12,
-                    borderRadius: BorderRadius.circular(2),
+                if (i > 0) const SizedBox(width: 3),
+                Expanded(
+                  child: Container(
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: i <= task.stepIndex ? const Color(Brand.orange) : Colors.black12,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
           ],
         ),
         const SizedBox(height: 4),
@@ -227,7 +227,7 @@ class StepProgress extends StatelessWidget {
           '${steps.take(task.stepIndex + 1).where((s) => !s.notApplicable).length}/${steps.where((s) => !s.notApplicable).length} · ${task.currentStepLabel}${next.isNotEmpty ? '  →  ${next.first.label}' : ''}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 12, color: Colors.black54),
+          style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
         ),
       ],
     );

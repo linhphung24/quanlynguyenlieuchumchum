@@ -76,9 +76,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         break;
       }
       case 'checklist': {
-        const d = need(rights.edit);
+        // Mục bắt buộc của bước quy trình: ai làm được bước (kể cả quầy chỉ có quyền xem) đều tích được — kiểm tra trong updateChecklist
+        const d = need(rights.view);
         if (d) return d;
-        task = await updateChecklist(id, body, a.user);
+        task = await updateChecklist(id, body, a.user, { canEdit: rights.edit, canManage: rights.create });
         break;
       }
       case 'update': {

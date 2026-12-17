@@ -1,4 +1,3 @@
-
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -28,9 +27,9 @@ String expenseStatusLabel(dynamic s) => switch ('$s') {
 };
 
 Color expenseStatusColor(dynamic s) => switch ('$s') {
-  'approved' => Colors.green.shade700,
-  'rejected' => Colors.red.shade700,
-  'cancelled' => Colors.black45,
+  'approved' => Color(Brand.good),
+  'rejected' => Color(Brand.danger),
+  'cancelled' => Color(Brand.muted),
   _ => const Color(Brand.orange),
 };
 
@@ -44,7 +43,10 @@ class ExpenseStatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(color: c.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
-      child: Text(expenseStatusLabel(status), style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w600)),
+      child: Text(
+        expenseStatusLabel(status),
+        style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w600),
+      ),
     );
   }
 }
@@ -161,7 +163,7 @@ class _CreateExpenseScreenState extends State<CreateExpenseScreen> {
   Widget _photoSection(String title, String hint, List<XFile> list) => SalesCard(
     title: '$title (${list.length})',
     children: [
-      Text(hint, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+      Text(hint, style: const TextStyle(color: Color(Brand.muted), fontSize: 12)),
       const SizedBox(height: 8),
       Wrap(
         spacing: 8,
@@ -180,7 +182,7 @@ class _CreateExpenseScreenState extends State<CreateExpenseScreen> {
                   child: InkWell(
                     onTap: _saving ? null : () => setState(() => list.removeAt(i)),
                     child: Container(
-                      decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                      decoration: const BoxDecoration(color: Color(Brand.muted), shape: BoxShape.circle),
                       padding: const EdgeInsets.all(3),
                       child: const Icon(Icons.close, size: 16, color: Colors.white),
                     ),
@@ -216,7 +218,9 @@ class _CreateExpenseScreenState extends State<CreateExpenseScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Lập phiếu chi', style: TextStyle(fontWeight: FontWeight.w700))),
+    appBar: AppBar(
+      title: const Text('Lập phiếu chi', style: TextStyle(fontWeight: FontWeight.w700)),
+    ),
     body: AbsorbPointer(
       absorbing: _saving,
       child: ListView(
@@ -227,7 +231,7 @@ class _CreateExpenseScreenState extends State<CreateExpenseScreen> {
               if (widget.shiftCode != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Text('Chi từ két ca ${widget.shiftCode}', style: const TextStyle(color: Colors.black54)),
+                  child: Text('Chi từ két ca ${widget.shiftCode}', style: const TextStyle(color: Color(Brand.muted))),
                 ),
               TextField(
                 controller: _amount,
@@ -240,7 +244,10 @@ class _CreateExpenseScreenState extends State<CreateExpenseScreen> {
               if (_amountValue > 0)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(fmtMoney(_amountValue), style: const TextStyle(color: Color(Brand.orange), fontWeight: FontWeight.w600)),
+                  child: Text(
+                    fmtMoney(_amountValue),
+                    style: const TextStyle(color: Color(Brand.orange), fontWeight: FontWeight.w600),
+                  ),
                 ),
               const SizedBox(height: 12),
               TextField(
@@ -266,7 +273,11 @@ class _CreateExpenseScreenState extends State<CreateExpenseScreen> {
             ],
           ),
           _photoSection('Ảnh hàng hóa *', 'Chụp rõ hàng đã mua.', _goods),
-          _photoSection('Ảnh giấy biên nhận / hóa đơn *', 'Chụp giấy biên nhận, hóa đơn hoặc phiếu thu của người bán.', _receipts),
+          _photoSection(
+            'Ảnh giấy biên nhận / hóa đơn *',
+            'Chụp giấy biên nhận, hóa đơn hoặc phiếu thu của người bán.',
+            _receipts,
+          ),
           const SizedBox(height: 8),
           if (_saving) ...[
             LinearProgressIndicator(value: _progress > 0 && _progress < 1 ? _progress : null),
@@ -334,7 +345,7 @@ class _ExpenseDetailScreenState extends State<ExpenseDetailScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Không')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            style: FilledButton.styleFrom(backgroundColor: Color(Brand.danger)),
             onPressed: () => Navigator.pop(c, true),
             child: const Text('Huỷ phiếu'),
           ),
@@ -381,7 +392,9 @@ class _ExpenseDetailScreenState extends State<ExpenseDetailScreen> {
         if (!didPop) Navigator.of(context).pop(_changed);
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(v == null ? 'Phiếu chi' : '${v['Code']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+        appBar: AppBar(
+          title: Text(v == null ? 'Phiếu chi' : '${v['Code']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        ),
         body: _error != null
             ? Center(child: Text(_error!))
             : v == null
@@ -398,14 +411,17 @@ class _ExpenseDetailScreenState extends State<ExpenseDetailScreen> {
                             Expanded(
                               child: Text(
                                 fmtMoney(v['Amount']),
-                                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.red.shade700),
+                                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Color(Brand.danger)),
                               ),
                             ),
                             ExpenseStatusChip(v['Status']),
                           ],
                         ),
                         const SizedBox(height: 6),
-                        Text('${v['Content'] ?? ''}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                        Text(
+                          '${v['Content'] ?? ''}',
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                        ),
                         const SizedBox(height: 8),
                         if ('${v['Payee'] ?? ''}'.isNotEmpty) SalesRow('Nơi mua / người nhận', '${v['Payee']}'),
                         SalesRow('Người lập', '${v['CreatedBy'] ?? ''}', hint: fmtDT(v['CreatedAt'])),
@@ -420,7 +436,10 @@ class _ExpenseDetailScreenState extends State<ExpenseDetailScreen> {
                           SalesRow(
                             expenseStatusLabel(v['Status']),
                             '${v['ReviewedBy'] ?? ''}',
-                            hint: [fmtDT(v['ReviewedAt']), if ('${v['ReviewNote'] ?? ''}'.isNotEmpty) '${v['ReviewNote']}'].join(' · '),
+                            hint: [
+                              fmtDT(v['ReviewedAt']),
+                              if ('${v['ReviewNote'] ?? ''}'.isNotEmpty) '${v['ReviewNote']}',
+                            ].join(' · '),
                             color: expenseStatusColor(v['Status']),
                           ),
                           if (v['CashVoucherCode'] != null) SalesRow('Phiếu chi sổ quỹ', '${v['CashVoucherCode']}'),
@@ -431,7 +450,7 @@ class _ExpenseDetailScreenState extends State<ExpenseDetailScreen> {
                     if (canCancel)
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.red.shade700,
+                          foregroundColor: Color(Brand.danger),
                           minimumSize: const Size.fromHeight(48),
                         ),
                         onPressed: _busy ? null : _cancel,

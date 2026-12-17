@@ -51,7 +51,25 @@ export default function StepModal({
   // Bước chụp từng chiếc: 1 ảnh / bánh → cho phép nhiều ảnh hơn (server tối đa 40)
   const maxFiles = Math.min(40, Math.max(MAX, minPhotos));
   const notify = step.notifyCustomer && task.Kind === 'order';
-  const checklistLeft = step.requireChecklist ? task.Checklist.filter((c) => !c.done).length : 0;
+  // Checklist của việc (tích ngay trong hộp thoại — mục bắt buộc của bước lấy từ quy trình)
+  const [checklist, setChecklist] = useState(task.Checklist);
+  const [ticking, setTicking] = useState<string | null>(null);
+  const stepItems = checklist.filter((c) => c.stepKey === step.key);
+  const checklistLeft = (step.requireChecklist ? checklist : stepItems).filter((c) => !c.done).length;
+  const tick = async (id: string, done: boolean) => {
+    setTicking(id);
+    try {
+      const d = await api<{ task: Task }>(`/api/production/tasks/${task.Id}`, {
+        method: 'PATCH',
+        body: { action: 'checklist', op: 'toggle', itemId: id, done },
+      });
+      setChecklist(d.task.Checklist);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setTicking(null);
+    }
+  };
   const skipped = task.Steps.slice(task.StepIndex + 1, task.Steps.findIndex((s) => s.key === step.key));
 
   const add = (list: FileList | File[] | null) => {
@@ -316,12 +334,43 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
               </span>
             </li>
           )}
-          {step.requireChecklist && (
+          {(step.requireChecklist || stepItems.length > 0) && (
             <li className={`flex gap-2 ${checklistLeft ? 'text-rose-700' : 'text-emerald-700'}`}>
               <Icon name="check" /> {checklistLeft ? `Còn ${checklistLeft} mục checklist chưa tích` : 'Đã tích hết checklist'}
             </li>
           )}
         </ul>
+
+        {(stepItems.length > 0 || (step.requireChecklist && checklist.length > 0)) && (
+          <div>
+            <label className={labelCls}>
+              Checklist bắt buộc của bước ({(step.requireChecklist ? checklist : stepItems).filter((c) => c.done).length}/
+              {(step.requireChecklist ? checklist : stepItems).length})
+            </label>
+            <div className="rounded-lg border border-slate-200 divide-y divide-slate-100">
+              {(step.requireChecklist ? checklist : stepItems).map((c) => (
+                <label key={c.id} className="flex items-center gap-2.5 px-3 py-2 cursor-pointer hover:bg-slate-50">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    checked={c.done}
+                    disabled={ticking === c.id || saving}
+                    onChange={() => tick(c.id, !c.done)}
+                  />
+                  <span className={`flex-1 text-sm ${c.done ? 'line-through text-slate-400' : 'text-slate-800'}`}>{c.text}</span>
+                  {c.done && c.doneBy && <span className="text-[10px] text-slate-400">{c.doneBy}</span>}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {step.printLabels && (
+          <p className="text-[12px] text-[#6b3a10] bg-[#ffe7c7] rounded px-2 py-1.5">
+            Xong bước sẽ đẩy {task.Items.reduce((n, i) => n + Math.max(0, Math.round(Number(i.qty) || 0)), 0)} tem sang quầy (POS → In tem
+            mã vạch → Tem chờ in){step.photoPerUnit ? ' — mỗi chiếc đã chụp 1 tem riêng' : ''}.
+          </p>
+        )}
 
         <div>
           <label className={labelCls}>

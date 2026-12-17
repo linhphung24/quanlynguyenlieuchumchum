@@ -60,7 +60,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     } catch (e) {
       if (mounted) {
         setState(
-          () => _error = e is ApiException && e.status == 404 ? 'Server chưa hỗ trợ chấm công — cần cập nhật server' : errorMessage(e),
+          () => _error = e is ApiException && e.status == 404
+              ? 'Server chưa hỗ trợ chấm công — cần cập nhật server'
+              : errorMessage(e),
         );
       }
     } finally {
@@ -91,7 +93,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       if (qr != null) {
         fields['qr'] = qr;
       } else {
-        final pos = await _position(required: !photo && !_anyMethod('wifi') && !_anyMethod('qr') && !_anyMethod('photo'));
+        final pos = await _position(
+          required: !photo && !_anyMethod('wifi') && !_anyMethod('qr') && !_anyMethod('photo'),
+        );
         if (pos != null) {
           fields['lat'] = '${pos.latitude}';
           fields['lng'] = '${pos.longitude}';
@@ -131,7 +135,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       await showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
-          icon: const Icon(Icons.check_circle, color: Colors.green, size: 48),
+          icon: const Icon(Icons.check_circle, color: Color(Brand.goodMid), size: 48),
           title: Text(msg, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17)),
           actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
         ),
@@ -142,7 +146,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       await showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
-          icon: Icon(Icons.error_outline, color: Colors.red.shade700, size: 44),
+          icon: Icon(Icons.error_outline, color: Color(Brand.danger), size: 44),
           title: const Text('Chưa chấm được công'),
           content: Text(errorMessage(e)),
           actions: [
@@ -270,7 +274,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     backgroundColor: hrBg,
     appBar: hrAppBar(
       'Chấm công',
-      actions: [IconButton(tooltip: 'Vị trí & Wi-Fi của máy', icon: const Icon(Icons.my_location_outlined), onPressed: _showDeviceInfo)],
+      actions: [
+        IconButton(
+          tooltip: 'Vị trí & Wi-Fi của máy',
+          icon: const Icon(Icons.my_location_outlined),
+          onPressed: _showDeviceInfo,
+        ),
+      ],
     ),
     body: _punchBody(),
   );
@@ -285,7 +295,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text(_error!, style: TextStyle(color: Colors.red.shade700)),
+              child: Text(_error!, style: TextStyle(color: Color(Brand.danger))),
             ),
           if (_loading && d == null)
             const Padding(
@@ -312,7 +322,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 ),
                 subtitle: const Text('Xem bảng công, giờ vào – ra từng ngày'),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TimesheetScreen())),
+                onTap: () =>
+                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TimesheetScreen())),
               ),
             ),
           ],
@@ -333,13 +344,18 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           children: [
             Text(
               DateFormat('HH:mm:ss').format(_now),
-              style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800, color: Color(Brand.brown), letterSpacing: 1),
+              style: const TextStyle(
+                fontSize: 40,
+                fontWeight: FontWeight.w800,
+                color: Color(Brand.brown),
+                letterSpacing: 1,
+              ),
             ),
-            Text(DateFormat("EEEE, dd/MM/yyyy", 'vi').format(_now), style: const TextStyle(color: Colors.black54)),
+            Text(DateFormat("EEEE, dd/MM/yyyy", 'vi').format(_now), style: const TextStyle(color: Color(Brand.muted))),
             const SizedBox(height: 10),
             Text(
               _isIn && lastAt != null ? 'Đang trong ca từ ${DateFormat('HH:mm').format(lastAt)}' : 'Chưa chấm vào',
-              style: TextStyle(fontWeight: FontWeight.w600, color: _isIn ? Colors.green.shade800 : Colors.black54),
+              style: TextStyle(fontWeight: FontWeight.w600, color: _isIn ? Color(Brand.good) : Color(Brand.muted)),
             ),
             if (shifts.isNotEmpty)
               Padding(
@@ -376,7 +392,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                         children: [
                           Icon(_isIn ? Icons.logout : Icons.fingerprint, size: 52),
                           const SizedBox(height: 6),
-                          Text(_isIn ? 'CHẤM RA' : 'CHẤM VÀO', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                          Text(
+                            _isIn ? 'CHẤM RA' : 'CHẤM VÀO',
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                          ),
                         ],
                       ),
               ),
@@ -404,7 +423,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   '${l['Name']}: ${[if ((l['Methods'] as List).contains('gps')) 'GPS ${l['RadiusM']} m', if ((l['Methods'] as List).contains('wifi')) 'Wi-Fi ${(l['WifiNames'] as List? ?? const []).join('/')}', if ((l['Methods'] as List).contains('qr')) 'QR', if ((l['Methods'] as List).contains('photo')) 'chụp ảnh'].join(', ')}',
               ].join('\n'),
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: Colors.black45),
+              style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
             ),
           ],
         ),
@@ -425,7 +444,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           if (punches.isEmpty)
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 4, 16, 14),
-              child: Text('Chưa có lượt chấm', style: TextStyle(color: Colors.black45)),
+              child: Text('Chưa có lượt chấm', style: TextStyle(color: Color(Brand.muted))),
             ),
           for (final p in punches) _PunchTile(p),
         ],
@@ -451,14 +470,21 @@ class _Card extends StatelessWidget {
     margin: EdgeInsets.zero,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
-      side: BorderSide(color: Colors.grey.shade200),
+      side: BorderSide(color: Color(Brand.line)),
     ),
     clipBehavior: Clip.antiAlias,
     child: child,
   );
 }
 
-const _methodLabels = {'gps': 'GPS', 'wifi': 'Wi-Fi', 'qr': 'Mã QR', 'photo': 'Chụp ảnh', 'manual': 'Thủ công', 'device': 'Máy vân tay'};
+const _methodLabels = {
+  'gps': 'GPS',
+  'wifi': 'Wi-Fi',
+  'qr': 'Mã QR',
+  'photo': 'Chụp ảnh',
+  'manual': 'Thủ công',
+  'device': 'Máy vân tay',
+};
 
 class _PunchTile extends StatelessWidget {
   const _PunchTile(this.p);
@@ -474,11 +500,11 @@ class _PunchTile extends StatelessWidget {
     final s = AppScope.of(context);
     return ListTile(
       dense: true,
-      leading: Icon(isIn ? Icons.login : Icons.logout, color: isIn ? Colors.green.shade700 : Colors.black54),
+      leading: Icon(isIn ? Icons.login : Icons.logout, color: isIn ? Color(Brand.good) : Color(Brand.muted)),
       title: Text(
         '${isIn ? 'Vào' : 'Ra'} ${at == null ? '' : DateFormat('HH:mm').format(at)}'
         '${late > 0 ? ' · muộn $late phút' : ''}${early > 0 ? ' · về sớm $early phút' : ''}',
-        style: TextStyle(fontWeight: FontWeight.w600, color: late > 0 || early > 0 ? Colors.red.shade700 : null),
+        style: TextStyle(fontWeight: FontWeight.w600, color: late > 0 || early > 0 ? Color(Brand.danger) : null),
       ),
       subtitle: Text(
         [
@@ -513,7 +539,11 @@ class _QrScanScreenState extends State<_QrScanScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Colors.black,
-    appBar: AppBar(title: const Text('Quét mã QR chấm công'), backgroundColor: Colors.black, foregroundColor: Colors.white),
+    appBar: AppBar(
+      title: const Text('Quét mã QR chấm công'),
+      backgroundColor: Colors.black,
+      foregroundColor: Colors.white,
+    ),
     body: Stack(
       alignment: Alignment.center,
       children: [
@@ -521,7 +551,10 @@ class _QrScanScreenState extends State<_QrScanScreen> {
           controller: _ctl,
           onDetect: (c) {
             if (_done) return;
-            final v = c.barcodes.map((b) => b.rawValue).whereType<String>().firstWhere((x) => x.startsWith('CCHR1.'), orElse: () => '');
+            final v = c.barcodes
+                .map((b) => b.rawValue)
+                .whereType<String>()
+                .firstWhere((x) => x.startsWith('CCHR1.'), orElse: () => '');
             if (v.isEmpty) return;
             _done = true;
             Navigator.of(context).pop(v);

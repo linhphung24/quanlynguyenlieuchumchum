@@ -205,7 +205,12 @@ class _ThreadScreenState extends State<ThreadScreen> {
       final text = _text.text.trim();
       if (text.isNotEmpty) form.fields.add(MapEntry('text', text));
       for (final f in files) {
-        form.files.add(MapEntry('files', MultipartFile.fromBytes(await f.readAsBytes(), filename: f.name.isEmpty ? 'anh.jpg' : f.name)));
+        form.files.add(
+          MapEntry(
+            'files',
+            MultipartFile.fromBytes(await f.readAsBytes(), filename: f.name.isEmpty ? 'anh.jpg' : f.name),
+          ),
+        );
       }
       await _api.post('$_base/send', data: form);
       if (text.isNotEmpty) _text.clear();
@@ -245,7 +250,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
                       children: [
                         Text(
                           '${channelLabels[t.channel] ?? t.channel} · ',
-                          style: const TextStyle(fontSize: 11, color: Colors.black45),
+                          style: const TextStyle(fontSize: 11, color: Color(Brand.muted)),
                         ),
                         Flexible(
                           child: AccountTag(
@@ -289,7 +294,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               child: Text(
                 'Phụ trách: ${t!.assignedTo}${t.status == 'done' ? ' · đã xong' : ''}',
-                style: const TextStyle(fontSize: 12, color: Colors.black54),
+                style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
               ),
             ),
           Expanded(child: _buildMessages(multi, t)),
@@ -305,7 +310,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(_error!, style: TextStyle(color: Colors.red.shade700)),
+          child: Text(_error!, style: TextStyle(color: Color(Brand.danger))),
         ),
       );
     }
@@ -313,7 +318,9 @@ class _ThreadScreenState extends State<ThreadScreen> {
     final rows = <Widget>[];
     for (var i = _messages.length - 1; i >= 0; i--) {
       final m = _messages[i];
-      rows.add(_Bubble(message: m, accountName: multi ? t?.accountName : null, api: _api, isGroup: t?.isGroup ?? false));
+      rows.add(
+        _Bubble(message: m, accountName: multi ? t?.accountName : null, api: _api, isGroup: t?.isGroup ?? false),
+      );
       final prev = i > 0 ? _messages[i - 1] : null;
       if (prev == null || !_sameDay(prev.sentAt, m.sentAt)) rows.add(_DayChip(fmtDay(m.sentAt)));
     }
@@ -343,7 +350,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
           padding: const EdgeInsets.all(12),
           child: Text(
             'Tài khoản kênh này đã ngắt kết nối — không thể gửi tin.',
-            style: TextStyle(color: Colors.red.shade700, fontSize: 13),
+            style: TextStyle(color: Color(Brand.danger), fontSize: 13),
           ),
         ),
       );
@@ -363,7 +370,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
                   child: Row(
                     children: [
-                      const Text('Gửi từ: ', style: TextStyle(fontSize: 11, color: Colors.black45)),
+                      const Text('Gửi từ: ', style: TextStyle(fontSize: 11, color: Color(Brand.muted))),
                       Flexible(
                         child: AccountTag(
                           name: t.accountName,
@@ -433,7 +440,7 @@ class _DayChip extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 10),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(color: const Color(0x0F000000), borderRadius: BorderRadius.circular(12)),
-      child: Text(label, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+      child: Text(label, style: const TextStyle(fontSize: 11, color: Color(Brand.muted))),
     ),
   );
 }
@@ -448,20 +455,24 @@ class _CallLine extends StatelessWidget {
     final m = message;
     final text = m.content ?? 'Cuộc gọi';
     final missed = text.toLowerCase().contains('nhỡ');
-    final color = missed ? Colors.red.shade700 : Colors.black54;
+    final color = missed ? Color(Brand.danger) : Color(Brand.muted);
     return Center(
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 6),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: missed ? Colors.red.shade50 : Colors.white,
+          color: missed ? Color(Brand.dangerBgLight) : Colors.white,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: missed ? Colors.red.shade200 : Colors.black12),
+          border: Border.all(color: missed ? Color(Brand.dangerSoft) : Colors.black12),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(missed ? Icons.phone_missed : (m.isOut ? Icons.call_made : Icons.call_received), size: 16, color: color),
+            Icon(
+              missed ? Icons.phone_missed : (m.isOut ? Icons.call_made : Icons.call_received),
+              size: 16,
+              color: color,
+            ),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
@@ -566,7 +577,7 @@ class _Bubble extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 4, top: 6),
                 child: Text(
                   m.senderName!,
-                  style: const TextStyle(fontSize: 11, color: Colors.black54, fontWeight: FontWeight.w600),
+                  style: const TextStyle(fontSize: 11, color: Color(Brand.muted), fontWeight: FontWeight.w600),
                 ),
               ),
             Container(
@@ -590,7 +601,7 @@ class _Bubble extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Text(meta, style: const TextStyle(fontSize: 10, color: Colors.black38)),
+              child: Text(meta, style: const TextStyle(fontSize: 10, color: Color(Brand.faint))),
             ),
           ],
         ),

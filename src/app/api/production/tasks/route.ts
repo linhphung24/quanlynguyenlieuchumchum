@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRights, requirePermission } from '@/lib/serverAuth';
 import { createManualTasks, listTasks, TASK_KINDS, TaskKind, TaskStatus } from '@/lib/production/tasks';
-import { assignBoardTabs, assignGroupTabs, getBoardConfig, isShipTab, SHIP_GROUP_TAB } from '@/lib/production/board';
+import { assignBoardTabs, assignFlowTabs, assignGroupTabs, getBoardConfig, isShipTab, SHIP_GROUP_TAB } from '@/lib/production/board';
 import { listGroups } from '@/lib/production/groups';
 import { canUseStore, requestedStoreId, resolveStoreId, storeErrorResponse } from '@/lib/stores';
 
@@ -13,7 +13,7 @@ const FEATURE = 'Menu_ProductionTasks';
 /**
  * GET ?channel=web (chỉ đơn đặt trên web) &fulfillment=pickup|delivery
  *     ?status=finished&days=3 (việc đã xong bước cuối quy trình trong N ngày, mới xong trước)
- *     ?status=open|board|todo|doing|done|received|delivered|cancelled|all &kind=order|retail|wholesale|ready &mine=1 &from=YYYY-MM-DD &to=YYYY-MM-DD
+ *     ?status=open|board|todo|doing|done|received|delivered|cancelled|all &kind=order|retail|wholesale|ready &mine=1 &q=<tìm theo tên/nội dung/bình luận/món/loại> &from=YYYY-MM-DD &to=YYYY-MM-DD
  * Trả kèm `rights` (view/create/edit) để app biết nút bước nào bấm được.
  * status=board: thêm `board` {mode, tabs, initialTab} (cấu hình ở Quản trị → App Bếp) + mỗi việc có `BoardTab` (id tab, '_other' = Khác).
  *   mode status: tab theo bộ lọc; mode group: mỗi tab là 1 tổ. Việc đã xếp sẵn theo compareBoardTasks.
@@ -32,6 +32,7 @@ export async function GET(req: NextRequest) {
       from: q.get('from') || undefined,
       to: q.get('to') || undefined,
       limit: Number(q.get('limit')) || undefined,
+      q: q.get('q') || undefined,
       channel: q.get('channel') === 'web' ? 'web' : undefined,
       fulfillment: q.get('fulfillment') === 'pickup' || q.get('fulfillment') === 'delivery' ? (q.get('fulfillment') as 'pickup' | 'delivery') : undefined,
       // ?store=1 → chỉ việc của cửa hàng đang chọn (chuyển hàng: kho đi hoặc kho đến). Không gửi = mọi cửa hàng
@@ -41,6 +42,15 @@ export async function GET(req: NextRequest) {
     const rights = { view: r.view, create: r.create, edit: r.edit };
     if (q.get('status') === 'board') {
       const cfg = await getBoardConfig();
+      if (cfg.mode === 'flow') {
+        // Đang làm · Chờ nhận việc · Dự kiến theo tổ của người xem; trong tab chia phần theo ưu tiên (sections: 'priority')
+        const f = assignFlowTabs(tasks, await listGroups(), a.user);
+        return NextResponse.json({
+          tasks: f.tasks,
+          rights,
+          board: { mode: 'flow', sections: 'priority', tabs: f.tabs, initialTab: f.initialTab },
+        });
+      }
       if (cfg.mode === 'group') {
         // Mỗi tab là 1 tổ; tab mở sẵn = tổ của người đang xem
         const g = assignGroupTabs(tasks, cfg, await listGroups(), a.user);

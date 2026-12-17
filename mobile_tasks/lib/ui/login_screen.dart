@@ -65,16 +65,12 @@ class _LoginScreenState extends State<LoginScreen> {
   List<Widget> _companyPicker(List<CompanyLogin> list) => [
     const Text(
       'Chọn công ty',
-      style: TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.w700,
-        color: Color(Brand.brown),
-      ),
+      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(Brand.brown)),
     ),
     const SizedBox(height: 4),
     Text(
       'Tài khoản ${_user.text.trim()} có ở ${list.length} công ty. Chọn công ty để làm việc — đổi lại được ở Cài đặt.',
-      style: const TextStyle(color: Colors.black54),
+      style: const TextStyle(color: Color(Brand.muted)),
     ),
     const SizedBox(height: 16),
     for (var i = 0; i < list.length; i++)
@@ -86,32 +82,18 @@ class _LoginScreenState extends State<LoginScreen> {
           side: BorderSide(color: Colors.black.withValues(alpha: 0.12)),
         ),
         child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 6,
-          ),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           leading: CircleAvatar(
             backgroundColor: const Color(Brand.orange).withValues(alpha: 0.12),
-            child: const Icon(
-              Icons.business_outlined,
-              color: Color(Brand.orange),
-            ),
+            child: const Icon(Icons.business_outlined, color: Color(Brand.orange)),
           ),
-          title: Text(
-            list[i].name,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-          subtitle: Text(
-            list[i].test ? 'Dữ liệu thử nghiệm' : 'Dữ liệu chính thức',
-          ),
+          title: Text(list[i].name, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(list[i].test ? 'Dữ liệu thử nghiệm' : 'Dữ liệu chính thức'),
           trailing: const Icon(Icons.chevron_right),
           onTap: _busy ? null : () => _choose(i),
         ),
       ),
-    if (_error != null) ...[
-      const SizedBox(height: 4),
-      _Banner(text: _error!, color: Colors.red.shade700),
-    ],
+    if (_error != null) ...[const SizedBox(height: 4), _Banner(text: _error!, color: Color(Brand.danger))],
     const SizedBox(height: 8),
     TextButton(
       onPressed: _busy ? null : () => setState(() => _choices = null),
@@ -143,27 +125,19 @@ class _LoginScreenState extends State<LoginScreen> {
                           color: const Color(Brand.orange),
                           borderRadius: BorderRadius.circular(18),
                         ),
-                        child: const Icon(
-                          Icons.cake_outlined,
-                          color: Color(Brand.cream),
-                          size: 38,
-                        ),
+                        child: const Icon(Icons.cake_outlined, color: Color(Brand.cream), size: 38),
                       ),
                     ),
                     const Text(
                       'Chum Chum',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        color: Color(Brand.brown),
-                      ),
+                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(Brand.brown)),
                     ),
                     const SizedBox(height: 4),
                     const Text(
                       'Chat khách hàng · Giao việc bếp · Bán hàng',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.black54),
+                      style: TextStyle(color: Color(Brand.muted)),
                     ),
                     const SizedBox(height: 28),
                     if (kIsWeb && Uri.base.host.startsWith('test.')) ...[
@@ -177,17 +151,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       ..._companyPicker(_choices!)
                     else ...[
                       if (notice != null) ...[
-                        _Banner(text: notice, color: Colors.amber.shade800),
+                        _Banner(text: notice, color: Color(Brand.warn)),
                         const SizedBox(height: 12),
                       ],
                       TextField(
                         controller: _user,
                         autofillHints: const [AutofillHints.username],
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Tên đăng nhập',
-                          border: OutlineInputBorder(),
-                        ),
+                        decoration: const InputDecoration(labelText: 'Tên đăng nhập', border: OutlineInputBorder()),
                       ),
                       const SizedBox(height: 12),
                       TextField(
@@ -199,39 +170,26 @@ class _LoginScreenState extends State<LoginScreen> {
                           labelText: 'Mật khẩu',
                           border: const OutlineInputBorder(),
                           suffixIcon: IconButton(
-                            icon: Icon(
-                              _hidePass
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                            ),
-                            onPressed: () =>
-                                setState(() => _hidePass = !_hidePass),
+                            icon: Icon(_hidePass ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                            onPressed: () => setState(() => _hidePass = !_hidePass),
                           ),
                         ),
                       ),
                       if (_error != null) ...[
                         const SizedBox(height: 12),
-                        _Banner(text: _error!, color: Colors.red.shade700),
+                        _Banner(text: _error!, color: Color(Brand.danger)),
                       ],
                       const SizedBox(height: 20),
                       FilledButton(
                         onPressed: _busy ? null : _submit,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(50),
-                        ),
+                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                         child: _busy
                             ? const SizedBox(
                                 width: 22,
                                 height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                               )
-                            : const Text(
-                                'Đăng nhập',
-                                style: TextStyle(fontSize: 16),
-                              ),
+                            : const Text('Đăng nhập', style: TextStyle(fontSize: 16)),
                       ),
                     ],
                   ],

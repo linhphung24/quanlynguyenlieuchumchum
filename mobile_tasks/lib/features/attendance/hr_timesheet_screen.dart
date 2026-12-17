@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../config.dart';
+
 import 'package:intl/intl.dart';
 
 import '../../session.dart';
@@ -128,14 +131,20 @@ class _MyTimesheetViewState extends State<MyTimesheetView> with AutomaticKeepAli
             padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
             child: Row(
               children: [
-                IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => _setMonth(DateTime(_month.year, _month.month - 1))),
+                IconButton(
+                  icon: const Icon(Icons.chevron_left),
+                  onPressed: () => _setMonth(DateTime(_month.year, _month.month - 1)),
+                ),
                 Expanded(
                   child: Text(
                     '${hrDmy.format(first)}  →  ${hrDmy.format(last)}',
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.black87),
                   ),
                 ),
-                IconButton(icon: const Icon(Icons.chevron_right), onPressed: () => _setMonth(DateTime(_month.year, _month.month + 1))),
+                IconButton(
+                  icon: const Icon(Icons.chevron_right),
+                  onPressed: () => _setMonth(DateTime(_month.year, _month.month + 1)),
+                ),
                 IconButton(
                   icon: const Icon(Icons.calendar_month_outlined),
                   onPressed: () async {
@@ -149,7 +158,7 @@ class _MyTimesheetViewState extends State<MyTimesheetView> with AutomaticKeepAli
           if (_error != null)
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(_error!, style: TextStyle(color: Colors.red.shade700)),
+              child: Text(_error!, style: TextStyle(color: Color(Brand.danger))),
             ),
           if (d == null && _error == null)
             const Padding(
@@ -198,9 +207,9 @@ class _MyTimesheetViewState extends State<MyTimesheetView> with AutomaticKeepAli
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           child: Row(
             children: [
-              Icon(Icons.lock_outline, size: 16, color: Colors.green.shade700),
+              Icon(Icons.lock_outline, size: 16, color: Color(Brand.good)),
               const SizedBox(width: 6),
-              Text('Bảng công tháng này đã khoá', style: TextStyle(color: Colors.green.shade700)),
+              Text('Bảng công tháng này đã khoá', style: TextStyle(color: Color(Brand.good))),
             ],
           ),
         ),
@@ -217,8 +226,18 @@ class _MyTimesheetViewState extends State<MyTimesheetView> with AutomaticKeepAli
               unit: hourly ? 'giờ' : null,
               sub: hourly ? null : '/${hrNum(std)}',
             ),
-            _KpiCard(color: const Color(0xFFF1EEFB), title: 'Tổng số giờ làm', value: hrHours(hrInt(t['minutes'])), unit: 'giờ'),
-            _KpiCard(color: const Color(0xFFE7F7F1), title: 'Tổng giờ làm thêm', value: hrHours(hrInt(t['otMinutes'])), unit: 'giờ'),
+            _KpiCard(
+              color: const Color(0xFFF1EEFB),
+              title: 'Tổng số giờ làm',
+              value: hrHours(hrInt(t['minutes'])),
+              unit: 'giờ',
+            ),
+            _KpiCard(
+              color: const Color(0xFFE7F7F1),
+              title: 'Tổng giờ làm thêm',
+              value: hrHours(hrInt(t['otMinutes'])),
+              unit: 'giờ',
+            ),
             _KpiCard(
               color: const Color(0xFFFDECEC),
               title: 'Đi muộn / về sớm',
@@ -278,7 +297,7 @@ class _MyTimesheetViewState extends State<MyTimesheetView> with AutomaticKeepAli
 }
 
 void showSnackErr(BuildContext context, String msg) =>
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.red.shade700));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), backgroundColor: Color(Brand.danger)));
 
 class _KpiCard extends StatelessWidget {
   const _KpiCard({required this.color, required this.title, required this.value, this.unit, this.sub});
@@ -314,7 +333,7 @@ class _KpiCard extends StatelessWidget {
             ],
           ),
         ),
-        if (sub != null) Text(sub!, style: const TextStyle(fontSize: 14, color: Colors.black45)),
+        if (sub != null) Text(sub!, style: const TextStyle(fontSize: 14, color: Color(Brand.muted))),
       ],
     ),
   );
@@ -331,7 +350,7 @@ class _MiniStat extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 18),
     decoration: BoxDecoration(
-      border: last ? null : Border(right: BorderSide(color: Colors.grey.shade300, width: 1.5)),
+      border: last ? null : Border(right: BorderSide(color: Color(Brand.lineStrong), width: 1.5)),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -341,7 +360,11 @@ class _MiniStat extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           value,
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: alert ? Colors.red.shade700 : Colors.black87),
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: alert ? Color(Brand.danger) : Colors.black87,
+          ),
         ),
       ],
     ),
@@ -363,7 +386,7 @@ class _SubTab extends StatelessWidget {
         children: [
           Text(
             label,
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: active ? hrBrand : Colors.black54),
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: active ? hrBrand : Color(Brand.muted)),
           ),
           const SizedBox(height: 8),
           Container(width: 28, height: 3, color: active ? hrBrand : Colors.transparent),
@@ -384,9 +407,12 @@ Widget _dateCell(String ymd, {bool today = false}) {
     children: [
       Text(
         d == null ? ymd : hrDm.format(d),
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: today ? hrBrand : Colors.black54),
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: today ? hrBrand : Color(Brand.muted)),
       ),
-      Text(d == null ? '' : _wdUpper.format(d).toUpperCase(), style: TextStyle(fontSize: 11, color: today ? hrBrand : Colors.black45)),
+      Text(
+        d == null ? '' : _wdUpper.format(d).toUpperCase(),
+        style: TextStyle(fontSize: 11, color: today ? hrBrand : Color(Brand.muted)),
+      ),
     ],
   );
 }
@@ -415,13 +441,19 @@ class _DayTable extends StatelessWidget {
       height: 56,
       alignment: Alignment.centerLeft,
       padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Text(t, style: const TextStyle(fontSize: 12, color: Colors.black45, height: 1.2)),
+      child: Text(t, style: const TextStyle(fontSize: 12, color: Color(Brand.muted), height: 1.2)),
     );
-    Color bg(int i, String date) => date == today ? const Color(0xFFFFF7ED) : (i.isOdd ? const Color(0xFFF7F7F8) : Colors.white);
+    Color bg(int i, String date) =>
+        date == today ? const Color(0xFFFFF7ED) : (i.isOdd ? const Color(0xFFF7F7F8) : Colors.white);
     String codeOf(Map<String, dynamic> d) => '${d['code'] ?? ''}';
 
     List<Map<String, dynamic>> reqsOf(String date) => requests
-        .where((r) => '${r['FromDate']}'.compareTo(date) <= 0 && '${r['ToDate']}'.compareTo(date) >= 0 && r['Status'] != 'cancelled')
+        .where(
+          (r) =>
+              '${r['FromDate']}'.compareTo(date) <= 0 &&
+              '${r['ToDate']}'.compareTo(date) >= 0 &&
+              r['Status'] != 'cancelled',
+        )
         .toList();
 
     Widget cell(double w, Widget child) => Container(
@@ -441,7 +473,7 @@ class _DayTable extends StatelessWidget {
           Container(
             width: 96,
             decoration: BoxDecoration(
-              border: Border(right: BorderSide(color: Colors.grey.shade300)),
+              border: Border(right: BorderSide(color: Color(Brand.lineStrong))),
             ),
             child: Column(
               children: [
@@ -473,7 +505,7 @@ class _DayTable extends StatelessWidget {
                             cell(
                               76,
                               IconButton(
-                                icon: const Icon(Icons.add_circle_outline, color: Colors.black54),
+                                icon: const Icon(Icons.add_circle_outline, color: Color(Brand.muted)),
                                 onPressed: () => onCreate!(DateTime.parse('${d['date']}')),
                               ),
                             ),
@@ -484,26 +516,46 @@ class _DayTable extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: d['absent'] == true || d['missingOut'] == true ? Colors.red.shade700 : Colors.black87,
+                                color: d['absent'] == true || d['missingOut'] == true
+                                    ? Color(Brand.danger)
+                                    : Colors.black87,
                               ),
                             ),
                           ),
-                          cell(84, Text(hrInt(d['minutes']) > 0 ? hrHours(hrInt(d['minutes'])) : '', style: const TextStyle(fontSize: 15))),
+                          cell(
+                            84,
+                            Text(
+                              hrInt(d['minutes']) > 0 ? hrHours(hrInt(d['minutes'])) : '',
+                              style: const TextStyle(fontSize: 15),
+                            ),
+                          ),
                           cell(
                             80,
                             Text(
                               hrInt(d['lateMinutes']) > 0 ? '${d['lateMinutes']}' : '',
-                              style: TextStyle(fontSize: 15, color: d['lateExcused'] == true ? Colors.black45 : Colors.red.shade700),
+                              style: TextStyle(
+                                fontSize: 15,
+                                color: d['lateExcused'] == true ? Color(Brand.muted) : Color(Brand.danger),
+                              ),
                             ),
                           ),
                           cell(
                             80,
                             Text(
                               hrInt(d['earlyMinutes']) > 0 ? '${d['earlyMinutes']}' : '',
-                              style: TextStyle(fontSize: 15, color: d['earlyExcused'] == true ? Colors.black45 : Colors.red.shade700),
+                              style: TextStyle(
+                                fontSize: 15,
+                                color: d['earlyExcused'] == true ? Color(Brand.muted) : Color(Brand.danger),
+                              ),
                             ),
                           ),
-                          cell(84, Text(hrHours(hrInt(d['otMinutes'])), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+                          cell(
+                            84,
+                            Text(
+                              hrHours(hrInt(d['otMinutes'])),
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                            ),
+                          ),
                           cell(
                             150,
                             Builder(
@@ -513,7 +565,7 @@ class _DayTable extends StatelessWidget {
                                   return Text(
                                     d['holiday'] != null ? '${d['holiday']}' : '–',
                                     maxLines: 2,
-                                    style: const TextStyle(color: Colors.black38),
+                                    style: const TextStyle(color: Color(Brand.faint)),
                                   );
                                 }
                                 return Text(
@@ -531,7 +583,9 @@ class _DayTable extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 13,
-                                    color: rs.any((r) => r['Status'] == 'pending') ? const Color(0xFFD97706) : Colors.black87,
+                                    color: rs.any((r) => r['Status'] == 'pending')
+                                        ? const Color(0xFFD97706)
+                                        : Colors.black87,
                                   ),
                                 );
                               },
@@ -593,15 +647,15 @@ class _PunchTable extends StatelessWidget {
               children: [
                 SizedBox(
                   width: 100,
-                  child: Text('NGÀY', style: TextStyle(fontSize: 12, color: Colors.black45)),
+                  child: Text('NGÀY', style: TextStyle(fontSize: 12, color: Color(Brand.muted))),
                 ),
-                Text('CHECK IN - CHECK OUT', style: TextStyle(fontSize: 12, color: Colors.black45)),
+                Text('CHECK IN - CHECK OUT', style: TextStyle(fontSize: 12, color: Color(Brand.muted))),
               ],
             ),
           ),
           Container(
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.grey.shade300),
+              border: Border.all(color: Color(Brand.lineStrong)),
               borderRadius: BorderRadius.circular(12),
             ),
             clipBehavior: Clip.antiAlias,
@@ -615,7 +669,9 @@ class _PunchTable extends StatelessWidget {
                       final late = ps.any((p) => hrInt(p['LateMinutes']) > 0 || hrInt(p['EarlyMinutes']) > 0);
                       return Container(
                         constraints: const BoxConstraints(minHeight: _rowH),
-                        color: date == today ? const Color(0xFFFFF7ED) : (i.isOdd ? const Color(0xFFF7F7F8) : Colors.white),
+                        color: date == today
+                            ? const Color(0xFFFFF7ED)
+                            : (i.isOdd ? const Color(0xFFF7F7F8) : Colors.white),
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         child: Row(
                           children: [
@@ -626,7 +682,9 @@ class _PunchTable extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
-                                  color: late ? Colors.red.shade700 : (ps.isEmpty ? Colors.black38 : Colors.black87),
+                                  color: late
+                                      ? Color(Brand.danger)
+                                      : (ps.isEmpty ? Color(Brand.faint) : Colors.black87),
                                 ),
                               ),
                             ),
@@ -690,7 +748,8 @@ class _CompanyViewState extends State<_CompanyView> with AutomaticKeepAliveClien
   Widget build(BuildContext context) {
     super.build(context);
     final q = _q.toLowerCase();
-    bool match(Map<String, dynamic> r) => q.isEmpty || '${r['Name']} ${r['Department'] ?? ''}'.toLowerCase().contains(q);
+    bool match(Map<String, dynamic> r) =>
+        q.isEmpty || '${r['Name']} ${r['Department'] ?? ''}'.toLowerCase().contains(q);
     return Column(
       children: [
         Container(
@@ -773,7 +832,7 @@ class _CompanyViewState extends State<_CompanyView> with AutomaticKeepAliveClien
           children: [
             HrStatBox(value: '${list.length}', label: 'Nhân viên'),
             const SizedBox(width: 8),
-            HrStatBox(value: '$punched', label: 'Đã chấm', color: Colors.green.shade700),
+            HrStatBox(value: '$punched', label: 'Đã chấm', color: Color(Brand.good)),
             const SizedBox(width: 8),
             HrStatBox(value: '$inShift', label: 'Đang trong ca', color: hrBrand),
           ],
@@ -796,16 +855,16 @@ class _CompanyViewState extends State<_CompanyView> with AutomaticKeepAliveClien
                       leading: Icon(
                         Icons.circle,
                         size: 12,
-                        color: on ? Colors.green.shade600 : (t == null ? Colors.black26 : Colors.black54),
+                        color: on ? Color(Brand.goodMid) : (t == null ? Colors.black26 : Color(Brand.muted)),
                       ),
                       title: Text('${r['Name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: Text(
                         t == null
                             ? 'Chưa chấm hôm nay${'${r['Department'] ?? ''}'.isEmpty ? '' : ' · ${r['Department']}'}'
                             : 'Vào ${fi == null ? '—' : hrHm.format(fi)} · Ra ${lo == null ? '—' : hrHm.format(lo)}${late > 0 ? ' · muộn $late phút' : ''}',
-                        style: TextStyle(color: late > 0 ? Colors.red.shade700 : null),
+                        style: TextStyle(color: late > 0 ? Color(Brand.danger) : null),
                       ),
-                      trailing: on ? Text('Trong ca', style: TextStyle(color: Colors.green.shade700, fontSize: 12)) : null,
+                      trailing: on ? Text('Trong ca', style: TextStyle(color: Color(Brand.good), fontSize: 12)) : null,
                       onTap: () => _openEmployee(r),
                     );
                   },
@@ -848,7 +907,10 @@ class _CompanyViewState extends State<_CompanyView> with AutomaticKeepAliveClien
                         if (late > 0) '$late lần muộn/sớm',
                         if (hrInt(t['absent']) > 0) '${t['absent']} ngày vắng',
                       ].join(' · '),
-                      style: TextStyle(fontSize: 13, color: late > 0 || hrInt(t['absent']) > 0 ? Colors.red.shade700 : Colors.black54),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: late > 0 || hrInt(t['absent']) > 0 ? Color(Brand.danger) : Color(Brand.muted),
+                      ),
                     ),
                   ],
                 ),
@@ -857,7 +919,7 @@ class _CompanyViewState extends State<_CompanyView> with AutomaticKeepAliveClien
                 hrNum(units),
                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: hrBrand),
               ),
-              const Text(' công', style: TextStyle(color: Colors.black54)),
+              const Text(' công', style: TextStyle(color: Color(Brand.muted))),
             ],
           ),
         );

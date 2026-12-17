@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../config.dart';
+
 import '../../../api.dart';
 import '../chat_services.dart';
 import '../models.dart';
@@ -263,7 +265,7 @@ class _InboxScreenState extends State<InboxScreen> {
             child: Text(
               _error ?? 'Chưa có hội thoại nào.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: _error != null ? Colors.red.shade700 : Colors.black45),
+              style: TextStyle(color: _error != null ? Color(Brand.danger) : Color(Brand.muted)),
             ),
           ),
         ],
@@ -272,13 +274,12 @@ class _InboxScreenState extends State<InboxScreen> {
     return ListView.separated(
       itemCount: _threads.length,
       separatorBuilder: (_, _) => const Divider(height: 1, indent: 72),
-      itemBuilder: (_, i) =>
-          _ThreadTile(
-            thread: _threads[i],
-            showAccount: multi,
-            onTap: () => _openThread(_threads[i]),
-            onLongPress: () => _threadMenu(_threads[i]),
-          ),
+      itemBuilder: (_, i) => _ThreadTile(
+        thread: _threads[i],
+        showAccount: multi,
+        onTap: () => _openThread(_threads[i]),
+        onLongPress: () => _threadMenu(_threads[i]),
+      ),
     );
   }
 }
@@ -318,7 +319,10 @@ class _ThreadTile extends StatelessWidget {
                           style: TextStyle(fontSize: 15, fontWeight: unread ? FontWeight.w700 : FontWeight.w500),
                         ),
                       ),
-                      Text(fmtListTime(t.lastMessageAt), style: const TextStyle(fontSize: 12, color: Colors.black45)),
+                      Text(
+                        fmtListTime(t.lastMessageAt),
+                        style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 2),
@@ -331,7 +335,7 @@ class _ThreadTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 13,
-                            color: unread ? Colors.black87 : Colors.black54,
+                            color: unread ? Colors.black87 : Color(Brand.muted),
                             fontWeight: unread ? FontWeight.w500 : null,
                           ),
                         ),
@@ -340,7 +344,10 @@ class _ThreadTile extends StatelessWidget {
                         Container(
                           margin: const EdgeInsets.only(left: 6),
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                          decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(10)),
+                          decoration: BoxDecoration(
+                            color: Color(Brand.dangerMid),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                           child: Text('${t.unreadCount}', style: const TextStyle(color: Colors.white, fontSize: 11)),
                         ),
                     ],
@@ -355,7 +362,7 @@ class _ThreadTile extends StatelessWidget {
                               margin: const EdgeInsets.only(right: 6),
                               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                               decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(4)),
-                              child: const Text('Nhóm', style: TextStyle(fontSize: 10, color: Colors.black54)),
+                              child: const Text('Nhóm', style: TextStyle(fontSize: 10, color: Color(Brand.muted))),
                             ),
                           if (showAccount)
                             Flexible(
@@ -368,12 +375,12 @@ class _ThreadTile extends StatelessWidget {
                             ),
                           if (t.assignedTo != null) ...[
                             const SizedBox(width: 8),
-                            const Icon(Icons.person_outline, size: 13, color: Colors.black38),
+                            const Icon(Icons.person_outline, size: 13, color: Color(Brand.faint)),
                             Flexible(
                               child: Text(
                                 t.assignedTo!,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11, color: Colors.black45),
+                                style: const TextStyle(fontSize: 11, color: Color(Brand.muted)),
                               ),
                             ),
                           ],

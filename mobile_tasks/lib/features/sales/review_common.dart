@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../config.dart';
+
 import 'sales_format.dart';
 
 /// Trạng thái duyệt hóa đơn điện tử của đơn POS (giống `lib/einvoice/review.ts` trên server).
@@ -38,11 +40,11 @@ class ReviewStateChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = switch (state) {
-      'published' => (Colors.green.shade50, Colors.green.shade800),
+      'published' => (Color(Brand.goodBg), Color(Brand.good)),
       'publishing' => (Colors.blueGrey.shade50, Colors.blueGrey.shade700),
-      'error' => (Colors.red.shade50, Colors.red.shade700),
-      'skipped' => (Colors.grey.shade200, Colors.grey.shade700),
-      _ => (Colors.amber.shade50, Colors.amber.shade900),
+      'error' => (Color(Brand.dangerBgLight), Color(Brand.danger)),
+      'skipped' => (Color(Brand.line), Color(Brand.sub)),
+      _ => (Color(Brand.warnBgLight), Color(Brand.warn)),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -62,8 +64,8 @@ class WarnChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-    decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(6)),
-    child: Text(text, style: TextStyle(color: Colors.red.shade700, fontSize: 11)),
+    decoration: BoxDecoration(color: Color(Brand.dangerBgLight), borderRadius: BorderRadius.circular(6)),
+    child: Text(text, style: TextStyle(color: Color(Brand.danger), fontSize: 11)),
   );
 }
 
@@ -114,7 +116,7 @@ Future<void> showApproveResults(BuildContext context, List<dynamic> results) {
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(
                   r['ok'] == true ? Icons.check_circle_outline : Icons.error_outline,
-                  color: r['ok'] == true ? Colors.green.shade700 : Colors.red.shade700,
+                  color: r['ok'] == true ? Color(Brand.good) : Color(Brand.danger),
                 ),
                 title: Text('${r['code'] ?? ''}'),
                 subtitle: Text('${r['message'] ?? ''}'),

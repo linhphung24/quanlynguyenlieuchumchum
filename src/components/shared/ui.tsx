@@ -2,76 +2,110 @@
 
 import React from 'react';
 
-// Bộ giao diện dùng chung cho phân hệ Kho + Kế toán (kiểu Sổ công nợ / Sổ quỹ):
-// toolbar trắng, nút chính cam #c8773a, nút phụ viền xám, KPI dạng ô liền, icon SVG đơn sắc — không emoji.
+// Bộ giao diện dùng chung (phong cách C "Đậm & rõ", chốt 16/12/2026):
+// nền be #f4efe8, khối trắng bo tròn, chữ nâu đậm #1a0f07, nút chính nâu đậm, điểm nhấn cam #c8773a,
+// ô KPI số to + tô màu theo nghĩa (cam/vàng/đỏ/xanh), tiêu đề bảng gạch chân đậm — không emoji, không gradient.
+
+const INK = 'text-[#1a0f07]';
 
 export const inputCls =
-  'h-8 bg-white border border-slate-300 rounded-md px-2.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-[#c8773a]';
+  'h-9 bg-white border border-[#ddd0c1] rounded-lg px-3 text-[13px] text-[#1a0f07] placeholder-[#a8968a] focus:outline-none focus:border-[#c8773a] focus:ring-2 focus:ring-[#c8773a]/20';
 export const fieldCls =
-  'w-full h-8 bg-white border border-slate-300 rounded-md px-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#c8773a] disabled:bg-slate-50 disabled:text-slate-500';
+  'w-full h-9 bg-white border border-[#ddd0c1] rounded-lg px-3 text-[13px] text-[#1a0f07] placeholder-[#a8968a] focus:outline-none focus:border-[#c8773a] focus:ring-2 focus:ring-[#c8773a]/20 disabled:bg-[#f7f2ec] disabled:text-[#7a6656]';
 export const textareaCls =
-  'w-full bg-white border border-slate-300 rounded-md px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#c8773a]';
-export const labelCls = 'block text-[11px] text-slate-500 mb-1';
+  'w-full bg-white border border-[#ddd0c1] rounded-lg px-3 py-2 text-[13px] text-[#1a0f07] placeholder-[#a8968a] focus:outline-none focus:border-[#c8773a] focus:ring-2 focus:ring-[#c8773a]/20';
+export const labelCls = 'block text-[11px] font-semibold text-[#5b4a3b] mb-1';
 export const btnPrimary =
-  'h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
+  'h-9 px-4 bg-[#1a0f07] hover:bg-[#3a2616] text-white text-[13px] font-bold rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
+/** Nút nhấn mạnh màu cam — dùng cho hành động "tiền / duyệt" nổi bật nhất trang (tối đa 1). */
+export const btnAccent =
+  'h-9 px-4 bg-[#c8773a] hover:bg-[#b0652d] text-white text-[13px] font-bold rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
 export const btnSecondary =
-  'h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
+  'h-9 px-3.5 bg-white hover:bg-[#f7f2ec] text-[#1a0f07] border border-[#d6c7b6] text-[13px] font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
 export const btnDanger =
-  'h-8 px-3 bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-300 hover:border-rose-300 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
+  'h-9 px-3.5 bg-white hover:bg-[#fbd9d6] text-[#1a0f07] hover:text-[#8c1d16] border border-[#d6c7b6] hover:border-[#f0aaa4] text-[13px] font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
 export const btnIcon =
-  'h-8 w-8 shrink-0 bg-white hover:bg-slate-50 text-slate-600 border border-slate-300 rounded-md flex items-center justify-center transition-colors disabled:opacity-40';
-export const rowIconBtn = 'p-1 rounded text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors';
-export const rowIconBtnDanger = 'p-1 rounded text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition-colors';
+  'h-9 w-9 shrink-0 bg-white hover:bg-[#f7f2ec] text-[#5b4a3b] border border-[#d6c7b6] rounded-lg flex items-center justify-center transition-colors disabled:opacity-40';
+export const rowIconBtn = 'p-1.5 rounded-md text-[#7a6656] hover:text-[#1a0f07] hover:bg-[#f4efe8] transition-colors';
+export const rowIconBtnDanger = 'p-1.5 rounded-md text-[#7a6656] hover:text-[#8c1d16] hover:bg-[#fbd9d6] transition-colors';
 
-export const toolbarCls = 'px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3';
-export const pageCls = 'flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden';
-export const theadCls = 'sticky top-0 bg-slate-50 text-slate-500 border-b border-slate-200 z-10 text-[11px] uppercase tracking-wide';
-export const thCls = 'px-3 py-2 font-medium';
-export const tdCls = 'px-3 py-2';
-export const selectedRowCls = 'bg-[#fdf6ec] shadow-[inset_3px_0_0_#c8773a]';
+export const toolbarCls = 'px-4 md:px-5 py-3 bg-[#f4efe8] flex flex-wrap items-center justify-between gap-3';
+export const pageCls = `flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] ${INK} overflow-hidden`;
+export const theadCls = 'sticky top-0 bg-white text-[#5b4a3b] border-b-2 border-[#1a0f07] z-10 text-[11px] uppercase tracking-wide';
+export const thCls = 'px-3 py-2.5 font-bold';
+export const tdCls = 'px-3 py-2.5';
+export const selectedRowCls = 'bg-[#fdf1e4] shadow-[inset_4px_0_0_#c8773a]';
+/** Khối nội dung trắng bo tròn trên nền be (bọc bảng / form). */
+export const cardCls = 'bg-white rounded-2xl overflow-hidden';
 
 export const fmtMoney = (n: number) => Number(n || 0).toLocaleString('vi-VN');
 export const fmtQty = (n: number) => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 4 });
 
 export function Divider() {
-  return <div className="h-5 w-px bg-slate-200 mx-1" />;
+  return <div className="h-6 w-px bg-[#ddd0c1] mx-1" />;
 }
 
 export function KpiGrid({ children, cols = 4 }: { children: React.ReactNode; cols?: 2 | 3 | 4 | 5 | 6 }) {
   const colCls = { 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4', 5: 'md:grid-cols-5', 6: 'md:grid-cols-3 lg:grid-cols-6' }[cols];
-  return <div className={`grid grid-cols-2 ${colCls} gap-px bg-slate-200 border-b border-slate-200`}>{children}</div>;
+  return <div className={`grid grid-cols-2 ${colCls} gap-3 px-4 md:px-5 pb-3 bg-[#f4efe8]`}>{children}</div>;
+}
+
+export type KpiVariant = 'plain' | 'accent' | 'warn' | 'danger' | 'good';
+// Nền ô KPI theo nghĩa; không truyền variant thì tự suy từ màu chữ `tone` (rose/red → đỏ, amber/orange → vàng, emerald/green → xanh)
+const KPI_VARIANTS: Record<KpiVariant, { box: string; label: string; value: string }> = {
+  plain: { box: 'bg-white', label: 'text-[#5b4a3b]', value: INK },
+  accent: { box: 'bg-[#c8773a]', label: 'text-white/90', value: 'text-white' },
+  warn: { box: 'bg-[#ffe7c7]', label: 'text-[#6b3a10]', value: 'text-[#6b3a10]' },
+  danger: { box: 'bg-[#fbd9d6]', label: 'text-[#8c1d16]', value: 'text-[#8c1d16]' },
+  good: { box: 'bg-[#dcefe2]', label: 'text-[#1f5e3a]', value: 'text-[#1f5e3a]' },
+};
+function variantFromTone(tone?: string): KpiVariant {
+  if (!tone) return 'plain';
+  if (/rose|red/.test(tone)) return 'danger';
+  if (/amber|orange|c8773a|a35f2c/.test(tone)) return 'warn';
+  if (/emerald|green/.test(tone)) return 'good';
+  return 'plain';
 }
 
 export function Kpi({
   label,
   value,
   hint,
-  tone = 'text-slate-900',
+  tone,
+  variant,
   active,
   onClick,
 }: {
   label: string;
   value: React.ReactNode;
   hint?: React.ReactNode;
+  /** Màu chữ cũ (vd 'text-rose-600') — giờ dùng để suy ra nền ô */
   tone?: string;
+  variant?: KpiVariant;
   active?: boolean;
   onClick?: () => void;
 }) {
+  const v = KPI_VARIANTS[variant ?? variantFromTone(tone)];
+  // Lớp ép kiểu '!' trong tone cũ (vd '!text-sm' cho giá trị dài) vẫn áp cho dòng số
+  const force = (tone || '').split(/\s+/).filter((c) => c.startsWith('!')).join(' ');
   const body = (
     <>
-      <p className="text-[11px] text-slate-500">{label}</p>
-      <p className={`text-lg font-semibold font-mono leading-tight ${tone}`}>{value}</p>
-      {hint && <p className="text-[10px] text-slate-400">{hint}</p>}
+      <p className={`text-xs font-semibold ${v.label}`}>
+        {label}
+        {onClick && <span aria-hidden> →</span>}
+      </p>
+      <p className={`mt-0.5 text-2xl md:text-[28px] font-extrabold tracking-tight leading-tight tabular-nums ${v.value} ${force}`}>{value}</p>
+      {hint && <p className={`text-[11px] mt-0.5 opacity-80 ${v.label}`}>{hint}</p>}
     </>
   );
-  if (!onClick) return <div className="bg-white px-4 py-2.5">{body}</div>;
+  const base = `text-left rounded-2xl px-4 py-3.5 min-w-0 ${v.box}`;
+  if (!onClick) return <div className={base}>{body}</div>;
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`text-left px-4 py-2.5 transition-colors ${
-        active ? 'bg-[#fdf6ec] shadow-[inset_0_-2px_0_#c8773a]' : 'bg-white hover:bg-slate-50'
-      }`}
+      aria-pressed={!!active}
+      className={`${base} transition-shadow ${active ? 'ring-[3px] ring-[#1a0f07]' : 'hover:ring-2 hover:ring-[#1a0f07]/15'}`}
     >
       {body}
     </button>
@@ -80,16 +114,16 @@ export function Kpi({
 
 export type BadgeTone = 'neutral' | 'green' | 'red' | 'amber' | 'blue';
 const BADGE_TONES: Record<BadgeTone, string> = {
-  neutral: 'text-slate-600 bg-slate-100',
-  green: 'text-emerald-700 bg-emerald-50',
-  red: 'text-rose-700 bg-rose-50',
-  amber: 'text-[#a35f2c] bg-[#fdf6ec]',
-  blue: 'text-blue-700 bg-blue-50',
+  neutral: 'text-[#5b4a3b] bg-[#f1e9df]',
+  green: 'text-[#1f5e3a] bg-[#dcefe2]',
+  red: 'text-[#8c1d16] bg-[#fbd9d6]',
+  amber: 'text-[#6b3a10] bg-[#ffe7c7]',
+  blue: 'text-[#1e4a7a] bg-[#dde9f6]',
 };
 
 export function Badge({ tone = 'neutral', children, title }: { tone?: BadgeTone; children: React.ReactNode; title?: string }) {
   return (
-    <span title={title} className={`inline-block px-2 py-0.5 rounded text-[10px] font-medium whitespace-nowrap ${BADGE_TONES[tone]}`}>
+    <span title={title} className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${BADGE_TONES[tone]}`}>
       {children}
     </span>
   );
@@ -97,8 +131,8 @@ export function Badge({ tone = 'neutral', children, title }: { tone?: BadgeTone;
 
 export function Spinner({ label = 'Đang tải...' }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center gap-2 text-slate-400">
-      <span className="w-4 h-4 border-2 border-slate-300 border-t-[#c8773a] rounded-full animate-spin" />
+    <div className="flex items-center justify-center gap-2 text-[#7a6656]">
+      <span className="w-4 h-4 border-2 border-[#ddd0c1] border-t-[#c8773a] rounded-full animate-spin" />
       <span>{label}</span>
     </div>
   );
@@ -138,11 +172,11 @@ export function SearchInput({
 
   const touch = size === 'touch';
   const box = touch
-    ? 'h-11 bg-white border border-slate-300 rounded-l-lg px-3 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#c8773a]'
-    : 'h-8 bg-white border border-slate-300 rounded-l-md px-2.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-[#c8773a]';
+    ? 'h-11 bg-white border border-[#ddd0c1] rounded-l-xl px-3 text-sm text-[#1a0f07] placeholder-[#a8968a] focus:outline-none focus:border-[#c8773a]'
+    : 'h-9 bg-white border border-[#ddd0c1] rounded-l-lg px-3 text-[13px] text-[#1a0f07] placeholder-[#a8968a] focus:outline-none focus:border-[#c8773a]';
   const btn = touch
-    ? 'h-11 px-4 rounded-r-lg text-sm'
-    : 'h-8 px-2.5 rounded-r-md text-xs';
+    ? 'h-11 px-4 rounded-r-xl text-sm'
+    : 'h-9 px-3 rounded-r-lg text-[13px]';
   const pending = draft.trim() !== value;
   const full = /\bw-full\b/.test(className);
 
@@ -180,10 +214,10 @@ export function SearchInput({
         type="button"
         onClick={() => commit(draft)}
         title="Tìm kiếm (Enter)"
-        className={`${btn} -ml-px border font-medium transition-colors ${
+        className={`${btn} -ml-px border font-bold transition-colors ${
           pending
-            ? 'bg-[#c8773a] border-[#c8773a] text-white hover:bg-[#b0652d]'
-            : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
+            ? 'bg-[#1a0f07] border-[#1a0f07] text-white hover:bg-[#3a2616]'
+            : 'bg-white border-[#ddd0c1] text-[#5b4a3b] hover:bg-[#f7f2ec]'
         }`}
       >
         Tìm
@@ -209,24 +243,24 @@ export function Modal({
   width?: string;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-      <div className={`bg-white border border-slate-200 text-slate-800 w-full ${width} rounded-lg shadow-xl overflow-hidden flex flex-col max-h-[92vh]`}>
-        <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1a0f07]/50 p-4">
+      <div className={`bg-white text-[#1a0f07] w-full ${width} rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]`}>
+        <div className="px-5 py-3.5 border-b border-[#efe6db] flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-slate-900 truncate">{title}</h2>
-            {subtitle && <p className="text-[11px] text-slate-500 truncate">{subtitle}</p>}
+            <h2 className="text-base font-extrabold text-[#1a0f07] truncate">{title}</h2>
+            {subtitle && <p className="text-xs text-[#7a6656] truncate">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             title="Đóng"
-            className="h-7 w-7 shrink-0 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center"
+            className="h-9 w-9 shrink-0 rounded-lg text-[#5b4a3b] hover:bg-[#f4efe8] hover:text-[#1a0f07] flex items-center justify-center"
           >
             <Icon name="x" />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto custom-scrollbar">{children}</div>
-        {footer && <div className="px-5 py-3 border-t border-slate-200 flex items-center justify-end gap-2">{footer}</div>}
+        {footer && <div className="px-5 py-3 border-t border-[#efe6db] bg-[#faf6f1] flex items-center justify-end gap-2">{footer}</div>}
       </div>
     </div>
   );

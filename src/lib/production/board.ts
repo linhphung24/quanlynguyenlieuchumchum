@@ -50,7 +50,16 @@ export interface BoardTab {
  * group  = mỗi tab là 1 TỔ (nhóm nhân sự đang dùng, xếp theo tên) + tab "Chưa giao tổ".
  *          Việc thuộc tổ: giao cho tổ đó, hoặc giao cho 1 người thuộc tổ (người ở nhiều tổ → tổ đầu tiên).
  */
-export type BoardMode = 'status' | 'group';
+/**
+ * flow   = 3 tab theo việc của TỔ người đang xem: Đang làm · Chờ nhận việc · Dự kiến (việc sẽ tới tổ ở bước sau).
+ *          Người không thuộc tổ nào (vd quản lý) thấy mọi việc. Trong tab chia 3 phần ưu tiên Cao → Bình thường → Thấp.
+ */
+export type BoardMode = 'status' | 'group' | 'flow';
+export const FLOW_TABS = [
+  { id: 'flow_doing', label: 'Đang làm', icon: 'fire' as const },
+  { id: 'flow_waiting', label: 'Chờ nhận việc', icon: 'list' as const },
+  { id: 'flow_expected', label: 'Dự kiến', icon: 'event' as const },
+];
 export const UNASSIGNED_GROUP_TAB = 'g0';
 export const SHIP_GROUP_TAB = 'ship_out';
 export const groupTabId = (groupId: number) => `g${groupId}`;
@@ -161,7 +170,7 @@ export function normalizeBoard(input: any): BoardConfig {
   if (tabs.every((t) => t.hidden)) throw new Error('Phải hiện ít nhất 1 tab');
   const visible = tabs.filter((t) => !t.hidden);
   const initialTab = visible.some((t) => t.id === input?.initialTab) ? String(input.initialTab) : visible[0].id;
-  const mode: BoardMode = input?.mode === 'group' ? 'group' : 'status';
+  const mode: BoardMode = input?.mode === 'group' || input?.mode === 'flow' ? input.mode : 'status';
   const gs = (Array.isArray(input?.groupStatuses) ? input.groupStatuses : DEFAULT_BOARD.groupStatuses!).filter((s: any) =>
     BOARD_STATUSES.includes(s)
   );
@@ -230,6 +239,10 @@ interface BoardTaskLike {
   AssignedGroupId?: number | null;
   /** Tổ phụ trách bước đang chờ làm (WorkflowStep.groupId) */
   StepGroupId?: number | null;
+  StepIndex?: number;
+  Steps?: { groupId?: number | null; notApplicable?: boolean }[];
+  StepLog?: { by: string }[];
+  IsFinished?: boolean;
 }
 
 const time = (v: Date | string | null | undefined) => (v ? new Date(v).getTime() : null);
@@ -346,4 +359,64 @@ export function assignBoardTabs<T extends BoardTaskLike>(tasks: T[], cfg: BoardC
       BoardTab: tabs.find((tab) => matchTab(t, tab, end))?.id ?? OTHER_TAB_ID,
     }))
     .sort(compareBoardTasks);
+}
+
+
+/** Mức ưu tiên → phần trong tab chế độ flow: 2 = Cao (Cao + Gấp), 1 = Bình thường, 0 = Thấp. */
+export const priorityBucket = (p: number | undefined) => ((p ?? 1) >= 2 ? 2 : (p ?? 1) <= 0 ? 0 : 1);
+
+/**
+ * Chế độ "Đang làm · Chờ nhận việc · Dự kiến" (app làm y hệt phần chia ưu tiên ở tasks_screen.dart).
+ * Tổ đang giữ việc ("owner") = tổ được chọn khi lên việc (việc chưa làm / đang làm) → tổ của bước đang chờ → tổ được giao → tổ của người được giao.
+ *  - owner là tổ của người xem: tổ đã làm bước trước đó (hoặc người làm thuộc tổ) → Đang làm; chưa ai trong tổ bắt tay → Chờ nhận việc
+ *  - owner là tổ khác nhưng 1 bước SAU thuộc tổ người xem (hoặc việc giao tổ / giao người xem) → Dự kiến
+ *  - còn lại: không hiện
+ * Người xem không thuộc tổ nào → mọi việc: đã làm ≥ 1 bước = Đang làm; chưa làm: hạn từ mai = Dự kiến, còn lại Chờ nhận việc.
+ * Trong tab: ưu tiên Cao → Bình thường → Thấp, cùng mức theo compareBoardTasks.
+ */
+export function assignFlowTabs<T extends BoardTaskLike>(tasks: T[], groups: BoardGroupLike[], viewer?: string) {
+  const mine = new Set(groups.filter((g) => g.Members.some((m) => m.name === viewer)).map((g) => g.Id));
+  const ids = new Set(groups.map((g) => g.Id));
+  const memberOf = (gid: number, name?: string | null) => !!name && groups.some((g) => g.Id === gid && g.Members.some((m) => m.name === name));
+  const groupOfUser = (name?: string | null) => (name ? groups.find((g) => g.Members.some((m) => m.name === name))?.Id ?? null : null);
+  const end = endOfTodayVN();
+  const out: (T & { BoardTab: string })[] = [];
+  for (const t of tasks) {
+    if (t.IsFinished || t.Status === 'cancelled' || t.Status === 'delivered') continue;
+    const idx = t.StepIndex ?? -1;
+    const steps = t.Steps || [];
+    const started = idx >= 0;
+    let tab: string | null = null;
+    if (!mine.size) {
+      if (started) tab = 'flow_doing';
+      else {
+        const due = time(t.DueAt);
+        tab = due != null && due >= end ? 'flow_expected' : 'flow_waiting';
+      }
+    } else {
+      const open = t.Status === 'todo' || t.Status === 'doing';
+      const owner =
+        (open && t.AssignedGroupId && ids.has(t.AssignedGroupId) ? t.AssignedGroupId : null) ??
+        (t.StepGroupId && ids.has(t.StepGroupId) ? t.StepGroupId : null) ??
+        (t.AssignedGroupId && ids.has(t.AssignedGroupId) ? t.AssignedGroupId : null) ??
+        groupOfUser(t.AssignedTo);
+      if (owner && mine.has(owner)) {
+        const last = started ? steps[idx] : undefined;
+        const lastBy = t.StepLog?.length ? t.StepLog[t.StepLog.length - 1].by : null;
+        const byGroup =
+          started &&
+          ((last?.groupId != null && last.groupId === owner) ||
+            (last?.groupId == null && memberOf(owner, lastBy)) ||
+            (t.Status === 'doing' && memberOf(owner, t.AssignedTo)));
+        tab = byGroup ? 'flow_doing' : 'flow_waiting';
+      } else {
+        const later = steps.slice(idx + 1).some((s) => !s.notApplicable && s.groupId != null && mine.has(s.groupId));
+        if (later || (t.AssignedGroupId && mine.has(t.AssignedGroupId)) || (viewer && t.AssignedTo === viewer)) tab = 'flow_expected';
+      }
+    }
+    if (tab) out.push({ ...t, BoardTab: tab });
+  }
+  out.sort((a, b) => priorityBucket(b.Priority) - priorityBucket(a.Priority) || compareBoardTasks(a, b));
+  const initialTab = out.some((t) => t.BoardTab === 'flow_doing') ? 'flow_doing' : 'flow_waiting';
+  return { tabs: FLOW_TABS, initialTab, tasks: out };
 }

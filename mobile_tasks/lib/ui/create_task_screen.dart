@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -196,7 +195,9 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   Future<void> _loadWorkflows() async {
     try {
       final d = await AppScope.of(context).api.get('/api/production/workflows', query: {'active': '1'});
-      final list = ((d['workflows'] as List?) ?? const []).map((e) => Workflow((e as Map).cast<String, dynamic>())).toList();
+      final list = ((d['workflows'] as List?) ?? const [])
+          .map((e) => Workflow((e as Map).cast<String, dynamic>()))
+          .toList();
       if (!mounted) return;
       setState(() => _workflows = list);
       // Sửa việc: giữ quy trình đang gắn (kể cả khi quy trình đó đã ngừng dùng)
@@ -220,9 +221,14 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   Future<void> _loadWorkers() async {
     try {
       final d = await AppScope.of(context).api.get('/api/production/workers');
-      final list = ((d['workers'] as List?) ?? const []).map((w) => '${(w as Map)['name'] ?? ''}').where((n) => n.isNotEmpty);
+      final list = ((d['workers'] as List?) ?? const [])
+          .map((w) => '${(w as Map)['name'] ?? ''}')
+          .where((n) => n.isNotEmpty);
       final onShift = {for (final n in (d['onShift'] as List? ?? const [])) '$n'};
-      final groups = ((d['groups'] as List?) ?? const []).whereType<Map>().map((g) => WorkerGroup(g.cast<String, dynamic>())).toList();
+      final groups = ((d['groups'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((g) => WorkerGroup(g.cast<String, dynamic>()))
+          .toList();
       if (mounted) {
         setState(() {
           _workers = list.toList()..sort((a, b) => (onShift.contains(b) ? 1 : 0) - (onShift.contains(a) ? 1 : 0));
@@ -255,7 +261,18 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _customer, _phone, _address, _cakeMsg, _accessories, _shipFee, _deposit, _detail, _assignee]) {
+    for (final c in [
+      _title,
+      _customer,
+      _phone,
+      _address,
+      _cakeMsg,
+      _accessories,
+      _shipFee,
+      _deposit,
+      _detail,
+      _assignee,
+    ]) {
       c.dispose();
     }
     for (final r in _items) {
@@ -276,7 +293,10 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       lastDate: now.add(const Duration(days: 120)),
     );
     if (d == null || !mounted) return;
-    final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(_due ?? now.add(const Duration(hours: 2))));
+    final t = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_due ?? now.add(const Duration(hours: 2))),
+    );
     if (t == null) return;
     setState(() => _due = DateTime(d.year, d.month, d.day, t.hour, t.minute));
   }
@@ -316,7 +336,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
     } else if (_menuOnly && rows.isEmpty) {
       err = _waste ? 'Chọn món cần hủy kèm số lượng' : 'Chọn ít nhất 1 món từ menu kèm số lượng';
     } else if (_menuOnly && rows.any((r) => r.linkedId == null)) {
-      err = 'Chỉ được chọn món trong menu — chọn lại: ${rows.where((r) => r.linkedId == null).map((r) => r.name.text.trim()).join(', ')}';
+      err =
+          'Chỉ được chọn món trong menu — chọn lại: ${rows.where((r) => r.linkedId == null).map((r) => r.name.text.trim()).join(', ')}';
     } else if (_store && _due == null) {
       err = 'Chọn giờ hoàn thành';
     } else if (_waste && _detail.text.trim().isEmpty) {
@@ -485,11 +506,11 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
               Container(
                 margin: const EdgeInsets.only(top: 10),
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(color: Color(Brand.dangerBgLight), borderRadius: BorderRadius.circular(8)),
                 child: Text(
                   'Dùng khi bánh CHƯA tới hạn nhưng hỏng phải hủy (móp, rơi vỡ, chảy kem...). '
                   'Bánh hết hạn hệ thống tự tạo việc hủy mỗi tối. Kho chỉ bị trừ khi xác nhận "Đã hủy hàng".',
-                  style: TextStyle(fontSize: 12.5, color: Colors.red.shade900),
+                  style: TextStyle(fontSize: 12.5, color: Color(Brand.danger)),
                 ),
               ),
             if (!_menuOnly || _kindWorkflows.length > 1 || _workflowLocked) ...[
@@ -518,7 +539,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                   padding: EdgeInsets.only(top: 6),
                   child: Text(
                     'Việc đã bắt đầu làm theo quy trình này — hoàn tác hết các bước mới đổi được quy trình.',
-                    style: TextStyle(fontSize: 12, color: Colors.black45),
+                    style: TextStyle(fontSize: 12, color: Color(Brand.muted)),
                   ),
                 ),
               if (_workflow != null)
@@ -538,7 +559,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                                   : ''),
                         )
                         .join('  →  '),
-                    style: const TextStyle(fontSize: 12, color: Colors.black54),
+                    style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
                   ),
                 ),
             ],
@@ -547,7 +568,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                 padding: EdgeInsets.only(top: 8),
                 child: Text(
                   'Tạo đơn hàng (mã DHO + thẻ Trello) như ở mục Đơn chat trên web, rồi giao cho bếp.',
-                  style: TextStyle(fontSize: 12, color: Colors.black54),
+                  style: TextStyle(fontSize: 12, color: Color(Brand.muted)),
                 ),
               ),
             if (!_menuOnly) const _Label('Mức ưu tiên'),
@@ -613,13 +634,16 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                 child: Text(
                   'Mỗi món là 1 việc riêng — chọn nhiều món sẽ tạo nhiều việc. '
                   'Chỉ chọn món trong menu — bấm vào ô tên để chọn, đơn vị tính theo menu.',
-                  style: TextStyle(fontSize: 12, color: Colors.black45),
+                  style: TextStyle(fontSize: 12, color: Color(Brand.muted)),
                 ),
               ),
             if (_order)
               const Padding(
                 padding: EdgeInsets.only(bottom: 8),
-                child: Text('Giá gõ theo nghìn: 350 = 350.000đ', style: TextStyle(fontSize: 12, color: Colors.black45)),
+                child: Text(
+                  'Giá gõ theo nghìn: 350 = 350.000đ',
+                  style: TextStyle(fontSize: 12, color: Color(Brand.muted)),
+                ),
               ),
             if (_itemsLocked)
               Padding(
@@ -628,7 +652,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                   _order
                       ? 'Đã làm bước có tính kho thành phẩm — chỉ sửa được giá, không đổi bánh / số lượng.'
                       : 'Đã làm bước có tính kho thành phẩm — không đổi sản phẩm được nữa.',
-                  style: TextStyle(fontSize: 12, color: Colors.orange.shade900),
+                  style: TextStyle(fontSize: 12, color: Color(Brand.warn)),
                 ),
               ),
             for (var i = 0; i < _items.length; i++) _itemRow(i),
@@ -722,7 +746,10 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.schedule),
-                title: Text(_due == null ? 'Chọn giờ' : fmtDue(_due), style: TextStyle(fontWeight: _due == null ? null : FontWeight.w600)),
+                title: Text(
+                  _due == null ? 'Chọn giờ' : fmtDue(_due),
+                  style: TextStyle(fontWeight: _due == null ? null : FontWeight.w600),
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: _pickTime,
               ),
@@ -756,7 +783,11 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                 key: ValueKey('grp-${_groups.length}'),
                 initialValue: _groupId ?? 0,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Giao cho nhóm', border: border, prefixIcon: Icon(Icons.groups_outlined)),
+                decoration: const InputDecoration(
+                  labelText: 'Giao cho nhóm',
+                  border: border,
+                  prefixIcon: Icon(Icons.groups_outlined),
+                ),
                 items: [
                   const DropdownMenuItem(value: 0, child: Text('Không giao nhóm')),
                   if (_groupId != null && !_groups.any((g) => g.id == _groupId))
@@ -775,7 +806,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                   child: Text(
                     'Mọi thành viên nhóm thấy việc ở "Của tôi" và nhận thông báo'
                     '${_groups.where((g) => g.id == _groupId).firstOrNull?.members.isNotEmpty == true ? ': ${_groups.firstWhere((g) => g.id == _groupId).members.join(', ')}' : ''}',
-                    style: const TextStyle(fontSize: 12, color: Colors.black45),
+                    style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
                   ),
                 ),
             ],
@@ -798,12 +829,15 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                   items: [
                     DropdownMenuItem(
                       value: '',
-                      child: Text(_groupId != null ? 'Chưa giao người — ai trong nhóm cũng nhận' : 'Chưa giao — ai rảnh thì nhận'),
+                      child: Text(
+                        _groupId != null ? 'Chưa giao người — ai trong nhóm cũng nhận' : 'Chưa giao — ai rảnh thì nhận',
+                      ),
                     ),
                     // Sửa việc: người đang làm không còn trong danh sách thợ vẫn phải có (tránh lỗi dropdown)
                     if (_assignee.text.isNotEmpty && !_workers.contains(_assignee.text))
                       DropdownMenuItem(value: _assignee.text, child: Text(_assignee.text)),
-                    for (final w in _workers) DropdownMenuItem(value: w, child: Text(_onShift.contains(w) ? '$w · đang trong ca' : w)),
+                    for (final w in _workers)
+                      DropdownMenuItem(value: w, child: Text(_onShift.contains(w) ? '$w · đang trong ca' : w)),
                   ],
                   onChanged: (v) => _assignee.text = v ?? '',
                 ),
@@ -844,7 +878,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                             onTap: () => setState(() => _refPhotos.removeAt(i)),
                             child: const CircleAvatar(
                               radius: 10,
-                              backgroundColor: Colors.black54,
+                              backgroundColor: Color(Brand.muted),
                               child: Icon(Icons.close, size: 13, color: Colors.white),
                             ),
                           ),
@@ -862,7 +896,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(color: Colors.black26),
                         ),
-                        child: const Icon(Icons.add_a_photo_outlined, color: Colors.black45),
+                        child: const Icon(Icons.add_a_photo_outlined, color: Color(Brand.muted)),
                       ),
                     ),
                 ],
@@ -888,12 +922,12 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       decoration: BoxDecoration(color: const Color(Brand.cream), borderRadius: BorderRadius.circular(8)),
       child: Row(
         children: [
-          const Icon(Icons.history, size: 18, color: Colors.black45),
+          const Icon(Icons.history, size: 18, color: Color(Brand.muted)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               '${taskKindLabels[t.kind] ?? t.kind}\n${lines.join('\n')}',
-              style: const TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.4),
+              style: const TextStyle(fontSize: 12.5, color: Color(Brand.muted), height: 1.4),
             ),
           ),
         ],
@@ -924,7 +958,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
               decoration: InputDecoration(
                 labelText: _order ? 'Bánh / size' : (_menuOnly ? 'Chọn món' : 'Tên bánh'),
                 helperText: r.linkedId != null ? 'Theo menu' : null,
-                helperStyle: TextStyle(fontSize: 11, color: Colors.green.shade800),
+                helperStyle: TextStyle(fontSize: 11, color: Color(Brand.good)),
                 border: border,
                 isDense: true,
                 suffixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -937,7 +971,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                         icon: Icon(
                           r.linkedId != null ? Icons.check_circle_outline : Icons.search,
                           size: 20,
-                          color: r.linkedId != null ? Colors.green.shade700 : null,
+                          color: r.linkedId != null ? Color(Brand.good) : null,
                         ),
                       ),
               ),
@@ -977,7 +1011,9 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                               padding: EdgeInsets.zero,
                               icon: const Icon(Icons.arrow_drop_down, size: 20),
                               onSelected: (u) => setState(() => r.unit.text = u),
-                              itemBuilder: (_) => [for (final u in unitSuggestions) PopupMenuItem(value: u, child: Text(u))],
+                              itemBuilder: (_) => [
+                                for (final u in unitSuggestions) PopupMenuItem(value: u, child: Text(u)),
+                              ],
                             ),
                     ),
                   ),

@@ -274,7 +274,14 @@ export default function TaskDrawer({
 
               <RefPhotos t={t} canEdit canDelete={canCreate} onView={setViewer} onApplied={applied} />
 
-              <Checklist t={t} canEdit={canEdit && t.Status !== 'cancelled'} busy={busy} patch={patch} />
+              <Checklist
+                t={t}
+                canEdit={canEdit && t.Status !== 'cancelled'}
+                canTick={t.Status !== 'cancelled'}
+                canManage={canCreate && t.Status !== 'cancelled'}
+                busy={busy}
+                patch={patch}
+              />
 
               {t.Photos.length > 0 && (
                 <Section title={`Ảnh thành phẩm · ${t.CompletedBy || ''} · ${fmtShort(t.CompletedAt)}`}>
@@ -545,7 +552,23 @@ function RefPhotos({
   );
 }
 
-function Checklist({ t, canEdit, busy, patch }: { t: Task; canEdit: boolean; busy: boolean; patch: (b: Record<string, unknown>) => void }) {
+function Checklist({
+  t,
+  canEdit,
+  canTick,
+  canManage,
+  busy,
+  patch,
+}: {
+  t: Task;
+  canEdit: boolean;
+  /** Tích mục bắt buộc của quy trình (ai xem được việc — vd quầy làm bước của mình) */
+  canTick: boolean;
+  /** Sửa / xoá mục bắt buộc của quy trình (quản lý) */
+  canManage: boolean;
+  busy: boolean;
+  patch: (b: Record<string, unknown>) => void;
+}) {
   const [text, setText] = useState('');
   const done = t.Checklist.filter((c) => c.done).length;
   if (!t.Checklist.length && !canEdit) return null;
@@ -567,12 +590,19 @@ function Checklist({ t, canEdit, busy, patch }: { t: Task; canEdit: boolean; bus
             <input
               type="checkbox"
               checked={c.done}
-              disabled={!canEdit || busy}
+              disabled={!(c.stepKey ? canTick : canEdit) || busy}
               onChange={() => patch({ action: 'checklist', op: 'toggle', itemId: c.id, done: !c.done })}
             />
-            <span className={`flex-1 ${c.done ? 'line-through text-slate-400' : ''}`}>{c.text}</span>
+            <span className={`flex-1 ${c.done ? 'line-through text-slate-400' : ''}`}>
+              {c.text}
+              {c.stepKey && (
+                <span className="ml-1.5 text-[10px] font-semibold text-[#8a4f22] whitespace-nowrap" title="Mục bắt buộc của quy trình — phải tích mới qua bước này">
+                  bắt buộc · {c.stepLabel || c.stepKey}
+                </span>
+              )}
+            </span>
             {c.done && c.doneBy && <span className="text-[10px] text-slate-400">{c.doneBy}</span>}
-            {canEdit && (
+            {(c.stepKey ? canManage : canEdit) && (
               <button className={`${rowIconBtnDanger} opacity-0 group-hover:opacity-100`} disabled={busy} onClick={() => patch({ action: 'checklist', op: 'remove', itemId: c.id })}>
                 <Icon name="x" size={12} />
               </button>

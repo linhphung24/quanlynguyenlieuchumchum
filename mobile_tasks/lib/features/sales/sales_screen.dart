@@ -133,11 +133,11 @@ class _CurrentShiftTabState extends State<_CurrentShiftTab> with AutomaticKeepAl
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                   ),
                 ),
-                Text('Mở ${fmtDT(s['OpenedAt'])}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                Text('Mở ${fmtDT(s['OpenedAt'])}', style: const TextStyle(color: Color(Brand.muted), fontSize: 12)),
               ],
             ),
             const SizedBox(height: 12),
-            const Text('Doanh thu ca', style: TextStyle(color: Colors.black54)),
+            const Text('Doanh thu ca', style: TextStyle(color: Color(Brand.muted))),
             Text(
               fmtMoney(s['LiveTotalSales']),
               style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Color(Brand.brown)),
@@ -146,7 +146,7 @@ class _CurrentShiftTabState extends State<_CurrentShiftTab> with AutomaticKeepAl
               '${asNum(s['TotalOrders']).toInt()} đơn'
               '${asNum(s['CancelledOrders']) > 0 ? ' · ${asNum(s['CancelledOrders']).toInt()} huỷ' : ''}'
               '${asNum(s['LiveDiscount']) > 0 ? ' · giảm ${fmtMoney(s['LiveDiscount'])}' : ''}',
-              style: const TextStyle(color: Colors.black54),
+              style: const TextStyle(color: Color(Brand.muted)),
             ),
           ],
         ),
@@ -221,7 +221,7 @@ class _CurrentShiftTabState extends State<_CurrentShiftTab> with AutomaticKeepAl
                         '${m['Reason'] ?? ''}',
                         '${m['Type'] == 'out' ? '−' : '+'}${fmtMoney(m['Amount'])}',
                         hint: '${fmtHM(m['CreatedAt'])} · ${m['CreatedBy'] ?? ''}',
-                        color: m['Type'] == 'out' ? Colors.red.shade700 : Colors.green.shade700,
+                        color: m['Type'] == 'out' ? Color(Brand.danger) : Color(Brand.good),
                       ),
                       if (m['Source'] == 'expense')
                         Padding(padding: const EdgeInsets.only(bottom: 6), child: ExpenseStatusChip(m['Status'])),
@@ -248,7 +248,9 @@ class _CurrentShiftTabState extends State<_CurrentShiftTab> with AutomaticKeepAl
             ),
             onPressed: () async {
               await Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => CloseShiftScreen(shift: s, pendingCount: pending.length)),
+                MaterialPageRoute<void>(
+                  builder: (_) => CloseShiftScreen(shift: s, pendingCount: pending.length),
+                ),
               );
               _load();
             },
@@ -333,7 +335,11 @@ class _HistoryTabState extends State<_HistoryTab> with AutomaticKeepAliveClientM
     final cashDiff = _shifts.fold<num>(0, (a, s) => a + asNum(s['CashDifference']));
     final trDiff = _shifts.fold<num>(0, (a, s) => a + asNum(s['TransferDifference']));
     final lechCount = _shifts
-        .where((s) => asNum(s['CashDifference']) != 0 || (s['TransferDifference'] != null && asNum(s['TransferDifference']) != 0))
+        .where(
+          (s) =>
+              asNum(s['CashDifference']) != 0 ||
+              (s['TransferDifference'] != null && asNum(s['TransferDifference']) != 0),
+        )
         .length;
     final unreconciled = _shifts.where((s) => s['TransferDifference'] == null).length;
     return Column(
@@ -359,16 +365,16 @@ class _HistoryTabState extends State<_HistoryTab> with AutomaticKeepAliveClientM
                 SalesRow(
                   'Tổng lệch két',
                   cashDiff == 0 ? 'Khớp' : fmtMoney(cashDiff),
-                  color: cashDiff == 0 ? Colors.green.shade700 : Colors.red.shade700,
+                  color: cashDiff == 0 ? Color(Brand.good) : Color(Brand.danger),
                 ),
                 SalesRow(
                   'Tổng lệch chuyển khoản',
                   trDiff == 0 ? 'Khớp' : fmtMoney(trDiff),
                   hint: unreconciled > 0 ? '$unreconciled ca chưa đối soát' : null,
-                  color: trDiff == 0 ? Colors.green.shade700 : Colors.red.shade700,
+                  color: trDiff == 0 ? Color(Brand.good) : Color(Brand.danger),
                 ),
                 if (lechCount > 0)
-                  SalesRow('Số ca bị lệch', '$lechCount / ${_shifts.length}', color: Colors.red.shade700),
+                  SalesRow('Số ca bị lệch', '$lechCount / ${_shifts.length}', color: Color(Brand.danger)),
               ],
             ),
           ),
@@ -409,7 +415,7 @@ class _ShiftTile extends StatelessWidget {
         '${fmtDT(s['OpenedAt'])} → ${fmtHM(s['ClosedAt'])} · ${asNum(s['TotalOrders']).toInt()} đơn'
         '${warn ? '\nLệch: ${cashDiff != null && cashDiff != 0 ? 'két ${fmtMoney(cashDiff)} ' : ''}'
                   '${trDiff != null && trDiff != 0 ? 'CK ${fmtMoney(trDiff)}' : ''}' : ''}',
-        style: TextStyle(color: warn ? Colors.red.shade700 : null),
+        style: TextStyle(color: warn ? Color(Brand.danger) : null),
       ),
       isThreeLine: warn,
       trailing: Text(fmtMoney(s['TotalSales']), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -434,7 +440,7 @@ class SalesCard extends StatelessWidget {
     margin: const EdgeInsets.only(bottom: 10),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: Colors.grey.shade200),
+      side: BorderSide(color: Color(Brand.line)),
     ),
     child: Padding(
       padding: const EdgeInsets.all(14),
@@ -472,7 +478,7 @@ class SalesRow extends StatelessWidget {
             children: [
               Text(label, style: TextStyle(fontWeight: bold ? FontWeight.w700 : null)),
               if (hint != null && hint!.isNotEmpty)
-                Text(hint!, style: const TextStyle(color: Colors.black45, fontSize: 12)),
+                Text(hint!, style: const TextStyle(color: Color(Brand.muted), fontSize: 12)),
             ],
           ),
         ),
@@ -509,7 +515,7 @@ class SalesMessage extends StatelessWidget {
           child: Text(
             hint!,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.black54),
+            style: const TextStyle(color: Color(Brand.muted)),
           ),
         ),
     ],

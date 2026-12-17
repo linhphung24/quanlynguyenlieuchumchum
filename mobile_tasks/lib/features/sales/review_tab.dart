@@ -201,11 +201,11 @@ class _ReviewTabState extends State<ReviewTab> with AutomaticKeepAliveClientMixi
               if (!_ready)
                 Container(
                   width: double.infinity,
-                  color: Colors.amber.shade50,
+                  color: Color(Brand.warnBgLight),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Text(
                     'Chưa bật / chưa cấu hình hóa đơn điện tử — chưa duyệt được.',
-                    style: TextStyle(color: Colors.amber.shade900),
+                    style: TextStyle(color: Color(Brand.warn)),
                   ),
                 ),
               if (selectable.isNotEmpty)
@@ -306,14 +306,14 @@ class _ReviewTabState extends State<ReviewTab> with AutomaticKeepAliveClientMixi
                   const SizedBox(height: 2),
                   Text(
                     '${fmtDT(r['PaidAt'])} · ${paymentLabel(r['PaymentMethod'])}',
-                    style: const TextStyle(color: Colors.black54, fontSize: 12),
+                    style: const TextStyle(color: Color(Brand.muted), fontSize: 12),
                   ),
                   if ('${r['Items'] ?? ''}'.isNotEmpty)
                     Text(
                       '${r['Items']}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.black54, fontSize: 12),
+                      style: const TextStyle(color: Color(Brand.muted), fontSize: 12),
                     ),
                   if (company)
                     Text(
@@ -339,7 +339,7 @@ class _ReviewTabState extends State<ReviewTab> with AutomaticKeepAliveClientMixi
                       '${(r['Invoice'] as Map)['Error']}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Colors.red.shade700, fontSize: 12),
+                      style: TextStyle(color: Color(Brand.danger), fontSize: 12),
                     ),
                 ],
               ),

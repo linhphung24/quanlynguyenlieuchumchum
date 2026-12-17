@@ -1,3 +1,3 @@
-- Cập nhật app ngay trong app: có bản mới tự tải, bấm "Cài đặt" là xong
-- Đăng nhập không cần chọn server: app tự nhận công ty theo tài khoản
-- Tài khoản ở nhiều công ty: chọn công ty sau khi đăng nhập, đổi lại ở Cài đặt
+- Màn Công việc gọn hơn: 1 nút "+" mở menu (lên việc, gọi nguyên liệu, chuyển hàng, đã hoàn thành, vi phạm)
+- Mới: Vi phạm theo công việc — phản ánh, chỉ ra tổ / người chịu lỗi, quản lý chốt lỗi
+- Kiểu chia tab mới: Đang làm · Chờ nhận việc · Dự kiến, chia phần theo mức ưu tiên

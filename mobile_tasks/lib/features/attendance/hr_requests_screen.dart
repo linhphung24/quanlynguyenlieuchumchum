@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+
+import '../../config.dart';
+
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
@@ -24,22 +27,37 @@ class RequestTypeMeta {
 
 const requestTypes = <String, RequestTypeMeta>{
   'leave': RequestTypeMeta('Nghỉ phép năm', 'Tạo đơn nghỉ phép', Icons.beach_access_outlined, Color(0xFF7C3AED)),
-  'unpaid': RequestTypeMeta('Nghỉ không lương', 'Tạo đơn nghỉ không lương', Icons.event_busy_outlined, Color(0xFF64748B)),
-  'late_early': RequestTypeMeta('Đi muộn / về sớm', 'Tạo đơn đi muộn / về sớm', Icons.schedule_outlined, Color(0xFFEA580C)),
+  'unpaid': RequestTypeMeta(
+    'Nghỉ không lương',
+    'Tạo đơn nghỉ không lương',
+    Icons.event_busy_outlined,
+    Color(0xFF64748B),
+  ),
+  'late_early': RequestTypeMeta(
+    'Đi muộn / về sớm',
+    'Tạo đơn đi muộn / về sớm',
+    Icons.schedule_outlined,
+    Color(0xFFEA580C),
+  ),
   'missing_punch': RequestTypeMeta('Quên chấm công', 'Tạo đơn quên chấm công', Icons.fingerprint, Color(0xFFDC2626)),
   'shift_change': RequestTypeMeta('Đổi ca', 'Tạo đơn đổi ca', Icons.swap_horiz, Color(0xFF0891B2)),
   'overtime': RequestTypeMeta('Làm thêm giờ', 'Tạo đơn làm thêm giờ', Icons.more_time, Color(0xFF059669)),
   'business': RequestTypeMeta('Công tác', 'Tạo đơn công tác', Icons.work_outline, Color(0xFF2563EB)),
 };
 
-const requestStatusLabels = {'pending': 'Chờ duyệt', 'approved': 'Đã duyệt', 'rejected': 'Từ chối', 'cancelled': 'Đã huỷ'};
+const requestStatusLabels = {
+  'pending': 'Chờ duyệt',
+  'approved': 'Đã duyệt',
+  'rejected': 'Từ chối',
+  'cancelled': 'Đã huỷ',
+};
 const _dayTypes = {'leave', 'unpaid', 'business'};
 
 Color requestStatusColor(String s) => switch (s) {
   'pending' => const Color(0xFFD97706),
-  'approved' => Colors.green.shade700,
-  'rejected' => Colors.red.shade700,
-  _ => Colors.black45,
+  'approved' => Color(Brand.good),
+  'rejected' => Color(Brand.danger),
+  _ => Color(Brand.muted),
 };
 
 /// Mô tả ngắn 1 đơn (giống describeRequest trên web).
@@ -49,7 +67,9 @@ String describeRequest(Map<String, dynamic> r) {
   final range = from == to ? hrDate(from) : '${hrDate(from)} – ${hrDate(to)}';
   final out = r['PunchKind'] == 'out';
   return switch ('${r['Type']}') {
-    'leave' || 'unpaid' || 'business' => '$range · ${hrNum(asNum(r['Days']))} ngày${r['HalfDay'] == true ? ' (nửa ngày)' : ''}',
+    'leave' ||
+    'unpaid' ||
+    'business' => '$range · ${hrNum(asNum(r['Days']))} ngày${r['HalfDay'] == true ? ' (nửa ngày)' : ''}',
     'missing_punch' =>
       '$range · ${out ? 'Giờ ra' : 'Giờ vào'} ${r['PunchTime'] ?? ''}${r['ShiftName'] != null ? ' · ${r['ShiftName']}' : ''}',
     'late_early' => '$range · ${out ? 'Về sớm' : 'Đi muộn'}${r['Minutes'] != null ? ' ${r['Minutes']} phút' : ''}',
@@ -101,7 +121,8 @@ class _RequestsScreenState extends State<RequestsScreen> {
     if (meta == null) return;
     Map<String, dynamic>? target;
     if (forOther) {
-      target = await Navigator.of(context).push<Map<String, dynamic>>(MaterialPageRoute(builder: (_) => const _EmployeePickerScreen()));
+      target = await Navigator.of(context)
+          .push<Map<String, dynamic>>(MaterialPageRoute(builder: (_) => const _EmployeePickerScreen()));
       if (target == null || !mounted) return;
     }
     final ok = await startCreateRequest(context, meta: meta, forEmployee: target);
@@ -142,7 +163,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
               Positioned.fill(
                 child: GestureDetector(
                   onTap: () => setState(() => _fabOpen = false),
-                  child: Container(color: Colors.black45),
+                  child: Container(color: Color(Brand.muted)),
                 ),
               ),
             if (_fabOpen)
@@ -155,7 +176,11 @@ class _RequestsScreenState extends State<RequestsScreen> {
                     _FabItem(label: 'Tạo đơn mới', icon: Icons.edit_outlined, onTap: () => _create(forOther: false)),
                     if (canFor) ...[
                       const SizedBox(height: 12),
-                      _FabItem(label: 'Tạo đơn hộ', icon: Icons.person_add_alt_outlined, onTap: () => _create(forOther: true)),
+                      _FabItem(
+                        label: 'Tạo đơn hộ',
+                        icon: Icons.person_add_alt_outlined,
+                        onTap: () => _create(forOther: true),
+                      ),
                     ],
                   ],
                 ),
@@ -306,7 +331,12 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
                 children: [
                   const Text('Bộ lọc', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                   group('Trạng thái', {'': 'Tất cả', ...requestStatusLabels}, status, (v) => status = v),
-                  group('Loại đơn', {'': 'Tất cả', for (final e in requestTypes.entries) e.key: e.value.label}, type, (v) => type = v),
+                  group(
+                    'Loại đơn',
+                    {'': 'Tất cả', for (final e in requestTypes.entries) e.key: e.value.label},
+                    type,
+                    (v) => type = v,
+                  ),
                   group(
                     'Thời gian',
                     const {'1m': 'Tháng này', '3m': '3 tháng gần nhất', '12m': '12 tháng', 'all': 'Tất cả'},
@@ -361,7 +391,12 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
     final q = _search.text.trim().toLowerCase().replaceAll('#', '');
     final rows = (_list ?? const <Map<String, dynamic>>[])
         .where((r) => _type.isEmpty || r['Type'] == _type)
-        .where((r) => q.isEmpty || '${r['Id']}' == q || '${r['UserName']} ${r['TypeLabel']} ${r['Reason']}'.toLowerCase().contains(q))
+        .where(
+          (r) =>
+              q.isEmpty ||
+              '${r['Id']}' == q ||
+              '${r['UserName']} ${r['TypeLabel']} ${r['Reason']}'.toLowerCase().contains(q),
+        )
         .toList();
     final b = (widget.meta['balance'] as Map?)?.cast<String, dynamic>();
     return Column(
@@ -475,7 +510,10 @@ class RequestCard extends StatelessWidget {
           Container(
             width: 44,
             height: 44,
-            decoration: BoxDecoration(color: (meta?.color ?? hrBrand).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(
+              color: (meta?.color ?? hrBrand).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Icon(meta?.icon ?? Icons.description_outlined, color: meta?.color ?? hrBrand),
           ),
           const SizedBox(width: 12),
@@ -511,7 +549,7 @@ class RequestCard extends StatelessWidget {
                   '${r['Reason']}',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.black54, fontSize: 13),
+                  style: const TextStyle(color: Color(Brand.muted), fontSize: 13),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -521,7 +559,7 @@ class RequestCard extends StatelessWidget {
                     if (r['CreatedBy'] != null) 'tạo hộ bởi ${r['CreatedBy']}',
                     if (atts > 0) '$atts ảnh',
                   ].join(' · '),
-                  style: const TextStyle(color: Colors.black38, fontSize: 12),
+                  style: const TextStyle(color: Color(Brand.faint), fontSize: 12),
                 ),
               ],
             ),
@@ -562,7 +600,10 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(action == 'reject' ? 'Từ chối' : 'Huỷ đơn')),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, c.text.trim()),
+              child: Text(action == 'reject' ? 'Từ chối' : 'Huỷ đơn'),
+            ),
           ],
         ),
       );
@@ -603,7 +644,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
         children: [
           SizedBox(
             width: 120,
-            child: Text(label, style: const TextStyle(color: Colors.black54)),
+            child: Text(label, style: const TextStyle(color: Color(Brand.muted))),
           ),
           Expanded(
             child: Text(value, style: const TextStyle(fontWeight: FontWeight.w500)),
@@ -627,7 +668,10 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                     Icon(meta?.icon ?? Icons.description_outlined, color: meta?.color ?? hrBrand, size: 28),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text('${r['TypeLabel']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                      child: Text(
+                        '${r['TypeLabel']}',
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                      ),
                     ),
                     Text(
                       requestStatusLabels[status] ?? status,
@@ -658,7 +702,11 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                 children: [
                   const Text('Ảnh đính kèm', style: TextStyle(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 10),
-                  Wrap(spacing: 8, runSpacing: 8, children: [for (final a in atts) NetPhoto(url: s.absoluteUrl(a)!, size: 84)]),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [for (final a in atts) NetPhoto(url: s.absoluteUrl(a)!, size: 84)],
+                  ),
                 ],
               ),
             ),
@@ -695,7 +743,10 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), foregroundColor: Colors.red.shade700),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    foregroundColor: Color(Brand.danger),
+                  ),
                   onPressed: _busy ? null : () => _act('cancel'),
                   child: const Text('Huỷ đơn'),
                 ),
@@ -738,7 +789,12 @@ Future<bool?> startCreateRequest(
               physics: const NeverScrollableScrollPhysics(),
               children: [
                 for (final e in requestTypes.entries)
-                  HrAppIcon(icon: e.value.icon, label: e.value.label, color: e.value.color, onTap: () => Navigator.pop(c, e.key)),
+                  HrAppIcon(
+                    icon: e.value.icon,
+                    label: e.value.label,
+                    color: e.value.color,
+                    onTap: () => Navigator.pop(c, e.key),
+                  ),
               ],
             ),
           ],
@@ -799,7 +855,8 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
 
   Future<void> _loadBalance() async {
     try {
-      final d = await AppScope.of(context).api.get('/api/hr/employees', query: {'leave': '${widget.forEmployee!['UserId']}'});
+      final d = await AppScope.of(context).api
+          .get('/api/hr/employees', query: {'leave': '${widget.forEmployee!['UserId']}'});
       if (mounted) setState(() => _balance = (d['balance'] as Map?)?.cast<String, dynamic>());
     } catch (_) {}
   }
@@ -827,7 +884,11 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
   }
 
   Future<(TimeOfDay, TimeOfDay)?> _pickRange(TimeOfDay? a, TimeOfDay? b, String title) async {
-    final from = await showTimePicker(context: context, initialTime: a ?? const TimeOfDay(hour: 17, minute: 0), helpText: '$title — TỪ');
+    final from = await showTimePicker(
+      context: context,
+      initialTime: a ?? const TimeOfDay(hour: 17, minute: 0),
+      helpText: '$title — TỪ',
+    );
     if (from == null || !mounted) return null;
     final to = await showTimePicker(
       context: context,
@@ -933,7 +994,10 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
         );
       }
       if (!mounted) return;
-      showSnack(context, widget.forEmployee == null ? 'Đã gửi đơn — chờ duyệt' : 'Đã tạo đơn hộ ${widget.forEmployee!['Name']}');
+      showSnack(
+        context,
+        widget.forEmployee == null ? 'Đã gửi đơn — chờ duyệt' : 'Đã tạo đơn hộ ${widget.forEmployee!['Name']}',
+      );
       Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) showSnack(context, errorMessage(e), error: true);
@@ -957,26 +1021,26 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
-            leading ?? Icon(icon, color: Colors.black45, size: 28),
+            leading ?? Icon(icon, color: Color(Brand.muted), size: 28),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: const TextStyle(fontSize: 15, color: Colors.black54)),
+                  Text(label, style: const TextStyle(fontSize: 15, color: Color(Brand.muted))),
                   const SizedBox(height: 2),
                   Text(
                     value ?? hint,
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: value == null ? FontWeight.normal : FontWeight.w600,
-                      color: value == null ? Colors.black38 : Colors.black87,
+                      color: value == null ? Color(Brand.faint) : Colors.black87,
                     ),
                   ),
                 ],
               ),
             ),
-            if (onTap != null) const Icon(Icons.chevron_right, color: Colors.black38),
+            if (onTap != null) const Icon(Icons.chevron_right, color: Color(Brand.faint)),
           ],
         ),
       ),
@@ -997,7 +1061,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
         if (required)
           const Text(
             ' *',
-            style: TextStyle(color: Colors.red, fontWeight: FontWeight.w700),
+            style: TextStyle(color: Color(Brand.dangerMid), fontWeight: FontWeight.w700),
           ),
         const Spacer(),
         ?trailing,
@@ -1026,14 +1090,19 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
               color: const Color(0xFFFFF7ED),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               margin: const EdgeInsets.only(bottom: 10),
-              child: Text('Tạo đơn hộ: ${widget.forEmployee!['Name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+              child: Text(
+                'Tạo đơn hộ: ${widget.forEmployee!['Name']}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
           if (_type == 'leave' && b != null)
             _section([
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Text(
-                  b['eligible'] == true ? 'Còn ${hrNum(asNum(b['remaining']))} phép khả dụng' : 'Phép năm: ${b['note'] ?? 'không áp dụng'}',
+                  b['eligible'] == true
+                      ? 'Còn ${hrNum(asNum(b['remaining']))} phép khả dụng'
+                      : 'Phép năm: ${b['note'] ?? 'không áp dụng'}',
                   style: const TextStyle(fontSize: 16),
                 ),
               ),
@@ -1080,7 +1149,11 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
               const Divider(height: 1),
               _tile(
                 icon: Icons.free_breakfast_outlined,
-                leading: Checkbox(value: _hasBreak, activeColor: hrBrand, onChanged: (v) => setState(() => _hasBreak = v ?? false)),
+                leading: Checkbox(
+                  value: _hasBreak,
+                  activeColor: hrBrand,
+                  onChanged: (v) => setState(() => _hasBreak = v ?? false),
+                ),
                 label: 'Thời gian nghỉ giữa giờ',
                 value: _hasBreak && _brFrom != null ? '${_t(_brFrom!)} – ${_t(_brTo!)}' : null,
                 hint: 'Chọn khoảng giờ ...',
@@ -1117,7 +1190,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                     fillColor: const Color(0xFFF7F7F8),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
+                      borderSide: BorderSide(color: Color(Brand.lineStrong)),
                     ),
                   ),
                   items: const [
@@ -1142,9 +1215,12 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('Phép năm (${hrNum(asNum(b!['remaining']))} ngày)', style: const TextStyle(color: hrBrand, fontSize: 15)),
+                          Text(
+                            'Phép năm (${hrNum(asNum(b!['remaining']))} ngày)',
+                            style: const TextStyle(color: hrBrand, fontSize: 15),
+                          ),
                           const SizedBox(width: 6),
-                          Icon(Icons.check, color: Colors.green.shade600, size: 20),
+                          Icon(Icons.check, color: Color(Brand.goodMid), size: 20),
                         ],
                       ),
                     ),
@@ -1158,7 +1234,10 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                 padding: const EdgeInsets.all(16),
                 child: SegmentedButton<String>(
                   segments: _type == 'late_early'
-                      ? const [ButtonSegment(value: 'in', label: Text('Đi muộn')), ButtonSegment(value: 'out', label: Text('Về sớm'))]
+                      ? const [
+                          ButtonSegment(value: 'in', label: Text('Đi muộn')),
+                          ButtonSegment(value: 'out', label: Text('Về sớm')),
+                        ]
                       : const [
                           ButtonSegment(value: 'in', label: Text('Quên chấm vào')),
                           ButtonSegment(value: 'out', label: Text('Quên chấm ra')),
@@ -1175,7 +1254,10 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                   value: _time == null ? null : _t(_time!),
                   hint: 'Chọn giờ ...',
                   onTap: () async {
-                    final t = await showTimePicker(context: context, initialTime: _time ?? const TimeOfDay(hour: 8, minute: 0));
+                    final t = await showTimePicker(
+                      context: context,
+                      initialTime: _time ?? const TimeOfDay(hour: 8, minute: 0),
+                    );
                     if (t != null) setState(() => _time = t);
                   },
                 ),
@@ -1186,13 +1268,19 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                   child: TextField(
                     controller: _minutes,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Số phút (không bắt buộc)', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(
+                      labelText: 'Số phút (không bắt buộc)',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
                 ),
             ]),
           if (_type == 'missing_punch' || _type == 'shift_change')
             _section([
-              _label(_type == 'shift_change' ? 'Đổi sang ca' : 'Ca (không bắt buộc)', required: _type == 'shift_change'),
+              _label(
+                _type == 'shift_change' ? 'Đổi sang ca' : 'Ca (không bắt buộc)',
+                required: _type == 'shift_change',
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: DropdownButtonFormField<int?>(
@@ -1203,7 +1291,9 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                     for (final s in _shifts)
                       DropdownMenuItem<int?>(
                         value: hrInt(s['Id']),
-                        child: Text(s['Kind'] == 'flex' ? '${s['Name']}' : '${s['Name']} ${s['StartTime']}–${s['EndTime']}'),
+                        child: Text(
+                          s['Kind'] == 'flex' ? '${s['Name']}' : '${s['Name']} ${s['StartTime']}–${s['EndTime']}',
+                        ),
                       ),
                   ],
                   onChanged: (v) => setState(() => _shiftId = v),
@@ -1258,7 +1348,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                             child: InkWell(
                               onTap: () => setState(() => _photos.removeAt(i)),
                               child: Container(
-                                decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                                decoration: const BoxDecoration(color: Color(Brand.muted), shape: BoxShape.circle),
                                 child: const Icon(Icons.close, size: 18, color: Colors.white),
                               ),
                             ),
@@ -1271,7 +1361,10 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
             else
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: Text('Giấy khám bệnh, ảnh xác nhận... (tối đa 5 ảnh)', style: TextStyle(color: Colors.black38)),
+                child: Text(
+                  'Giấy khám bệnh, ảnh xác nhận... (tối đa 5 ảnh)',
+                  style: TextStyle(color: Color(Brand.faint)),
+                ),
               ),
           ]),
         ],
@@ -1321,7 +1414,10 @@ class _EmployeePickerScreenState extends State<_EmployeePickerScreen> {
   Widget build(BuildContext context) {
     final q = _q.toLowerCase();
     final rows = (_list ?? const <Map<String, dynamic>>[])
-        .where((e) => q.isEmpty || '${e['Name']} ${e['Department'] ?? ''} ${e['EmployeeCode'] ?? ''}'.toLowerCase().contains(q))
+        .where(
+          (e) =>
+              q.isEmpty || '${e['Name']} ${e['Department'] ?? ''} ${e['EmployeeCode'] ?? ''}'.toLowerCase().contains(q),
+        )
         .toList();
     return Scaffold(
       appBar: hrAppBar('Tạo đơn hộ'),

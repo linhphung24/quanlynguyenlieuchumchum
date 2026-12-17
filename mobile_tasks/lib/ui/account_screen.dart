@@ -83,8 +83,8 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
             if (hasAvatar)
               ListTile(
-                leading: Icon(Icons.delete_outline, color: Colors.red.shade700),
-                title: Text('Gỡ ảnh đại diện', style: TextStyle(color: Colors.red.shade700)),
+                leading: Icon(Icons.delete_outline, color: Color(Brand.danger)),
+                title: Text('Gỡ ảnh đại diện', style: TextStyle(color: Color(Brand.danger))),
                 onTap: () => Navigator.pop(c, 'remove'),
               ),
           ],
@@ -186,7 +186,7 @@ class _AccountScreenState extends State<AccountScreen> {
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  child: Text(_error!, style: TextStyle(color: Colors.red.shade700)),
+                  child: Text(_error!, style: TextStyle(color: Color(Brand.danger))),
                 ),
               if (_loading && p == null)
                 const Padding(
@@ -294,7 +294,7 @@ class _Section extends StatelessWidget {
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: Colors.grey.shade200),
+            side: BorderSide(color: Color(Brand.line)),
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(children: children),
@@ -302,7 +302,7 @@ class _Section extends StatelessWidget {
         if (footer != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-            child: Text(footer!, style: const TextStyle(fontSize: 12, color: Colors.black45)),
+            child: Text(footer!, style: const TextStyle(fontSize: 12, color: Color(Brand.muted))),
           ),
       ],
     ),
@@ -318,13 +318,13 @@ class _InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     dense: true,
-    leading: Icon(icon, color: Colors.black45),
-    title: Text(label, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+    leading: Icon(icon, color: Color(Brand.muted)),
+    title: Text(label, style: const TextStyle(fontSize: 12, color: Color(Brand.muted))),
     subtitle: Text(
       value.isEmpty ? 'Chưa có' : value,
       style: TextStyle(
         fontSize: 15,
-        color: value.isEmpty ? Colors.black38 : const Color(Brand.brown),
+        color: value.isEmpty ? Color(Brand.faint) : const Color(Brand.brown),
         fontStyle: value.isEmpty ? FontStyle.italic : null,
       ),
     ),
@@ -449,7 +449,7 @@ class _EditProfileScreenState extends State<_EditProfileScreen> {
                 ),
                 child: Text(
                   _birthday == null ? 'Chọn ngày' : DateFormat('dd/MM/yyyy').format(_birthday!),
-                  style: TextStyle(color: _birthday == null ? Colors.black38 : null),
+                  style: TextStyle(color: _birthday == null ? Color(Brand.faint) : null),
                 ),
               ),
             ),
@@ -582,7 +582,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               const SizedBox(height: 8),
               const Text(
                 'Đổi xong, tài khoản sẽ bị đăng xuất trên các điện thoại khác. Máy này vẫn giữ đăng nhập.',
-                style: TextStyle(fontSize: 12, color: Colors.black54),
+                style: TextStyle(fontSize: 12, color: Color(Brand.muted)),
               ),
               const SizedBox(height: 16),
               FilledButton(

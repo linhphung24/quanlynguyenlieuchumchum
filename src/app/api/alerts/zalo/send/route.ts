@@ -26,7 +26,11 @@ export async function GET(req: NextRequest) {
     const shopPayCancelled = isCron
       ? await import('@/lib/shop/payment').then((m) => m.cancelExpiredUnpaidWebOrders()).catch(() => 0)
       : undefined;
-    return NextResponse.json({ ...result, fgExpiry, fgWaste, hrRemind, shopPayCancelled });
+    // Nhắc giờ giao đơn ship + trễ hạn vào nhóm Zalo chung (chống gửi trùng theo mốc)
+    const groupAlerts = isCron
+      ? await import('@/lib/production/groupAlerts').then((m) => m.runGroupAlerts()).catch((e) => ({ sent: 0, message: e.message }))
+      : undefined;
+    return NextResponse.json({ ...result, fgExpiry, fgWaste, hrRemind, shopPayCancelled, groupAlerts });
   } catch (error: any) {
     console.error('GET /api/alerts/zalo/send error:', error);
     return NextResponse.json(

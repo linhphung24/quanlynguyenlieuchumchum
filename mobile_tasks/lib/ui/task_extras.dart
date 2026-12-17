@@ -1,4 +1,3 @@
-
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -77,7 +76,7 @@ class SectionHeading extends StatelessWidget {
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: Colors.black45,
+              color: Color(Brand.muted),
               letterSpacing: 0.6,
             ),
           ),
@@ -163,7 +162,7 @@ class _RefPhotosSectionState extends State<RefPhotosSection> {
               : null,
         ),
         if (t.refPhotos.isEmpty)
-          const Text('Chưa có ảnh mẫu khách gửi', style: TextStyle(color: Colors.black45))
+          const Text('Chưa có ảnh mẫu khách gửi', style: TextStyle(color: Color(Brand.muted)))
         else
           Wrap(
             spacing: 8,
@@ -252,19 +251,20 @@ class _ChecklistSectionState extends State<ChecklistSection> {
                 value: done / list.length,
                 minHeight: 5,
                 backgroundColor: Colors.black12,
-                color: Colors.green.shade600,
+                color: Color(Brand.goodMid),
               ),
             ),
           ),
         for (final c in list)
           Dismissible(
             key: ValueKey('cl-${c.id}'),
-            direction: editable ? DismissDirection.endToStart : DismissDirection.none,
+            // Mục bắt buộc của quy trình không vuốt xoá được (quản lý xoá trên web)
+            direction: editable && !c.required ? DismissDirection.endToStart : DismissDirection.none,
             background: Container(
               alignment: Alignment.centerRight,
               padding: const EdgeInsets.only(right: 16),
-              color: Colors.red.shade50,
-              child: Icon(Icons.delete_outline, color: Colors.red.shade700),
+              color: Color(Brand.dangerBgLight),
+              child: Icon(Icons.delete_outline, color: Color(Brand.danger)),
             ),
             confirmDismiss: (_) async {
               await _op({'op': 'remove', 'itemId': c.id});
@@ -281,10 +281,18 @@ class _ChecklistSectionState extends State<ChecklistSection> {
                 style: TextStyle(
                   fontSize: 15,
                   decoration: c.done ? TextDecoration.lineThrough : null,
-                  color: c.done ? Colors.black45 : null,
+                  color: c.done ? Color(Brand.muted) : null,
                 ),
               ),
-              subtitle: c.done && c.doneBy != null ? Text(c.doneBy!, style: const TextStyle(fontSize: 12)) : null,
+              subtitle: c.required || (c.done && c.doneBy != null)
+                  ? Text(
+                      [
+                        if (c.required) 'Bắt buộc · ${c.stepLabel ?? c.stepKey}',
+                        if (c.done && c.doneBy != null) c.doneBy!,
+                      ].join(' · '),
+                      style: TextStyle(fontSize: 12, color: c.required ? Color(Brand.warn) : null),
+                    )
+                  : null,
             ),
           ),
         if (_adding)
@@ -310,7 +318,7 @@ class _ChecklistSectionState extends State<ChecklistSection> {
             ],
           ),
         if (list.isNotEmpty && editable)
-          const Text('Vuốt sang trái để xoá mục', style: TextStyle(fontSize: 11, color: Colors.black38)),
+          const Text('Vuốt sang trái để xoá mục', style: TextStyle(fontSize: 11, color: Color(Brand.faint))),
       ],
     );
   }
@@ -462,7 +470,7 @@ class _CommentsSectionState extends State<CommentsSection> {
                                   onTap: () => setState(() => _files.removeAt(i)),
                                   child: const CircleAvatar(
                                     radius: 9,
-                                    backgroundColor: Colors.black54,
+                                    backgroundColor: Color(Brand.muted),
                                     child: Icon(Icons.close, size: 12, color: Colors.white),
                                   ),
                                 ),
@@ -477,7 +485,7 @@ class _CommentsSectionState extends State<CommentsSection> {
           ),
         ),
         const SizedBox(height: 10),
-        if (shown.isEmpty) const Text('Chưa có bình luận', style: TextStyle(color: Colors.black45)),
+        if (shown.isEmpty) const Text('Chưa có bình luận', style: TextStyle(color: Color(Brand.muted))),
         for (final c in shown)
           c.isEvent
               ? _EventRow(c: c, api: session.api)
@@ -504,7 +512,7 @@ class _EventRow extends StatelessWidget {
       children: [
         const Padding(
           padding: EdgeInsets.only(top: 2),
-          child: Icon(Icons.history, size: 15, color: Colors.black38),
+          child: Icon(Icons.history, size: 15, color: Color(Brand.faint)),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -513,7 +521,7 @@ class _EventRow extends StatelessWidget {
             children: [
               Text.rich(
                 TextSpan(
-                  style: const TextStyle(fontSize: 13, color: Colors.black54),
+                  style: const TextStyle(fontSize: 13, color: Color(Brand.muted)),
                   children: [
                     TextSpan(
                       text: c.user,
@@ -522,7 +530,7 @@ class _EventRow extends StatelessWidget {
                     TextSpan(text: ' ${c.body}'),
                     TextSpan(
                       text: '  ·  ${fmtDateTime(c.createdAt)}',
-                      style: const TextStyle(fontSize: 12, color: Colors.black38),
+                      style: const TextStyle(fontSize: 12, color: Color(Brand.faint)),
                     ),
                   ],
                 ),
@@ -581,7 +589,7 @@ class _CommentRow extends StatelessWidget {
                         ),
                         TextSpan(
                           text: '  ${fmtDateTime(c.createdAt)}',
-                          style: const TextStyle(fontSize: 12, color: Colors.black38),
+                          style: const TextStyle(fontSize: 12, color: Color(Brand.faint)),
                         ),
                       ],
                     ),

@@ -7,6 +7,7 @@ import { safeHeaderValue, fmtDate, todayStr } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook, type CellValue } from '@/lib/excelReport';
 import type { PeriodMovement } from '@/services/summaryReportService';
 import StockCardModal from './StockCardModal';
+import * as ui from '@/components/shared/ui';
 import { SearchInput } from '@/components/shared/ui';
 
 export default function SummaryPage() {
@@ -311,9 +312,9 @@ export default function SummaryPage() {
   const negativeCount = filteredRows.filter((r) => r.TonCuoi < 0 || r.TonDau < 0).length;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden">
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] text-[#1a0f07] overflow-hidden">
       {/* Toolbar */}
-      <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <div className={ui.toolbarCls}>
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={exportExcel}
@@ -382,7 +383,7 @@ export default function SummaryPage() {
       </div>
 
       {/* KPI */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-slate-200 border-b border-slate-200">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 px-4 md:px-5 pb-3">
         <Kpi label="Tồn đầu kỳ" value={`${fmt(totals.tienDau)} ₫`} hint={`Ngày 01/${String(month).padStart(2, '0')}/${year}`} tone="text-slate-900" />
         <Kpi label="Nhập trong kỳ" value={`${fmt(totals.tienNhap)} ₫`} hint="Phiếu nhập đã duyệt" tone="text-slate-900" />
         <Kpi label="Xuất trong kỳ" value={`${fmt(totals.tienXuat)} ₫`} hint="Theo giá xuất FIFO" tone="text-slate-900" />
@@ -523,14 +524,10 @@ export default function SummaryPage() {
   );
 }
 
-const inputCls =
-  'h-8 bg-white border border-slate-300 rounded-md px-2.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-[#c8773a]';
-const btnPrimary =
-  'h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center gap-1.5 transition-colors disabled:opacity-40';
-const btnSecondary =
-  'h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-md flex items-center gap-1.5 transition-colors disabled:opacity-40';
-const btnIcon =
-  'h-8 w-8 bg-white hover:bg-slate-50 text-slate-600 border border-slate-300 rounded-md flex items-center justify-center transition-colors';
+const inputCls = ui.inputCls;
+const btnPrimary = ui.btnPrimary;
+const btnSecondary = ui.btnSecondary;
+const btnIcon = ui.btnIcon;
 const groupTh = 'px-3 pt-2 pb-1 text-center font-medium text-slate-600 border-l border-slate-200';
 const subTh = 'px-3 pb-1.5 pt-0.5 text-right font-medium border-b border-slate-200';
 
@@ -558,13 +555,7 @@ function QtyCell({
 }
 
 function Kpi({ label, value, hint, tone }: { label: string; value: React.ReactNode; hint: string; tone: string }) {
-  return (
-    <div className="bg-white px-4 py-2.5">
-      <p className="text-[11px] text-slate-500">{label}</p>
-      <p className={`text-lg font-semibold font-mono leading-tight ${tone}`}>{value}</p>
-      <p className="text-[10px] text-slate-400">{hint}</p>
-    </div>
-  );
+  return <ui.Kpi label={label} value={value} hint={hint} tone={tone} />;
 }
 
 // Icon đơn sắc (stroke = currentColor), không dùng thư viện ngoài

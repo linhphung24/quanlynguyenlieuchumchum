@@ -56,6 +56,14 @@ export function startZaloAlertScheduler() {
     } catch (err) {
       console.error('[delivery] scheduler error', err);
     }
+    // Nhắc giờ giao đơn ship + báo việc trễ hạn vào nhóm Zalo chung (App Bếp: tab & nhóm)
+    try {
+      const { runGroupAlerts } = await import('@/lib/production/groupAlerts');
+      const r = await runGroupAlerts();
+      if (r.sent) console.log(`[group-alerts] ${r.message}`);
+    } catch (err) {
+      console.error('[group-alerts] scheduler error', err);
+    }
     // Nhắc chấm công vào / ra ca (thông báo đẩy app)
     try {
       const { runAttendanceReminders } = await import('@/lib/hr/reminders');

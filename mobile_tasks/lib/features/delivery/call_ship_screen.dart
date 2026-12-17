@@ -198,7 +198,7 @@ class _CallShipScreenState extends State<CallShipScreen> {
       if (drop['source'] != 'manual')
         const Text(
           'Kiểm tra đúng vị trí trên bản đồ trước khi đặt',
-          style: TextStyle(fontSize: 12, color: Colors.black54),
+          style: TextStyle(fontSize: 12, color: Color(Brand.muted)),
         ),
       const SizedBox(height: 8),
       for (final q in quotes) _quoteCard(q.cast<String, dynamic>(), providers, cod),
@@ -226,7 +226,7 @@ class _CallShipScreenState extends State<CallShipScreen> {
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                    decoration: BoxDecoration(color: Colors.amber.shade100, borderRadius: BorderRadius.circular(6)),
+                    decoration: BoxDecoration(color: Color(Brand.warnBg), borderRadius: BorderRadius.circular(6)),
                     child: const Text('Thử nghiệm', style: TextStyle(fontSize: 11)),
                   ),
                 ],
@@ -238,7 +238,7 @@ class _CallShipScreenState extends State<CallShipScreen> {
             if (quote == null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text('${q['error']}', style: TextStyle(color: Colors.red.shade700)),
+                child: Text('${q['error']}', style: TextStyle(color: Color(Brand.danger))),
               )
             else ...[
               const SizedBox(height: 4),
@@ -249,10 +249,10 @@ class _CallShipScreenState extends State<CallShipScreen> {
                   quote['feePayer'] == 'recipient' ? 'người nhận trả tài xế' : 'tiệm trả',
                   if (quote['codSupported'] == true && cod > 0) 'thu hộ ${fmtMoney(cod)}',
                 ].join(' · '),
-                style: const TextStyle(color: Colors.black54),
+                style: const TextStyle(color: Color(Brand.muted)),
               ),
               for (final w in ((quote['warnings'] as List?) ?? const []))
-                Text('$w', style: TextStyle(fontSize: 12, color: Colors.orange.shade800)),
+                Text('$w', style: TextStyle(fontSize: 12, color: Color(Brand.warn))),
               const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
@@ -299,11 +299,11 @@ class _Warn extends StatelessWidget {
     margin: const EdgeInsets.only(bottom: 10),
     padding: const EdgeInsets.all(10),
     decoration: BoxDecoration(
-      color: error ? Colors.red.shade50 : Colors.amber.shade50,
+      color: error ? Color(Brand.dangerBgLight) : Color(Brand.warnBgLight),
       borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: error ? Colors.red.shade200 : Colors.amber.shade200),
+      border: Border.all(color: error ? Color(Brand.dangerSoft) : Color(Brand.warnSoft)),
     ),
-    child: Text(text, style: TextStyle(color: error ? Colors.red.shade800 : Colors.brown.shade800)),
+    child: Text(text, style: TextStyle(color: error ? Color(Brand.danger) : Colors.brown.shade800)),
   );
 }
 
@@ -366,9 +366,9 @@ class _ShipStatusBoxState extends State<ShipStatusBox> {
     final s = widget.task.ship;
     if (s == null) return const SizedBox.shrink();
     final color = s.status == 'completed'
-        ? Colors.green.shade700
+        ? Color(Brand.good)
         : (s.status == 'cancelled' || s.status == 'failed')
-        ? Colors.red.shade700
+        ? Color(Brand.danger)
         : Colors.blue.shade700;
     final driver = [
       s.driverName,
@@ -404,7 +404,7 @@ class _ShipStatusBoxState extends State<ShipStatusBox> {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: s.active ? const Color(Brand.cream) : Colors.grey.shade50,
+        color: s.active ? const Color(Brand.cream) : Color(Brand.surface50),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.black12),
       ),
@@ -418,7 +418,7 @@ class _ShipStatusBoxState extends State<ShipStatusBox> {
               if (s.fee != null) 'Phí ${fmtMoney(s.fee)} (${s.recipientPays ? 'người nhận trả' : 'tiệm trả'})',
               if (s.cod > 0) 'thu hộ ${fmtMoney(s.cod)}',
             ].join(' · '),
-            style: const TextStyle(fontSize: 13, color: Colors.black54),
+            style: const TextStyle(fontSize: 13, color: Color(Brand.muted)),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -446,7 +446,7 @@ class _ShipStatusBoxState extends State<ShipStatusBox> {
               if (s.status == 'assigning' || s.status == 'accepted')
                 TextButton(
                   onPressed: _busy ? null : () => _act(s, 'cancel'),
-                  style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+                  style: TextButton.styleFrom(foregroundColor: Color(Brand.danger)),
                   child: const Text('Huỷ chuyến'),
                 ),
             ],

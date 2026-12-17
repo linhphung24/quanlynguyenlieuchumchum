@@ -25,7 +25,8 @@ class _Line {
   final TextEditingController qty;
 }
 
-String _fmt(num v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+String _fmt(num v) =>
+    v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
 /// Báo gọi nguyên liệu: chọn NVL trong danh mục kho + số lượng → việc vào Công việc của Tổ kho (thông báo cho kho).
 /// Kho bàn giao xong → người gọi nhận thông báo, chụp ảnh + xác nhận số lượng → phiếu xuất kho chờ kế toán duyệt.
@@ -152,7 +153,11 @@ class _MaterialRequestScreenState extends State<MaterialRequestScreen> {
             onPressed: _sending || _lines.isEmpty ? null : _submit,
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             icon: _sending
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  )
                 : const Icon(Icons.send),
             label: Text('Gửi kho (${_lines.length})'),
           ),
@@ -176,7 +181,7 @@ class _MaterialRequestScreenState extends State<MaterialRequestScreen> {
                 Text(l.m.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                 Text(
                   'Tồn kho ${_fmt(l.m.stock)} ${l.m.unit}${over ? ' — gọi nhiều hơn tồn' : ''}',
-                  style: TextStyle(fontSize: 12, color: over ? Colors.red.shade700 : Colors.black45),
+                  style: TextStyle(fontSize: 12, color: over ? Color(Brand.danger) : Color(Brand.muted)),
                 ),
               ],
             ),
@@ -190,7 +195,12 @@ class _MaterialRequestScreenState extends State<MaterialRequestScreen> {
               textAlign: TextAlign.right,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(isDense: true, border: const OutlineInputBorder(), hintText: 'SL', suffixText: l.m.unit),
+              decoration: InputDecoration(
+                isDense: true,
+                border: const OutlineInputBorder(),
+                hintText: 'SL',
+                suffixText: l.m.unit,
+              ),
             ),
           ),
           IconButton(
@@ -200,7 +210,7 @@ class _MaterialRequestScreenState extends State<MaterialRequestScreen> {
                 : () => setState(() {
                     _lines.removeAt(i).qty.dispose();
                   }),
-            icon: Icon(Icons.delete_outline, color: Colors.red.shade400),
+            icon: Icon(Icons.delete_outline, color: Color(Brand.dangerMid)),
           ),
         ],
       ),
@@ -235,7 +245,10 @@ class _MaterialSheetState extends State<_MaterialSheet> {
       final raw = d is Map ? d['items'] : null;
       if (!mounted) return;
       setState(() {
-        _all = (raw is List ? raw : const []).whereType<Map>().map((e) => RawMaterial(e.cast<String, dynamic>())).toList();
+        _all = (raw is List ? raw : const [])
+            .whereType<Map>()
+            .map((e) => RawMaterial(e.cast<String, dynamic>()))
+            .toList();
         _error = null;
       });
     } catch (e) {
@@ -247,7 +260,10 @@ class _MaterialSheetState extends State<_MaterialSheet> {
   Widget build(BuildContext context) {
     final q = foldVi(_q.trim());
     final list = (_all ?? const <RawMaterial>[])
-        .where((m) => !widget.exclude.contains(m.id) && (q.isEmpty || foldVi('${m.code} ${m.name} ${m.category}').contains(q)))
+        .where(
+          (m) =>
+              !widget.exclude.contains(m.id) && (q.isEmpty || foldVi('${m.code} ${m.name} ${m.category}').contains(q)),
+        )
         .take(200)
         .toList();
     return Padding(
@@ -292,7 +308,7 @@ class _MaterialSheetState extends State<_MaterialSheet> {
                           subtitle: Text([m.code, m.category].where((x) => x.isNotEmpty).join(' · ')),
                           trailing: Text(
                             '${_fmt(m.stock)} ${m.unit}',
-                            style: TextStyle(color: m.stock <= 0 ? Colors.red.shade700 : Colors.black54),
+                            style: TextStyle(color: m.stock <= 0 ? Color(Brand.danger) : Color(Brand.muted)),
                           ),
                           onTap: () => Navigator.pop(context, m),
                         );

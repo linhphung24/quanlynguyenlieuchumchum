@@ -12,6 +12,7 @@ import 'create_task_screen.dart';
 import 'finished_tasks_screen.dart';
 import 'material_request_screen.dart';
 import 'transfer_screen.dart';
+import 'violations_screen.dart';
 import 'settings_screen.dart';
 import 'step_screen.dart';
 import 'task_detail_screen.dart';
@@ -83,6 +84,11 @@ String _sectionOf(ProductionTask t) {
 }
 
 const _sectionLabels = {'open': 'Cần làm · giờ lấy sớm trước', 'finished': 'Đã xong', 'delivered': 'Đã giao'};
+
+/// Chế độ "Đang làm · Chờ nhận việc · Dự kiến" (server `board.sections = 'priority'`): mỗi tab chia 3 phần theo ưu tiên.
+/// Giống priorityBucket ở src/lib/production/board.ts: 2 = Cao (Cao + Gấp), 1 = Bình thường, 0 = Thấp.
+int priorityBucket(int p) => p >= 2 ? 2 : (p <= 0 ? 0 : 1);
+const _priorityLabels = {2: 'Ưu tiên cao', 1: 'Bình thường', 0: 'Ưu tiên thấp'};
 const otherColumn = BoardColumn(otherTabId, 'Khác', Icons.more_horiz);
 
 /// Server cũ (chưa trả cấu hình tab). Không còn tab "Đã giao": việc xong nằm ở màn "Đã hoàn thành".
@@ -126,7 +132,14 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
   String _initialTab = 'pickup';
   late TabController _tabs = TabController(length: boardColumns.length, vsync: this, initialIndex: 1);
   bool _tabsFromServer = false;
-  String _kind = ''; // '' | order | retail | wholesale | ready
+
+  /// Tab chia 3 phần theo mức ưu tiên (chế độ Đang làm · Chờ nhận việc · Dự kiến)
+  bool _prioritySections = false;
+
+  /// Tìm theo tên việc, nội dung, bình luận, tên món / loại bánh (server lọc, không phân biệt dấu)
+  final _search = TextEditingController();
+  Timer? _searchDebounce;
+  String _query = '';
   bool _mine = false;
   List<ProductionTask> _tasks = [];
   bool _loading = true;
@@ -160,6 +173,8 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
     _pushTick?.removeListener(_onPushTick);
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
+    _searchDebounce?.cancel();
+    _search.dispose();
     _tabs.dispose();
     super.dispose();
   }
@@ -176,7 +191,7 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
     try {
       final d = await api.get(
         '/api/production/tasks',
-        query: {'status': 'board', if (_kind.isNotEmpty) 'kind': _kind, if (_mine) 'mine': '1'},
+        query: {'status': 'board', if (_query.isNotEmpty) 'q': _query, if (_mine) 'mine': '1'},
       );
       if (!mounted) return;
       if (d['rights'] is Map)
@@ -204,6 +219,7 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
     var initial = _initialTab;
     if (board is Map && board['tabs'] is List) {
       _tabsFromServer = true;
+      _prioritySections = board['sections'] == 'priority';
       cols = [
         for (final e in board['tabs'] as List)
           if (e is Map && '${e['id'] ?? ''}'.isNotEmpty && e['finishedOnly'] != true)
@@ -263,7 +279,14 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
       (m[id] ?? m[otherTabId])?.add(t);
     }
     for (final list in m.values) {
-      list.sort(compareBoardTasks);
+      list.sort(
+        _prioritySections
+            ? (a, b) {
+                final p = priorityBucket(b.priority) - priorityBucket(a.priority);
+                return p != 0 ? p : compareBoardTasks(a, b);
+              }
+            : compareBoardTasks,
+      );
     }
     return m;
   }
@@ -305,6 +328,63 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
     if (created == true) _load();
   }
 
+  Future<void> _openViolations() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ViolationsScreen()));
+  }
+
+  /// Menu của nút "+": quản lý "Lên việc" (có cả Hủy hàng), nhân viên khác "Hủy hàng hỏng"; mọi người: gọi nguyên liệu,
+  /// chuyển hàng (khi > 1 cửa hàng), việc đã hoàn thành, vi phạm.
+  Future<void> _openMenu() async {
+    final session = AppScope.of(context);
+    final actions = <(IconData, String, String?, Color?, Future<void> Function())>[
+      if (session.canAssign)
+        (
+          Icons.add_task,
+          'Lên việc',
+          'Bánh đặt, bánh lẻ, đơn sỉ, hủy hàng...',
+          const Color(Brand.orange),
+          () => _create(),
+        )
+      else
+        (
+          Icons.delete_sweep_outlined,
+          'Hủy hàng hỏng',
+          'Bánh hỏng chưa tới hạn',
+          const Color(Brand.danger),
+          () => _create(wasteOnly: true),
+        ),
+      (Icons.inventory_2_outlined, 'Gọi nguyên liệu', 'Bếp gọi NVL từ kho', null, _requestMaterial),
+      if (session.stores.length > 1)
+        (Icons.local_shipping_outlined, 'Chuyển hàng', 'Xưởng → cửa hàng / giữa các cửa hàng', null, _transfer),
+      (Icons.task_alt, 'Đã hoàn thành', 'Việc xong quy trình 3 ngày gần đây', null, _openFinished),
+      (Icons.gavel_outlined, 'Vi phạm', 'Lỗi theo công việc · phản ánh · chốt lỗi', null, _openViolations),
+    ];
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, a) in actions.indexed)
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: (a.$4 ?? const Color(Brand.brown)).withValues(alpha: 0.1),
+                  foregroundColor: a.$4 ?? const Color(Brand.brown),
+                  child: Icon(a.$1),
+                ),
+                title: Text(a.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: a.$3 == null ? null : Text(a.$3!),
+                onTap: () => Navigator.pop(c, i),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (picked != null && mounted) await actions[picked].$5();
+  }
+
   Future<void> _requestMaterial() async {
     final created = await Navigator.of(context)
         .push<bool>(MaterialPageRoute(builder: (_) => const MaterialRequestScreen(), fullscreenDialog: true));
@@ -313,17 +393,11 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
 
   @override
   Widget build(BuildContext context) {
-    final session = AppScope.of(context);
     final cols = _byColumn;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Công việc', style: TextStyle(fontWeight: FontWeight.w700)),
         actions: [
-          TextButton.icon(
-            onPressed: _openFinished,
-            icon: const Icon(Icons.task_alt, size: 20),
-            label: const Text('Đã hoàn thành'),
-          ),
           IconButton(
             tooltip: 'Cài đặt',
             icon: const Icon(Icons.settings_outlined),
@@ -353,49 +427,12 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
           ],
         ),
       ),
-      // Quản lý: "Lên việc" (có cả loại Hủy hàng). Nhân viên khác: chỉ "Hủy hàng" cho bánh hỏng chưa tới hạn.
-      // Mọi người: "Gọi nguyên liệu" (bếp gọi NVL từ kho).
-      floatingActionButton: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          // Nhiều cửa hàng: chuyển hàng xưởng → cửa hàng / giữa các cửa hàng
-          if (session.stores.length > 1) ...[
-            FloatingActionButton.extended(
-              heroTag: 'fab-transfer',
-              onPressed: _transfer,
-              backgroundColor: const Color(0xFFFDF6EC),
-              foregroundColor: const Color(0xFF8A4B1C),
-              icon: const Icon(Icons.local_shipping_outlined),
-              label: const Text('Chuyển hàng'),
-            ),
-            const SizedBox(height: 10),
-          ],
-          FloatingActionButton.extended(
-            heroTag: 'fab-material',
-            onPressed: _requestMaterial,
-            backgroundColor: Colors.blue.shade50,
-            foregroundColor: Colors.blue.shade900,
-            icon: const Icon(Icons.inventory_2_outlined),
-            label: const Text('Gọi nguyên liệu'),
-          ),
-          const SizedBox(height: 10),
-          session.canAssign
-              ? FloatingActionButton.extended(
-                  heroTag: 'fab-create',
-                  onPressed: _create,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Lên việc'),
-                )
-              : FloatingActionButton.extended(
-                  heroTag: 'fab-waste',
-                  onPressed: () => _create(wasteOnly: true),
-                  backgroundColor: Colors.red.shade50,
-                  foregroundColor: Colors.red.shade800,
-                  icon: const Icon(Icons.delete_sweep_outlined),
-                  label: const Text('Hủy hàng hỏng'),
-                ),
-        ],
+      // 1 nút "+" gọn ở góc phải dưới → menu: lên việc / hủy hàng, gọi NVL, chuyển hàng, đã hoàn thành, vi phạm
+      floatingActionButton: FloatingActionButton(
+        heroTag: 'fab-menu',
+        tooltip: 'Thêm / mở rộng',
+        onPressed: _openMenu,
+        child: const Icon(Icons.add, size: 28),
       ),
       body: Column(
         children: [
@@ -418,44 +455,62 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
     );
   }
 
+  void _onSearchChanged(String v) {
+    setState(() {}); // hiện / ẩn nút xoá
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 400), () {
+      final q = v.trim();
+      if (q == _query) return;
+      _query = q;
+      _load();
+    });
+  }
+
+  void _clearSearch() {
+    _search.clear();
+    _searchDebounce?.cancel();
+    setState(() {});
+    if (_query.isEmpty) return;
+    _query = '';
+    _load();
+  }
+
   Widget _filters() {
-    Widget chip(String label, String value) => Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: _kind == value,
-        onSelected: (_) {
-          setState(() => _kind = value);
-          _load();
-        },
-      ),
-    );
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            chip('Tất cả', ''),
-            chip('Bánh đặt', 'order'),
-            chip('Bánh lẻ', 'retail'),
-            chip('Đơn sỉ', 'wholesale'),
-            chip('Bán sẵn', 'ready'),
-            chip('Hủy hàng', 'waste'),
-            chip('Gọi NVL', 'material'),
-            chip('Kiểm kê', 'stocktake'),
-            if (AppScope.of(context).stores.length > 1) chip('Chuyển hàng', 'transfer'),
-            FilterChip(
-              label: const Text('Của tôi'),
-              selected: _mine,
-              onSelected: (v) {
-                setState(() => _mine = v);
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _search,
+              onChanged: _onSearchChanged,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (v) {
+                _searchDebounce?.cancel();
+                _query = v.trim();
                 _load();
               },
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: 'Tìm tên, nội dung, bình luận, loại bánh...',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(icon: const Icon(Icons.close, size: 18), onPressed: _clearSearch),
+              ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 8),
+          FilterChip(
+            label: const Text('Của tôi'),
+            selected: _mine,
+            onSelected: (v) {
+              setState(() => _mine = v);
+              _load();
+            },
+          ),
+        ],
       ),
     );
   }
@@ -472,7 +527,7 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
                 Text(
                   'Không có việc',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.black45),
+                  style: const TextStyle(color: Color(Brand.muted)),
                 ),
               ],
             )
@@ -480,12 +535,21 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
               padding: const EdgeInsets.only(top: 8, bottom: 96),
               children: [
                 for (final (i, t) in list.indexed) ...[
-                  if (list.map(_sectionOf).toSet().length > 1 && (i == 0 || _sectionOf(list[i - 1]) != _sectionOf(t)))
+                  if (_prioritySections)
+                    if (i == 0 || priorityBucket(list[i - 1].priority) != priorityBucket(t.priority))
+                      _PrioritySectionHeader(
+                        bucket: priorityBucket(t.priority),
+                        count: list.where((x) => priorityBucket(x.priority) == priorityBucket(t.priority)).length,
+                      )
+                    else
+                      const SizedBox.shrink()
+                  else if (list.map(_sectionOf).toSet().length > 1 &&
+                      (i == 0 || _sectionOf(list[i - 1]) != _sectionOf(t)))
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                       child: Text(
                         _sectionLabels[_sectionOf(t)] ?? '',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.black54),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(Brand.muted)),
                       ),
                     ),
                   _TaskCard(
@@ -537,7 +601,7 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
                       Text(
                         _shipExpected ? 'Không có đơn ship nào đang chờ làm' : 'Chưa có hàng sẵn sàng đi giao',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.black45),
+                        style: const TextStyle(color: Color(Brand.muted)),
                       ),
                     ],
                   )
@@ -610,7 +674,7 @@ class _ShipCard extends StatelessWidget {
       color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: late && !expected ? Colors.red.shade300 : Colors.black12),
+        side: BorderSide(color: late && !expected ? Color(Brand.dangerSoft) : Colors.black12),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -629,7 +693,7 @@ class _ShipCard extends StatelessWidget {
                     child: Icon(
                       Icons.location_on,
                       size: 22,
-                      color: address.isEmpty ? Colors.red.shade400 : const Color(Brand.orange),
+                      color: address.isEmpty ? Color(Brand.dangerMid) : const Color(Brand.orange),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -640,7 +704,7 @@ class _ShipCard extends StatelessWidget {
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                         height: 1.3,
-                        color: address.isEmpty ? Colors.red.shade700 : Colors.black87,
+                        color: address.isEmpty ? Color(Brand.danger) : Colors.black87,
                       ),
                     ),
                   ),
@@ -660,7 +724,7 @@ class _ShipCard extends StatelessWidget {
               // 2. Khách + SĐT
               Row(
                 children: [
-                  const Icon(Icons.person_outline, size: 18, color: Colors.black54),
+                  const Icon(Icons.person_outline, size: 18, color: Color(Brand.muted)),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -673,7 +737,7 @@ class _ShipCard extends StatelessWidget {
                     IconButton(
                       tooltip: 'Gọi khách',
                       visualDensity: VisualDensity.compact,
-                      icon: Icon(Icons.call, color: Colors.green.shade700),
+                      icon: Icon(Icons.call, color: Color(Brand.good)),
                       onPressed: () => _launch(context, Uri(scheme: 'tel', path: phone)),
                     ),
                 ],
@@ -681,14 +745,14 @@ class _ShipCard extends StatelessWidget {
               // 3. Giờ giao
               Row(
                 children: [
-                  Icon(Icons.schedule, size: 18, color: late ? Colors.red.shade700 : Colors.black54),
+                  Icon(Icons.schedule, size: 18, color: late ? Color(Brand.danger) : Color(Brand.muted)),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       due == null ? 'Chưa hẹn giờ giao' : 'Giao ${fmtDue(due)} (${fmtCountdown(due)})',
                       style: TextStyle(
                         fontSize: 14,
-                        color: late ? Colors.red.shade700 : Colors.black87,
+                        color: late ? Color(Brand.danger) : Colors.black87,
                         fontWeight: late ? FontWeight.w600 : null,
                       ),
                     ),
@@ -704,7 +768,7 @@ class _ShipCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       t.orderCode ?? t.code,
-                      style: const TextStyle(fontSize: 12, color: Colors.black54),
+                      style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -757,6 +821,37 @@ extension on String {
   String ifEmpty(String other) => isEmpty ? other : this;
 }
 
+/// Tiêu đề phần ưu tiên trong tab (Ưu tiên cao / Bình thường / Ưu tiên thấp).
+class _PrioritySectionHeader extends StatelessWidget {
+  const _PrioritySectionHeader({required this.bucket, required this.count});
+  final int bucket;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = bucket == 2
+        ? const Color(Brand.danger)
+        : (bucket == 1 ? const Color(Brand.sub) : const Color(Brand.muted));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Row(
+        children: [
+          Container(
+            width: 4,
+            height: 14,
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '${_priorityLabels[bucket]} · $count',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CountBadge extends StatelessWidget {
   const _CountBadge(this.list);
   final List<ProductionTask> list;
@@ -767,7 +862,7 @@ class _CountBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
-        color: hot ? Colors.red.shade600 : Colors.black12,
+        color: hot ? Color(Brand.dangerMid) : Colors.black12,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
@@ -806,9 +901,9 @@ class _TaskCard extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: color ?? Colors.black45),
+          Icon(icon, size: 14, color: color ?? Color(Brand.muted)),
           const SizedBox(width: 3),
-          Text(text, style: TextStyle(fontSize: 12, color: color ?? Colors.black54)),
+          Text(text, style: TextStyle(fontSize: 12, color: color ?? Color(Brand.muted))),
         ],
       ),
     );
@@ -817,7 +912,7 @@ class _TaskCard extends StatelessWidget {
         badge(
           Icons.checklist,
           '$checkDone/${t.checklist.length}',
-          color: checkDone == t.checklist.length ? Colors.green.shade700 : null,
+          color: checkDone == t.checklist.length ? Color(Brand.good) : null,
         ),
       if (t.commentCount > 0) badge(Icons.chat_bubble_outline, '${t.commentCount}'),
       if (t.refPhotos.isNotEmpty) badge(Icons.photo_outlined, '${t.refPhotos.length} mẫu'),
@@ -864,9 +959,9 @@ class _TaskCard extends StatelessWidget {
         side: BorderSide(
           width: urgent ? 1.6 : 1,
           color: urgent
-              ? Colors.red.shade400
+              ? Color(Brand.dangerMid)
               : t.overdue
-              ? Colors.red.shade200
+              ? Color(Brand.dangerSoft)
               : (t.status == 'doing' ? const Color(Brand.orange).withValues(alpha: 0.5) : Colors.black12),
         ),
       ),
@@ -886,10 +981,10 @@ class _TaskCard extends StatelessWidget {
                     Icon(
                       t.isShip ? Icons.local_shipping_outlined : Icons.storefront_outlined,
                       size: 14,
-                      color: Colors.black45,
+                      color: Color(Brand.muted),
                     ),
                     const SizedBox(width: 2),
-                    Text(t.isShip ? 'Ship' : 'Tại CH', style: const TextStyle(fontSize: 12, color: Colors.black45)),
+                    Text(t.isShip ? 'Ship' : 'Tại CH', style: const TextStyle(fontSize: 12, color: Color(Brand.muted))),
                   ],
                   const SizedBox(width: 8),
                   PriorityChip(t.priority),
@@ -919,7 +1014,7 @@ class _TaskCard extends StatelessWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Icon(Icons.schedule, size: 16, color: t.overdue ? Colors.red.shade700 : Colors.black54),
+                  Icon(Icons.schedule, size: 16, color: t.overdue ? Color(Brand.danger) : Color(Brand.muted)),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
@@ -927,17 +1022,17 @@ class _TaskCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 13,
-                        color: t.overdue ? Colors.red.shade700 : Colors.black54,
+                        color: t.overdue ? Color(Brand.danger) : Color(Brand.muted),
                         fontWeight: t.overdue ? FontWeight.w600 : null,
                       ),
                     ),
                   ),
                   if (t.assignedTo != null && t.isOpen)
-                    Text(t.assignedTo!, style: const TextStyle(fontSize: 12, color: Colors.black45))
+                    Text(t.assignedTo!, style: const TextStyle(fontSize: 12, color: Color(Brand.muted)))
                   else if (t.assignedGroupName != null && t.isOpen) ...[
-                    const Icon(Icons.groups_outlined, size: 14, color: Colors.black45),
+                    const Icon(Icons.groups_outlined, size: 14, color: Color(Brand.muted)),
                     const SizedBox(width: 3),
-                    Text(t.assignedGroupName!, style: const TextStyle(fontSize: 12, color: Colors.black45)),
+                    Text(t.assignedGroupName!, style: const TextStyle(fontSize: 12, color: Color(Brand.muted))),
                   ],
                 ],
               ),
@@ -945,7 +1040,7 @@ class _TaskCard extends StatelessWidget {
               if (t.steps.isNotEmpty && t.status != 'cancelled') ...[const SizedBox(height: 8), StepProgress(t)],
               if (notifyFailed) ...[
                 const SizedBox(height: 6),
-                Text('Chưa gửi được ảnh cho khách', style: TextStyle(fontSize: 12, color: Colors.red.shade700)),
+                Text('Chưa gửi được ảnh cho khách', style: TextStyle(fontSize: 12, color: Color(Brand.danger))),
               ],
               if (quick != null) ...[const SizedBox(height: 10), quick],
             ],

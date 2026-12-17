@@ -26,7 +26,8 @@ String hrDate(String? ymd) {
 }
 
 /// 1 → "1", 1.5 → "1,5"
-String hrNum(num v) => v == v.roundToDouble() ? '${v.toInt()}' : v.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll('.', ',');
+String hrNum(num v) =>
+    v == v.roundToDouble() ? '${v.toInt()}' : v.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll('.', ',');
 
 String hrHours(int minutes) {
   if (minutes <= 0) return '0';
@@ -36,7 +37,9 @@ String hrHours(int minutes) {
 String hrApiError(Object e) =>
     e is ApiException && e.status == 404 ? 'Server chưa hỗ trợ tính năng này — cần cập nhật server' : errorMessage(e);
 
-List<Map<String, dynamic>> hrList(dynamic v) => [for (final x in (v as List? ?? const [])) (x as Map).cast<String, dynamic>()];
+List<Map<String, dynamic>> hrList(dynamic v) => [
+  for (final x in (v as List? ?? const [])) (x as Map).cast<String, dynamic>(),
+];
 
 /// Thanh tiêu đề nâu + logo tiệm ở góc phải (giống các màn con của HappyTime).
 PreferredSizeWidget hrAppBar(String title, {List<Widget>? actions, PreferredSizeWidget? bottom}) => AppBar(
@@ -47,7 +50,10 @@ PreferredSizeWidget hrAppBar(String title, {List<Widget>? actions, PreferredSize
     ...?actions,
     Padding(
       padding: const EdgeInsets.only(right: 12, left: 4),
-      child: ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.asset('assets/icon/app_icon.png', width: 34, height: 34)),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: Image.asset('assets/icon/app_icon.png', width: 34, height: 34),
+      ),
     ),
   ],
   bottom: bottom,
@@ -62,7 +68,7 @@ PreferredSizeWidget hrTabBar(List<String> tabs) => PreferredSize(
       isScrollable: true,
       tabAlignment: TabAlignment.start,
       labelColor: hrBrand,
-      unselectedLabelColor: Colors.black54,
+      unselectedLabelColor: Color(Brand.muted),
       indicatorColor: hrBrand,
       indicatorWeight: 3,
       labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
@@ -92,7 +98,14 @@ class HrCard extends StatelessWidget {
 
 /// Ô ứng dụng: icon trên nền màu nhạt + nhãn (lưới "Ứng dụng").
 class HrAppIcon extends StatelessWidget {
-  const HrAppIcon({super.key, required this.icon, required this.label, required this.color, this.onTap, this.badge = 0});
+  const HrAppIcon({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.color,
+    this.onTap,
+    this.badge = 0,
+  });
   final IconData icon;
   final String label;
   final Color color;
@@ -160,7 +173,7 @@ class HrStatBox extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: Colors.black54),
+                style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
               ),
             ],
           ),
@@ -191,7 +204,7 @@ class HrEmpty extends StatelessWidget {
         Text(
           text,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.black45, fontSize: 15),
+          style: const TextStyle(color: Color(Brand.muted), fontSize: 15),
         ),
       ],
     ),
@@ -201,7 +214,7 @@ class HrEmpty extends StatelessWidget {
 Widget hrErrorView(String msg, VoidCallback retry) => ListView(
   padding: const EdgeInsets.all(24),
   children: [
-    Text(msg, style: TextStyle(color: Colors.red.shade700)),
+    Text(msg, style: TextStyle(color: Color(Brand.danger))),
     const SizedBox(height: 8),
     Align(
       alignment: Alignment.centerLeft,
@@ -224,7 +237,11 @@ Widget hrBottomButton({required String label, required VoidCallback? onPressed, 
         textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
       ),
       child: busy
-          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+          ? const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+            )
           : Text(label),
     ),
   ),

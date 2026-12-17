@@ -109,7 +109,11 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
                           if (canPop)
                             Padding(
                               padding: const EdgeInsets.only(right: 10),
-                              child: _HeaderButton(icon: Icons.arrow_back, tooltip: 'Quay lại', onTap: () => Navigator.of(context).pop()),
+                              child: _HeaderButton(
+                                icon: Icons.arrow_back,
+                                tooltip: 'Quay lại',
+                                onTap: () => Navigator.of(context).pop(),
+                              ),
                             ),
                           ClipRRect(
                             borderRadius: BorderRadius.circular(8),
@@ -117,10 +121,18 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
                           ),
                           const Spacer(),
                           if (on)
-                            _HeaderButton(icon: Icons.qr_code_scanner, tooltip: 'Chấm công', onTap: () => _go(const AttendanceScreen())),
+                            _HeaderButton(
+                              icon: Icons.qr_code_scanner,
+                              tooltip: 'Chấm công',
+                              onTap: () => _go(const AttendanceScreen()),
+                            ),
                           if (!canPop) ...[
                             const SizedBox(width: 10),
-                            _HeaderButton(icon: Icons.settings_outlined, tooltip: 'Cài đặt', onTap: () => _go(const SettingsScreen())),
+                            _HeaderButton(
+                              icon: Icons.settings_outlined,
+                              tooltip: 'Cài đặt',
+                              onTap: () => _go(const SettingsScreen()),
+                            ),
                           ],
                         ],
                       ),
@@ -145,11 +157,18 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
                                       s.displayName,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w700),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 21,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      [s.positionLabel, if ('${_d?['company'] ?? ''}'.isNotEmpty) '${_d!['company']}'].join(' · '),
+                                      [
+                                        s.positionLabel,
+                                        if ('${_d?['company'] ?? ''}'.isNotEmpty) '${_d!['company']}',
+                                      ].join(' · '),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(color: Colors.white70, fontSize: 14),
@@ -176,7 +195,7 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
                   if (_error != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(_error!, style: TextStyle(color: Colors.red.shade700)),
+                      child: Text(_error!, style: TextStyle(color: Color(Brand.danger))),
                     ),
                   if (on) ...[
                     const Padding(
@@ -205,7 +224,9 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
               decoration: BoxDecoration(
                 color: Colors.white,
                 shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 12, offset: const Offset(0, 3))],
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 12, offset: const Offset(0, 3)),
+                ],
               ),
               child: SizedBox(
                 width: 72,
@@ -237,7 +258,7 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
             Expanded(
               child: Text(
                 _loading && _d == null ? 'Đang tải…' : 'Bạn chưa được thiết lập chấm công — liên hệ quản lý.',
-                style: const TextStyle(color: Colors.black54, fontSize: 15),
+                style: const TextStyle(color: Color(Brand.muted), fontSize: 15),
               ),
             ),
           ],
@@ -275,14 +296,14 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
                   const SizedBox(height: 4),
                   Text(
                     isIn && last != null ? 'Đang trong ca từ ${DateFormat('HH:mm').format(last)}' : 'Chưa chấm vào',
-                    style: TextStyle(color: isIn ? Colors.green.shade700 : Colors.black54, fontWeight: FontWeight.w500),
+                    style: TextStyle(color: isIn ? Color(Brand.good) : Color(Brand.muted), fontWeight: FontWeight.w500),
                   ),
                 ],
               ],
             ),
           ),
           const Divider(height: 28),
-          Text('Công tháng $month', style: const TextStyle(fontSize: 16, color: Colors.black54)),
+          Text('Công tháng $month', style: const TextStyle(fontSize: 16, color: Color(Brand.muted))),
           const SizedBox(height: 4),
           Text.rich(
             TextSpan(
@@ -293,7 +314,7 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
                 ),
                 TextSpan(
                   text: ' / ${hrNum(std)} ngày',
-                  style: const TextStyle(fontSize: 18, color: Colors.black54),
+                  style: const TextStyle(fontSize: 18, color: Color(Brand.muted)),
                 ),
               ],
             ),
@@ -317,7 +338,12 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
   Widget _appsCard(Map<String, dynamic> a) {
     final pending = asNum(a['pendingApprovals']).toInt();
     final items = <Widget>[
-      HrAppIcon(icon: Icons.fingerprint, label: 'Chấm công', color: const Color(0xFF15803D), onTap: () => _go(const AttendanceScreen())),
+      HrAppIcon(
+        icon: Icons.fingerprint,
+        label: 'Chấm công',
+        color: const Color(0xFF15803D),
+        onTap: () => _go(const AttendanceScreen()),
+      ),
       HrAppIcon(
         icon: Icons.description_outlined,
         label: 'Đơn từ',
@@ -344,7 +370,12 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
         badge: asNum(a['newPayslips']).toInt(),
         onTap: () => _go(const PayslipsScreen()),
       ),
-      HrAppIcon(icon: Icons.person_outline, label: 'Tài khoản', color: const Color(0xFFF97316), onTap: () => _go(const AccountScreen())),
+      HrAppIcon(
+        icon: Icons.person_outline,
+        label: 'Tài khoản',
+        color: const Color(0xFFF97316),
+        onTap: () => _go(const AccountScreen()),
+      ),
     ];
     return HrCard(
       padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
@@ -386,22 +417,40 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(12)),
-                  child: Text('${ym.substring(5)}/${ym.substring(0, 4)}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                  child: Text(
+                    '${ym.substring(5)}/${ym.substring(0, 4)}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
             ],
           ),
           const SizedBox(height: 8),
-          const Text('Thống kê đơn theo ngày áp dụng trong tháng', style: TextStyle(color: Colors.black54)),
+          const Text('Thống kê đơn theo ngày áp dụng trong tháng', style: TextStyle(color: Color(Brand.muted))),
           const SizedBox(height: 14),
           Row(
             children: [
               HrStatBox(value: '${asNum(r['total']).toInt()}', label: 'Tổng đơn', onTap: open),
               const SizedBox(width: 8),
-              HrStatBox(value: '${asNum(r['approved']).toInt()}', label: 'Đã duyệt', color: Colors.green.shade700, onTap: open),
+              HrStatBox(
+                value: '${asNum(r['approved']).toInt()}',
+                label: 'Đã duyệt',
+                color: Color(Brand.good),
+                onTap: open,
+              ),
               const SizedBox(width: 8),
-              HrStatBox(value: '${asNum(r['pending']).toInt()}', label: 'Chờ duyệt', color: const Color(0xFFF59E0B), onTap: open),
+              HrStatBox(
+                value: '${asNum(r['pending']).toInt()}',
+                label: 'Chờ duyệt',
+                color: const Color(0xFFF59E0B),
+                onTap: open,
+              ),
               const SizedBox(width: 8),
-              HrStatBox(value: '${asNum(r['cancelled']).toInt()}', label: 'Huỷ/từ chối', color: Colors.red.shade600, onTap: open),
+              HrStatBox(
+                value: '${asNum(r['cancelled']).toInt()}',
+                label: 'Huỷ/từ chối',
+                color: Color(Brand.dangerMid),
+                onTap: open,
+              ),
             ],
           ),
         ],

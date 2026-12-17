@@ -246,14 +246,14 @@ export default function Home() {
   };
 
   return (
-    <div className="flex h-[100dvh] bg-slate-100 text-slate-800 overflow-hidden print:block print:h-auto print:overflow-visible print:bg-white">
+    <div className="flex h-[100dvh] bg-[#f4efe8] text-[#1a0f07] overflow-hidden print:block print:h-auto print:overflow-visible print:bg-white">
       {/* Sidebar Navigation */}
       <Nav />
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden print:block print:h-auto print:overflow-visible">
         <Header />
-        <main className="flex-1 overflow-hidden relative bg-slate-50 print:block print:h-auto print:overflow-visible print:bg-white">
+        <main className="flex-1 overflow-hidden relative bg-[#f4efe8] print:block print:h-auto print:overflow-visible print:bg-white">
           {renderActivePage()}
         </main>
       </div>

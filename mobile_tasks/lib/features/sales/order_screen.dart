@@ -197,10 +197,10 @@ class _OrderScreenState extends State<OrderScreen> {
                 if ((o['ShiftCode'] ?? '').toString().isNotEmpty)
                   'ca ${o['ShiftCode']}${closedShift ? ' (đã chốt)' : ''}',
               ].join(' · '),
-              style: const TextStyle(color: Colors.black54),
+              style: const TextStyle(color: Color(Brand.muted)),
             ),
             if ((o['CustomerName'] ?? '').toString().isNotEmpty)
-              Text('Khách: ${o['CustomerName']}', style: const TextStyle(color: Colors.black54)),
+              Text('Khách: ${o['CustomerName']}', style: const TextStyle(color: Color(Brand.muted))),
             if (warns.isNotEmpty) ...[
               const SizedBox(height: 8),
               Wrap(spacing: 6, runSpacing: 4, children: [for (final w in warns) WarnChip(w)]),
@@ -238,20 +238,23 @@ class _OrderScreenState extends State<OrderScreen> {
               ),
               Text('MST ${buyer['taxCode']}'),
               if ((buyer['address'] ?? '').toString().isNotEmpty)
-                Text('${buyer['address']}', style: const TextStyle(color: Colors.black54)),
+                Text('${buyer['address']}', style: const TextStyle(color: Color(Brand.muted))),
               if ((buyer['email'] ?? '').toString().isNotEmpty || (buyer['phone'] ?? '').toString().isNotEmpty)
                 Text(
                   [buyer['email'], buyer['phone']].where((e) => (e ?? '').toString().isNotEmpty).join(' · '),
-                  style: const TextStyle(color: Colors.black54),
+                  style: const TextStyle(color: Color(Brand.muted)),
                 ),
               if (review?['RequestedBy'] != null)
                 Text(
                   'Yêu cầu bởi ${review!['RequestedBy']} · ${fmtDT(review['RequestedAt'])}',
-                  style: const TextStyle(color: Colors.black45, fontSize: 12),
+                  style: const TextStyle(color: Color(Brand.muted), fontSize: 12),
                 ),
               const SizedBox(height: 6),
             ] else
-              const Text('Hóa đơn bán lẻ (khách không lấy hóa đơn công ty)', style: TextStyle(color: Colors.black54)),
+              const Text(
+                'Hóa đơn bán lẻ (khách không lấy hóa đơn công ty)',
+                style: TextStyle(color: Color(Brand.muted)),
+              ),
             if (review?['Invoice'] is Map)
               ..._invoiceInfo((review!['Invoice'] as Map).cast<String, dynamic>())
             else if (inv is Map)
@@ -259,7 +262,7 @@ class _OrderScreenState extends State<OrderScreen> {
             if (review?['SkipReason'] != null)
               Text(
                 'Không xuất: ${review!['SkipReason']} (${review['SkipBy'] ?? ''})',
-                style: TextStyle(color: Colors.grey.shade700),
+                style: TextStyle(color: Color(Brand.sub)),
               ),
           ],
         ),
@@ -279,7 +282,7 @@ class _OrderScreenState extends State<OrderScreen> {
                       ),
                       Text('Lý do: ${e['Reason'] ?? ''}'),
                       if ((e['Summary'] ?? '').toString().isNotEmpty)
-                        Text('${e['Summary']}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                        Text('${e['Summary']}', style: const TextStyle(color: Color(Brand.muted), fontSize: 12)),
                     ],
                   ),
                 ),
@@ -297,7 +300,7 @@ class _OrderScreenState extends State<OrderScreen> {
       hint: [i['InvSeries'], i['By']].where((e) => (e ?? '').toString().isNotEmpty).join(' · '),
     ),
     if ((i['Error'] ?? '').toString().isNotEmpty)
-      Text('${i['Error']}', style: TextStyle(color: Colors.red.shade700, fontSize: 12)),
+      Text('${i['Error']}', style: TextStyle(color: Color(Brand.danger), fontSize: 12)),
   ];
 
   Widget _lineRow(Map<String, dynamic> d) {

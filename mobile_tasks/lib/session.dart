@@ -26,10 +26,7 @@ class AppModule {
 class Session extends ChangeNotifier {
   Session() {
     api.onSessionExpired = () {
-      if (isLoggedIn)
-        _signOutLocal(
-          message: 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.',
-        );
+      if (isLoggedIn) _signOutLocal(message: 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
     };
   }
 
@@ -52,8 +49,7 @@ class Session extends ChangeNotifier {
 
   bool get isLoggedIn => store.refreshToken != null && store.user != null;
   Map<String, dynamic> get user => store.user ?? const {};
-  String get displayName =>
-      '${user['DisplayName'] ?? user['FullName'] ?? user['Username'] ?? ''}';
+  String get displayName => '${user['DisplayName'] ?? user['FullName'] ?? user['Username'] ?? ''}';
   String get role => '${user['Role'] ?? ''}'.toLowerCase();
   String get baseUrl => store.baseUrl;
 
@@ -75,22 +71,12 @@ class Session extends ChangeNotifier {
 
   /// Hồ sơ mới từ server (dashboard `me`, màn Tài khoản) → lưu + vẽ lại góc app.
   Future<void> updateMe(Map<String, dynamic> me) async {
-    const keys = [
-      'FullName',
-      'DisplayName',
-      'Role',
-      'RoleLabel',
-      'Position',
-      'AvatarUrl',
-    ];
+    const keys = ['FullName', 'DisplayName', 'Role', 'RoleLabel', 'Position', 'AvatarUrl'];
     final fields = {
       for (final k in keys)
         if (me.containsKey(k)) k: me[k],
     };
-    if (fields.entries.every(
-      (e) => '${user[e.key] ?? ''}' == '${e.value ?? ''}',
-    ))
-      return;
+    if (fields.entries.every((e) => '${user[e.key] ?? ''}' == '${e.value ?? ''}')) return;
     await store.saveUserFields(fields);
     notifyListeners();
   }
@@ -175,16 +161,10 @@ class Session extends ChangeNotifier {
   TaskRights? rights;
 
   /// Quản lý được giao việc / hoàn tác (server vẫn kiểm tra quyền `Menu_ProductionTasks` create).
-  bool get canAssign =>
-      rights?.create ?? (role == 'admin' || role == 'manager');
+  bool get canAssign => rights?.create ?? (role == 'admin' || role == 'manager');
 
   TaskRights get effectiveRights =>
-      rights ??
-      TaskRights(
-        view: true,
-        create: canAssign,
-        edit: canAssign || role == 'thobanh',
-      );
+      rights ?? TaskRights(view: true, create: canAssign, edit: canAssign || role == 'thobanh');
 
   Future<void> init() => store.load();
 
@@ -201,11 +181,7 @@ class Session extends ChangeNotifier {
     final results = await Future.wait(
       servers.map((url) async {
         try {
-          return (
-            url,
-            await api.login(url, username.trim(), password),
-            null as Object?,
-          );
+          return (url, await api.login(url, username.trim(), password), null as Object?);
         } catch (e) {
           return (url, null as Map<String, dynamic>?, e as Object?);
         }
@@ -269,10 +245,7 @@ class Session extends ChangeNotifier {
     chat.realtime.stop();
     await push.stop();
     try {
-      await api.post(
-        '/api/auth/logout',
-        data: {'refreshToken': store.refreshToken},
-      );
+      await api.post('/api/auth/logout', data: {'refreshToken': store.refreshToken});
     } catch (_) {
       // Mất mạng vẫn cho đăng xuất trên máy
     }
@@ -280,15 +253,8 @@ class Session extends ChangeNotifier {
     await Future.wait(
       store.others.map((o) async {
         try {
-          await Dio(
-            BaseOptions(
-              baseUrl: '${o['baseUrl']}',
-              connectTimeout: const Duration(seconds: 8),
-            ),
-          ).post<dynamic>(
-            '/api/auth/logout',
-            data: {'refreshToken': o['refreshToken']},
-          );
+          await Dio(BaseOptions(baseUrl: '${o['baseUrl']}', connectTimeout: const Duration(seconds: 8)))
+              .post<dynamic>('/api/auth/logout', data: {'refreshToken': o['refreshToken']});
         } catch (_) {}
       }),
     );
@@ -319,8 +285,7 @@ class AppScope extends InheritedWidget {
   const AppScope({super.key, required this.session, required super.child});
   final Session session;
 
-  static Session of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AppScope>()!.session;
+  static Session of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>()!.session;
 
   @override
   bool updateShouldNotify(AppScope oldWidget) => session != oldWidget.session;
@@ -332,8 +297,7 @@ class CompanyLogin {
   final String baseUrl;
   final Map<String, dynamic> tokens;
 
-  Map<String, dynamic>? get _company =>
-      (tokens['company'] as Map?)?.cast<String, dynamic>();
+  Map<String, dynamic>? get _company => (tokens['company'] as Map?)?.cast<String, dynamic>();
 
   /// Server cũ chưa trả `company` → tên miền.
   String get name {

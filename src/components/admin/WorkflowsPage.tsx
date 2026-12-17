@@ -25,6 +25,8 @@ const PHASES: StepPhase[] = ['doing', 'done', 'received', 'delivered'];
 const PHASE_RANK: Record<StepPhase, number> = { doing: 1, done: 2, received: 3, delivered: 4 };
 const ACTORS: StepActor[] = ['kitchen', 'store', 'manager'];
 const STOCKS: StockEffect[] = ['none', 'in', 'out'];
+/** Loại việc đẩy tem in được (khớp LABEL_KINDS ở lib/production/workflows.ts) */
+const LABEL_KINDS: TaskKind[] = ['retail', 'ready', 'order', 'wholesale'];
 
 const KIND_HINT: Record<TaskKind, string> = {
   order: 'Đơn đặt bánh của khách (từ Chat hoặc lên tay). Bước có "gửi ảnh cho khách" tự gửi ảnh vào hội thoại.',
@@ -373,6 +375,7 @@ export default function WorkflowsPage() {
                     kind={draft.kind}
                     groups={groups}
                     autoUnit={draft.kind === 'ready' && s.photoPerUnit === undefined && s.requirePhoto && draft.steps.findIndex((x) => x.requirePhoto) === i}
+                    autoLabel={(draft.kind === 'ready' || draft.kind === 'retail') && s.printLabels === undefined && s.phase === 'done' && draft.steps.findIndex((x) => x.phase === 'done') === i}
                     editable={editable}
                     onChange={(p) => changeStep(i, p)}
                     onMove={(d) => moveStep(i, d)}
@@ -448,6 +451,8 @@ function FlowStrip({ steps }: { steps: WorkflowStep[] }) {
               {s.requirePhoto && <Icon name="camera" size={11} />}
               {s.photoPerUnit && <span className="text-[#8a4f22] font-semibold">từng chiếc</span>}
               {s.onlyDelivery && <span className="text-slate-500 font-semibold">chỉ đơn ship</span>}
+              {s.printLabels && <span className="text-[#8a4f22] font-semibold">in tem</span>}
+              {!!s.checklist?.length && <span className="text-slate-600 font-semibold">{s.checklist.length} mục</span>}
               {s.stock === 'in' && <span className="text-emerald-700 font-semibold">+kho</span>}
               {s.stock === 'out' && <span className="text-rose-700 font-semibold">−kho</span>}
             </span>
@@ -474,6 +479,7 @@ function StepEditor({
   kind,
   groups,
   autoUnit,
+  autoLabel,
   editable,
   onChange,
   onMove,
@@ -486,6 +492,8 @@ function StepEditor({
   groups: { Id: number; Name: string }[];
   /** Bánh bán sẵn chưa chọn rõ: bước bắt buộc ảnh đầu tiên tự chụp từng chiếc */
   autoUnit: boolean;
+  /** Bánh lẻ / Bánh bán sẵn chưa chọn rõ: bước "Đã xong" đầu tiên tự đẩy tem cần in */
+  autoLabel: boolean;
   editable: boolean;
   onChange: (p: Partial<WorkflowStep>) => void;
   onMove: (d: -1 | 1) => void;
@@ -493,6 +501,7 @@ function StepEditor({
 }) {
   const last = index === count - 1;
   const perUnit = s.photoPerUnit ?? autoUnit;
+  const label = s.printLabels ?? autoLabel;
   return (
     <div className="bg-white border border-slate-200 rounded-lg">
       <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-100">
@@ -604,6 +613,16 @@ function StepEditor({
           <Toggle checked={s.requireChecklist} disabled={!editable} onChange={(v) => onChange({ requireChecklist: v })}>
             Phải tích hết checklist
           </Toggle>
+          {LABEL_KINDS.includes(kind) && (
+            <Toggle
+              checked={label}
+              disabled={!editable}
+              onChange={(v) => onChange({ printLabels: v })}
+              title="Xong bước → số tem (= số bánh của việc; bước chụp từng chiếc thì mỗi chiếc 1 tem riêng) hiện ở POS → In tem mã vạch → Tem chờ in"
+            >
+              Đẩy tem cần in sang quầy{autoLabel && s.printLabels === undefined ? ' · tự bật' : ''}
+            </Toggle>
+          )}
           {(kind === 'order' || kind === 'wholesale') && (
             <Toggle
               checked={s.notifyCustomer}
@@ -642,7 +661,103 @@ function StepEditor({
             onChange={(e) => onChange({ hint: e.target.value })}
           />
         </div>
+        <div className="md:col-span-4">
+          <StepChecklistEditor items={s.checklist || []} editable={editable} onChange={(checklist) => onChange({ checklist })} />
+        </div>
       </div>
+    </div>
+  );
+}
+
+const MAX_STEP_CHECKLIST = 20; // khớp lib/production/workflows.ts
+
+/** Checklist bắt buộc của bước: tạo việc theo quy trình → chép vào checklist của việc, phải tích hết mới qua bước. */
+function StepChecklistEditor({ items, editable, onChange }: { items: string[]; editable: boolean; onChange: (v: string[]) => void }) {
+  const [text, setText] = useState('');
+  const add = (raw = text) => {
+    const lines = raw
+      .split(/\r?\n/)
+      .map((x) => x.trim().replace(/\s+/g, ' '))
+      .filter((x) => x && !items.includes(x));
+    if (!lines.length) return setText('');
+    onChange([...items, ...lines].slice(0, MAX_STEP_CHECKLIST));
+    setText('');
+  };
+  const move = (i: number, d: -1 | 1) => {
+    const j = i + d;
+    if (j < 0 || j >= items.length) return;
+    const next = [...items];
+    [next[i], next[j]] = [next[j], next[i]];
+    onChange(next);
+  };
+  if (!editable && !items.length) return null;
+  return (
+    <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2">
+      <div className="flex items-center justify-between mb-1">
+        <span className="text-[12px] font-semibold text-slate-700 inline-flex items-center gap-1.5">
+          <Icon name="check" size={13} /> Checklist bắt buộc ở bước này{items.length ? ` (${items.length})` : ''}
+        </span>
+        <span className="text-[11px] text-slate-400">Tạo việc theo quy trình → tự chép vào việc, phải tích hết mới qua bước</span>
+      </div>
+      {items.length > 0 && (
+        <ol className="space-y-0.5 mb-1.5">
+          {items.map((it, i) => (
+            <li key={`${i}-${it}`} className="flex items-center gap-2 group text-sm">
+              <span className="w-5 text-right text-[11px] text-slate-400">{i + 1}.</span>
+              {editable ? (
+                <input
+                  className={`${fieldCls} !h-7`}
+                  value={it}
+                  onChange={(e) => onChange(items.map((x, k) => (k === i ? e.target.value : x)))}
+                  onBlur={(e) => !e.target.value.trim() && onChange(items.filter((_, k) => k !== i))}
+                />
+              ) : (
+                <span className="flex-1 text-slate-700">{it}</span>
+              )}
+              {editable && (
+                <span className="flex items-center shrink-0">
+                  <button className={rowIconBtn} disabled={i === 0} onClick={() => move(i, -1)} title="Lên trên">
+                    <Icon name="arrowUp" size={12} />
+                  </button>
+                  <button className={rowIconBtn} disabled={i === items.length - 1} onClick={() => move(i, 1)} title="Xuống dưới">
+                    <Icon name="arrowDown" size={12} />
+                  </button>
+                  <button className={rowIconBtnDanger} onClick={() => onChange(items.filter((_, k) => k !== i))} title="Bỏ mục">
+                    <Icon name="x" size={12} />
+                  </button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {editable && items.length < MAX_STEP_CHECKLIST && (
+        <div className="flex gap-1.5">
+          <input
+            className={`${fieldCls} !h-8`}
+            placeholder="Thêm mục cần làm (VD: Kiểm tra chữ trên bánh đúng đơn) — Enter để thêm"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                add();
+              }
+            }}
+            onPaste={(e) => {
+              // Dán nhiều dòng = thêm nhiều mục
+              const t = e.clipboardData.getData('text');
+              if (/\n/.test(t)) {
+                e.preventDefault();
+                add(t);
+              }
+            }}
+          />
+          <button className={btnSecondary} disabled={!text.trim()} onClick={() => add()}>
+            <Icon name="plus" /> Thêm
+          </button>
+        </div>
+      )}
     </div>
   );
 }

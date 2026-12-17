@@ -32,8 +32,7 @@ String errorMessage(Object e) {
         e.type == DioExceptionType.sendTimeout) {
       return 'Mạng chậm hoặc mất kết nối, thử lại sau.';
     }
-    if (e.type == DioExceptionType.connectionError)
-      return 'Không kết nối được server.';
+    if (e.type == DioExceptionType.connectionError) return 'Không kết nối được server.';
     return 'Lỗi ${e.response?.statusCode ?? ''}'.trim();
   }
   return e.toString();
@@ -41,9 +40,7 @@ String errorMessage(Object e) {
 
 /// Phiên đăng nhập lưu trong Keychain / Keystore.
 class AuthStore {
-  static const _s = FlutterSecureStorage(
-    aOptions: AndroidOptions(encryptedSharedPreferences: true),
-  );
+  static const _s = FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
 
   String baseUrl = '';
   String? accessToken;
@@ -84,9 +81,7 @@ class AuthStore {
   }
 
   /// Tên công ty hiện ở app (server trả `company` khi đăng nhập). Server cũ → tên miền.
-  String get companyLabel => companyName.isNotEmpty
-      ? companyName
-      : (Uri.tryParse(baseUrl)?.host ?? baseUrl);
+  String get companyLabel => companyName.isNotEmpty ? companyName : (Uri.tryParse(baseUrl)?.host ?? baseUrl);
 
   Future<void> _saveCompany(Map<String, dynamic> tokens) async {
     final c = tokens['company'];
@@ -190,19 +185,15 @@ class ApiClient {
           final t = store.accessToken;
           if (t != null) options.headers['Authorization'] = 'Bearer $t';
           final st = store.storeId;
-          if (st != null && !options.headers.containsKey('x-store-id'))
-            options.headers['x-store-id'] = '$st';
+          if (st != null && !options.headers.containsKey('x-store-id')) options.headers['x-store-id'] = '$st';
           handler.next(options);
         },
         onError: (e, handler) async {
           final res = e.response;
           final retried = e.requestOptions.extra['retried'] == true;
           final isTokenError =
-              res?.statusCode == 401 &&
-              res?.data is Map &&
-              (res!.data as Map)['code'] == 'token_invalid';
-          if (!isTokenError || retried || store.refreshToken == null)
-            return handler.next(e);
+              res?.statusCode == 401 && res?.data is Map && (res!.data as Map)['code'] == 'token_invalid';
+          if (!isTokenError || retried || store.refreshToken == null) return handler.next(e);
           try {
             await _refreshOnce();
           } catch (_) {
@@ -238,43 +229,23 @@ class ApiClient {
   void Function()? onSessionExpired;
 
   Future<void>? _refreshing;
-  Future<void> _refreshOnce() =>
-      _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
+  Future<void> _refreshOnce() => _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
 
   Future<void> _doRefresh() async {
-    final res = await Dio(BaseOptions(baseUrl: store.baseUrl))
-        .post<Map<String, dynamic>>(
-          '/api/auth/refresh',
-          data: {
-            'refreshToken': store.refreshToken,
-            'deviceName': deviceName(),
-            'app': kAppId,
-          },
-        );
+    final res = await Dio(BaseOptions(baseUrl: store.baseUrl)).post<Map<String, dynamic>>(
+      '/api/auth/refresh',
+      data: {'refreshToken': store.refreshToken, 'deviceName': deviceName(), 'app': kAppId},
+    );
     await store.save(res.data!);
   }
 
   /// Đăng nhập lần đầu (không qua interceptor).
-  Future<Map<String, dynamic>> login(
-    String baseUrl,
-    String username,
-    String password,
-  ) async {
+  Future<Map<String, dynamic>> login(String baseUrl, String username, String password) async {
     try {
-      final res =
-          await Dio(
-            BaseOptions(
-              baseUrl: baseUrl,
-              connectTimeout: const Duration(seconds: 15),
-            ),
-          ).post<Map<String, dynamic>>(
+      final res = await Dio(BaseOptions(baseUrl: baseUrl, connectTimeout: const Duration(seconds: 15)))
+          .post<Map<String, dynamic>>(
             '/api/auth/token',
-            data: {
-              'username': username,
-              'password': password,
-              'deviceName': deviceName(),
-              'app': kAppId,
-            },
+            data: {'username': username, 'password': password, 'deviceName': deviceName(), 'app': kAppId},
           );
       return res.data!;
     } on DioException catch (e) {
@@ -282,33 +253,23 @@ class ApiClient {
     }
   }
 
-  Future<dynamic> get(String path, {Map<String, dynamic>? query}) =>
-      _wrap(() => dio.get(path, queryParameters: query));
-  Future<dynamic> post(String path, {Object? data}) =>
-      _wrap(() => dio.post(path, data: data));
-  Future<dynamic> patch(String path, {Object? data}) =>
-      _wrap(() => dio.patch(path, data: data));
-  Future<dynamic> put(String path, {Object? data}) =>
-      _wrap(() => dio.put(path, data: data));
-  Future<dynamic> delete(
-    String path, {
-    Map<String, dynamic>? query,
-    Object? data,
-  }) => _wrap(() => dio.delete(path, queryParameters: query, data: data));
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) => _wrap(() => dio.get(path, queryParameters: query));
+  Future<dynamic> post(String path, {Object? data}) => _wrap(() => dio.post(path, data: data));
+  Future<dynamic> patch(String path, {Object? data}) => _wrap(() => dio.patch(path, data: data));
+  Future<dynamic> put(String path, {Object? data}) => _wrap(() => dio.put(path, data: data));
+  Future<dynamic> delete(String path, {Map<String, dynamic>? query, Object? data}) =>
+      _wrap(() => dio.delete(path, queryParameters: query, data: data));
 
   /// Gửi multipart. [build] được gọi lại nếu phải gửi lại sau khi đổi token.
-  Future<dynamic> postForm(
-    String path,
-    FormData Function() build, {
-    void Function(int sent, int total)? onProgress,
-  }) => _wrap(
-    () => dio.post(
-      path,
-      data: build(),
-      options: Options(extra: {'rebuildData': build}),
-      onSendProgress: onProgress,
-    ),
-  );
+  Future<dynamic> postForm(String path, FormData Function() build, {void Function(int sent, int total)? onProgress}) =>
+      _wrap(
+        () => dio.post(
+          path,
+          data: build(),
+          options: Options(extra: {'rebuildData': build}),
+          onSendProgress: onProgress,
+        ),
+      );
 
   Future<dynamic> _wrap(Future<Response<dynamic>> Function() run) async {
     try {
@@ -319,6 +280,5 @@ class ApiClient {
   }
 
   /// URL ảnh: server trả đường dẫn tương đối (/api/chat/files/...).
-  String absoluteUrl(String url) =>
-      url.startsWith('http') ? url : '${store.baseUrl}$url';
+  String absoluteUrl(String url) => url.startsWith('http') ? url : '${store.baseUrl}$url';
 }

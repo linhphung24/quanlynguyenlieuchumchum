@@ -170,7 +170,7 @@ class _ProductSheetState extends State<_ProductSheet> {
                                 Text(
                                   'Không tải được menu: $_error',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(color: Colors.red.shade700),
+                                  style: TextStyle(color: Color(Brand.danger)),
                                 ),
                                 const SizedBox(height: 12),
                                 OutlinedButton.icon(
@@ -187,7 +187,7 @@ class _ProductSheetState extends State<_ProductSheet> {
                   )
                 : shown.isEmpty
                 ? const Center(
-                    child: Text('Không có sản phẩm phù hợp', style: TextStyle(color: Colors.black45)),
+                    child: Text('Không có sản phẩm phù hợp', style: TextStyle(color: Color(Brand.muted))),
                   )
                 : ListView.separated(
                     controller: scroll,

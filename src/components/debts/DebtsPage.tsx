@@ -15,6 +15,7 @@ import DebtOpeningModal from './DebtOpeningModal';
 import CashVoucherModal from '@/components/vouchers/CashVoucherModal';
 import InvoiceVoucherModal from '@/components/invoices/InvoiceVoucherModal';
 import DateInput from '@/components/shared/DateInput';
+import * as ui from '@/components/shared/ui';
 import { SearchInput } from '@/components/shared/ui';
 
 export default function DebtsPage() {
@@ -219,10 +220,10 @@ export default function DebtsPage() {
   const fmt = (n: number) => n.toLocaleString('vi-VN');
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden print:h-auto print:overflow-visible print:bg-white print:p-0 print:m-0 print:block">
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] text-[#1a0f07] overflow-hidden print:h-auto print:overflow-visible print:bg-white print:p-0 print:m-0 print:block">
       <div className="print:hidden no-print flex flex-col flex-1 min-h-0 overflow-hidden">
         {/* Toolbar */}
-        <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div className={ui.toolbarCls}>
           <div className="flex flex-wrap items-center gap-2">
             <button
               disabled={!selectedSupplier}
@@ -291,7 +292,7 @@ export default function DebtsPage() {
         </div>
 
         {/* KPI */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-slate-200 border-b border-slate-200">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 px-4 md:px-5 pb-3">
           <Kpi label="Còn phải trả" value={`${fmt(kpiTotals.totalPayable)} ₫`} hint="Tổng dư nợ cuối kỳ" tone="text-rose-700" />
           <Kpi label="Tiền hàng nhập trong kỳ" value={`${fmt(kpiTotals.totalPurchased)} ₫`} hint="Từ phiếu nhập kho đã duyệt" tone="text-slate-900" />
           <Kpi label="Đã thanh toán trong kỳ" value={`${fmt(kpiTotals.totalPaid)} ₫`} hint="Qua phiếu chi" tone="text-emerald-700" />
@@ -312,7 +313,7 @@ export default function DebtsPage() {
           {/* Bảng tổng hợp theo NCC */}
           <div className="flex-[52] overflow-y-auto border-b border-slate-200 custom-scrollbar bg-white">
             <table className="w-full text-left text-xs border-collapse">
-              <thead className="sticky top-0 bg-slate-50 text-slate-500 border-b border-slate-200 z-10 text-[11px] uppercase tracking-wide">
+              <thead className="sticky top-0 bg-white text-[#5b4a3b] border-b-2 border-[#1a0f07] z-10 text-[11px] uppercase tracking-wide font-bold">
                 <tr>
                   <th className="px-3 py-2 w-10 text-center font-medium">#</th>
                   <th className="px-3 py-2 font-medium">Nhà cung cấp</th>
@@ -601,21 +602,12 @@ export default function DebtsPage() {
   );
 }
 
-const inputCls =
-  'h-8 bg-white border border-slate-300 rounded-md px-2.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-[#c8773a]';
-const btnSecondary =
-  'h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-md flex items-center gap-1.5 transition-colors disabled:opacity-40';
-const btnIcon =
-  'h-8 w-8 bg-white hover:bg-slate-50 text-slate-600 border border-slate-300 rounded-md flex items-center justify-center transition-colors';
+const inputCls = ui.inputCls;
+const btnSecondary = ui.btnSecondary;
+const btnIcon = ui.btnIcon;
 
 function Kpi({ label, value, hint, tone }: { label: string; value: React.ReactNode; hint: string; tone: string }) {
-  return (
-    <div className="bg-white px-4 py-2.5">
-      <p className="text-[11px] text-slate-500">{label}</p>
-      <p className={`text-lg font-semibold font-mono leading-tight ${tone}`}>{value}</p>
-      <p className="text-[10px] text-slate-400">{hint}</p>
-    </div>
-  );
+  return <ui.Kpi label={label} value={value} hint={hint} tone={tone} />;
 }
 
 function StatusBadge({ status }: { status: SupplierDebtSummary['Status'] }) {

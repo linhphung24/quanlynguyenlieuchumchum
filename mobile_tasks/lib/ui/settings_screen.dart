@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../config.dart';
+
 import '../api.dart';
 import '../session.dart';
 import 'account_screen.dart';
@@ -40,10 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const ListTile(
-              title: Text(
-                'Đổi công ty',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
+              title: Text('Đổi công ty', style: TextStyle(fontWeight: FontWeight.w700)),
             ),
             ListTile(
               leading: const Icon(Icons.check_circle, color: Color(0xFFC8773A)),
@@ -53,14 +52,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             for (var k = 0; k < others.length; k++)
               ListTile(
                 leading: const Icon(Icons.business_outlined),
-                title: Text(
-                  '${others[k]['companyName'] ?? others[k]['baseUrl']}',
-                ),
-                subtitle: Text(
-                  others[k]['companyTest'] == true
-                      ? 'Dữ liệu thử nghiệm'
-                      : 'Dữ liệu chính thức',
-                ),
+                title: Text('${others[k]['companyName'] ?? others[k]['baseUrl']}'),
+                subtitle: Text(others[k]['companyTest'] == true ? 'Dữ liệu thử nghiệm' : 'Dữ liệu chính thức'),
                 onTap: () => Navigator.pop(c, k),
               ),
           ],
@@ -77,18 +70,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Đăng xuất?'),
-        content: Text(
-          'Tài khoản: ${s.displayName}\nĐiện thoại này sẽ không nhận thông báo nữa.',
-        ),
+        content: Text('Tài khoản: ${s.displayName}\nĐiện thoại này sẽ không nhận thông báo nữa.'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: const Text('Huỷ'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Đăng xuất'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Huỷ')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Đăng xuất')),
         ],
       ),
     );
@@ -108,39 +93,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         children: [
           ListTile(
-            leading: UserAvatar(
-              name: s.displayName,
-              url: s.avatarUrl,
-              size: 40,
-            ),
+            leading: UserAvatar(name: s.displayName, url: s.avatarUrl, size: 40),
             title: Text(s.displayName),
             subtitle: Text('${user['Username'] ?? ''} · ${s.positionLabel}'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const AccountScreen()),
-            ),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountScreen())),
           ),
           ListTile(
             leading: const Icon(Icons.business_outlined),
             title: const Text('Công ty'),
-            subtitle: Text(
-              s.companyTest
-                  ? '${s.companyName} · dữ liệu thử nghiệm'
-                  : s.companyName,
-            ),
-            trailing: s.otherCompanies.isEmpty
-                ? null
-                : const Text('Đổi', style: TextStyle(color: Color(0xFFC8773A))),
+            subtitle: Text(s.companyTest ? '${s.companyName} · dữ liệu thử nghiệm' : s.companyName),
+            trailing: s.otherCompanies.isEmpty ? null : const Text('Đổi', style: TextStyle(color: Color(0xFFC8773A))),
             onTap: s.otherCompanies.isEmpty ? null : () => _switchCompany(s),
           ),
           if (notifies) ...[
             const Divider(),
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text(
-                'Thông báo',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
+              child: Text('Thông báo', style: TextStyle(fontWeight: FontWeight.w600)),
             ),
             if (kIsWeb && push.webUnsupported)
               const ListTile(
@@ -154,9 +124,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ListTile(
                 leading: const Icon(Icons.notifications_active_outlined),
                 title: const Text('Bật thông báo'),
-                subtitle: const Text(
-                  'Nhận thông báo việc bếp, tin nhắn, nhắc chấm công',
-                ),
+                subtitle: const Text('Nhận thông báo việc bếp, tin nhắn, nhắc chấm công'),
                 enabled: !_busy,
                 onTap: () => _run(push.enableWeb, 'Đã bật thông báo'),
               )
@@ -164,21 +132,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const ListTile(
                 leading: Icon(Icons.notifications_off_outlined),
                 title: Text('Chưa bật được thông báo'),
-                subtitle: Text(
-                  'Cho phép thông báo trong Cài đặt điện thoại → Chum Chum, rồi mở lại app.',
-                ),
+                subtitle: Text('Cho phép thông báo trong Cài đặt điện thoại → Chum Chum, rồi mở lại app.'),
               )
             else ...[
               if (!push.serverConfigured)
                 ListTile(
-                  leading: Icon(
-                    Icons.warning_amber_rounded,
-                    color: Colors.orange.shade800,
-                  ),
+                  leading: Icon(Icons.warning_amber_rounded, color: Color(Brand.warn)),
                   title: const Text('Server chưa cấu hình gửi thông báo (FCM)'),
-                  subtitle: const Text(
-                    'Báo quản trị viên thêm FCM_SERVICE_ACCOUNT_FILE trên server.',
-                  ),
+                  subtitle: const Text('Báo quản trị viên thêm FCM_SERVICE_ACCOUNT_FILE trên server.'),
                 ),
               if (s.has(AppModule.chat))
                 AbsorbPointer(
@@ -186,8 +147,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: RadioGroup<String>(
                     groupValue: push.chatMode,
                     onChanged: (v) {
-                      if (v != null && v != push.chatMode)
-                        _run(() => push.setChatMode(v), 'Đã lưu');
+                      if (v != null && v != push.chatMode) _run(() => push.setChatMode(v), 'Đã lưu');
                     },
                     child: const Column(
                       children: [
@@ -195,21 +155,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
                           child: Align(
                             alignment: Alignment.centerLeft,
-                            child: Text(
-                              'Tin nhắn khách hàng',
-                              style: TextStyle(color: Colors.black54),
-                            ),
+                            child: Text('Tin nhắn khách hàng', style: TextStyle(color: Color(Brand.muted))),
                           ),
                         ),
-                        RadioListTile<String>(
-                          value: 'all',
-                          title: Text('Mọi hội thoại'),
-                        ),
+                        RadioListTile<String>(value: 'all', title: Text('Mọi hội thoại')),
                         RadioListTile<String>(
                           value: 'mine',
-                          title: Text(
-                            'Chỉ hội thoại tôi phụ trách hoặc chưa ai nhận',
-                          ),
+                          title: Text('Chỉ hội thoại tôi phụ trách hoặc chưa ai nhận'),
                         ),
                       ],
                     ),
@@ -219,20 +171,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 leading: const Icon(Icons.notifications_active_outlined),
                 title: const Text('Gửi thông báo thử'),
                 enabled: !_busy,
-                onTap: () => _run(
-                  push.sendTest,
-                  'Đã gửi — thoát ra màn hình chính để thấy thông báo',
-                ),
+                onTap: () => _run(push.sendTest, 'Đã gửi — thoát ra màn hình chính để thấy thông báo'),
               ),
             ],
           ],
           const Divider(),
           ListTile(
-            leading: Icon(Icons.logout, color: Colors.red.shade700),
-            title: Text(
-              'Đăng xuất',
-              style: TextStyle(color: Colors.red.shade700),
-            ),
+            leading: Icon(Icons.logout, color: Color(Brand.danger)),
+            title: Text('Đăng xuất', style: TextStyle(color: Color(Brand.danger))),
             enabled: !_busy,
             onTap: () => _logout(s),
           ),

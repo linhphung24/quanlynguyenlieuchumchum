@@ -230,30 +230,30 @@ export default function Header() {
   };
 
   return (
-    <header className="h-14 md:h-16 shrink-0 bg-white border-b border-slate-200/70 px-2 md:px-6 flex items-center justify-between gap-2 select-none shadow-2xs print:hidden no-print pt-[env(safe-area-inset-top)] box-content md:box-border">
-      <div className="flex items-center gap-1 md:gap-4 min-w-0">
+    <header className="h-14 md:h-16 shrink-0 bg-[#f4efe8] border-b border-[#e6dccf] px-2 md:px-6 flex items-center justify-between gap-2 select-none print:hidden no-print pt-[env(safe-area-inset-top)] box-content md:box-border">
+      <div className="flex items-center gap-1 md:gap-4 min-w-0 flex-1">
         <button
           onClick={() => setNavOpen(true)}
-          className={`${currentModule === 'pos' ? 'xl:hidden' : 'md:hidden'} p-2 text-slate-600 shrink-0`}
+          className={`${currentModule === 'pos' ? 'xl:hidden' : 'md:hidden'} p-2 -ml-1 rounded-lg hover:bg-slate-100 text-slate-700 shrink-0`}
           aria-label="Mở menu"
         >
           <Icon name="list" size={20} />
         </button>
         <div className="min-w-0">
-          <h1 className="text-sm font-bold text-slate-900 leading-none flex items-center gap-2 min-w-0">
+          <h1 className="text-base md:text-lg font-extrabold text-[#1a0f07] tracking-tight leading-none flex items-center gap-2 min-w-0">
             <span className="truncate">{pageInfo.title}</span>
             {loading && (
               <span className="w-3.5 h-3.5 border-2 border-slate-300 border-t-slate-700 rounded-full animate-spin" />
             )}
           </h1>
-          <p className="hidden md:block text-xs text-slate-400 mt-1 truncate">{pageInfo.subtitle}</p>
+          <p className="hidden md:block text-xs text-[#7a6656] mt-1 truncate">{pageInfo.subtitle}</p>
         </div>
       </div>
 
       {/* Center: Module Switcher */}
       <div className="flex items-center shrink-0">
         {canSwitchModule ? (
-          <div className="flex items-center p-1 bg-slate-100/80 rounded-xl border border-slate-200/70 shadow-2xs gap-0.5">
+          <div className="flex items-center p-1 bg-white rounded-xl border border-[#e6dccf] gap-0.5">
             {availableModules.map((mod) => {
               const meta = MODULE_META[mod];
               const isActive = currentModule === mod;
@@ -264,12 +264,12 @@ export default function Header() {
                   title={meta.label}
                   className={`flex items-center gap-1.5 px-2 md:px-3 py-1.5 rounded-lg text-xs transition-all ${
                     isActive 
-                      ? 'bg-slate-900 text-white font-semibold shadow-xs' 
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/70 font-medium'
+                      ? 'bg-[#1a0f07] text-white font-bold' 
+                      : 'text-[#5b4a3b] hover:text-[#1a0f07] hover:bg-[#f4efe8] font-medium'
                   }`}
                 >
                   <Icon name={meta.icon} size={13} />
-                  <span className="hidden lg:inline">{meta.short}</span>
+                  <span className="hidden xl:inline">{meta.short}</span>
                 </button>
               );
             })}
@@ -301,7 +301,7 @@ export default function Header() {
                 if (!id || id === storeId) return;
                 selectStore(id).catch((err) => toast((err as Error).message, 'error'));
               }}
-              className="bg-transparent outline-none font-medium max-w-[9rem] md:max-w-[12rem] truncate"
+              className="bg-transparent outline-none font-medium max-w-[8rem] xl:max-w-[12rem] truncate"
             >
               {stores.map((st) => (
                 <option key={st.Id} value={st.Id}>
@@ -311,7 +311,7 @@ export default function Header() {
             </select>
           </label>
         )}
-        <div className="hidden lg:flex px-3 py-1 rounded-full bg-emerald-50/80 border border-emerald-200/60 text-xs text-emerald-800 items-center gap-2 font-medium">
+        <div className="hidden 2xl:flex px-3 py-1 rounded-full bg-emerald-50/80 border border-emerald-200/60 text-xs text-emerald-800 items-center gap-2 font-medium">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
           <span className="font-mono text-[11px]">103.163.214.101</span>
         </div>
@@ -322,7 +322,7 @@ export default function Header() {
           className="px-2.5 md:px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200/80 text-xs transition-colors flex items-center gap-1.5 font-medium shadow-2xs"
         >
           <Icon name="logout" size={13} />
-          <span className="hidden sm:inline">Đăng xuất</span>
+          <span className="hidden xl:inline">Đăng xuất</span>
         </button>
         <DesktopWindowControls onError={(m) => toast(m, 'error')} />
       </div>

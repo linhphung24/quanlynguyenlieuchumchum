@@ -68,6 +68,12 @@ export interface WorkflowStep {
   unitPhotos?: number;
   /** Chỉ áp dụng cho hàng cần ship (đơn lấy tại CH tự bỏ qua) */
   onlyDelivery?: boolean;
+  /** Checklist bắt buộc của bước (cài trong quy trình), chép vào checklist của việc khi tạo */
+  checklist?: string[];
+  /** Server tính: Id các mục checklist của việc thuộc bước này */
+  checklistIds?: string[];
+  /** Xong bước → đẩy tem cần in sang POS → In tem mã vạch. undefined = tự bật ở bước "Đã xong" của Bánh lẻ / Bánh bán sẵn */
+  printLabels?: boolean;
   /** Server tính: bước không áp dụng cho việc này (chỉ đơn ship ở đơn lấy tại CH) */
   notApplicable?: boolean;
   /** Server tính: Gọi nguyên liệu — bước cuối xác nhận số lượng (pop-up) → phiếu xuất kho NVL chờ duyệt */
@@ -121,6 +127,9 @@ export interface ChecklistItem {
   done: boolean;
   doneBy?: string | null;
   doneAt?: string | null;
+  /** Mục bắt buộc chép từ checklist của bước quy trình — phải tích mới qua bước đó */
+  stepKey?: string | null;
+  stepLabel?: string | null;
 }
 
 export interface TaskShip {

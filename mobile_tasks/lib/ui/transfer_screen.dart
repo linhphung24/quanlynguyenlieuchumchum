@@ -25,7 +25,8 @@ class _Line {
   final TextEditingController qty;
 }
 
-String _fmt(num v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+String _fmt(num v) =>
+    v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
 /// Chuyển hàng giữa các kho (xưởng → cửa hàng, cửa hàng ↔ cửa hàng) — KHÔNG giấy tờ:
 /// tạo việc "Chuyển hàng", kho đi soạn + giao (trừ kho), cửa hàng nhận chụp ảnh + đếm số thực nhận (cộng kho).
@@ -80,7 +81,10 @@ class _TransferScreenState extends State<TransferScreen> {
       final d = await AppScope.of(context).api.get('/api/production/menu-items', query: {'stockOf': '$from'});
       final raw = d is Map ? d['items'] : null;
       if (!mounted || from != _from) return;
-      final list = (raw is List ? raw : const []).whereType<Map>().map((e) => _StockItem(e.cast<String, dynamic>())).toList();
+      final list = (raw is List ? raw : const [])
+          .whereType<Map>()
+          .map((e) => _StockItem(e.cast<String, dynamic>()))
+          .toList();
       setState(() {
         _items = list;
         // Đổi kho đi → cập nhật tồn của các dòng đã chọn
@@ -215,14 +219,21 @@ class _TransferScreenState extends State<TransferScreen> {
             _load();
           }),
           const SizedBox(height: 12),
-          _storeDropdown('Kho đến (cửa hàng)', toOptions.any((x) => x.id == _to) ? _to : null, toOptions, (v) => setState(() => _to = v)),
+          _storeDropdown(
+            'Kho đến (cửa hàng)',
+            toOptions.any((x) => x.id == _to) ? _to : null,
+            toOptions,
+            (v) => setState(() => _to = v),
+          ),
           const SizedBox(height: 16),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Row(
                 children: [
-                  Expanded(child: Text(_error!, style: TextStyle(color: Colors.red.shade700))),
+                  Expanded(
+                    child: Text(_error!, style: TextStyle(color: Color(Brand.danger))),
+                  ),
                   TextButton(onPressed: _load, child: const Text('Thử lại')),
                 ],
               ),
@@ -268,7 +279,11 @@ class _TransferScreenState extends State<TransferScreen> {
             onPressed: _sending || _lines.isEmpty || _to == null ? null : _submit,
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             icon: _sending
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  )
                 : const Icon(Icons.local_shipping_outlined),
             label: Text('Tạo việc chuyển hàng (${_lines.length})'),
           ),
@@ -292,7 +307,7 @@ class _TransferScreenState extends State<TransferScreen> {
                 Text(l.m.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                 Text(
                   'Tồn kho đi ${_fmt(l.m.stock)} ${l.m.unit}${over ? ' — nhiều hơn tồn' : ''}',
-                  style: TextStyle(fontSize: 12, color: over ? Colors.red.shade700 : Colors.black45),
+                  style: TextStyle(fontSize: 12, color: over ? Color(Brand.danger) : Color(Brand.muted)),
                 ),
               ],
             ),
@@ -311,7 +326,12 @@ class _TransferScreenState extends State<TransferScreen> {
               textAlign: TextAlign.right,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(isDense: true, border: const OutlineInputBorder(), hintText: 'SL', suffixText: l.m.unit),
+              decoration: InputDecoration(
+                isDense: true,
+                border: const OutlineInputBorder(),
+                hintText: 'SL',
+                suffixText: l.m.unit,
+              ),
             ),
           ),
           IconButton(
@@ -321,7 +341,7 @@ class _TransferScreenState extends State<TransferScreen> {
                 : () => setState(() {
                     _lines.removeAt(i).qty.dispose();
                   }),
-            icon: Icon(Icons.delete_outline, color: Colors.red.shade400),
+            icon: Icon(Icons.delete_outline, color: Color(Brand.dangerMid)),
           ),
         ],
       ),
@@ -347,7 +367,11 @@ class _ItemSheetState extends State<_ItemSheet> {
     final q = foldVi(_q.trim());
     final list =
         widget.items
-            .where((m) => !widget.exclude.contains(m.id) && (q.isEmpty || foldVi('${m.code} ${m.name} ${m.category}').contains(q)))
+            .where(
+              (m) =>
+                  !widget.exclude.contains(m.id) &&
+                  (q.isEmpty || foldVi('${m.code} ${m.name} ${m.category}').contains(q)),
+            )
             .toList()
           ..sort((a, b) => (b.stock > 0 ? 1 : 0) - (a.stock > 0 ? 1 : 0));
     return Padding(
@@ -380,7 +404,7 @@ class _ItemSheetState extends State<_ItemSheet> {
                     subtitle: Text([m.code, m.category].where((x) => x.isNotEmpty).join(' · ')),
                     trailing: Text(
                       '${_fmt(m.stock)} ${m.unit}',
-                      style: TextStyle(color: m.stock <= 0 ? Colors.red.shade700 : Colors.black54),
+                      style: TextStyle(color: m.stock <= 0 ? Color(Brand.danger) : Color(Brand.muted)),
                     ),
                     onTap: () => Navigator.pop(context, m),
                   );

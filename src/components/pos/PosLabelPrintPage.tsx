@@ -9,6 +9,7 @@
  * - Mẫu tem (khổ, cỡ chữ, phần hiện) lưu trên máy này (lib/labelPrint.ts).
  * - Tab "Từng chiếc (gato bày tủ)" (PosUnitLabelsView): tem riêng cho từng chiếc bánh đã chụp ảnh — chiếc khách đặt web
  *   bị chặn bán khi quét ở POS.
+ * - Tab "Tem chờ in" (PosLabelJobsView): bếp xong bước có "Đẩy tem cần in" của quy trình → số tem đẩy sang đây để in.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
@@ -32,6 +33,7 @@ import {
 } from '@/components/shared/ui';
 import DateInput from '@/components/shared/DateInput';
 import PosUnitLabelsView from './PosUnitLabelsView';
+import PosLabelJobsView from './PosLabelJobsView';
 import { todayStr } from '@/lib/utils';
 import { isEncodable128 } from '@/lib/barcode128';
 import {
@@ -88,7 +90,30 @@ export default function PosLabelPrintPage() {
   const [showTpl, setShowTpl] = useState(false);
   const [focusId, setFocusId] = useState<number | null>(null);
   // 'item' = tem theo món (in hàng loạt) · 'unit' = tem RIÊNG từng chiếc bánh bày tủ (mã chiếc U0000123)
-  const [mode, setMode] = useState<'item' | 'unit'>('item');
+  const [mode, setMode] = useState<'jobs' | 'item' | 'unit'>('item');
+  // Số phiếu / tem chờ in từ quy trình sản xuất (badge trên nút "Tem chờ in")
+  const [pending, setPending] = useState<{ jobs: number; labels: number }>({ jobs: 0, labels: 0 });
+  const pendingRef = React.useRef<number | null>(null);
+  const loadPending = useCallback(async () => {
+    try {
+      const r = await fetch('/api/pos/label-jobs?count=1', { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = await r.json();
+      const p = { jobs: Number(d.jobs) || 0, labels: Number(d.labels) || 0 };
+      setPending(p);
+      // Lần đầu mở trang có tem chờ in → mở sẵn tab; về sau có phiếu mới → báo
+      if (pendingRef.current === null && p.jobs) setMode('jobs');
+      else if (pendingRef.current !== null && p.jobs > pendingRef.current) toast(`Bếp vừa đẩy tem mới — ${p.labels} tem chờ in`, 'info');
+      pendingRef.current = p.jobs;
+    } catch {
+      /* bỏ qua */
+    }
+  }, [toast]);
+  useEffect(() => {
+    loadPending();
+    const id = setInterval(loadPending, 30000);
+    return () => clearInterval(id);
+  }, [loadPending]);
 
   useEffect(() => {
     setTpl(loadLabelTemplate());
@@ -239,6 +264,7 @@ export default function PosLabelPrintPage() {
     <div className="inline-flex rounded-md border border-slate-300 overflow-hidden text-xs">
       {(
         [
+          ['jobs', 'Tem chờ in'],
           ['item', 'Theo món'],
           ['unit', 'Từng chiếc (gato bày tủ)'],
         ] as const
@@ -249,6 +275,11 @@ export default function PosLabelPrintPage() {
           onClick={() => setMode(k)}
         >
           {label}
+          {k === 'jobs' && pending.labels > 0 && (
+            <span className={`ml-1.5 px-1.5 rounded-full text-[11px] font-bold ${mode === k ? 'bg-white text-[#c8773a]' : 'bg-rose-600 text-white'}`}>
+              {pending.labels}
+            </span>
+          )}
         </button>
       ))}
     </div>
@@ -259,7 +290,9 @@ export default function PosLabelPrintPage() {
   return (
     <div className={pageCls}>
       <style>{labelPreviewCss(tpl)}</style>
-      {mode === 'unit' ? (
+      {mode === 'jobs' ? (
+        <PosLabelJobsView items={items} tpl={tpl} modeSwitch={modeSwitch} onTemplate={() => setShowTpl(true)} onChanged={loadPending} />
+      ) : mode === 'unit' ? (
         <PosUnitLabelsView items={items} tpl={tpl} modeSwitch={modeSwitch} onTemplate={() => setShowTpl(true)} />
       ) : (
       <>

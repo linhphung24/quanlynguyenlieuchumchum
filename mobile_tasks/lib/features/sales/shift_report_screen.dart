@@ -67,7 +67,7 @@ class _ShiftReportScreenState extends State<ShiftReportScreen> {
     final orders = (_r!['orders'] as List?) ?? const [];
     final movements = (_r!['movements'] as List?) ?? const [];
     final denoms = _r!['denominations'];
-    Color? diffColor(dynamic v) => v == null || asNum(v) == 0 ? null : Colors.red.shade700;
+    Color? diffColor(dynamic v) => v == null || asNum(v) == 0 ? null : Color(Brand.danger);
     String diffText(dynamic v) => v == null ? 'Chưa đối soát' : (asNum(v) == 0 ? 'Khớp' : fmtMoney(v));
 
     return ListView(
@@ -81,7 +81,7 @@ class _ShiftReportScreenState extends State<ShiftReportScreen> {
             ),
             Text(
               'Mở ${fmtDT(shift['OpenedAt'])} · ${closed ? 'chốt ${fmtDT(shift['ClosedAt'])}' : 'đang mở (tạm tính)'}',
-              style: const TextStyle(color: Colors.black54, fontSize: 12),
+              style: const TextStyle(color: Color(Brand.muted), fontSize: 12),
             ),
             const SizedBox(height: 10),
             Text(
@@ -92,7 +92,7 @@ class _ShiftReportScreenState extends State<ShiftReportScreen> {
               '${asNum(s['totalOrders']).toInt()} đơn'
               '${asNum(s['cancelledOrders']) > 0 ? ' · ${asNum(s['cancelledOrders']).toInt()} huỷ (${fmtMoney(s['cancelledAmount'])})' : ''}'
               '${asNum(s['editedOrders']) > 0 ? ' · ${asNum(s['editedOrders']).toInt()} đơn đã sửa' : ''}',
-              style: const TextStyle(color: Colors.black54),
+              style: const TextStyle(color: Color(Brand.muted)),
             ),
           ],
         ),
@@ -197,7 +197,7 @@ class _ShiftReportScreenState extends State<ShiftReportScreen> {
                       '${fmtHM(m['CreatedAt'])} · ${m['CreatedBy'] ?? ''}',
                       if (m['Source'] == 'expense') expenseStatusLabel(m['Status']),
                     ].join(' · '),
-                    color: m['Type'] == 'out' ? Colors.red.shade700 : Colors.green.shade700,
+                    color: m['Type'] == 'out' ? Color(Brand.danger) : Color(Brand.good),
                   ),
                 ),
             ],

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../config.dart';
+
 import 'package:intl/intl.dart';
 
 import '../api.dart';
@@ -66,7 +69,9 @@ class _FinishedTasksScreenState extends State<FinishedTasksScreen> {
 
   Future<void> _open(ProductionTask t) async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => TaskDetailScreen(taskId: t.id, initial: t)),
+      MaterialPageRoute<void>(
+        builder: (_) => TaskDetailScreen(taskId: t.id, initial: t),
+      ),
     );
     _load();
   }
@@ -103,7 +108,7 @@ class _FinishedTasksScreenState extends State<FinishedTasksScreen> {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
             child: Text(
               '$day · $n việc',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.black54),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(Brand.muted)),
             ),
           ),
         );
@@ -113,7 +118,9 @@ class _FinishedTasksScreenState extends State<FinishedTasksScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Đã hoàn thành', style: TextStyle(fontWeight: FontWeight.w700))),
+      appBar: AppBar(
+        title: const Text('Đã hoàn thành', style: TextStyle(fontWeight: FontWeight.w700)),
+      ),
       body: Column(
         children: [
           Container(
@@ -148,7 +155,7 @@ class _FinishedTasksScreenState extends State<FinishedTasksScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: const Text(
               'App chỉ lưu việc hoàn thành trong $finishedKeepDays ngày gần nhất. Xem lâu hơn trên web: Công việc bếp → Đã hoàn thành.',
-              style: TextStyle(fontSize: 12, color: Colors.black54),
+              style: TextStyle(fontSize: 12, color: Color(Brand.muted)),
             ),
           ),
           if (_error != null)
@@ -170,7 +177,7 @@ class _FinishedTasksScreenState extends State<FinishedTasksScreen> {
                               Text(
                                 'Chưa có việc hoàn thành trong $finishedKeepDays ngày',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(color: Colors.black45),
+                                style: TextStyle(color: Color(Brand.muted)),
                               ),
                             ],
                           )
@@ -222,10 +229,10 @@ class _FinishedCard extends StatelessWidget {
                         KindChip(t),
                         if (t.isShip) ...[
                           const SizedBox(width: 8),
-                          const Icon(Icons.local_shipping_outlined, size: 14, color: Colors.black45),
+                          const Icon(Icons.local_shipping_outlined, size: 14, color: Color(Brand.muted)),
                         ],
                         const Spacer(),
-                        Icon(Icons.task_alt, size: 16, color: Colors.green.shade700),
+                        Icon(Icons.task_alt, size: 16, color: Color(Brand.good)),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -237,7 +244,7 @@ class _FinishedCard extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(
                       '$lastLabel ${fmtDateTime(t.finishedAt)}${by.isNotEmpty ? ' · $by' : ''}',
-                      style: TextStyle(fontSize: 12, color: Colors.green.shade800),
+                      style: TextStyle(fontSize: 12, color: Color(Brand.good)),
                     ),
                   ],
                 ),

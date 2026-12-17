@@ -20,6 +20,7 @@
  * Hình thức nhận: bánh đặt lấy từ đơn chat (pickup|delivery), việc tạo tay lưu cột Fulfillment. Ảnh lưu cùng chỗ tệp chat (lib/chat/files) để có URL công khai gửi Zalo.
  */
 import { executeQuery, executeScalar, executeNonQuery, sql } from '@/lib/db';
+import { normalizeProductName } from '@/lib/productMatch';
 import { logAudit } from '@/lib/audit';
 import { emitChat } from '@/lib/chat/bus';
 import { readUpload, saveUpload, StoredFile, extOf, kindOf, mimeOfExt, imageSize } from '@/lib/chat/files';
@@ -40,6 +41,7 @@ import {
   deriveStepIndex,
   isTaskKind,
   isUnitPhotoStep,
+  isLabelStep,
   nextSteps,
   resolveWorkflowForKind,
   ensureWorkflowSchema,
@@ -48,6 +50,7 @@ import { applyTaskStock, firstLine, resolveMenuItemIds, reverseTaskStock } from 
 import { ensureGroupSchema, requireActiveGroup } from './groups';
 import { createUnitsForStep, removeUnitsForWaste, removeUnitsOfTask, unitCount } from './fgUnits';
 import { cancelVoucherForTask, createVoucherForTask } from './fgVouchers';
+import { createLabelJob, removePendingLabelJobs } from './labelJobs';
 import { MAIN_STORE_ID, getStore, productionTargetStoreId, storeSalesGroupId } from '@/lib/stores';
 import {
   applyTransferDispatch,
@@ -154,8 +157,22 @@ export interface ChecklistItem {
   done: boolean;
   doneBy?: string | null;
   doneAt?: string | null;
+  /** Mục bắt buộc chép từ checklist của bước quy trình (WorkflowStep.checklist) — phải tích mới qua bước này */
+  stepKey?: string | null;
+  stepLabel?: string | null;
 }
 export const MAX_CHECKLIST = 50;
+
+const newChecklistId = () => Math.random().toString(36).slice(2, 10);
+
+/** Checklist bắt buộc của các bước quy trình → mục checklist của việc (gắn stepKey). */
+export function checklistFromSteps(steps: WorkflowStep[]): ChecklistItem[] {
+  const out: ChecklistItem[] = [];
+  for (const s of steps) {
+    for (const text of s.checklist || []) out.push({ id: newChecklistId(), text, done: false, stepKey: s.key, stepLabel: s.label });
+  }
+  return out.slice(0, MAX_CHECKLIST);
+}
 
 let schemaReady: Promise<void> | null = null;
 export function ensureTaskSchema(): Promise<void> {
@@ -303,13 +320,19 @@ function mapTask(r: any) {
   const baseSteps = snapshot.length ? snapshot : DEFAULT_STEPS[kind];
   // Bước "chụp từng chiếc": số ảnh bắt buộc = số bánh của việc (tính lại mỗi lần đọc — sửa số lượng vẫn đúng)
   const units = unitCount(parseJson<TaskItem[]>(r.Items, []));
+  const checklist = parseJson<ChecklistItem[]>(r.Checklist, []);
   const delivery = (r.OrderDeliveryMethod || r.Fulfillment || 'pickup') === 'delivery';
   const steps = baseSteps.map((raw, i) => {
     // notApplicable là cờ tính lại mỗi lần đọc (hình thức nhận có thể đổi khi sửa việc)
     const { notApplicable: _na, ...s } = raw;
-    const x: WorkflowStep = isUnitPhotoStep(baseSteps, i, kind)
+    const xu: WorkflowStep = isUnitPhotoStep(baseSteps, i, kind)
       ? { ...s, requirePhoto: true, photoPerUnit: true, minPhotos: Math.max(1, units), unitPhotos: units }
       : s;
+    // Xong bước → đẩy tem cần in sang POS (tự bật ở bước "Đã xong" của Bánh lẻ / Bánh bán sẵn)
+    const xl: WorkflowStep = isLabelStep(baseSteps, i, kind) ? { ...xu, printLabels: true } : xu;
+    // Mục checklist bắt buộc của bước (chép từ quy trình lúc tạo việc)
+    const ids = checklist.filter((c) => c.stepKey === s.key).map((c) => c.id);
+    const x: WorkflowStep = ids.length ? { ...xl, checklistIds: ids } : xl;
     // Gọi nguyên liệu: bước cuối = xác nhận số lượng (pop-up) → phiếu xuất kho NVL
     const y: WorkflowStep =
       kind === 'material' && i === baseSteps.length - 1
@@ -376,7 +399,7 @@ function mapTask(r: any) {
     Status: r.Status as TaskStatus,
     Photos: parseJson<TaskPhoto[]>(r.Photos, []),
     RefPhotos: parseJson<TaskPhoto[]>(r.RefPhotos, []),
-    Checklist: parseJson<ChecklistItem[]>(r.Checklist, []),
+    Checklist: checklist,
     CommentCount: Number(r.CommentCount) || 0,
     StartedBy: r.StartedBy || null,
     StartedAt: r.StartedAt || null,
@@ -484,6 +507,17 @@ export async function getTask(id: number): Promise<ProductionTask | null> {
   return rows[0] ? mapTask(rows[0]) : null;
 }
 
+/** Việc chưa giao / chưa huỷ có hạn (DueAt, UTC) nằm trong [from, to] — dùng cho nhắc nhở nhóm Zalo (groupAlerts.ts). */
+export async function listOpenTasksDueBetween(from: Date, to: Date): Promise<ProductionTask[]> {
+  await ensureTaskSchema();
+  const rows = await executeQuery<any>(
+    `${SELECT_TASK} WHERE t.Status IN ('todo','doing','done','received') AND t.DueAt IS NOT NULL
+       AND t.DueAt >= @From AND t.DueAt <= @To ORDER BY t.DueAt, t.Id`,
+    { From: { type: sql.DateTime2, value: from }, To: { type: sql.DateTime2, value: to } }
+  );
+  return rows.map(mapTask);
+}
+
 export interface ListTaskFilter {
   /** open = todo+doing; board = mọi việc chưa giao + đã giao trong 7 ngày (màn bảng theo cột);
    *  finished = việc đã xong bước CUỐI quy trình trong `days` ngày gần nhất (mới xong trước) */
@@ -500,6 +534,8 @@ export interface ListTaskFilter {
   channel?: string;
   /** Chỉ việc theo hình thức nhận (bánh đặt lấy theo đơn chat) */
   fulfillment?: 'pickup' | 'delivery';
+  /** Tìm theo tên việc, nội dung, mã, khách, tên món, bình luận, tên loại việc (không phân biệt dấu) */
+  q?: string;
   /** Chỉ việc của cửa hàng / kho này (chuyển hàng: kho đi HOẶC kho đến) */
   storeId?: number;
 }
@@ -545,6 +581,22 @@ export async function listTasks(f: ListTaskFilter = {}) {
     where.push(`(t.AssignedTo = @A OR (t.AssignedTo IS NULL AND (t.AssignedGroupId IS NULL OR t.AssignedGroupId IN (
       SELECT m.GroupId FROM ProductionGroupMembers m JOIN Users u ON u.Id = m.UserId WHERE u.Username = @A OR u.FullName = @A))))`);
     params.A = { type: sql.NVarChar(100), value: f.assignedTo };
+  }
+  const q = String(f.q || '').trim().slice(0, 100);
+  if (q) {
+    // Không phân biệt hoa thường / dấu (Vietnamese_CI_AI); thoát ký tự đặc biệt của LIKE
+    const like = `%${q.replace(/[\[\]%_]/g, (c) => `[${c}]`)}%`;
+    const ci = 'COLLATE Vietnamese_CI_AI LIKE @Q';
+    const cols = ['t.Title', 't.Detail', 't.Code', 't.Items', 't.PartnerName', 't.PartnerPhone',
+      'o.OrderCode', 'o.CustomerName', 'o.Phone', 'o.CakeMessage', 'o.Note', 'o.Items'];
+    const conds = cols.map((c) => `${c} ${ci}`);
+    conds.push(`EXISTS (SELECT 1 FROM ProductionTaskComments c WHERE c.TaskId = t.Id AND c.Kind = 'comment' AND c.Body ${ci})`);
+    // Tên loại việc ("bánh đặt", "banh le", "huy hang"...)
+    const nq = normalizeProductName(q);
+    const kinds = TASK_KINDS.filter((k) => nq && normalizeProductName(TASK_KIND_LABELS[k]).includes(nq));
+    if (kinds.length) conds.push(`t.Kind IN (${kinds.map((k) => `'${k}'`).join(',')})`);
+    where.push(`(${conds.join(' OR ')})`);
+    params.Q = { type: sql.NVarChar(210), value: like };
   }
   // So sánh theo giờ VN: DueAt/CreatedAt lưu UTC
   const dayExpr = `CAST(DATEADD(HOUR, 7, COALESCE(t.DueAt, t.CreatedAt)) AS DATE)`;
@@ -1064,15 +1116,18 @@ async function insertTask(t: {
   storeId?: number | null;
   fromStoreId?: number | null;
 }): Promise<number> {
+  // Checklist bắt buộc của các bước quy trình → checklist của việc
+  const seedChecklist = checklistFromSteps(t.workflow.Steps || []);
   let code = await nextTaskCode();
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const id = await executeScalar<number>(
         `INSERT INTO ProductionTasks (Code, Kind, ChatOrderId, Title, Detail, Items, DueAt, AssignedTo, Priority,
            PartnerName, PartnerPhone, PartnerAddress, Fulfillment, WorkflowId, WorkflowName, Steps, StepIndex, CreatedBy, AssignedGroupId,
-           StoreId, FromStoreId)
-         OUTPUT INSERTED.Id VALUES (@Code, @K, @O, @T, @D, @I, @Due, @A, @Pr, @PN, @PP, @PA, @F, @W, @WN, @WS, -1, @U, @G, @Store, @FromStore)`,
+           StoreId, FromStoreId, Checklist)
+         OUTPUT INSERTED.Id VALUES (@Code, @K, @O, @T, @D, @I, @Due, @A, @Pr, @PN, @PP, @PA, @F, @W, @WN, @WS, -1, @U, @G, @Store, @FromStore, @CL)`,
         {
+          CL: { type: sql.NVarChar(sql.MAX), value: seedChecklist.length ? JSON.stringify(seedChecklist) : null },
           Store: { type: sql.Int, value: Number(t.storeId) || MAIN_STORE_ID },
           FromStore: { type: sql.Int, value: t.fromStoreId ? Number(t.fromStoreId) : null },
           Code: { type: sql.VarChar(30), value: code },
@@ -1201,6 +1256,7 @@ export async function cancelTaskForOrder(orderId: number, user: string) {
   for (const x of r) {
     const n = await reverseTaskStock(Number(x.Id)).catch(() => 0);
     await removeUnitsOfTask(Number(x.Id), user).catch(() => 0);
+    await removePendingLabelJobs(Number(x.Id));
     await logTaskEvent(Number(x.Id), user, `huỷ việc (đơn bị huỷ)${n ? ' — hoàn phát sinh kho thành phẩm' : ''}`);
   }
 }
@@ -1372,6 +1428,10 @@ export async function editTask(id: number, input: EditTaskInput, user: string) {
     params.W = { type: sql.Int, value: workflow.Id };
     params.WN = { type: sql.NVarChar(150), value: workflow.Name.slice(0, 150) };
     params.WS = { type: sql.NVarChar(sql.MAX), value: JSON.stringify(workflow.Steps) };
+    // Đổi quy trình: bỏ mục bắt buộc của quy trình cũ, chép mục của quy trình mới (giữ mục tự thêm)
+    const cl = [...t.Checklist.filter((c) => !c.stepKey), ...checklistFromSteps(workflow.Steps)].slice(0, MAX_CHECKLIST);
+    sets.push('Checklist = @CL');
+    params.CL = { type: sql.NVarChar(sql.MAX), value: cl.length ? JSON.stringify(cl) : null };
     changes.push(`quy trình: ${t.WorkflowName || '(mặc định)'} → ${workflow.Name}`);
   }
 
@@ -1547,6 +1607,7 @@ export async function cancelTask(id: number, user: string) {
   });
   const reversed = await reverseTaskStock(id).catch(() => 0);
   await removeUnitsOfTask(id, user).catch(() => 0);
+  await removePendingLabelJobs(id);
   if (t.Kind === 'transfer') await undoTransferDispatch(t, user).catch(() => 0);
   await logAudit(user, user, 'UPDATE', 'ProductionTasks', String(id), `Huỷ công việc ${t.Code}`);
   await logTaskEvent(id, user, `huỷ việc${reversed ? ' — hoàn phát sinh kho thành phẩm' : ''}`);
@@ -1701,9 +1762,10 @@ export interface AdvanceOptions {
  * → bỏ tính kho cho cả việc để không sinh tồn âm (vd giao bánh đặt cũ trừ kho mà chưa từng cộng).
  */
 function stepsToPersist(t: ProductionTask): WorkflowStep[] {
-  if (t.HasStepSnapshot) return t.Steps.map(({ notApplicable: _na, confirmQty: _cq, countStock: _cs, receiveQty: _rq, ...s }) => s);
+  if (t.HasStepSnapshot) return t.Steps.map(({ notApplicable: _na, confirmQty: _cq, countStock: _cs, receiveQty: _rq, checklistIds: _ci, ...s }) => s);
   const passedHadStock = t.Steps.slice(0, t.StepIndex + 1).some((s) => s.stock !== 'none');
-  return passedHadStock ? t.Steps.map((s) => ({ ...s, stock: 'none' as const })) : t.Steps;
+  const steps = t.Steps.map(({ checklistIds: _ci, ...s }) => s);
+  return passedHadStock ? steps.map((s) => ({ ...s, stock: 'none' as const })) : steps;
 }
 
 interface MoveOptions {
@@ -1809,13 +1871,21 @@ async function moveToStep(t: ProductionTask, targetIdx: number, o: MoveOptions) 
   }
 
   // Chụp từng chiếc → mỗi ảnh 1 chiếc bán trên web khách
-  let unitsCreated = 0;
+  let createdUnits: { id: number; menuItemId: number }[] = [];
   if (o.photos?.length && isUnitPhotoStep(steps, targetIdx, t.Kind)) {
     try {
-      unitsCreated = await createUnitsForStep(t, target.key, o.photos, user, stockStore);
+      createdUnits = await createUnitsForStep(t, target.key, o.photos, user, stockStore);
     } catch (e) {
       console.error('[production] tạo chiếc bánh bán web lỗi', e);
     }
+  }
+  const unitsCreated = createdUnits.length;
+
+  // Đẩy tem cần in sang POS → In tem mã vạch (bước có printLabels; hệ thống chạy hộ thì không đẩy)
+  let labelJob: { total: number; skipped: string[] } | null = null;
+  if (!o.forced && isLabelStep(steps, targetIdx, t.Kind)) {
+    const items = await resolveMenuItemIds(t.Items).catch(() => t.Items);
+    labelJob = await createLabelJob({ ...t, Items: items }, target, stockStore, user, createdUnits);
   }
 
   // Gửi ảnh cho khách: bánh đặt / đơn sỉ — về hội thoại chat của đơn, không có thì Zalo theo SĐT khách
@@ -1861,6 +1931,8 @@ async function moveToStep(t: ProductionTask, targetIdx: number, o: MoveOptions) 
   if (notify) parts.push(notifyError ? '— CHƯA gửi được ảnh cho khách' : '— đã gửi ảnh cho khách');
   if (stockLines.length) parts.push(`· kho thành phẩm ${stockLines.join(', ')}`);
   if (unitsCreated) parts.push(`· ${unitsCreated} chiếc lên web bán hàng`);
+  if (labelJob?.total) parts.push(`· đẩy ${labelJob.total} tem chờ in ở quầy`);
+  if (labelJob?.skipped.length) parts.push(`· không in được tem (món không có trong Menu bán): ${labelJob.skipped.join(', ')}`);
   if (warnings.size) parts.push(`· KHÔNG tính kho (món không có trong Menu bán): ${Array.from(warnings).join(', ')}`);
   if (voucherCode) parts.push(`· lập phiếu xuất thành phẩm ${voucherCode}`);
   if (materialInvoice) {
@@ -1889,7 +1961,7 @@ async function moveToStep(t: ProductionTask, targetIdx: number, o: MoveOptions) 
   if (t.Kind === 'material' && targetIdx === lastApplicableIndex(steps) - 1 && t.CreatedBy && t.CreatedBy !== user) {
     void notifyUsers(t.Id, [t.CreatedBy], `Kho đã bàn giao nguyên liệu: ${t.Title}`, 'Kiểm đủ số lượng, chụp ảnh và bấm xác nhận');
   }
-  return { task: await getTask(t.Id), notifyError, stockWarnings: Array.from(warnings) };
+  return { task: await getTask(t.Id), notifyError, stockWarnings: Array.from(warnings), labels: labelJob?.total || 0 };
 }
 
 const splitLock = globalThis as unknown as { __taskSplitLock?: Promise<unknown> };
@@ -1946,6 +2018,11 @@ async function advanceTaskInner(id: number, o: AdvanceOptions, user: string, ori
   }
   if (target.requireChecklist && t.Checklist.some((c) => !c.done)) {
     throw new Error(`Phải tích hết checklist trước bước "${target.label}"`);
+  }
+  // Checklist bắt buộc của bước (cài trong quy trình)
+  const stepLeft = t.Checklist.filter((c) => c.stepKey === target.key && !c.done);
+  if (stepLeft.length) {
+    throw new Error(`Bước "${target.label}" còn ${stepLeft.length} mục checklist chưa tích: ${stepLeft.map((c) => c.text).join('; ')}`);
   }
   // Gọi nguyên liệu: xác nhận đúng số lượng từng nguyên liệu đã nhận (pop-up) — lưu vào Items trước khi qua bước
   let receivedItems: TaskItem[] | null = null;
@@ -2167,9 +2244,11 @@ export async function undoTaskStep(id: number, user: string) {
   );
   if (!r.length) throw new Error('Việc vừa được người khác cập nhật, tải lại để xem');
   let reversed = 0;
+  let labelsRemoved = 0;
   for (const s of steps.slice(prevIdx + 1, t.StepIndex + 1)) {
     if (s.stock !== 'none') reversed += await reverseTaskStock(id, s.key).catch(() => 0);
     if (s.photoPerUnit) await removeUnitsOfTask(id, user, s.key).catch(() => 0);
+    labelsRemoved += await removePendingLabelJobs(id, [s.key]);
     if (t.Kind === 'transfer' && s.stock === 'in') await clearReceive(t).catch(() => {});
     if (t.Kind === 'transfer' && s.stock === 'out') await undoTransferDispatch(t, user).catch(() => 0);
   }
@@ -2178,7 +2257,7 @@ export async function undoTaskStep(id: number, user: string) {
   const to = prevIdx >= 0 ? `"${steps[prevIdx].label}"` : '"Chưa làm"';
   const text = `hoàn tác bước "${cur.label}" → ${to}${reversed ? ' — đã hoàn phát sinh kho thành phẩm' : ''}${
     voidedVoucher ? ` — huỷ phiếu xuất ${voidedVoucher}` : ''
-  }${voidedInvoice ? ` — xoá phiếu xuất kho ${voidedInvoice} (chưa duyệt)` : ''}`;
+  }${voidedInvoice ? ` — xoá phiếu xuất kho ${voidedInvoice} (chưa duyệt)` : ''}${labelsRemoved ? ' — bỏ tem chờ in' : ''}`;
   await logAudit(user, user, 'UPDATE', 'ProductionTasks', String(id), `${t.Code}: ${text}`);
   await logTaskEvent(id, user, text);
   return getTask(id);
@@ -2282,7 +2361,15 @@ export type ChecklistOp =
   | { op: 'remove'; itemId: string };
 
 /** Sửa checklist (đọc → sửa → ghi; có kiểm tra UpdatedAt để 2 người tích cùng lúc không đè nhau). */
-export async function updateChecklist(id: number, change: ChecklistOp, user: string) {
+export async function updateChecklist(
+  id: number,
+  change: ChecklistOp,
+  user: string,
+  perm: { canEdit: boolean; canManage: boolean } = { canEdit: true, canManage: true }
+) {
+  const deny = () => {
+    throw new Error('Tài khoản không có quyền thực hiện thao tác này');
+  };
   for (let attempt = 0; attempt < 3; attempt++) {
     // Dấu thời gian dạng chuỗi: DATETIME2(7) chính xác hơn Date của JS, so sánh chuỗi mới khớp
     const rows = await executeQuery<any>(
@@ -2297,12 +2384,18 @@ export async function updateChecklist(id: number, change: ChecklistOp, user: str
     let event = '';
     if (change.op === 'add') {
       const text = String(change.text || '').trim().slice(0, 300);
+      if (!perm.canEdit) deny();
       if (!text) throw new Error('Nhập nội dung mục cần làm');
       if (list.length >= MAX_CHECKLIST) throw new Error(`Tối đa ${MAX_CHECKLIST} mục`);
-      list.push({ id: Math.random().toString(36).slice(2, 10), text, done: false });
+      list.push({ id: newChecklistId(), text, done: false });
     } else {
       const item = list.find((i) => i.id === change.itemId);
       if (!item) throw new Error('Mục này đã bị xoá, tải lại để xem');
+      // Mục bắt buộc của quy trình: ai xem được việc đều tích được (bước quầy làm), chỉ quản lý sửa / xoá
+      if (change.op === 'toggle' ? !perm.canEdit && !item.stepKey : item.stepKey ? !perm.canManage : !perm.canEdit) {
+        if (item.stepKey && change.op !== 'toggle') throw new Error('Mục bắt buộc của quy trình — chỉ quản lý được sửa / xoá');
+        deny();
+      }
       if (change.op === 'toggle') {
         item.done = change.done ?? !item.done;
         item.doneBy = item.done ? user : null;
@@ -2314,6 +2407,7 @@ export async function updateChecklist(id: number, change: ChecklistOp, user: str
         item.text = text;
       } else if (change.op === 'remove') {
         list.splice(list.indexOf(item), 1);
+        if (item.stepKey) event = `bỏ mục bắt buộc "${item.text}" của bước "${item.stepLabel || item.stepKey}"`;
       } else {
         throw new Error('Thao tác checklist không hợp lệ');
       }

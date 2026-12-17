@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../config.dart';
+
 import 'package:intl/intl.dart';
 
 import '../../session.dart';
@@ -58,7 +61,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               padding: EdgeInsets.all(16),
               child: Text(
                 'Ca in đậm = quản lý đã xếp. Ca mờ = ca mặc định. Muốn đổi ca: gửi đơn Đổi ca ở mục Đơn từ.',
-                style: TextStyle(color: Colors.black45, fontSize: 12),
+                style: TextStyle(color: Color(Brand.muted), fontSize: 12),
               ),
             );
           }
@@ -77,7 +80,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(date == null ? '' : wd.format(date), style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    Text(
+                      date == null ? '' : wd.format(date),
+                      style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
+                    ),
                     Text(date == null ? '' : hrDm.format(date), style: const TextStyle(fontWeight: FontWeight.w700)),
                   ],
                 ),
@@ -89,14 +95,17 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   if (shifts.isEmpty)
                     Text(
                       'Nghỉ',
-                      style: TextStyle(color: scheduled ? Colors.black87 : Colors.black38, fontWeight: scheduled ? FontWeight.w600 : null),
+                      style: TextStyle(
+                        color: scheduled ? Colors.black87 : Color(Brand.faint),
+                        fontWeight: scheduled ? FontWeight.w600 : null,
+                      ),
                     ),
                   for (final s in shifts)
                     Text(
                       s['Kind'] == 'flex' ? '${s['Name']}' : '${s['Name']} ${s['StartTime']}–${s['EndTime']}',
                       style: TextStyle(
                         fontWeight: scheduled ? FontWeight.w700 : FontWeight.normal,
-                        color: scheduled ? Colors.black87 : Colors.black45,
+                        color: scheduled ? Colors.black87 : Color(Brand.muted),
                       ),
                     ),
                 ],
@@ -107,7 +116,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         if (holiday != null) 'Lễ: $holiday',
                         if (leave != null) '${leave['label']}${leave['halfDay'] == true ? ' (nửa ngày)' : ''}',
                       ].join(' · '),
-                      style: TextStyle(color: holiday != null ? Colors.red.shade700 : hrBrand),
+                      style: TextStyle(color: holiday != null ? Color(Brand.danger) : hrBrand),
                     )
                   : null,
             ),

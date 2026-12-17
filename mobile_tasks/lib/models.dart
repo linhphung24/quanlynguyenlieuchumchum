@@ -113,6 +113,11 @@ class ChecklistItem {
   String get text => '${j['text'] ?? ''}';
   bool get done => j['done'] == true;
   String? get doneBy => j['doneBy'] as String?;
+
+  /// Mục bắt buộc chép từ checklist của bước quy trình — phải tích mới qua bước đó (chỉ quản lý xoá được)
+  String? get stepKey => j['stepKey'] as String?;
+  String? get stepLabel => j['stepLabel'] as String?;
+  bool get required => stepKey != null && stepKey!.isNotEmpty;
 }
 
 /// Bình luận ('comment') hoặc dòng nhật ký hoạt động ('event').
@@ -149,6 +154,9 @@ class ProductionTask {
   /// Nhóm nhân sự được giao (Quản trị → App Bếp: tab & nhóm)
   int? get assignedGroupId => (j['AssignedGroupId'] as num?)?.toInt();
   String? get assignedGroupName => j['AssignedGroupName'] as String?;
+
+  /// Tổ phụ trách bước đang chờ làm
+  int? get stepGroupId => (j['StepGroupId'] as num?)?.toInt();
 
   /// Tab trên bảng (server tính theo cấu hình; '_other' = Khác). Null = server cũ.
   String? get boardTab => j['BoardTab'] as String?;
@@ -331,6 +339,9 @@ class WorkflowStep {
   /// Tổ phụ trách bước (nhóm nhân sự) — tab tổ trên app
   int? get groupId => (j['groupId'] as num?)?.toInt();
   bool get requireChecklist => j['requireChecklist'] == true;
+
+  /// Server tính: Id các mục checklist bắt buộc của bước (cài trong quy trình)
+  List<String> get checklistIds => ((j['checklistIds'] as List?) ?? const []).map((e) => '$e').toList();
   bool get notifyCustomer => j['notifyCustomer'] == true;
 
   /// none | in (tăng kho thành phẩm) | out (giảm kho)
@@ -354,7 +365,8 @@ class WorkflowStep {
   bool get receiveQty => j['receiveQty'] == true;
 
   /// Bước phải mở màn xác nhận (chụp ảnh / kiểm checklist / báo kho) thay vì bấm là xong
-  bool get needsScreen => requirePhoto || requireChecklist || stock != 'none' || confirmQty || countStock;
+  bool get needsScreen =>
+      requirePhoto || requireChecklist || checklistIds.isNotEmpty || stock != 'none' || confirmQty || countStock;
 }
 
 class StepLogEntry {
@@ -424,7 +436,9 @@ class TransferDiscrepancy {
   String get reportedBy => '${j['reportedBy'] ?? ''}';
   String get reportedAt => '${j['reportedAt'] ?? ''}';
   String get note => '${j['note'] ?? ''}';
-  List<Map<String, dynamic>> get lines => [for (final e in (j['lines'] as List? ?? const [])) (e as Map).cast<String, dynamic>()];
+  List<Map<String, dynamic>> get lines => [
+    for (final e in (j['lines'] as List? ?? const [])) (e as Map).cast<String, dynamic>(),
+  ];
   Map<String, dynamic>? get resolved => j['resolved'] is Map ? (j['resolved'] as Map).cast<String, dynamic>() : null;
   bool get isResolved => resolved != null;
   bool get hasShortage => lines.any((l) => (l['received'] as num? ?? 0) < (l['sent'] as num? ?? 0));
@@ -436,10 +450,7 @@ const shortageLabels = {
   'return': 'Trả lại kho đi (chưa gửi / để quên)',
   'found': 'Cửa hàng đếm sót — nhận thêm vào kho đến',
 };
-const surplusLabels = {
-  'source': 'Kho đi gửi thừa — trừ thêm kho đi',
-  'dest': 'Cửa hàng đếm nhầm — trừ lại kho đến',
-};
+const surplusLabels = {'source': 'Kho đi gửi thừa — trừ thêm kho đi', 'dest': 'Cửa hàng đếm nhầm — trừ lại kho đến'};
 const priorityLabels = ['Thấp', 'Bình thường', 'Cao', 'Gấp'];
 
 /// Đơn vị gợi ý khi nhập món (giống cách ghi trên Trello: 5h = 5 hộp, 15 lốc).
