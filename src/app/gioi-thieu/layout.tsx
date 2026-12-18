@@ -28,6 +28,9 @@ export const metadata: Metadata = {
   appleWebApp: { capable: false },
   // Logo tiệm trên tab trình duyệt (thay biểu tượng mặc định)
   icons: { icon: [{ url: favicon.src, type: 'image/png', sizes: '64x64' }], apple: [{ url: appleIcon.src, sizes: '180x180' }] },
+  // Xác minh quyền sở hữu chumchumbakery.com với Google Search Console (dùng cho Play Console tài khoản tổ chức).
+  // KHÔNG xoá: Google kiểm tra lại định kỳ, mất thẻ là mất xác minh.
+  verification: { google: 'GVAU2XB-Zbd4zVyDlRqUjkwAG7Y28kI658nztJprc8s' },
   openGraph: {
     title: 'Chum Chum Bakery — Bánh làm mỗi ngày',
     description: 'Bánh làm mỗi ngày. Đặt online, nhận tại tiệm hoặc giao tận nơi.',
