@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
     const token = String(body?.token || '');
     if (body?.action === 'test') {
       const sent = await sendProductionTestPush(token);
-      if (!sent) return NextResponse.json({ error: 'Không gửi được — kiểm tra cấu hình FCM trên server' }, { status: 410 });
+      if (!sent) return NextResponse.json({ error: 'Firebase từ chối gửi tới thiết bị này (mã thông báo hết hạn) — đăng xuất rồi đăng nhập lại app' }, { status: 410 });
       return NextResponse.json({ success: true });
     }
     await saveProductionDevice(token, appPlatform(body?.platform), a.user, body?.deviceName ? String(body.deviceName) : null);

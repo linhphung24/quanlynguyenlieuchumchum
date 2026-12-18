@@ -13,6 +13,7 @@ import { executeQuery, executeNonQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { resolveMenuItemIds } from './finishedGoods';
 import { ensureStoreColumns } from '@/lib/stores';
+import { unitBarcode } from './unitCode';
 
 export const UNIT_STATUSES = ['available', 'reserved', 'sold', 'removed'] as const;
 export type UnitStatus = (typeof UNIT_STATUSES)[number];
@@ -44,6 +45,12 @@ export function ensureUnitSchema(): Promise<void> {
         CREATE INDEX IX_FgUnits_Order ON FgUnits (ChatOrderId) WHERE ChatOrderId IS NOT NULL;
       END`)
       .then(() => ensureStoreColumns('FgUnits'))
+      .then(() =>
+        executeNonQuery(
+          `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_FgUnits_Task' AND object_id = OBJECT_ID('FgUnits'))
+             CREATE INDEX IX_FgUnits_Task ON FgUnits (TaskId) WHERE TaskId IS NOT NULL`
+        )
+      )
       .then(() => undefined)
       .catch((e) => {
         ready = null;
@@ -237,6 +244,38 @@ export async function getUnits(ids: number[]): Promise<UnitRow[]> {
   ids.forEach((id, i) => (params[`I${i}`] = { type: sql.Int, value: id }));
   const rows = await executeQuery<any>(`SELECT * FROM FgUnits WHERE Id IN (${ids.map((_, i) => `@I${i}`).join(',')})`, params);
   return rows.map(mapUnit);
+}
+
+/** Chiếc bánh của 1 việc (kèm mã tem) — màn "ảnh bánh + mã tem" cho tổ hoàn thiện dán tem đúng chiếc. */
+export interface TaskUnit {
+  id: number;
+  code: string;
+  photoUrl: string;
+  itemName: string;
+  status: UnitStatus;
+  stepKey: string | null;
+  orderCode: string | null;
+  createdAt: Date;
+}
+
+export async function listTaskUnits(taskId: number): Promise<TaskUnit[]> {
+  await ensureUnitSchema();
+  const rows = await executeQuery<any>(
+    `SELECT u.Id, u.PhotoUrl, u.ItemName, u.Status, u.StepKey, u.CreatedAt, o.OrderCode
+     FROM FgUnits u LEFT JOIN ChatOrders o ON o.Id = u.ChatOrderId
+     WHERE u.TaskId = @T ORDER BY u.Id`,
+    { T: { type: sql.Int, value: taskId } }
+  );
+  return rows.map((r) => ({
+    id: Number(r.Id),
+    code: unitBarcode(Number(r.Id)),
+    photoUrl: r.PhotoUrl,
+    itemName: r.ItemName,
+    status: r.Status,
+    stepKey: r.StepKey || null,
+    orderCode: r.OrderCode || null,
+    createdAt: r.CreatedAt,
+  }));
 }
 
 /** Quản trị: danh sách chiếc (mặc định đang bày + đang giữ). */

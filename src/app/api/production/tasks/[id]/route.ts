@@ -17,6 +17,7 @@ import {
   updateTask,
 } from '@/lib/production/tasks';
 import { actorChecker, TASK_FEATURE } from '@/lib/production/actorRights';
+import { listTaskUnits } from '@/lib/production/fgUnits';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -28,7 +29,9 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   if (a instanceof NextResponse) return a;
   const task = await getTask(parseInt(params.id, 10)).catch(() => null);
   if (!task) return NextResponse.json({ error: 'Không tìm thấy công việc' }, { status: 404 });
-  return NextResponse.json({ task });
+  // Bánh chụp từng chiếc: ảnh + mã tem (U…) để dán tem đúng chiếc
+  const units = await listTaskUnits(task.Id).catch(() => []);
+  return NextResponse.json({ task, units });
 }
 
 /**

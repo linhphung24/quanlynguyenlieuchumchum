@@ -9,6 +9,7 @@ import '../session.dart';
 import 'create_task_screen.dart';
 import 'step_screen.dart';
 import 'task_extras.dart';
+import 'unit_labels.dart';
 import 'violations_screen.dart';
 import 'widgets.dart';
 
@@ -24,6 +25,7 @@ class TaskDetailScreen extends StatefulWidget {
 class _TaskDetailScreenState extends State<TaskDetailScreen> {
   ProductionTask? _task;
   List<TaskComment> _comments = const [];
+  List<TaskUnit> _units = const [];
   bool _busy = false;
   String? _error;
 
@@ -41,6 +43,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       if (mounted) {
         setState(() {
           _task = ProductionTask((d['task'] as Map).cast<String, dynamic>());
+          _units = TaskUnit.listOf(d['units']);
           _error = null;
         });
       }
@@ -265,7 +268,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       final updated = await runWorkflowStep(context, t, step);
       if (updated != null && mounted) {
         setState(() => _task = updated);
-        _loadComments();
+        _load(); // tải lại nhật ký + ảnh bánh / mã tem vừa tạo
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -529,6 +532,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         ),
       ],
       if (t.isTransfer && t.discrepancy != null) ...[const SizedBox(height: 12), _discrepancyBox(t)],
+      if (_units.isNotEmpty) UnitLabelsSection(units: _units, title: '${t.code} · ${t.title}'),
       RefPhotosSection(task: t, onChanged: _taskChanged),
       ChecklistSection(task: t, onChanged: _taskChanged),
       ..._workflow(t, api),

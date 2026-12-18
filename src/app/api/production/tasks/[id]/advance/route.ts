@@ -4,6 +4,7 @@ import { publicOrigin } from '@/lib/chat/common';
 import { advanceTask } from '@/lib/production/tasks';
 import { readPhotoForm } from '@/lib/production/upload';
 import { actorChecker, TASK_FEATURE } from '@/lib/production/actorRights';
+import { listTaskUnits } from '@/lib/production/fgUnits';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -57,7 +58,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       a.user,
       publicOrigin(req)
     );
-    return NextResponse.json({ success: true, ...r });
+    // Vừa chụp từng chiếc → trả luôn ảnh + mã tem để app mở màn dán tem
+    const units = photos.length ? await listTaskUnits(parseInt(params.id, 10)).catch(() => []) : [];
+    return NextResponse.json({ success: true, ...r, units });
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 400 });
   }

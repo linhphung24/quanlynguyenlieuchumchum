@@ -263,6 +263,10 @@ class Session extends ChangeNotifier {
 
   Future<void> _signOutLocal({String? message}) async {
     notice = message;
+    // Hết phiên: không gỡ được thiết bị trên server (token đã hỏng) nhưng phải tắt dịch vụ thông báo,
+    // nếu không lần đăng nhập sau sẽ bỏ qua bước đăng ký thiết bị → "Gửi thông báo thử" lỗi.
+    chat.realtime.stop();
+    await push.detach();
     await store.clear();
     stores = const [];
     notifyListeners();

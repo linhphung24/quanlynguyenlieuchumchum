@@ -9,13 +9,22 @@ import '../api.dart';
 import '../config.dart';
 import '../models.dart';
 import '../session.dart';
+import 'unit_labels.dart';
 import 'widgets.dart';
 
 /// Tối đa ảnh mỗi bước thường; bước "chụp từng chiếc" cho tới số bánh (server tối đa 40 — MAX_STEP_PHOTOS).
 const kMaxPhotos = 10;
 
 class StepResult {
-  StepResult(this.task, this.notifyError, this.stockWarnings, {this.splitCode, this.splitUnits = 0});
+  StepResult(
+    this.task,
+    this.notifyError,
+    this.stockWarnings, {
+    this.splitCode,
+    this.splitUnits = 0,
+    this.units = const [],
+    this.unitPhotos = false,
+  });
   final ProductionTask task;
   final String? notifyError;
   final List<String> stockWarnings;
@@ -23,6 +32,10 @@ class StepResult {
   /// Bàn giao một phần: mã việc mới chứa số bánh còn lại
   final String? splitCode;
   final int splitUnits;
+
+  /// Bước chụp từng chiếc: ảnh + mã tem của các chiếc (để mở màn dán tem)
+  final List<TaskUnit> units;
+  final bool unitPhotos;
 }
 
 /// Xác nhận xong 1 bước quy trình (vd "Gato đã xong"): chụp ảnh nếu bước bắt buộc, ghi chú,
@@ -82,6 +95,7 @@ class _StepScreenState extends State<StepScreen> {
   WorkflowStep get _step => widget.step;
   int get _max => _step.minPhotos > kMaxPhotos ? (_step.minPhotos > 40 ? 40 : _step.minPhotos) : kMaxPhotos;
   bool get _notify => _step.notifyCustomer && (widget.task.isOrder || widget.task.isWholesale);
+
   /// Checklist của việc — tích ngay trong màn này (mục bắt buộc của bước lấy từ quy trình)
   late List<ChecklistItem> _cl = widget.task.checklist;
   String? _ticking;
@@ -411,6 +425,8 @@ class _StepScreenState extends State<StepScreen> {
           ((d['stockWarnings'] as List?) ?? const []).map((e) => '$e').toList(),
           splitCode: split?['code'] as String?,
           splitUnits: (split?['units'] as num?)?.toInt() ?? 0,
+          units: TaskUnit.listOf(d['units']),
+          unitPhotos: _step.photoPerUnit,
         ),
       );
     } catch (e) {
@@ -624,7 +640,9 @@ class _StepScreenState extends State<StepScreen> {
                             color: c.done ? Color(Brand.muted) : null,
                           ),
                         ),
-                        subtitle: c.done && c.doneBy != null ? Text(c.doneBy!, style: const TextStyle(fontSize: 12)) : null,
+                        subtitle: c.done && c.doneBy != null
+                            ? Text(c.doneBy!, style: const TextStyle(fontSize: 12))
+                            : null,
                       ),
                   ],
                 ),
@@ -900,6 +918,11 @@ Future<ProductionTask?> runWorkflowStep(BuildContext context, ProductionTask t, 
       showSnack(context, 'Không tính kho cho: ${r.stockWarnings.join(', ')} (không có trong Menu bán)', error: true);
     } else if (context.mounted) {
       showSnack(context, '${step.label} ✓');
+    }
+    // Chụp từng chiếc xong → mở ngay màn ảnh bánh + mã tem cho tổ hoàn thiện dán tem đúng chiếc
+    final fresh = r.units.where((u) => u.status != 'removed').toList();
+    if (r.unitPhotos && fresh.isNotEmpty && context.mounted) {
+      await openUnitLabels(context, units: fresh, title: '${r.task.code} · ${r.task.title}', justTaken: true);
     }
     return r.task;
   }

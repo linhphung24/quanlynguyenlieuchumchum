@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     const token = String(body?.token || '');
     if (body?.action === 'test') {
       const r = await sendTestPush(fcmEndpoint(token));
-      if (!r.sent) return NextResponse.json({ error: 'Không gửi được — kiểm tra cấu hình FCM trên server' }, { status: 410 });
+      if (!r.sent) return NextResponse.json({ error: 'Firebase từ chối gửi tới thiết bị này (mã thông báo hết hạn) — đăng xuất rồi đăng nhập lại app' }, { status: 410 });
       return NextResponse.json({ success: true });
     }
     const platform = appPlatform(body?.platform);

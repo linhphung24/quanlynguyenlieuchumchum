@@ -10,7 +10,7 @@ import webpush from 'web-push';
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { getSettings, setSettings, previewOf, CHANNEL_LABELS, ChatChannel, MsgType } from './store';
 import { getChatBus, ChatEvent } from './bus';
-import { sendFcm, type AppPlatform } from './fcm';
+import { isFcmConfigured, sendFcm, type AppPlatform } from './fcm';
 import { canAccessAccount, getChatAccessByUserName } from './access';
 
 export type PushMode = 'all' | 'mine';
@@ -230,7 +230,8 @@ export async function sendTestPush(endpoint: string) {
   const subs = await executeQuery<SubRow>('SELECT * FROM ChatPushSubscriptions WHERE Endpoint = @E', {
     E: { type: sql.NVarChar(800), value: endpoint },
   });
-  if (!subs.length) throw new Error('Thiết bị này chưa bật thông báo');
+  if (!subs.length) throw new Error('Thiết bị này chưa được đăng ký nhận thông báo trên server — đăng xuất rồi đăng nhập lại app');
+  if (subs.some((s) => s.Endpoint.startsWith(FCM_PREFIX)) && !isFcmConfigured()) throw new Error('Server chưa cấu hình FCM (FCM_SERVICE_ACCOUNT_FILE)');
   return sendTo(subs, {
     title: 'Chum Chum — thông báo thử',
     body: 'Thiết bị này sẽ nhận thông báo khi có tin nhắn mới.',

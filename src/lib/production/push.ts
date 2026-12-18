@@ -92,6 +92,8 @@ export async function sendProductionTestPush(token: string) {
   const rows = await executeQuery<DeviceRow>('SELECT Id, Token, UserName FROM ProductionPushDevices WHERE Token = @T', {
     T: { type: sql.NVarChar(700), value: token },
   });
+  if (!rows.length) throw new Error('Thiết bị này chưa được đăng ký nhận thông báo trên server — đăng xuất rồi đăng nhập lại app');
+  if (!isFcmConfigured()) throw new Error('Server chưa cấu hình FCM (FCM_SERVICE_ACCOUNT_FILE)');
   return sendToDevices(rows, 'Chum Chum Bếp', 'Thông báo thử — thiết bị này đã nhận được thông báo việc mới.', 'test', { type: 'test' });
 }
 

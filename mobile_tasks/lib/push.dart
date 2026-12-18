@@ -131,10 +131,16 @@ class PushService {
   }
 
   Future<void> _setup(FirebaseMessaging fm) async {
-    if (available) return;
+    // Đã chạy rồi (vd đăng nhập lại sau khi hết phiên): chỉ đăng ký lại thiết bị với server / tài khoản hiện tại
+    if (available) {
+      if (token != null && _chat) await _loadChatMode();
+      await register();
+      return;
+    }
     available = true;
-    final onOpen = _onOpen!;
-    final onForeground = _onForeground!;
+    // Đọc callback lúc có sự kiện (không giữ callback của màn hình cũ đã bị huỷ)
+    void onOpen(PushTarget t) => _onOpen?.call(t);
+    void onForeground(String title, String body, PushTarget? t) => _onForeground?.call(title, body, t);
 
     try {
       // iOS: FCM cần APNs token trước, gọi getToken sớm sẽ lỗi 'apns-token-not-set' → chờ tối đa ~10 giây.
@@ -239,6 +245,16 @@ class PushService {
     if (!_tasks && !_chat) throw ApiException('Gửi thử chỉ có ở phân hệ Công việc / Chat');
     final path = _tasks ? '/api/production/push/device' : '/api/chat/push/device';
     await api.post(path, data: {'action': 'test', 'token': token});
+  }
+
+  /// Phiên hết hạn (không gọi được server): tắt nhận sự kiện trên máy để lần đăng nhập sau đăng ký lại từ đầu.
+  Future<void> detach() async {
+    for (final s in _subs) {
+      await s.cancel();
+    }
+    _subs.clear();
+    available = false;
+    webNeedsPermission = false;
   }
 
   /// Gọi khi đăng xuất: gỡ thiết bị khỏi server để người sau dùng máy không nhận thông báo của mình.
