@@ -900,9 +900,9 @@
     "semantic_hash": ""
   },
   "src/components/chat/ChatInboxPage.tsx": {
-    "mtime": 1796285748.1845765,
-    "seen": 1796285814.2198923,
-    "ast_hash": "d0289cbd9d5279e4b85a6042c683f52d",
+    "mtime": 1797586826.859482,
+    "seen": 1797586852.2184806,
+    "ast_hash": "2c555d3e64c2926061187b13ee35977f",
     "semantic_hash": ""
   },
   "src/components/chat/ChatOrderModal.tsx": {
@@ -924,9 +924,9 @@
     "semantic_hash": ""
   },
   "src/components/chat/CustomerPanel.tsx": {
-    "mtime": 1796285556.065299,
-    "seen": 1796285587.0621407,
-    "ast_hash": "5c088dd0f97277b567353ef2d1303ea3",
+    "mtime": 1797586826.8579755,
+    "seen": 1797586852.219985,
+    "ast_hash": "20bcab15c1d51821e6fb74ae871e945c",
     "semantic_hash": ""
   },
   "src/components/chat/PushBridge.tsx": {
@@ -2160,9 +2160,9 @@
     "semantic_hash": ""
   },
   "mobile_tasks/pubspec.yaml": {
-    "mtime": 1797481280.9742928,
-    "seen": 1797497093.7384443,
-    "ast_hash": "f5802176e13158358e98b6993c442172",
+    "mtime": 1797578111.188103,
+    "seen": 1797586852.1428814,
+    "ast_hash": "3b91a8b9de7f15744481a40b95dc767e",
     "semantic_hash": ""
   },
   "mobile_tasks/README.md": {
@@ -2940,9 +2940,9 @@
     "semantic_hash": ""
   },
   "mobile_tasks/lib/features/chat/ui/thread_screen.dart": {
-    "mtime": 1797436918.6983879,
-    "seen": 1797437031.4550314,
-    "ast_hash": "f25bf1f1104d0f899ea3335b8ceb5ca9",
+    "mtime": 1797587373.3154545,
+    "seen": 1797587399.9663606,
+    "ast_hash": "74682533ad543acda965d6cfe3cdc84f",
     "semantic_hash": ""
   },
   "mobile_tasks/lib/features/chat/ui/widgets.dart": {
@@ -4941,6 +4941,30 @@
     "mtime": 1797577415.2815416,
     "seen": 1797577445.8332107,
     "ast_hash": "1429270dafd30b3a60afe3efe7a6bd9f",
+    "semantic_hash": ""
+  },
+  "src/app/api/chat/threads/[id]/orders/route.ts": {
+    "mtime": 1797586792.568138,
+    "seen": 1797586852.1573865,
+    "ast_hash": "40057b7e754568bb51f7ad5112d437dc",
+    "semantic_hash": ""
+  },
+  "src/components/chat/PhoneOrdersSection.tsx": {
+    "mtime": 1797586818.1030679,
+    "seen": 1797586852.219985,
+    "ast_hash": "fa116707ea7f622b287778cb68d99825",
+    "semantic_hash": ""
+  },
+  "src/lib/chat/phoneOrders.ts": {
+    "mtime": 1797587313.3789592,
+    "seen": 1797587400.0816562,
+    "ast_hash": "dbf3fcecedd0057c89522a3da903ef99",
+    "semantic_hash": ""
+  },
+  "mobile_tasks/lib/features/chat/ui/thread_orders.dart": {
+    "mtime": 1797587373.3144546,
+    "seen": 1797587399.9663606,
+    "ast_hash": "42fdb0a8a39384c4b67d6b4ee48f8a5b",
     "semantic_hash": ""
   },
   "desktop/pos/package-lock.json": {

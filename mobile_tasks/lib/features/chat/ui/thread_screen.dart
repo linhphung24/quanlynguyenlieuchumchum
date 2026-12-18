@@ -11,6 +11,7 @@ import '../chat_services.dart';
 import '../../../config.dart';
 import '../models.dart';
 import '../realtime.dart';
+import 'thread_orders.dart';
 import 'widgets.dart';
 
 class ThreadScreen extends StatefulWidget {
@@ -39,6 +40,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
   bool _loadingOlder = false;
   bool _sending = false;
   String? _error;
+  ThreadOrdersData? _orders;
 
   ApiClient get _api => _s.session.api;
   String get _base => '/api/chat/threads/${widget.threadId}';
@@ -86,11 +88,25 @@ class _ThreadScreenState extends State<ThreadScreen> {
         _error = null;
       });
       if ((_thread?.unreadCount ?? 0) > 0) _markRead();
+      _loadOrders();
     } catch (e) {
       if (mounted) setState(() => _error = errorMessage(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// Đơn khách đã đặt khớp SĐT (server cũ chưa có API → bỏ qua, không báo lỗi)
+  Future<void> _loadOrders() async {
+    try {
+      final d = await fetchThreadOrders(_api, widget.threadId);
+      if (mounted) setState(() => _orders = d);
+    } catch (_) {}
+  }
+
+  Future<void> _openOrders() async {
+    await showThreadOrders(context, _s.session, widget.threadId, initial: _orders);
+    _loadOrders();
   }
 
   Future<void> _fetchNew() async {
@@ -268,6 +284,16 @@ class _ThreadScreenState extends State<ThreadScreen> {
           ],
         ),
         actions: [
+          if (_orders != null && _orders!.orders.isNotEmpty)
+            IconButton(
+              tooltip: 'Đơn hàng của khách',
+              onPressed: _openOrders,
+              icon: Badge(
+                isLabelVisible: _orders!.activeCount > 0,
+                label: Text('${_orders!.activeCount}'),
+                child: const Icon(Icons.receipt_long_outlined),
+              ),
+            ),
           if (t != null)
             PopupMenuButton<String>(
               onSelected: (v) {
@@ -297,9 +323,45 @@ class _ThreadScreenState extends State<ThreadScreen> {
                 style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
               ),
             ),
+          if (_orders != null && _orders!.activeCount > 0) _ordersBanner(_orders!),
           Expanded(child: _buildMessages(multi, t)),
           _buildComposer(t, multi),
         ],
+      ),
+    );
+  }
+
+  Widget _ordersBanner(ThreadOrdersData d) {
+    final first = d.orders.firstWhere((o) => o.isActive);
+    final more = d.activeCount - 1;
+    final kitchen = first.kitchenText;
+    return Material(
+      color: const Color(Brand.warnBgLight),
+      child: InkWell(
+        onTap: _openOrders,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(Brand.line)))),
+          child: Row(
+            children: [
+              const Icon(Icons.receipt_long_outlined, size: 18, color: Color(Brand.warn)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${first.code} · ${orderStatusLabels[first.status] ?? first.status}'
+                  '${kitchen != null ? ' · $kitchen' : ''}'
+                  '${more > 0 ? ' · +$more đơn khác' : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: Color(Brand.warn), fontWeight: FontWeight.w600),
+                ),
+              ),
+              const Text('Xem', style: TextStyle(fontSize: 12, color: Color(Brand.orange), fontWeight: FontWeight.w700)),
+              const Icon(Icons.chevron_right, size: 18, color: Color(Brand.orange)),
+            ],
+          ),
+        ),
       ),
     );
   }

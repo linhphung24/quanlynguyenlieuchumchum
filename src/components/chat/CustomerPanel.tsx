@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { CHANNEL_META, Channel, ORDER_STATUS_META, RANK_META, SEGMENT_META, fmtDateTime, useChatApi, vnd } from './chatClient';
 import DateInput from '@/components/shared/DateInput';
+import PhoneOrdersSection from './PhoneOrdersSection';
 
 const inputCls =
   'w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400';
@@ -18,9 +19,11 @@ interface Props {
   refreshKey?: number;
   /** Trang CRM: hiện mọi kênh liên hệ kèm nút mở hội thoại */
   onOpenThread?: (threadId: number) => void;
+  /** Hộp thư: hội thoại đang mở → hiện đơn khách đặt khớp SĐT */
+  threadId?: number | null;
 }
 
-export default function CustomerPanel({ contactId, contactName, contactPhone, customerId, onLinked, onCreateOrder, refreshKey, onOpenThread }: Props) {
+export default function CustomerPanel({ contactId, contactName, contactPhone, customerId, onLinked, onCreateOrder, refreshKey, onOpenThread, threadId }: Props) {
   const { toast } = useApp();
   const api = useChatApi();
   const [data, setData] = useState<any>(null);
@@ -156,6 +159,7 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
         <button onClick={() => onCreateOrder(null)} className="w-full py-2 rounded-lg border border-teal-200 text-teal-700 hover:bg-teal-50 text-xs font-semibold">
           🧾 Tạo đơn (không tích điểm)
         </button>
+        {threadId ? <PhoneOrdersSection threadId={threadId} refreshKey={refreshKey} /> : null}
       </div>
     );
   }
@@ -304,6 +308,9 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
         </div>
       )}
 
+      {threadId ? (
+        <PhoneOrdersSection threadId={threadId} refreshKey={refreshKey} />
+      ) : (
       <div>
         <div className="text-[11px] font-semibold text-slate-500 mb-1">Lịch sử đặt hàng</div>
         {data.orders.length === 0 ? (
@@ -335,6 +342,7 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
           </div>
         )}
       </div>
+      )}
 
       {data.pointLogs?.length > 0 && (
         <div>

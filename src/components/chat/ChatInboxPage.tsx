@@ -996,6 +996,7 @@ export default function ChatInboxPage() {
             contactName={threadInfo?.DisplayName ?? null}
             contactPhone={threadInfo?.ContactPhone ?? null}
             customerId={threadInfo?.CustomerId ?? null}
+            threadId={selectedId}
             refreshKey={panelKey}
             onLinked={() => {
               refreshThreadInfo();
