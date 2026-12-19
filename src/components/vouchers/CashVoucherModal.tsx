@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { CashVoucher, CashVoucherDetail, Supplier } from '@/types';
 import { toVietnameseWords } from '@/lib/amountInWords';
-import { safeHeaderValue, toLocalDateStr } from '@/lib/utils';
+import { safeHeaderValue, toLocalDateStr, ceilMoney } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
 import { ACCOUNT_LIST } from '@/lib/accounts';
 import { DecimalInput } from '@/components/shared/DecimalInput';
@@ -380,7 +380,7 @@ export default function CashVoucherModal({
                         : 'text-emerald-600'
                     }`}
                   >
-                    {currentDebt.toLocaleString('vi-VN')} ₫
+                    {ceilMoney(currentDebt).toLocaleString('vi-VN')} ₫
                   </span>
                   {currentDebt > 0 && (
                     <button
@@ -568,7 +568,7 @@ export default function CashVoucherModal({
             <div className="flex items-center gap-3">
               <span className="text-xs text-slate-500 uppercase font-semibold">Tổng tiền:</span>
               <span className="text-xl font-bold font-mono text-[#a35f2c]">
-                {totalAmount.toLocaleString('vi-VN')} ₫
+                {ceilMoney(totalAmount).toLocaleString('vi-VN')} ₫
               </span>
             </div>
           </div>

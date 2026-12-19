@@ -17,6 +17,7 @@ import { calcLine } from '@/lib/pos/orderLines';
 import { ensurePosOrderSchema } from '@/lib/pos/orderSchema';
 import { refreshClosedShiftTotals } from '@/lib/pos/shifts';
 import { deductFgForPosOrder, reverseFgForPosOrder } from '@/lib/pos/fgSale';
+import { ceilMoney } from '@/lib/utils';
 
 export const PAY_METHODS = ['cash', 'qr_transfer', 'card'] as const;
 export type PayMethod = (typeof PAY_METHODS)[number];
@@ -50,7 +51,7 @@ export interface PaidEditInput {
   canEditClosedShift: boolean;
 }
 
-const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
+const vnd = (n: number) => `${ceilMoney(n).toLocaleString('vi-VN')}đ`;
 
 /** Đơn + dòng món + lịch sử sửa + thông tin ca / hóa đơn điện tử (cho hộp thoại sửa). */
 export async function getPaidOrderForEdit(orderId: number) {

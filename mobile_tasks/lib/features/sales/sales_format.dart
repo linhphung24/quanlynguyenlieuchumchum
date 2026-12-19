@@ -7,18 +7,28 @@ final _d = DateFormat('dd/MM/yyyy', 'vi');
 
 num asNum(dynamic v) => v is num ? v : (num.tryParse('${v ?? ''}') ?? 0);
 
-/// "1.250.000đ"
-String fmtMoney(dynamic v) => '${_money.format(asNum(v).round())}đ';
-
-/// "1,2tr" / "350k" — dùng cho ô số lớn trên dashboard.
-String fmtMoneyShort(dynamic v) {
+/// Tiền hiển thị: làm tròn LÊN tới đồng, không phần thập phân (bỏ sai số dấu phẩy động trước khi làm tròn).
+/// Giống `ceilMoney` ở web (`src/lib/utils.ts`).
+int ceilMoney(dynamic v) {
   final n = asNum(v).toDouble();
-  if (n.abs() >= 1000000) {
-    final s = (n / 1000000).toStringAsFixed(n.abs() >= 10000000 ? 0 : 1).replaceAll('.', ',');
-    return '${s.endsWith(',0') ? s.substring(0, s.length - 2) : s}tr';
+  if (!n.isFinite) return 0;
+  return n >= 0 ? (n - 1e-6).ceil() : -((-n - 1e-6).ceil());
+}
+
+/// "1.250.000" (đã làm tròn lên).
+String fmtVnd(dynamic v) => _money.format(ceilMoney(v));
+
+/// "1.250.000đ"
+String fmtMoney(dynamic v) => '${fmtVnd(v)}đ';
+
+/// "1.251k" / "350k" — dùng cho ô số nhỏ trên dashboard (làm tròn lên tới nghìn, không phần thập phân).
+String fmtMoneyShort(dynamic v) {
+  final n = ceilMoney(v);
+  if (n.abs() >= 1000) {
+    final k = n >= 0 ? (n / 1000).ceil() : -((-n / 1000).ceil());
+    return '${_money.format(k)}k';
   }
-  if (n.abs() >= 1000) return '${(n / 1000).round()}k';
-  return '${n.round()}đ';
+  return '${_money.format(n)}đ';
 }
 
 /// Giờ server trả dạng ISO → giờ máy (giống `new Date(v).toLocaleString` trên web).

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { toLocalDateStr } from '@/lib/utils';
+import { toLocalDateStr, ceilMoney } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
 import { Icon } from '@/components/shared/ui';
 import CashVoucherModal from '@/components/vouchers/CashVoucherModal';
@@ -266,7 +266,7 @@ export default function AccountingDashboardPage() {
           </div>
           <div className="my-3">
             <div className="text-2xl font-semibold font-mono text-slate-900 tracking-tight">
-              {Math.round(data?.cashFlow?.totalThu || 0).toLocaleString('vi-VN')} ₫
+              {ceilMoney(data?.cashFlow?.totalThu || 0).toLocaleString('vi-VN')} ₫
             </div>
             <div className="flex items-center gap-1.5 mt-2 text-xs">
               <span className="text-emerald-600 font-semibold">↗ +12.8%</span>
@@ -276,7 +276,7 @@ export default function AccountingDashboardPage() {
           <div className="pt-2 border-t border-slate-100/80 flex items-center justify-between text-[11px] text-slate-400">
             <span>Tồn quỹ (111):</span>
             <span className="font-mono font-semibold text-slate-700">
-              {Math.round(data?.cashFlow.closingBalance || 0).toLocaleString('vi-VN')} ₫
+              {ceilMoney(data?.cashFlow.closingBalance || 0).toLocaleString('vi-VN')} ₫
             </span>
           </div>
         </div>
@@ -300,7 +300,7 @@ export default function AccountingDashboardPage() {
           <div className="pt-2 border-t border-slate-100/80 flex items-center justify-between text-[11px] text-slate-400">
             <span>Phiếu chi tiền:</span>
             <span className="font-mono font-semibold text-rose-600">
-              -{Math.round(data?.cashFlow.totalChi || 0).toLocaleString('vi-VN')} ₫
+              -{ceilMoney(data?.cashFlow.totalChi || 0).toLocaleString('vi-VN')} ₫
             </span>
           </div>
         </div>
@@ -327,7 +327,7 @@ export default function AccountingDashboardPage() {
           <div className="pt-2 border-t border-slate-100/80 flex items-center justify-between text-[11px] text-slate-400">
             <span>Công nợ NCC:</span>
             <span className="font-mono font-semibold text-slate-700">
-              {Math.round(data?.debt.totalPayable || 0).toLocaleString('vi-VN')} ₫
+              {ceilMoney(data?.debt.totalPayable || 0).toLocaleString('vi-VN')} ₫
             </span>
           </div>
         </div>
@@ -342,7 +342,7 @@ export default function AccountingDashboardPage() {
           </div>
           <div className="my-3">
             <div className="text-2xl font-semibold font-mono text-slate-900 tracking-tight">
-              {Math.round(data?.inventory.totalStockValue ?? 0).toLocaleString('vi-VN')} ₫
+              {ceilMoney(data?.inventory.totalStockValue ?? 0).toLocaleString('vi-VN')} ₫
             </div>
             <div className="flex items-center gap-1.5 mt-2 text-xs text-slate-500">
               <span>{data?.inventory.totalItems ?? 0} mặt hàng · tính theo lô FIFO</span>
@@ -360,7 +360,7 @@ export default function AccountingDashboardPage() {
             <span>Dòng tiền thuần:</span>
             <span className={`font-mono font-semibold ${(data?.cashFlow.netCash || 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
               {(data?.cashFlow.netCash || 0) >= 0 ? '+' : ''}
-              {Math.round(data?.cashFlow.netCash || 0).toLocaleString('vi-VN')} ₫
+              {ceilMoney(data?.cashFlow.netCash || 0).toLocaleString('vi-VN')} ₫
             </span>
           </div>
         </div>
@@ -460,7 +460,7 @@ export default function AccountingDashboardPage() {
                     className="transition-transform group-hover:scale-150"
                   />
                   {/* Subtle label on hover */}
-                  <title>{`${pt.label}: ${Math.round(pt.val).toLocaleString('vi-VN')} ₫`}</title>
+                  <title>{`${pt.label}: ${ceilMoney(pt.val).toLocaleString('vi-VN')} ₫`}</title>
                 </g>
               ))}
 
@@ -568,7 +568,7 @@ export default function AccountingDashboardPage() {
                           }`}
                         >
                           {v.type === 'thu' ? '+' : '-'}
-                          {Math.round(v.amount).toLocaleString('vi-VN')} ₫
+                          {ceilMoney(v.amount).toLocaleString('vi-VN')} ₫
                         </td>
                       </tr>
                     ))
@@ -625,7 +625,7 @@ export default function AccountingDashboardPage() {
                           </span>
                         </div>
                         <span className="font-mono font-bold text-xs text-rose-600 shrink-0 ml-2 whitespace-nowrap">
-                          {Math.round(s.debt).toLocaleString('vi-VN')} ₫
+                          {ceilMoney(s.debt).toLocaleString('vi-VN')} ₫
                         </span>
                       </div>
 

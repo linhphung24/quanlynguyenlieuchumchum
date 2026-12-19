@@ -13,7 +13,7 @@ import 'widgets.dart';
 /// cho tới khi quản lý "Chốt lỗi" cho 1 tổ hoặc 1 nhân sự.
 
 final _money = NumberFormat.decimalPattern('vi');
-String _vnd(num? v) => v == null || v == 0 ? '' : '${_money.format(v)}đ';
+String _vnd(num? v) => v == null || v == 0 ? '' : '${_money.format(v >= 0 ? (v - 1e-6).ceil() : -((-v - 1e-6).ceil()))}đ';
 DateTime? _dt(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
 
 class Violation {

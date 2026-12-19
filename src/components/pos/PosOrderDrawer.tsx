@@ -16,7 +16,7 @@ import { tBtnDanger, tBtnPrimary, tBtnSecondary, tChip, tIconBtn, tInput } from 
 // Chiết khấu % nhanh cho từng món (chạm 1 lần)
 const PCT_CHIPS = [0, 5, 10, 15, 20, 30, 50, 100];
 /** Tiền dạng "50.000 đ" (fmtPrice đã tự thêm "₫" và trả "—" khi 0 → không dùng trong khung bán hàng) */
-const vnd = (n: number | string | null | undefined) => `${(Number(n) || 0).toLocaleString('vi-VN')} đ`;
+const vnd = (n: number | string | null | undefined) => `${ceilMoney(n).toLocaleString('vi-VN')} đ`;
 /** Tính lại CK + thành tiền dòng theo % (lib/pos/orderLines.ts) */
 const recalcLine = (it: PosOrderDetail): PosOrderDetail => {
   const c = calcLine(it);
@@ -29,6 +29,7 @@ import {
   setSecondaryDisplayEnabled,
   openCustomerDisplayWindow,
 } from '@/lib/customerDisplaySync';
+import { ceilMoney } from '@/lib/utils';
 
 interface Props {
   table: PosTable | null;

@@ -220,7 +220,7 @@ class _ProductSheetState extends State<_ProductSheet> {
 
 /// 350000 → "350k", 1250000 → "1.250k"
 String fmtMoney(num v) {
-  final k = (v / 1000).round();
+  final k = v >= 0 ? (v / 1000 - 1e-9).ceil() : -((-v / 1000 - 1e-9).ceil());
   final s = k.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
   return '${s}k';
 }

@@ -3,6 +3,7 @@
 import React from 'react';
 import { Invoice, InvoiceDetail, CompanyInfo } from '@/types';
 import { toVietnameseWords } from '@/lib/amountInWords';
+import { ceilMoney } from '@/lib/utils';
 
 interface InvoicePrintModalProps {
   isOpen: boolean;
@@ -144,10 +145,10 @@ export default function InvoicePrintModal({
                       {Number(d.Amount).toLocaleString('vi-VN', { maximumFractionDigits: 4 })}
                     </td>
                     <td className="border border-black p-1.5 text-right">
-                      {Number(d.Price).toLocaleString('vi-VN')}
+                      {ceilMoney(Number(d.Price)).toLocaleString('vi-VN')}
                     </td>
                     <td className="border border-black p-1.5 text-right font-semibold">
-                      {sub.toLocaleString('vi-VN')}
+                      {ceilMoney(sub).toLocaleString('vi-VN')}
                     </td>
                   </tr>
                 );
@@ -161,7 +162,7 @@ export default function InvoicePrintModal({
                 </td>
                 <td className="border border-black p-2 text-right">x</td>
                 <td className="border border-black p-2 text-right">
-                  {totalAmount.toLocaleString('vi-VN')}
+                  {ceilMoney(totalAmount).toLocaleString('vi-VN')}
                 </td>
               </tr>
             </tbody>

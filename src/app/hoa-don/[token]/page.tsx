@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ceilMoney } from '@/lib/utils';
 
 /**
  * Trang khách quét QR trên phiếu thanh toán → xuất hóa đơn công ty (trong 3 giờ sau thanh toán).
@@ -32,7 +33,7 @@ const SAVED_KEY = 'chumchum_einvoice_buyer';
 const EMPTY: Form = { taxCode: '', legalName: '', address: '', fullName: '', phone: '', email: '' };
 const MST_RE = /^\d{10}(-\d{3})?$|^\d{12}$/;
 const EMAIL_RE = /^[^\s@;,]+@[^\s@;,]+\.[^\s@;,]+$/;
-const money = (n: number) => `${Math.round(n).toLocaleString('vi-VN')} đ`;
+const money = (n: number) => `${ceilMoney(n).toLocaleString('vi-VN')} đ`;
 
 const inputCls =
   'w-full h-12 rounded-xl border border-[#e7dccd] bg-white px-4 text-base text-[#1a0f07] placeholder-[#b3a597] focus:outline-none focus:border-[#c8773a] focus:ring-2 focus:ring-[#c8773a]/15 disabled:bg-[#f6f0e7]';

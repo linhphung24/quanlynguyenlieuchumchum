@@ -15,6 +15,7 @@ import { logAudit } from '@/lib/audit';
 import { getTask, logTaskEvent } from './tasks';
 import { ensureGroupSchema, groupMemberNames, listGroups } from './groups';
 import { notifyUsers } from './push';
+import { ceilMoney } from '@/lib/utils';
 
 export const VIOLATION_STATUSES = ['open', 'disputed', 'final', 'cancelled'] as const;
 export type ViolationStatus = (typeof VIOLATION_STATUSES)[number];
@@ -231,7 +232,7 @@ function normalizePenalty(v: unknown): number | null {
   return n;
 }
 
-const fmtVnd = (n: number | null) => (n ? `${n.toLocaleString('vi-VN')}đ` : '');
+const fmtVnd = (n: number | null) => (n ? `${ceilMoney(n).toLocaleString('vi-VN')}đ` : '');
 
 /** Người cần báo khi có thay đổi: thành viên các tổ liên quan + người làm việc + người ghi + người đã bình luận. */
 async function stakeholders(v: ProductionViolation, extraGroups: (number | null)[] = [], extraUsers: (string | null)[] = []) {

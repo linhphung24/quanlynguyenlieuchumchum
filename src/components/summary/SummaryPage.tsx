@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { TongHopRow } from '@/types';
 import { useApp } from '@/contexts/AppContext';
-import { safeHeaderValue, fmtDate, todayStr } from '@/lib/utils';
+import { safeHeaderValue, fmtDate, todayStr, ceilMoney } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook, type CellValue } from '@/lib/excelReport';
 import type { PeriodMovement } from '@/services/summaryReportService';
 import StockCardModal from './StockCardModal';
@@ -304,7 +304,7 @@ export default function SummaryPage() {
     }
   };
 
-  const fmt = (n: number) => Number(n || 0).toLocaleString('vi-VN');
+  const fmt = (n: number) => ceilMoney(n).toLocaleString('vi-VN');
   const fmtQty = (n: number) => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 4 });
   const canLock = ['admin', 'manager', 'ketoan'].includes(user?.Role || '');
   const lastDay = new Date(year, month, 0).getDate();

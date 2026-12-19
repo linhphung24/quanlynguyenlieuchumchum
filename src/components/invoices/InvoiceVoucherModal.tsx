@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Invoice, InvoiceDetail, Product, Recipe, RecipeIngredient, Supplier } from '@/types';
 import { toVietnameseWords } from '@/lib/amountInWords';
-import { safeHeaderValue, toLocalDateStr } from '@/lib/utils';
+import { safeHeaderValue, toLocalDateStr, ceilMoney } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
 import { DecimalInput } from '@/components/shared/DecimalInput';
 
@@ -320,7 +320,7 @@ export default function InvoiceVoucherModal({
               updated[index] = {
                 ...updated[index],
                 Price: fifo.price,
-                BatchInfo: `Lô ${fifo.batchCode || ''} (tồn ${fifo.remainingQty || 0} ${fifo.unit || 'kg'}) • Giá: ${Number(fifo.price || 0).toLocaleString('vi-VN')} ₫`,
+                BatchInfo: `Lô ${fifo.batchCode || ''} (tồn ${fifo.remainingQty || 0} ${fifo.unit || 'kg'}) • Giá: ${ceilMoney(Number(fifo.price || 0)).toLocaleString('vi-VN')} ₫`,
               };
             }
             return updated;
@@ -344,7 +344,7 @@ export default function InvoiceVoucherModal({
               updated[index] = {
                 ...updated[index],
                 Price: fifo.price,
-                BatchInfo: `Lô ${fifo.batchCode || ''} (tồn ${fifo.remainingQty || 0} ${fifo.unit || 'kg'}) • Giá: ${Number(fifo.price || 0).toLocaleString('vi-VN')} ₫`,
+                BatchInfo: `Lô ${fifo.batchCode || ''} (tồn ${fifo.remainingQty || 0} ${fifo.unit || 'kg'}) • Giá: ${ceilMoney(Number(fifo.price || 0)).toLocaleString('vi-VN')} ₫`,
               };
             }
             return updated;
@@ -367,7 +367,7 @@ export default function InvoiceVoucherModal({
             return {
               ...d,
               Price: fifo.price,
-              BatchInfo: `Lô ${fifo.batchCode || ''} (tồn ${fifo.remainingQty || 0} ${fifo.unit || 'kg'}) • Giá: ${Number(fifo.price || 0).toLocaleString('vi-VN')} ₫`,
+              BatchInfo: `Lô ${fifo.batchCode || ''} (tồn ${fifo.remainingQty || 0} ${fifo.unit || 'kg'}) • Giá: ${ceilMoney(Number(fifo.price || 0)).toLocaleString('vi-VN')} ₫`,
             };
           }
           return {
@@ -419,7 +419,7 @@ export default function InvoiceVoucherModal({
               const fifo = await fetchFifoPrice(ing.ProductName, amount, price);
               if (fifo && fifo.hasBatch) {
                 price = fifo.price;
-                batchInfo = `Lô ${fifo.batchCode || ''} (tồn ${fifo.remainingQty || 0} ${fifo.unit || 'kg'}) • Giá: ${Number(fifo.price || 0).toLocaleString('vi-VN')} ₫`;
+                batchInfo = `Lô ${fifo.batchCode || ''} (tồn ${fifo.remainingQty || 0} ${fifo.unit || 'kg'}) • Giá: ${ceilMoney(Number(fifo.price || 0)).toLocaleString('vi-VN')} ₫`;
               }
             }
 
@@ -693,7 +693,7 @@ export default function InvoiceVoucherModal({
                         : 'text-emerald-600'
                     }`}
                   >
-                    {currentDebt.toLocaleString('vi-VN')} ₫
+                    {ceilMoney(currentDebt).toLocaleString('vi-VN')} ₫
                   </span>
                   {currentDebt > 0 && (
                     <span className="text-[10px] text-rose-500 font-semibold">(Chưa thanh toán)</span>
@@ -908,7 +908,7 @@ export default function InvoiceVoucherModal({
                           />
                         </td>
                         <td className="p-2 text-right font-mono font-semibold text-slate-900">
-                          {subtotal.toLocaleString('vi-VN')}
+                          {ceilMoney(subtotal).toLocaleString('vi-VN')}
                         </td>
                         {type === 'in' && (
                           <td className="p-2">
@@ -958,7 +958,7 @@ export default function InvoiceVoucherModal({
             <div className="flex items-center gap-3">
               <span className="text-xs text-slate-500 uppercase font-semibold">Tổng cộng:</span>
               <span className="text-xl font-bold font-mono text-[#c8773a]">
-                {totalAmount.toLocaleString('vi-VN')} ₫
+                {ceilMoney(totalAmount).toLocaleString('vi-VN')} ₫
               </span>
             </div>
           </div>

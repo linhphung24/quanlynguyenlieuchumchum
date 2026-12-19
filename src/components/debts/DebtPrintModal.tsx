@@ -3,6 +3,7 @@
 import React from 'react';
 import { SupplierDebtDetailReport, CompanyInfo } from '@/types';
 import { toVietnameseWords } from '@/lib/amountInWords';
+import { ceilMoney } from '@/lib/utils';
 
 interface DebtPrintModalProps {
   isOpen: boolean;
@@ -110,24 +111,24 @@ export default function DebtPrintModal({
           <div className="grid grid-cols-4 gap-2 border border-black p-3 mb-6 text-center text-xs bg-gray-50">
             <div>
               <p className="text-gray-600 text-[11px] uppercase">Dư nợ đầu kỳ</p>
-              <p className="font-bold font-mono text-sm mt-1">{report.DauKy.toLocaleString('vi-VN')} ₫</p>
+              <p className="font-bold font-mono text-sm mt-1">{ceilMoney(report.DauKy).toLocaleString('vi-VN')} ₫</p>
             </div>
             <div>
               <p className="text-gray-600 text-[11px] uppercase">Phát sinh TĂNG (Mua hàng)</p>
               <p className="font-bold font-mono text-sm mt-1 text-slate-900">
-                +{report.TangTrongKy.toLocaleString('vi-VN')} ₫
+                +{ceilMoney(report.TangTrongKy).toLocaleString('vi-VN')} ₫
               </p>
             </div>
             <div>
               <p className="text-gray-600 text-[11px] uppercase">Phát sinh GIẢM (Thanh toán)</p>
               <p className="font-bold font-mono text-sm mt-1 text-emerald-800">
-                -{report.GiamTrongKy.toLocaleString('vi-VN')} ₫
+                -{ceilMoney(report.GiamTrongKy).toLocaleString('vi-VN')} ₫
               </p>
             </div>
             <div className="bg-[#f7e9d7] p-1 rounded border border-[#e8c9a8]">
               <p className="text-[#a35f2c] font-bold text-[11px] uppercase">DƯ NỢ CUỐI KỲ CÒN LẠI</p>
               <p className="font-bold font-mono text-base mt-0.5 text-rose-800">
-                {report.CuoiKy.toLocaleString('vi-VN')} ₫
+                {ceilMoney(report.CuoiKy).toLocaleString('vi-VN')} ₫
               </p>
             </div>
           </div>
@@ -156,7 +157,7 @@ export default function DebtPrintModal({
                   <td className="border border-black p-1.5 text-right">—</td>
                   <td className="border border-black p-1.5 text-right">—</td>
                   <td className="border border-black p-1.5 text-right font-mono font-bold">
-                    {report.DauKy.toLocaleString('vi-VN')}
+                    {ceilMoney(report.DauKy).toLocaleString('vi-VN')}
                   </td>
                 </tr>
 
@@ -176,13 +177,13 @@ export default function DebtPrintModal({
                       </td>
                       <td className="border border-black p-1.5">{tx.Description}</td>
                       <td className="border border-black p-1.5 text-right font-mono">
-                        {tx.AmountIncrease > 0 ? tx.AmountIncrease.toLocaleString('vi-VN') : '—'}
+                        {tx.AmountIncrease > 0 ? ceilMoney(tx.AmountIncrease).toLocaleString('vi-VN') : '—'}
                       </td>
                       <td className="border border-black p-1.5 text-right font-mono">
-                        {tx.AmountDecrease > 0 ? tx.AmountDecrease.toLocaleString('vi-VN') : '—'}
+                        {tx.AmountDecrease > 0 ? ceilMoney(tx.AmountDecrease).toLocaleString('vi-VN') : '—'}
                       </td>
                       <td className="border border-black p-1.5 text-right font-mono font-semibold">
-                        {tx.RunningBalance.toLocaleString('vi-VN')}
+                        {ceilMoney(tx.RunningBalance).toLocaleString('vi-VN')}
                       </td>
                     </tr>
                   ))
@@ -193,13 +194,13 @@ export default function DebtPrintModal({
                     Tổng phát sinh trong kỳ & Dư cuối kỳ
                   </td>
                   <td className="border border-black p-2 text-right font-mono text-slate-800">
-                    {report.TangTrongKy.toLocaleString('vi-VN')}
+                    {ceilMoney(report.TangTrongKy).toLocaleString('vi-VN')}
                   </td>
                   <td className="border border-black p-2 text-right font-mono text-emerald-900">
-                    {report.GiamTrongKy.toLocaleString('vi-VN')}
+                    {ceilMoney(report.GiamTrongKy).toLocaleString('vi-VN')}
                   </td>
                   <td className="border border-black p-2 text-right font-mono text-rose-900 text-sm">
-                    {report.CuoiKy.toLocaleString('vi-VN')} ₫
+                    {ceilMoney(report.CuoiKy).toLocaleString('vi-VN')} ₫
                   </td>
                 </tr>
               </tbody>

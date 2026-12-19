@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { toLocalDateStr, fmtDate } from '@/lib/utils';
+import { toLocalDateStr, fmtDate, ceilMoney } from '@/lib/utils';
 import { CashReportData, CompanyInfo } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import CashReportPrintModal from './CashReportPrintModal';
@@ -177,7 +177,7 @@ export default function CashReportPage() {
     toast('Đã xuất báo cáo sổ quỹ tiền mặt ra file Excel thành công', 'success');
   };
 
-  const fmt = (n: number) => Number(n || 0).toLocaleString('vi-VN');
+  const fmt = (n: number) => ceilMoney(n).toLocaleString('vi-VN');
   const thuCount = data?.items.filter((i) => i.Type === 'thu').length || 0;
   const chiCount = data?.items.filter((i) => i.Type === 'chi').length || 0;
 

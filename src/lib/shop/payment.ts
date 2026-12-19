@@ -10,6 +10,7 @@
  */
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { ShopSettings } from './settings';
+import { ceilMoney } from '@/lib/utils';
 
 export type PayMethod = 'cod' | 'transfer';
 
@@ -162,7 +163,7 @@ export async function confirmWebOrderTransfer(orderCode: string, amount: number,
   if (!updated.length) return { status: 'already_paid', orderId, orderCode };
   const u = updated[0];
   const due = Math.max(0, (Number(u.Total) || 0) - (Number(u.Deposit) || 0));
-  const vnd = (n: number) => n.toLocaleString('vi-VN') + 'đ';
+  const vnd = (n: number) => ceilMoney(n).toLocaleString('vi-VN') + 'đ';
   const text =
     o.Status === 'cancelled'
       ? `Nhận chuyển khoản ${vnd(amount)} cho đơn ĐÃ HUỶ — cần liên hệ khách hoàn tiền hoặc khôi phục đơn`

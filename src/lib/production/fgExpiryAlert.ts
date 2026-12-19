@@ -11,6 +11,7 @@
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { computeFgExpiry, getExpirySettings, type FgLot } from '@/lib/production/fgExpiry';
 import { getZaloNotificationConfig, sendRawZaloMessage, vnNow } from '@/services/zaloAlertService';
+import { ceilMoney } from '@/lib/utils';
 
 const GRACE_MINUTES = 30;
 const MAX_MESSAGE_CHARS = 1800;
@@ -24,7 +25,7 @@ export interface FgAlertStatus {
   count: number;
 }
 
-const money = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
+const money = (n: number) => `${ceilMoney(n).toLocaleString('vi-VN')}đ`;
 const qtyStr = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 3 });
 const ddmm = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 

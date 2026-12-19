@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { toLocalDateStr, fmtDate } from '@/lib/utils';
+import { toLocalDateStr, fmtDate, ceilMoney } from '@/lib/utils';
 import {
   SupplierDebtSummary,
   SupplierDebtDetailReport,
@@ -217,7 +217,7 @@ export default function DebtsPage() {
     toast('Đã xuất báo cáo công nợ ra file Excel thành công', 'success');
   };
 
-  const fmt = (n: number) => n.toLocaleString('vi-VN');
+  const fmt = (n: number) => ceilMoney(n).toLocaleString('vi-VN');
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] text-[#1a0f07] overflow-hidden print:h-auto print:overflow-visible print:bg-white print:p-0 print:m-0 print:block">

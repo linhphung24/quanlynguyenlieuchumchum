@@ -1,3 +1,4 @@
+import { ceilMoney } from '@/lib/utils';
 /**
  * Dựng nội dung đơn hàng theo mẫu tiệm dùng khi chốt đơn qua chat:
  *   Tên / Sđt / Ngày giờ nhận / Địa chỉ / Sản phẩm / Nội dung / Phí ship / Tổng bill / Phụ kiện tặng kèm
@@ -36,7 +37,7 @@ export interface OrderTextInput {
 export function shortMoney(n: number) {
   const v = Math.round(Number(n) || 0);
   if (v % 1000 === 0) return `${(v / 1000).toLocaleString('vi-VN')}k`;
-  return `${v.toLocaleString('vi-VN')}đ`;
+  return `${ceilMoney(v).toLocaleString('vi-VN')}đ`;
 }
 
 /** Giờ VN dạng "20/11 9h30" (giống cách tiệm ghi tay). */

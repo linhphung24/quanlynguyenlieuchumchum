@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { ceilMoney } from '@/lib/utils';
 
 /** Dùng chung cho trang khách (/shop): kiểu dữ liệu, định dạng, icon SVG đơn sắc. */
 
@@ -68,7 +69,7 @@ export function useShopBase() {
 /** Font tiêu đề (Playfair Display, nạp ở app/shop/layout.tsx) */
 export const SERIF = 'font-[family-name:var(--font-shop-serif)]';
 
-export const vnd = (n: number) => Math.round(Number(n) || 0).toLocaleString('vi-VN') + 'đ';
+export const vnd = (n: number) => ceilMoney(Number(n) || 0).toLocaleString('vi-VN') + 'đ';
 
 export const fmtVnDateTime = (iso: string | Date | null) => {
   if (!iso) return '';

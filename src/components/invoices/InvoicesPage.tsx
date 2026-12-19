@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Invoice, InvoiceDetail, Product, Recipe, CompanyInfo } from '@/types';
-import { safeHeaderValue, toLocalDateStr, fmtDate } from '@/lib/utils';
+import { safeHeaderValue, toLocalDateStr, fmtDate, ceilMoney } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
 import InvoiceVoucherModal from './InvoiceVoucherModal';
 import InvoicePrintModal from './InvoicePrintModal';
@@ -235,7 +235,7 @@ export default function InvoicesPage() {
     }
   };
 
-  const fmt = (n: number) => Number(n || 0).toLocaleString('vi-VN');
+  const fmt = (n: number) => ceilMoney(n).toLocaleString('vi-VN');
 
   const openNew = (type: 'in' | 'out') => {
     setEditingInvoice(null);

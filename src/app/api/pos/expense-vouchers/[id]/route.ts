@@ -10,11 +10,12 @@ import {
   rejectExpenseVoucher,
   unapproveExpenseVoucher,
 } from '@/lib/pos/expenseVouchers';
+import { ceilMoney } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
 
 const FEATURE = 'Menu_POSShifts';
-const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
+const vnd = (n: number) => `${ceilMoney(n).toLocaleString('vi-VN')}đ`;
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const a = authedUser(req);

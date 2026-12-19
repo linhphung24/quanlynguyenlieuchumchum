@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { StockOpeningAdj, Product } from '@/types';
 import { DecimalInput } from '@/components/shared/DecimalInput';
-import { parseDecimal } from '@/lib/utils';
+import { parseDecimal, ceilMoney } from '@/lib/utils';
 
 import { Icon } from '@/components/shared/ui';
 import DateInput from '@/components/shared/DateInput';
@@ -400,7 +400,7 @@ export default function StockOpeningModal({
                 Thành tiền tồn đầu (₫)
               </label>
               <div className="w-full px-3 py-2 border border-slate-200 bg-slate-100 rounded-lg text-sm text-emerald-800 font-bold font-mono text-right select-none truncate">
-                {(parseDecimal(adjQty) * parseDecimal(costPrice)).toLocaleString('vi-VN')}
+                {ceilMoney((parseDecimal(adjQty) * parseDecimal(costPrice))).toLocaleString('vi-VN')}
               </div>
             </div>
           </div>

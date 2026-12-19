@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useApp } from '@/contexts/AppContext';
-import { toLocalDateStr } from '@/lib/utils';
+import { toLocalDateStr, ceilMoney } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import RemapProductModal from './RemapProductModal';
 
@@ -62,7 +62,7 @@ const ISSUE_ORDER: Issue[] = ['price_outlier', 'orphan_batch', 'negative', 'qty_
 const hasRealIssue = (r: Row) => r.Issues.length > 0;
 
 const qty = (n: number) => Number(n).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
-const money = (n: number) => Math.round(n).toLocaleString('vi-VN');
+const money = (n: number) => ceilMoney(n).toLocaleString('vi-VN');
 
 export default function StockReconcileReportPage() {
   const { toast, setActivePage, user } = useApp();

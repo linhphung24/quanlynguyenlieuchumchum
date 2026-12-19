@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Product } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import { DecimalInput } from '@/components/shared/DecimalInput';
-import { safeHeaderValue, fmtDate, todayStr } from '@/lib/utils';
+import { safeHeaderValue, fmtDate, todayStr, ceilMoney } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook } from '@/lib/excelReport';
 import * as ui from '@/components/shared/ui';
 import { SearchInput } from '@/components/shared/ui';
@@ -322,7 +322,7 @@ export default function ProductsPage() {
     }
   };
 
-  const fmt = (n: number) => Number(n || 0).toLocaleString('vi-VN');
+  const fmt = (n: number) => ceilMoney(n).toLocaleString('vi-VN');
   const toggleStockFilter = (f: 'low' | 'out') => setStockFilter((cur) => (cur === f ? '' : f));
   const hasFilter = !!(search || selectedCategory || stockFilter);
 
@@ -492,10 +492,10 @@ export default function ProductsPage() {
                       }`}
                       title={isOut ? 'Hết hàng' : isLow ? 'Dưới định mức tồn tối thiểu' : undefined}
                     >
-                      {fmt(p.StockQty)}
+                      {ui.fmtQty(p.StockQty)}
                     </td>
                     <td className="px-3 py-2 text-right font-mono text-slate-400">
-                      {p.MinStock ? fmt(p.MinStock) : <span className="text-slate-300">—</span>}
+                      {p.MinStock ? ui.fmtQty(p.MinStock) : <span className="text-slate-300">—</span>}
                     </td>
                     <td className="px-3 py-2 text-right font-mono text-slate-600">{fmt(p.CostPrice)}</td>
                     <td className="px-3 py-2 text-right font-mono text-slate-900">{fmt(stockVal)}</td>

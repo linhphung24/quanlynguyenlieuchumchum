@@ -38,6 +38,7 @@ import {
   SalaryType,
   shiftLabel,
 } from './hrTypes';
+import { ceilMoney } from '@/lib/utils';
 
 export type Emp = HrEmployee & HrEmployeeProfile;
 
@@ -623,7 +624,7 @@ export default function HrEmployeeForm({
             </div>
             {canSeeSalary && f.Salary && (
               <p className="text-[11px] text-slate-500 mt-3">
-                Mức lương đóng bảo hiểm: {f.Salary.InsuranceSalary ? f.Salary.InsuranceSalary.toLocaleString('vi-VN') + ' đ' : 'không đóng'} (sửa ở mục Lương & phụ cấp).
+                Mức lương đóng bảo hiểm: {f.Salary.InsuranceSalary ? ceilMoney(f.Salary.InsuranceSalary).toLocaleString('vi-VN') + ' đ' : 'không đóng'} (sửa ở mục Lương & phụ cấp).
               </p>
             )}
           </Card>
@@ -1210,7 +1211,7 @@ function SalaryCard({ f, set, canSalary }: { f: Emp; set: <K extends keyof Emp>(
               {money(sal.BaseSalary, (n) => setSal({ BaseSalary: n }))}
               {sal.SalaryType === 'monthly' && (
                 <p className="text-[10px] text-slate-500 mt-0.5">
-                  Lương cơ bản (gồm phụ cấp cố định) = <b>{(sal.BaseSalary + fixedSum).toLocaleString('vi-VN')} đ</b>
+                  Lương cơ bản (gồm phụ cấp cố định) = <b>{ceilMoney((sal.BaseSalary + fixedSum)).toLocaleString('vi-VN')} đ</b>
                 </p>
               )}
             </div>

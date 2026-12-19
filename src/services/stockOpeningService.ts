@@ -3,6 +3,7 @@ import { StockOpeningAdj } from '@/types';
 import { logAudit } from '@/lib/audit';
 import { rebuildAllFifoBatches } from './fifoBatchService';
 import { findUnknownProducts, unknownProductsError } from './productService';
+import { ceilMoney } from '@/lib/utils';
 
 // Tồn đầu kỳ gắn với sản phẩm theo ProductId; tên người dùng nhập chỉ dùng để tìm ra Id
 const PRODUCT_ID_BY_NAME = `SELECT TOP 1 Id FROM Products
@@ -232,7 +233,7 @@ export async function saveOpeningStocks(
       UpdatedBy: { type: sql.NVarChar(100), value: currentUser },
     });
 
-    const priceLog = costPriceVal !== null ? ` (Giá: ${costPriceVal.toLocaleString('vi-VN')} đ)` : '';
+    const priceLog = costPriceVal !== null ? ` (Giá: ${ceilMoney(costPriceVal).toLocaleString('vi-VN')} đ)` : '';
     await logAudit(
       currentUser,
       currentUser,

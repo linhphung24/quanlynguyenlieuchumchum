@@ -17,6 +17,7 @@ import { deductFgForPosOrder } from '@/lib/pos/fgSale';
 import { autoIssueForPosOrder } from '@/lib/einvoice/store';
 import { getStore } from '@/lib/stores';
 import { logAudit } from '@/lib/audit';
+import { ceilMoney } from '@/lib/utils';
 
 /** Số đơn tối đa 1 lần gửi */
 export const OFFLINE_BATCH_MAX = 50;
@@ -313,7 +314,7 @@ async function importOne(o: OfflineOrderInput, user: { id: string; name: string 
     'create',
     'PosOrder',
     String(orderId),
-    `${voided ? 'Đơn offline đã huỷ' : 'Đơn bán offline'} ${orderCode} · ${subtotal.toLocaleString('vi-VN')}đ · bán lúc ${o.paidAt}` +
+    `${voided ? 'Đơn offline đã huỷ' : 'Đơn bán offline'} ${orderCode} · ${ceilMoney(subtotal).toLocaleString('vi-VN')}đ · bán lúc ${o.paidAt}` +
       (shift ? ` · ca #${shift.id}${shift.closed ? ' (đã chốt — tính lại)' : ''}` : voided ? '' : ' · NGOÀI CA')
   );
   return { offlineId: o.offlineId, status: 'created', orderId, orderCode };

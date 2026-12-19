@@ -19,11 +19,12 @@ import {
   listClosedShifts,
   openShift,
 } from '@/lib/pos/shifts';
+import { ceilMoney } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
 
 const FEATURE = 'Menu_POSShifts';
-const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
+const vnd = (n: number) => `${ceilMoney(n).toLocaleString('vi-VN')}đ`;
 
 /**
  * GET                → ca đang mở (số liệu trực tiếp + thu/chi + đơn chưa thanh toán)

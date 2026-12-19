@@ -4,6 +4,7 @@ import React from 'react';
 import { CashVoucher, CashVoucherDetail, CompanyInfo } from '@/types';
 import { toVietnameseWords } from '@/lib/amountInWords';
 import { getAccountName } from '@/lib/accounts';
+import { ceilMoney } from '@/lib/utils';
 
 interface VoucherPrintModalProps {
   isOpen: boolean;
@@ -122,7 +123,7 @@ export default function VoucherPrintModal({
             <div className="flex">
               <span className="w-56 font-medium">- Số tiền:</span>
               <span className="flex-1 font-bold text-base font-mono">
-                {totalAmount.toLocaleString('vi-VN')} ₫
+                {ceilMoney(totalAmount).toLocaleString('vi-VN')} ₫
               </span>
             </div>
             <div className="flex">
@@ -165,7 +166,7 @@ export default function VoucherPrintModal({
                       )}
                     </td>
                     <td className="border border-black p-1.5 text-right font-mono font-medium">
-                      {Number(d.Amount).toLocaleString('vi-VN')}
+                      {ceilMoney(Number(d.Amount)).toLocaleString('vi-VN')}
                     </td>
                   </tr>
                 ))}

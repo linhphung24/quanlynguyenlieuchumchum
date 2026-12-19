@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { Badge, Icon, btnSecondary, fieldCls, labelCls, thCls, theadCls } from '@/components/shared/ui';
+import { ceilMoney } from '@/lib/utils';
 
 /**
  * Tự xác nhận chuyển khoản bằng SMS biến động số dư: iPhone nhận SMS ngân hàng (OCB) → Phím tắt POST lên máy chủ.
@@ -224,7 +225,7 @@ export default function BankSmsSettings() {
                     <React.Fragment key={r.id}>
                       <tr className="align-top cursor-pointer hover:bg-slate-50" onClick={() => setOpenRow(openRow === r.id ? null : r.id)}>
                         <td className="px-3 py-2 whitespace-nowrap tabular-nums">{fmtTime(r.receivedAt)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{r.amount != null ? r.amount.toLocaleString('vi-VN') : '—'}</td>
+                        <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{r.amount != null ? ceilMoney(r.amount).toLocaleString('vi-VN') : '—'}</td>
                         <td className="px-3 py-2 whitespace-nowrap font-mono">
                           {r.code || '—'}
                           {r.matchType && <span className="ml-1 text-slate-400">({r.matchType === 'web' ? 'web' : 'POS'})</span>}

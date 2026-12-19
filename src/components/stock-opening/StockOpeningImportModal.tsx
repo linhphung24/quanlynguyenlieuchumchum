@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import * as XLSX from 'xlsx';
 import { StockOpeningAdj, Product } from '@/types';
-import { parseDecimal } from '@/lib/utils';
+import { parseDecimal, ceilMoney } from '@/lib/utils';
 import { suggestProducts } from '@/lib/productMatch';
 
 import { Icon } from '@/components/shared/ui';
@@ -343,7 +343,7 @@ export default function StockOpeningImportModal({
                           {r.qty.toLocaleString('vi-VN')}
                         </td>
                         <td className="p-2 text-right font-mono text-slate-700">
-                          {r.costPrice ? r.costPrice.toLocaleString('vi-VN') : '—'}
+                          {r.costPrice ? ceilMoney(r.costPrice).toLocaleString('vi-VN') : '—'}
                         </td>
                         <td className="p-2 text-center">
                           {r.isValid ? (

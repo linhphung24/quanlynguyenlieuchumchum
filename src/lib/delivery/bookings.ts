@@ -15,6 +15,7 @@ import { GeoPoint, geocode, mapsLink, parseCoords } from './geo';
 import { DeliveryRequest, OrderState, Quote, phoneLocal } from './types';
 import { ahamoveCancel, ahamoveGet, ahamovePlace, ahamoveQuote, ahamoveState } from './ahamove';
 import { lalamoveCancel, lalamoveGet, lalamovePlace, lalamoveQuote, lalamoveWebhookOrderId } from './lalamove';
+import { ceilMoney } from '@/lib/utils';
 
 export interface BookingRow {
   Id: number;
@@ -199,7 +200,7 @@ async function buildRequest(t: TaskCtx, s: DeliverySettings, input: ShipInput): 
   const cod = Math.max(0, Math.round(Number(input.cod ?? defaultCod(t)) || 0));
   if (cod > 50_000_000) throw new Error('Tiền thu hộ quá lớn');
   const geo = await geocode(address, { coords: input.coords, goongKey: s.goongKey });
-  const note = [String(input.note ?? s.driverNote ?? '').trim(), cod > 0 ? `Thu hộ tiền bánh ${cod.toLocaleString('vi-VN')}đ` : '']
+  const note = [String(input.note ?? s.driverNote ?? '').trim(), cod > 0 ? `Thu hộ tiền bánh ${ceilMoney(cod).toLocaleString('vi-VN')}đ` : '']
     .filter(Boolean)
     .join(' · ')
     .slice(0, 500);
@@ -306,12 +307,12 @@ export async function bookDelivery(taskId: number, provider: ProviderId, input: 
     }
   );
   const label = PROVIDER_LABELS[provider];
-  const fee = placed.fee != null ? `${placed.fee.toLocaleString('vi-VN')}đ` : '?';
+  const fee = placed.fee != null ? `${ceilMoney(placed.fee).toLocaleString('vi-VN')}đ` : '?';
   await taskEvent(
     t.Id,
     user,
     `gọi ship ${label} (mã ${placed.externalId}) · phí ${fee} ${feePayer === 'recipient' ? '(người nhận trả tài xế)' : '(tiệm trả)'}` +
-      `${cod ? ` · thu hộ ${cod.toLocaleString('vi-VN')}đ` : ''} · giao tới ${req.drop.address}`
+      `${cod ? ` · thu hộ ${ceilMoney(cod).toLocaleString('vi-VN')}đ` : ''} · giao tới ${req.drop.address}`
   );
   await logAudit(user, user, 'CREATE', 'DeliveryBookings', String(bookingId), `${tracking(t)}: gọi ${label} ${placed.externalId}, phí ${fee}`);
   // Hãng trả luôn trạng thái có tài xế (hiếm) → xử lý như cập nhật bình thường
@@ -464,8 +465,8 @@ async function notifyCustomerDriver(b: BookingRow) {
       `Chum Chum: đơn ${code} đã có tài xế ${PROVIDER_LABELS[b.Provider]} nhận giao.`,
       `Tài xế: ${[b.DriverName, b.DriverPhone, b.DriverPlate].filter(Boolean).join(' - ')}`,
       b.ShareLink ? `Theo dõi đơn: ${b.ShareLink}` : '',
-      b.FeePayer === 'recipient' ? `Phí ship${b.Fee ? ` ${b.Fee.toLocaleString('vi-VN')}đ` : ''} bạn vui lòng thanh toán trực tiếp cho tài xế khi nhận hàng.` : '',
-      b.Cod > 0 ? `Tài xế thu hộ tiền bánh: ${b.Cod.toLocaleString('vi-VN')}đ.` : '',
+      b.FeePayer === 'recipient' ? `Phí ship${b.Fee ? ` ${ceilMoney(b.Fee).toLocaleString('vi-VN')}đ` : ''} bạn vui lòng thanh toán trực tiếp cho tài xế khi nhận hàng.` : '',
+      b.Cod > 0 ? `Tài xế thu hộ tiền bánh: ${ceilMoney(b.Cod).toLocaleString('vi-VN')}đ.` : '',
     ].filter(Boolean);
     const { resolveCustomerThread } = await import('@/lib/chat/sendToCustomer');
     const { sendTextToThread } = await import('@/lib/chat/send');

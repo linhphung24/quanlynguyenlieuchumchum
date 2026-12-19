@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
-import { toLocalDateStr } from '@/lib/utils';
+import { toLocalDateStr, ceilMoney } from '@/lib/utils';
 import { Badge, Icon, Kpi, KpiGrid, Spinner, fmtMoney, pageCls, theadCls, SearchInput } from '@/components/shared/ui';
 import EditPaidOrderModal from './EditPaidOrderModal';
 import { tBtnPrimary, tBtnSecondary, tChip, tIconBtn, tInput } from './posUi';
@@ -99,7 +99,7 @@ function DiffBadge({ diff }: { diff: number | null | undefined }) {
 /** Huỷ đơn treo chưa thanh toán (CHỈ admin — server kiểm tra lại). Trả danh sách đơn treo mới, null nếu bỏ / lỗi. */
 async function cancelPendingOrderReq(o: any, toast: (m: string, t?: any) => void): Promise<any[] | null> {
   const reason = window.prompt(
-    `Huỷ đơn ${o.OrderCode} (${o.TableName || 'Mang về'}, ${Math.round(Number(o.FinalAmount) || 0).toLocaleString('vi-VN')}đ)?\nNhập lý do huỷ:`
+    `Huỷ đơn ${o.OrderCode} (${o.TableName || 'Mang về'}, ${ceilMoney(Number(o.FinalAmount) || 0).toLocaleString('vi-VN')}đ)?\nNhập lý do huỷ:`
   );
   if (reason === null) return null;
   if (!reason.trim()) {

@@ -7,6 +7,7 @@ import {
   SupplierOpeningDebtItem,
 } from '@/types';
 import { logAudit } from '@/lib/audit';
+import { ceilMoney } from '@/lib/utils';
 
 export async function getSupplierDebtSummary(
   fromDate: string,
@@ -526,7 +527,7 @@ export async function saveSupplierOpeningDebt(
     'UPDATE_OPENING_DEBT',
     'SupplierDebtOpening',
     String(supplierId),
-    `Khai báo số dư đầu kỳ công nợ NCC ID ${supplierId}: ${openingDebt.toLocaleString('vi-VN')} đ (Ngày: ${openingDate})`
+    `Khai báo số dư đầu kỳ công nợ NCC ID ${supplierId}: ${ceilMoney(openingDebt).toLocaleString('vi-VN')} đ (Ngày: ${openingDate})`
   );
 }
 

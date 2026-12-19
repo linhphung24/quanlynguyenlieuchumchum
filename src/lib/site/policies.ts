@@ -1,4 +1,5 @@
 import type { LegalInfo, PolicyFacts } from './legal';
+import { ceilMoney } from '@/lib/utils';
 
 /**
  * Nội dung các trang chính sách của website bán hàng (shop.chumchumbakery.com/chinh-sach/<slug>) —
@@ -37,7 +38,7 @@ export const POLICY_LINKS: { slug: string; title: string }[] = [
   { slug: 'khieu-nai', title: 'Giải quyết khiếu nại' },
 ];
 
-const vnd = (n: number) => Math.round(n).toLocaleString('vi-VN') + 'đ';
+const vnd = (n: number) => ceilMoney(n).toLocaleString('vi-VN') + 'đ';
 
 function contactLines(l: LegalInfo): string[] {
   return [

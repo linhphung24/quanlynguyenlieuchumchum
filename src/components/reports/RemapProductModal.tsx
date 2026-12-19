@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { fieldCls, btnPrimary, btnSecondary, Icon } from '@/components/shared/ui';
-import { safeHeaderValue } from '@/lib/utils';
+import { safeHeaderValue, ceilMoney } from '@/lib/utils';
 import { normalizeProductName } from '@/lib/productMatch';
 
 interface Suggestion {
@@ -135,7 +135,7 @@ export default function RemapProductModal({ orphanName, orphanQty, orphanUnit, o
             <div className="text-[11px] text-slate-500">Tên đang lưu (không có trong danh mục)</div>
             <div className="font-semibold text-slate-900">{orphanName}</div>
             <div className="text-[11px] text-slate-500 mt-0.5">
-              Chưa gán mã: {qty(orphanQty)} {orphanUnit} · {Math.round(orphanValue).toLocaleString('vi-VN')} ₫
+              Chưa gán mã: {qty(orphanQty)} {orphanUnit} · {ceilMoney(orphanValue).toLocaleString('vi-VN')} ₫
             </div>
           </div>
 

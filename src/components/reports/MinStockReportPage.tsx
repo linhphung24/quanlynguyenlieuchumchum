@@ -5,6 +5,7 @@ import { useApp } from '@/contexts/AppContext';
 import * as XLSX from 'xlsx';
 
 import { pageCls, toolbarCls, inputCls, btnPrimary, btnIcon, theadCls, thCls, KpiGrid, Kpi, Badge, BadgeTone, Spinner, SearchInput, Icon } from '@/components/shared/ui';
+import { ceilMoney } from '@/lib/utils';
 type Status = 'out' | 'low' | 'ok' | 'unset';
 
 interface Row {
@@ -29,7 +30,7 @@ const STATUS_META: Record<Status, { label: string; tone: BadgeTone }> = {
 };
 
 const qty = (n: number) => Number(n).toLocaleString('vi-VN', { maximumFractionDigits: 4 });
-const money = (n: number) => Math.round(n).toLocaleString('vi-VN');
+const money = (n: number) => ceilMoney(n).toLocaleString('vi-VN');
 
 export default function MinStockReportPage() {
   const { toast } = useApp();

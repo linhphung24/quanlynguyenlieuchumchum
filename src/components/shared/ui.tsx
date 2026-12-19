@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { fmtVnd } from '@/lib/utils';
 
 // Bộ giao diện dùng chung (phong cách C "Đậm & rõ", chốt 16/12/2026):
 // nền be #f4efe8, khối trắng bo tròn, chữ nâu đậm #1a0f07, nút chính nâu đậm, điểm nhấn cam #c8773a,
@@ -38,7 +39,7 @@ export const selectedRowCls = 'bg-[#fdf1e4] shadow-[inset_4px_0_0_#c8773a]';
 /** Khối nội dung trắng bo tròn trên nền be (bọc bảng / form). */
 export const cardCls = 'bg-white rounded-2xl overflow-hidden';
 
-export const fmtMoney = (n: number) => Number(n || 0).toLocaleString('vi-VN');
+export const fmtMoney = (n: number) => fmtVnd(n);
 export const fmtQty = (n: number) => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 4 });
 
 export function Divider() {

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { CashVoucher, CashVoucherDetail, CompanyInfo } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import { getAccountName } from '@/lib/accounts';
-import { toLocalDateStr, fmtDate } from '@/lib/utils';
+import { toLocalDateStr, fmtDate, ceilMoney } from '@/lib/utils';
 import CashVoucherModal from './CashVoucherModal';
 import VoucherPrintModal from './VoucherPrintModal';
 import DateInput from '@/components/shared/DateInput';
@@ -148,7 +148,7 @@ export default function CashVouchersPage() {
     }
   };
 
-  const fmt = (n: number) => Number(n || 0).toLocaleString('vi-VN');
+  const fmt = (n: number) => ceilMoney(n).toLocaleString('vi-VN');
 
   const openEdit = (v: CashVoucher) => {
     setEditingVoucher(v);

@@ -6,6 +6,7 @@ import { useApp } from '@/contexts/AppContext';
 
 import { Icon, SearchInput } from '@/components/shared/ui';
 import DateInput from '@/components/shared/DateInput';
+import { ceilMoney } from '@/lib/utils';
 interface Props {
   isOpen: boolean;
   onClose: () => void;
@@ -185,7 +186,7 @@ export default function DebtOpeningModal({ isOpen, onClose, onSaved }: Props) {
             <div>
               <span className="text-slate-500">Tổng nợ đầu kỳ đã khai báo: </span>
               <strong className="text-rose-700 font-bold font-mono text-sm">
-                {totalOpeningDebt.toLocaleString('vi-VN')} ₫
+                {ceilMoney(totalOpeningDebt).toLocaleString('vi-VN')} ₫
               </strong>
             </div>
           </div>
@@ -272,7 +273,7 @@ export default function DebtOpeningModal({ isOpen, onClose, onSaved }: Props) {
                               s.OpeningDebt !== undefined && s.OpeningDebt !== null
                                 ? s.OpeningDebt === 0
                                   ? ''
-                                  : Number(s.OpeningDebt).toLocaleString('vi-VN')
+                                  : ceilMoney(Number(s.OpeningDebt)).toLocaleString('vi-VN')
                                 : ''
                             }
                             onChange={(e) => handleDebtChange(s.SupplierId, e.target.value)}

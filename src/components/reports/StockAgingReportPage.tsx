@@ -5,6 +5,7 @@ import { useApp } from '@/contexts/AppContext';
 import * as XLSX from 'xlsx';
 
 import { pageCls, toolbarCls, btnPrimary, btnIcon, theadCls, thCls, KpiGrid, Kpi, Spinner, SearchInput, Icon } from '@/components/shared/ui';
+import { ceilMoney } from '@/lib/utils';
 // Giữ khớp với AGING_BUCKETS trong services/inventoryReportService.ts
 const BUCKETS = [
   { key: 'b30', label: '0–30 ngày' },
@@ -30,7 +31,7 @@ interface Row {
 }
 
 const qty = (n: number) => (n ? Number(n).toLocaleString('vi-VN', { maximumFractionDigits: 4 }) : '');
-const money = (n: number) => Math.round(n).toLocaleString('vi-VN');
+const money = (n: number) => ceilMoney(n).toLocaleString('vi-VN');
 const dmy = (s: string | null) => (s ? s.split('-').reverse().join('/') : '—');
 
 export default function StockAgingReportPage() {

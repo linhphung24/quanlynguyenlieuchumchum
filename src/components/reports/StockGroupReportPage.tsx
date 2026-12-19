@@ -5,6 +5,7 @@ import { useApp } from '@/contexts/AppContext';
 import * as XLSX from 'xlsx';
 
 import { pageCls, toolbarCls, inputCls, btnPrimary, btnIcon, theadCls, thCls, KpiGrid, Kpi, Spinner, SearchInput, Icon } from '@/components/shared/ui';
+import { ceilMoney } from '@/lib/utils';
 interface Row {
   Code: string;
   Name: string;
@@ -28,7 +29,7 @@ const GROUP_LABELS: Record<GroupBy, string> = {
 };
 
 const qty = (n: number) => Number(n).toLocaleString('vi-VN', { maximumFractionDigits: 4 });
-const money = (n: number) => Math.round(n).toLocaleString('vi-VN');
+const money = (n: number) => ceilMoney(n).toLocaleString('vi-VN');
 
 export default function StockGroupReportPage() {
   const { toast } = useApp();

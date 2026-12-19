@@ -6,6 +6,7 @@ import { useApp } from '@/contexts/AppContext';
 import { DecimalInput } from '@/components/shared/DecimalInput';
 
 import { Icon } from '@/components/shared/ui';
+import { ceilMoney } from '@/lib/utils';
 export default function RecipesPage() {
   const { hasPermission, toast } = useApp();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -263,7 +264,7 @@ export default function RecipesPage() {
             </span>
             {selectedRecipe && (
               <span className="text-xs text-slate-600">
-                Ước tính giá thành: <strong className="font-mono text-emerald-700 font-bold">{totalCost.toLocaleString('vi-VN')} ₫</strong> / {selectedRecipe.BaseYield} mẻ
+                Ước tính giá thành: <strong className="font-mono text-emerald-700 font-bold">{ceilMoney(totalCost).toLocaleString('vi-VN')} ₫</strong> / {selectedRecipe.BaseYield} mẻ
               </span>
             )}
           </div>
@@ -298,10 +299,10 @@ export default function RecipesPage() {
                         </td>
                         <td className="px-3 py-2 text-center text-slate-600">{ing.Unit}</td>
                         <td className="px-3 py-2 text-right font-mono text-slate-600">
-                          {Number(ing.Price).toLocaleString('vi-VN')}
+                          {ceilMoney(Number(ing.Price)).toLocaleString('vi-VN')}
                         </td>
                         <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900">
-                          {(Number(ing.Amount) * Number(ing.Price)).toLocaleString('vi-VN')}
+                          {ceilMoney((Number(ing.Amount) * Number(ing.Price))).toLocaleString('vi-VN')}
                         </td>
                       </tr>
                     ))

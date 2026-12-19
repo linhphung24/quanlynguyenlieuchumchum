@@ -8,6 +8,7 @@
  */
 import { code128Svg } from '@/lib/barcode128';
 import { desktopInvoke, desktopPrintPages, isDesktopApp } from '@/lib/desktop';
+import { ceilMoney } from '@/lib/utils';
 
 export interface LabelTemplate {
   widthMm: number;
@@ -130,7 +131,7 @@ export function labelHtml(d: LabelData, t: LabelTemplate): string {
       ? `<div class="bc">${bc.svg}${t.showCode ? `<div class="code">${esc(d.code)}</div>` : ''}</div>`
       : `<div class="nobc">Chưa có mã vạch</div>`,
   );
-  if (t.showPrice) parts.push(`<div class="price">Giá: ${Number(d.price || 0).toLocaleString('vi-VN')}đ</div>`);
+  if (t.showPrice) parts.push(`<div class="price">Giá: ${ceilMoney(Number(d.price || 0)).toLocaleString('vi-VN')}đ</div>`);
   if (t.showDates && (d.nsx || d.hsd)) {
     const a = d.nsx ? `NSX ${fmtDay(d.nsx, t.fullYear)}` : '';
     const b = d.hsd ? `HSD ${fmtDay(d.hsd, t.fullYear)}` : '';

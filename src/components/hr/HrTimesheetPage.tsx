@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { Badge, Icon, Kpi, KpiGrid, Modal, SearchInput, Spinner, btnPrimary, btnSecondary, pageCls, toolbarCls } from '@/components/shared/ui';
-import { fmtDate, todayStr } from '@/lib/utils';
+import { fmtDate, todayStr, ceilMoney } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook } from '@/lib/excelReport';
 import HrImportPunchesModal from './HrImportPunchesModal';
 import HrReassignShiftsModal from './HrReassignShiftsModal';
@@ -566,7 +566,7 @@ function RowDetail({ row, rules, month, onClose }: { row: TsRow; rules: HrRules;
             <div>
               {line('Ngày vắng', t.absent)}
               {line('Thiếu giờ ra', t.missingOut)}
-              {line('Phạt dự kiến', `${(t.lateCount * rules.lateFine + t.earlyCount * rules.earlyFine).toLocaleString('vi-VN')} đ`)}
+              {line('Phạt dự kiến', `${ceilMoney((t.lateCount * rules.lateFine + t.earlyCount * rules.earlyFine)).toLocaleString('vi-VN')} đ`)}
             </div>
           </div>
           {issues.length > 0 && (

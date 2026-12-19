@@ -6,6 +6,7 @@ import { createTrelloCard, addTrelloComment, isTrelloEnabled } from './trello';
 import { redeemPoints, refundPoints, earnForCompletedOrder, reverseCompletedOrder, VND_PER_POINT_REDEEM } from './loyalty';
 import { sendTextToThread } from './send';
 import { buildOrderLines, buildOrderMessage, OrderTextInput } from './orderText';
+import { ceilMoney } from '@/lib/utils';
 
 export const ORDER_STATUSES = ['new', 'confirmed', 'making', 'delivering', 'done', 'cancelled'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
@@ -53,7 +54,7 @@ export interface CreateOrderInput {
   task?: { priority?: number; groupId?: number | null } | null;
 }
 
-const vnd = (n: number) => Math.round(n).toLocaleString('vi-VN') + 'đ';
+const vnd = (n: number) => ceilMoney(n).toLocaleString('vi-VN') + 'đ';
 
 function fmtDeliveryVN(d: Date | null) {
   if (!d) return 'Chưa hẹn';

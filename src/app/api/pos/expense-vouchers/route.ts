@@ -11,11 +11,12 @@ import {
   readExpenseForm,
 } from '@/lib/pos/expenseVouchers';
 import { resolveStoreId } from '@/lib/stores';
+import { ceilMoney } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
 
 const FEATURE = 'Menu_POSShifts';
-const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
+const vnd = (n: number) => `${ceilMoney(n).toLocaleString('vi-VN')}đ`;
 
 /**
  * GET ?status=pending|approved|rejected|cancelled&from&to&shiftId&mine=1

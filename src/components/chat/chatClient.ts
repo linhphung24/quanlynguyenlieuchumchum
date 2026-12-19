@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { useApp } from '@/contexts/AppContext';
-import { safeHeaderValue } from '@/lib/utils';
+import { safeHeaderValue, ceilMoney } from '@/lib/utils';
 
 export type Channel = 'facebook' | 'zalo_oa' | 'zalo_personal';
 
@@ -41,7 +41,7 @@ export const OPEN_THREAD_KEY = 'chumchum_chat_open_thread';
 /** Sự kiện window: yêu cầu hộp thư (đang mở) đọc OPEN_THREAD_KEY và mở hội thoại */
 export const OPEN_THREAD_EVENT = 'chumchum:open-thread';
 
-export const vnd = (n: number | string | null | undefined) => `${Math.round(Number(n) || 0).toLocaleString('vi-VN')}đ`;
+export const vnd = (n: number | string | null | undefined) => `${ceilMoney(Number(n) || 0).toLocaleString('vi-VN')}đ`;
 
 export function fmtTime(d: string | Date | null | undefined) {
   if (!d) return '';

@@ -333,7 +333,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
       label = 'Doanh thu ca đang mở';
       value = fmtMoney(shift['TotalSales']);
       sub =
-          'Tiền mặt ${fmtMoneyShort(shift['CashSales'])} · Chuyển khoản ${fmtMoneyShort(shift['QRSales'])} · '
+          'Tiền mặt ${fmtMoney(shift['CashSales'])} · Chuyển khoản ${fmtMoney(shift['QRSales'])} · '
           '${asNum(shift['TotalOrders']).toInt()} đơn';
     } else if (s.has(AppModule.tasks) && tasks != null) {
       label = 'Việc bếp cần làm';

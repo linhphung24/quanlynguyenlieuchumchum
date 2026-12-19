@@ -3,6 +3,7 @@
 import React from 'react';
 import { CashReportData, CompanyInfo } from '@/types';
 import { toVietnameseWords } from '@/lib/amountInWords';
+import { ceilMoney } from '@/lib/utils';
 
 interface Props {
   isOpen: boolean;
@@ -117,7 +118,7 @@ export default function CashReportPrintModal({
                 <td className="border border-black p-2 text-right">—</td>
                 <td className="border border-black p-2 text-right">—</td>
                 <td className="border border-black p-2 text-right font-mono">
-                  {report.openingCash.toLocaleString('vi-VN')}
+                  {ceilMoney(report.openingCash).toLocaleString('vi-VN')}
                 </td>
               </tr>
 
@@ -144,13 +145,13 @@ export default function CashReportPrintModal({
                       {it.Reason} {it.Partner ? `(${it.Partner})` : ''}
                     </td>
                     <td className="border border-black p-1.5 text-right font-mono">
-                      {it.ThuAmount > 0 ? it.ThuAmount.toLocaleString('vi-VN') : '—'}
+                      {it.ThuAmount > 0 ? ceilMoney(it.ThuAmount).toLocaleString('vi-VN') : '—'}
                     </td>
                     <td className="border border-black p-1.5 text-right font-mono">
-                      {it.ChiAmount > 0 ? it.ChiAmount.toLocaleString('vi-VN') : '—'}
+                      {it.ChiAmount > 0 ? ceilMoney(it.ChiAmount).toLocaleString('vi-VN') : '—'}
                     </td>
                     <td className="border border-black p-1.5 text-right font-mono font-semibold">
-                      {it.RunningBalance.toLocaleString('vi-VN')}
+                      {ceilMoney(it.RunningBalance).toLocaleString('vi-VN')}
                     </td>
                   </tr>
                 ))
@@ -162,10 +163,10 @@ export default function CashReportPrintModal({
                   CỘNG PHÁT SINH TRONG KỲ
                 </td>
                 <td className="border border-black p-2 text-right font-mono">
-                  {report.totalThu.toLocaleString('vi-VN')}
+                  {ceilMoney(report.totalThu).toLocaleString('vi-VN')}
                 </td>
                 <td className="border border-black p-2 text-right font-mono">
-                  {report.totalChi.toLocaleString('vi-VN')}
+                  {ceilMoney(report.totalChi).toLocaleString('vi-VN')}
                 </td>
                 <td className="border border-black p-2 text-right font-mono text-gray-500">—</td>
               </tr>
@@ -178,7 +179,7 @@ export default function CashReportPrintModal({
                 <td className="border border-black p-2.5 text-right font-mono text-gray-500">—</td>
                 <td className="border border-black p-2.5 text-right font-mono text-gray-500">—</td>
                 <td className="border border-black p-2.5 text-right font-mono text-base font-black">
-                  {report.closingCash.toLocaleString('vi-VN')} đ
+                  {ceilMoney(report.closingCash).toLocaleString('vi-VN')} đ
                 </td>
               </tr>
             </tbody>
@@ -192,7 +193,7 @@ export default function CashReportPrintModal({
             </p>
             <p className="text-gray-600">
               - Chênh lệch Thu - Chi trong kỳ:{' '}
-              <strong>{report.netCash >= 0 ? '+' : ''}{report.netCash.toLocaleString('vi-VN')} đ</strong>{' '}
+              <strong>{report.netCash >= 0 ? '+' : ''}{ceilMoney(report.netCash).toLocaleString('vi-VN')} đ</strong>{' '}
               ({report.netCash >= 0 ? 'Thu lớn hơn Chi' : 'Chi lớn hơn Thu'})
             </p>
           </div>

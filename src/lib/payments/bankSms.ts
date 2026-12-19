@@ -11,6 +11,7 @@
  */
 import crypto from 'crypto';
 import { executeNonQuery, executeQuery, executeScalar, sql } from '@/lib/db';
+import { ceilMoney } from '@/lib/utils';
 
 let schemaReady: Promise<void> | null = null;
 function ensureSchema(): Promise<void> {
@@ -154,7 +155,7 @@ export function isTrustedSmsSender(sender: string | null | undefined): boolean {
   const s = String(sender || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   return !!s && TRUSTED_SMS_SENDERS.includes(s);
 }
-const vnd = (n: number) => n.toLocaleString('vi-VN') + 'đ';
+const vnd = (n: number) => ceilMoney(n).toLocaleString('vi-VN') + 'đ';
 
 /** dryRun = chỉ phân tích, không xác nhận đơn, không ghi nhật ký (nút "Thử" trên trang cấu hình) */
 export async function handleBankSms(input: { text: string; sender?: string; dryRun?: boolean }): Promise<SmsResult> {

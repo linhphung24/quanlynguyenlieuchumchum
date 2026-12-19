@@ -6,6 +6,7 @@ import { FOUNDED_YEAR, SITE_CONTENT as C } from '@/lib/site/content';
 import { getLegalInfo, type LegalInfo } from '@/lib/site/legal';
 import { POLICY_LINKS } from '@/lib/site/policies';
 import logo from '@/assets/logo-chumchum.png';
+import { ceilMoney } from '@/lib/utils';
 
 /**
  * Trang giới thiệu công ty — phục vụ ở tên miền gốc chumchumbakery.com (middleware viết lại "/" → /gioi-thieu).
@@ -32,7 +33,7 @@ function shopUrl() {
 
 const mapsLink = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 const telLink = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
-const vnd = (n: number) => Math.round(n).toLocaleString('vi-VN') + 'đ';
+const vnd = (n: number) => ceilMoney(n).toLocaleString('vi-VN') + 'đ';
 
 /** Món có ảnh để trưng bày: ưu tiên mỗi danh mục 1 món, rồi lấp cho đủ. */
 function pickShowcase(items: ShopItem[], max: number) {

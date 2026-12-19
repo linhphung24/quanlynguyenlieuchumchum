@@ -1,2 +1,2 @@
-- Chat: xem ngay các đơn khách đã đặt (khớp theo số điện thoại) trong màn hội thoại
-- Dải nhắc đơn đang xử lý kèm bước bếp đang làm, bấm để xem chi tiết đơn và việc bếp
+- Số tiền hiển thị làm tròn lên tới đồng, không còn phần lẻ sau dấu phẩy
+- Ô Bán hàng trên Dashboard hiện doanh thu dạng nghìn (vd 1.251k)

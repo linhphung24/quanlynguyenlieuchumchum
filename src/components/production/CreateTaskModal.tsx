@@ -6,6 +6,7 @@ import { useChatApi } from '@/components/chat/chatClient';
 import { DEFAULT_ACCESSORIES } from '@/lib/chat/orderText';
 import { Icon, Modal, btnPrimary, btnSecondary, fieldCls, labelCls, rowIconBtnDanger, textareaCls } from '@/components/shared/ui';
 import { KIND_LABELS, PRIORITY_LABELS, TASK_KINDS, Task, TaskKind, UNIT_SUGGESTIONS, Workflow, WorkerGroup, priorityCls, toLocalInput } from './taskTypes';
+import { ceilMoney } from '@/lib/utils';
 
 const norm = (s: string) =>
   s
@@ -100,7 +101,7 @@ export default function CreateTaskModal({
   const isSimple = kind === 'retail' || kind === 'ready' || kind === 'waste';
   const setRow = (i: number, k: keyof Row, v: string) => setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const itemsTotal = rows.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.price) || 0), 0);
-  const money = (n: number) => n.toLocaleString('vi-VN') + 'đ';
+  const money = (n: number) => ceilMoney(n).toLocaleString('vi-VN') + 'đ';
 
   const submit = async () => {
     const items = rows

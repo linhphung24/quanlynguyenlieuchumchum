@@ -8,6 +8,7 @@ import {
 } from '@/types';
 import { logAudit } from '@/lib/audit';
 import { isDateLocked } from './periodLockService';
+import { ceilMoney } from '@/lib/utils';
 
 function getNextSequence(maxCode?: string | null): number {
   if (!maxCode) return 1;
@@ -217,7 +218,7 @@ export async function saveVoucher(
     'CREATE',
     'CashVoucher',
     String(newId),
-    `Tạo ${voucher.Type === 'thu' ? 'phiếu thu' : 'phiếu chi'} ${vCode}: ${totalAmount.toLocaleString('vi-VN')} đ — ${voucher.Partner || ''} — ${voucher.Reason || ''}`
+    `Tạo ${voucher.Type === 'thu' ? 'phiếu thu' : 'phiếu chi'} ${vCode}: ${ceilMoney(totalAmount).toLocaleString('vi-VN')} đ — ${voucher.Partner || ''} — ${voucher.Reason || ''}`
   );
 
   return newId!;
@@ -312,7 +313,7 @@ export async function updateVoucher(
     'UPDATE',
     'CashVoucher',
     String(id),
-    `Sửa ${voucher.Type === 'thu' ? 'phiếu thu' : 'phiếu chi'} ${voucher.Code}: ${totalAmount.toLocaleString('vi-VN')} đ`
+    `Sửa ${voucher.Type === 'thu' ? 'phiếu thu' : 'phiếu chi'} ${voucher.Code}: ${ceilMoney(totalAmount).toLocaleString('vi-VN')} đ`
   );
 }
 
@@ -415,7 +416,7 @@ export async function saveCashOpeningBalance(
     'UPDATE_OPENING_CASH',
     'CashOpeningBalance',
     String(existing || 1),
-    `Khai báo tồn quỹ tiền mặt đầu kỳ: ${openingAmount.toLocaleString('vi-VN')} đ (Ngày chốt: ${openingDate})`
+    `Khai báo tồn quỹ tiền mặt đầu kỳ: ${ceilMoney(openingAmount).toLocaleString('vi-VN')} đ (Ngày chốt: ${openingDate})`
   );
 }
 

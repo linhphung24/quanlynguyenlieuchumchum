@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Recipe, RecipeIngredient, Product } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import { DecimalInput } from '@/components/shared/DecimalInput';
+import { ceilMoney } from '@/lib/utils';
 
 export default function RecipeCalcPage() {
   const { setActivePage } = useApp();
@@ -160,10 +161,10 @@ export default function RecipeCalcPage() {
                     {Number(item.stock).toLocaleString('vi-VN', { maximumFractionDigits: 4 })}
                   </td>
                   <td className="p-3 text-right font-mono text-slate-600">
-                    {Number(item.price).toLocaleString('vi-VN')}
+                    {ceilMoney(Number(item.price)).toLocaleString('vi-VN')}
                   </td>
                   <td className="p-3 text-right font-mono font-semibold text-slate-900">
-                    {item.subtotal.toLocaleString('vi-VN')}
+                    {ceilMoney(item.subtotal).toLocaleString('vi-VN')}
                   </td>
                   <td className="p-3 text-center">
                     <span
@@ -192,7 +193,7 @@ export default function RecipeCalcPage() {
         <div className="flex items-center gap-3">
           <span className="text-slate-500 uppercase font-semibold">Ước tính giá thành sản xuất:</span>
           <span className="text-xl font-bold font-mono text-[#a35f2c]">
-            {totalCost.toLocaleString('vi-VN')} ₫
+            {ceilMoney(totalCost).toLocaleString('vi-VN')} ₫
           </span>
         </div>
       </div>

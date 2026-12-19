@@ -5,9 +5,10 @@ import { PosOrder, PosReceiptTemplate } from '@/types';
 import { Icon } from '@/components/shared/ui';
 import { tBtnPrimary, tIconBtn } from './posUi';
 import { printReceiptElement } from '@/lib/printReceipt';
+import { ceilMoney } from '@/lib/utils';
 
 /** Số tiền trên bill: 50.000 (không dùng fmtPrice — nó tự thêm "₫" và trả "—" khi 0) */
-const num = (n: number | null | undefined) => Number(n || 0).toLocaleString('vi-VN');
+const num = (n: number | null | undefined) => ceilMoney(n).toLocaleString('vi-VN');
 const vnd = (n: number | null | undefined) => `${num(n)} đ`;
 
 interface Props {

@@ -56,8 +56,18 @@ export const roleClass = (r: string) =>
     ? 'bg-[#ddeaf8] text-[#2563a8]'
     : 'bg-[#d4f5e3] text-[#1e7a4a]'
 
+/** Tiền hiển thị: làm tròn LÊN tới đồng, không phần thập phân (bỏ sai số dấu phẩy động trước khi làm tròn). */
+export const ceilMoney = (n: number | string | null | undefined): number => {
+  const v = Number(n) || 0;
+  const r = v >= 0 ? Math.ceil(v - 1e-6) : -Math.ceil(-v - 1e-6);
+  return r === 0 ? 0 : r;
+};
+
+/** Số tiền dạng 1.234.567 (đã làm tròn lên). */
+export const fmtVnd = (n: number | string | null | undefined) => ceilMoney(n).toLocaleString('vi-VN');
+
 export const fmtPrice = (n: number) =>
-  !n ? '—' : Number(n).toLocaleString('vi-VN') + ' ₫'
+  !n ? '—' : fmtVnd(n) + ' ₫'
 
 export function xlsxDateToStr(val: unknown): string | null {
   if (!val && val !== 0) return null
