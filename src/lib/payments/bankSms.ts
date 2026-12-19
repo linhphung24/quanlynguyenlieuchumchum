@@ -96,19 +96,39 @@ function toAmount(grouped: string): number {
  * Trả { amount, credit } — credit=false khi tin là trừ tiền ("-500,000").
  */
 export function parseSmsAmount(text: string): { amount: number; credit: boolean } {
-  const t = text.replace(/ /g, ' ');
+  // Bỏ dấu tiếng Việt (chữ số / dấu +- không đổi), chuẩn hoá dấu cách đặc biệt + các biến thể dấu cộng / trừ
+  const folded = text
+    .replace(/[\u00a0\u202f\u2007]/g, ' ')
+    .replace(/[\uff0b\ufe62]/g, '+')
+    .replace(/[\u2212\u2013\u2014\ufe63\uff0d]/g, '-')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u0111\u0110]/g, 'd')
+    .toLowerCase();
   const num = String.raw`(\d{1,3}(?:[.,]\d{3})+|\d{4,})(?:[.,]\d{1,2}(?!\d))?`;
-  const plus = new RegExp(String.raw`\+\s?` + num + String.raw`\s?(?:VND|VNĐ|đ|d\b)?`, 'i').exec(t);
-  if (plus) return { amount: toAmount(plus[1]), credit: true };
-  const minus = new RegExp(String.raw`(?:^|[\s:|])-\s?` + num + String.raw`\s?(?:VND|VNĐ|đ|d\b)`, 'i').exec(t);
-  if (minus) return { amount: toAmount(minus[1]), credit: false };
-  // Không có dấu +/-: chỉ nhận khi tin có chữ "ghi có / nhận / tăng"
-  const folded = t.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
-  if (/ghi co|da nhan|nhan duoc|tang|credit/.test(folded)) {
-    const m = new RegExp(num + String.raw`\s?(?:VND|VNĐ|đ|d\b)`, 'i').exec(t);
-    if (m) return { amount: toAmount(m[1]), credit: true };
-  }
-  return { amount: 0, credit: false };
+  const cur = String.raw`\s?(?:vnd|dong|d\b)`;
+  // Bỏ số dư ("So du: 20,800,066 VND", "SD: ...", "So du kha dung ...") — không phải số tiền giao dịch
+  const t = folded.replace(
+    new RegExp(String.raw`(?:so\s?du|\bsd)(?:\s?(?:kha dung|cuoi ky|cuoi|tk))?\s*[:=]?\s*[+-]?\s?` + num + `(?:` + cur + `)?`, 'g'),
+    ' ',
+  );
+  const first = (re: RegExp) => {
+    for (const m of Array.from(t.matchAll(re))) {
+      const n = toAmount(m[1]);
+      if (n > 0 && n <= 500_000_000) return n; // bỏ qua số quá lớn (vd "+84901234567" là số điện thoại)
+    }
+    return 0;
+  };
+  const plus = first(new RegExp(String.raw`\+\s?` + num + String.raw`(?!\d)`, 'g'));
+  if (plus) return { amount: plus, credit: true };
+  const minus = first(new RegExp(String.raw`(?:^|[\s:|(])-\s?` + num + cur, 'g'));
+  if (minus) return { amount: minus, credit: false };
+  // Không có dấu +/-: dựa vào chữ trong tin ("ghi co", "tien vao"... / "ghi no", "tien ra"...)
+  const amount = first(new RegExp(num + cur, 'g'));
+  if (!amount) return { amount: 0, credit: false };
+  if (/ghi co|da nhan|nhan duoc|nhan tien|tien vao|tien den|\btang\b|credit/.test(t)) return { amount, credit: true };
+  if (/ghi no|tien ra|\bgiam\b|\btru\b|debit/.test(t)) return { amount, credit: false };
+  return { amount, credit: true };
 }
 
 /** Mã đơn trong nội dung (ngân hàng có thể bỏ "-" và dấu cách) */
