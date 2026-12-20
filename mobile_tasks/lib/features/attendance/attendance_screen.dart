@@ -578,7 +578,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                         '${_policy['requireVerifiedDevice'] == true ? ' Tiệm chỉ cho chấm công từ máy đã xác minh.' : ''}',
               style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
             ),
-            if (status == 'approved' && autoOut && !kIsWeb && _locPerm != null && _locPerm != LocationPermission.always)
+            // Android không xin quyền vị trí nền (bỏ khỏi manifest cho Google Play) → chỉ iPhone mới bật được
+            if (status == 'approved' && autoOut && !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS && _locPerm != null && _locPerm != LocationPermission.always)
               Container(
                 margin: const EdgeInsets.only(top: 8),
                 padding: const EdgeInsets.all(10),

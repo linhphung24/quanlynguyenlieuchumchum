@@ -1,7 +1,7 @@
-# Graph Report - quanlynguyenlieuchumchum  (2026-12-19)
+# Graph Report - quanlynguyenlieuchumchum  (2026-12-20)
 
 ## Corpus Check
-- 734 files · ~1,780,711 words
+- 734 files · ~1,780,872 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 114 file(s) not represented in the graph (top: .toml 34, .xml 16, (none) 13)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `278f1263`
+- Built from commit: `5d1661e1`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -345,8 +345,8 @@
   docs/multi-store-plan.md → src/lib/shop/settings.ts
 - `10. Lộ trình` --references--> `computeFgExpiry()`  [INFERRED]
   docs/multi-store-plan.md → src/lib/production/fgExpiry.ts
-- `Code` --references--> `updateChatOrderStatus()`  [INFERRED]
-  docs/production-app-plan.md → src/lib/chat/orders.ts
+- `Code` --references--> `ensureTaskForOrder()`  [INFERRED]
+  docs/production-app-plan.md → src/lib/production/tasks.ts
 
 ## Import Cycles
 - None detected.
@@ -1366,7 +1366,7 @@ Cohesion: 1.00
 Nodes (3): PosCameraScannerModal(), initCamera(), startDetectionLoop()
 
 ## Knowledge Gaps
-- **1836 isolated node(s):** `_money`, `_dt`, `_hm`, `_d`, `n` (+1831 more)
+- **1836 isolated node(s):** `_d`, `_error`, `_loading`, `_busy`, `_status` (+1831 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3604 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **91 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -1374,16 +1374,16 @@ Nodes (3): PosCameraScannerModal(), initCamera(), startDetectionLoop()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `next` connect `next` to `vnDateStr`, `bankSms.ts`, `zaloOA.ts`, `common.ts`, `bus.ts`, `payroll.ts`, `workflows.ts`, `devices.ts`, `customerAuth.ts`, `AccountApp.tsx`, `chat/orders.ts`, `fgUnits.ts`, `shifts.ts`, `gioi-thieu/page.tsx`, `mobileAuthService.ts`, `display-settings/route.ts`, `sellCheck.ts`, `comments/route.ts`, `app/page.tsx`, `inventoryReportService.ts`, `package.json`, `shopCommon.tsx`, `fcm.ts`, `zaloPersonal.ts`, `invoiceService.ts`, `config.ts`, `production/push.ts`, `einvoice/store.ts`, `userService.ts`, `board.ts`, `access.ts`, `files.ts`, `review.ts`, `punch.ts`, `quickLoginService.ts`, `trello.ts`, `violations.ts`, `fgVouchers.ts`, `shopRateOk`, `recipeService.ts`, `inbox.ts`, `cashVoucherService.ts`, `stores.ts`, `gioi-thieu/layout.tsx`, `send.ts`, `hr/settings.ts`, `transfers.ts`, `logAudit`, `authToken.ts`, `shifts.ts`, `app/layout.tsx`, `chat/push.ts`, `meinvoice.ts`, `bookings.ts`, `getTask`, `audit.ts`, `CakeOrderApp.tsx`, `executeNonQuery`, `delivery/settings/route.ts`, `cakes.ts`, `groupAlerts.ts`, `debtService.ts`, `[provider]/route.ts`, `facebook.ts`, `requests.ts`, `labelJobs.ts`, `customerRequest.ts`, `resolveStoreId`, `releases.ts`, `fgExpiry.ts`?**
-  _High betweenness centrality (0.082) - this node is a cross-community bridge._
-- **What connects `_money`, `_dt`, `_hm` to the rest of the system?**
+  _High betweenness centrality (0.097) - this node is a cross-community bridge._
+- **What connects `_d`, `_error`, `_loading` to the rest of the system?**
   _1836 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `vnDateStr` be split into smaller, more focused modules?**
   _Cohesion score 0.08858024691358024 - nodes in this community are weakly interconnected._
 - **Why does `executeNonQuery()` connect `executeNonQuery` to `vnDateStr`, `bankSms.ts`, `zaloOA.ts`, `chat/store.ts`, `common.ts`, `payroll.ts`, `tasks.ts`, `workflows.ts`, `devices.ts`, `customerAuth.ts`, `chat/orders.ts`, `fgUnits.ts`, `shifts.ts`, `mobileAuthService.ts`, `sellCheck.ts`, `display-settings/route.ts`, `comments/route.ts`, `fcm.ts`, `zaloPersonal.ts`, `config.ts`, `production/push.ts`, `invoiceService.ts`, `next`, `userService.ts`, `einvoice/store.ts`, `board.ts`, `access.ts`, `files.ts`, `review.ts`, `punch.ts`, `violations.ts`, `quickLoginService.ts`, `presence.ts`, `fgVouchers.ts`, `shopRateOk`, `recipeService.ts`, `inbox.ts`, `cashVoucherService.ts`, `stores.ts`, `undoTaskStep`, `hr/settings.ts`, `transfers.ts`, `logAudit`, `shifts.ts`, `chat/push.ts`, `meinvoice.ts`, `bookings.ts`, `getTask`, `audit.ts`, `lalamove.ts`, `delivery/settings/route.ts`, `cakes.ts`, `groupAlerts.ts`, `debtService.ts`, `facebook.ts`, `requests.ts`, `labelJobs.ts`, `resolveStoreId`, `fgExpiry.ts`?**
-  _High betweenness centrality (0.043) - this node is a cross-community bridge._
+  _High betweenness centrality (0.036) - this node is a cross-community bridge._
 - **Should `edit_order_screen.dart` be split into smaller, more focused modules?**
   _Cohesion score 0.06060606060606061 - nodes in this community are weakly interconnected._
 - **Why does `ceilMoney()` connect `index.ts` to `bankSms.ts`, `RemapProductModal.tsx`, `Icon`, `workflows.ts`, `chat/orders.ts`, `hrTypes.ts`, `shifts.ts`, `gioi-thieu/page.tsx`, `react`, `labelPrint.ts`, `chatClient.ts`, `[token]/page.tsx`, `ShopApp.tsx`, `shopCommon.tsx`, `invoiceService.ts`, `PosOrderDrawer.tsx`, `PosQrPaymentModal.tsx`, `violations.ts`, `HrEmployeeForm.tsx`, `cashVoucherService.ts`, `stores.ts`, `orderText.ts`, `shifts.ts`, `bookings.ts`, `executeNonQuery`, `useApp`, `debtService.ts`, `fmtMoney`, `fgExpiry.ts`?**
-  _High betweenness centrality (0.017) - this node is a cross-community bridge._
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
 - **Should `screenshots_test.dart` be split into smaller, more focused modules?**
   _Cohesion score 0.1 - nodes in this community are weakly interconnected._
