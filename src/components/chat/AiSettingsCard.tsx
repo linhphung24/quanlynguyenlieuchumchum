@@ -22,6 +22,11 @@ interface Settings {
   maskPhone: boolean;
   chatSuggest: boolean;
   chatOrder: boolean;
+  taskParse: boolean;
+  remapSuggest: boolean;
+  briefEnabled: boolean;
+  briefTime: string;
+  briefThreadId: number;
   shopInfo: string;
   replyStyle: string;
 }
@@ -41,6 +46,9 @@ interface UsageRow {
 const FEATURE_LABELS: Record<string, string> = {
   chat_suggest: 'Gợi ý trả lời',
   chat_order: 'Điền đơn từ hội thoại',
+  task_parse: 'Đọc đơn dán (Lên việc)',
+  remap_suggest: 'Gợi ý gán sản phẩm',
+  morning_brief: 'Bản tin sáng',
   test: 'Kiểm tra kết nối',
 };
 
@@ -64,6 +72,10 @@ export default function AiSettingsCard() {
   const [testing, setTesting] = useState(false);
   const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [groups, setGroups] = useState<{ threadId: number; name: string; accountName: string }[]>([]);
+  const [briefStatus, setBriefStatus] = useState<{ at: string; ok: boolean; message: string } | null>(null);
+  const [briefBusy, setBriefBusy] = useState<'' | 'preview' | 'send'>('');
+  const [briefPreview, setBriefPreview] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -72,6 +84,8 @@ export default function AiSettingsCard() {
         setS(d.settings);
         setProviders(d.providers);
         setUsage(d.usage?.byFeature || []);
+        setGroups(d.zaloGroups || []);
+        setBriefStatus(d.briefStatus || null);
       }
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -122,6 +136,22 @@ export default function AiSettingsCard() {
     }
   };
 
+  const brief = async (action: 'preview' | 'send') => {
+    if (action === 'send' && !window.confirm('Gửi bản tin sáng vào nhóm Zalo đang chọn ngay bây giờ?')) return;
+    setBriefBusy(action);
+    try {
+      const d = await api<any>('/api/ai/settings', { method: 'POST', body: { action: `brief_${action}`, threadId: s.briefThreadId || undefined } });
+      setBriefPreview(d.text || '');
+      if (d.status) setBriefStatus(d.status);
+      if (action === 'send') toast('Đã gửi bản tin vào nhóm Zalo', 'success');
+      else if (!d.aiOk && d.aiError) toast('AI chưa viết được tóm tắt: ' + d.aiError, 'error');
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setBriefBusy('');
+    }
+  };
+
   const todayCost = usage.reduce((a, r) => a + r.todayCost, 0);
   const monthCost = usage.reduce((a, r) => a + r.cost, 0);
 
@@ -131,7 +161,7 @@ export default function AiSettingsCard() {
         <div>
           <h3 className="text-sm font-bold text-slate-800">Trợ lý AI</h3>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            Gợi ý câu trả lời và điền sẵn đơn hàng từ hội thoại. AI chỉ soạn nháp — nhân viên luôn xem, sửa rồi mới gửi / tạo đơn.
+            Gợi ý trả lời, điền đơn, đọc đơn dán, gợi ý gán sản phẩm, bản tin sáng. AI chỉ soạn nháp — nhân viên luôn xem, sửa rồi mới gửi / lưu.
           </p>
         </div>
         <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 shrink-0">
@@ -189,6 +219,64 @@ export default function AiSettingsCard() {
           <input type="checkbox" checked={s.chatOrder} onChange={(e) => set('chatOrder', e.target.checked)} />
           Nút “AI điền từ hội thoại” khi tạo đơn
         </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={s.taskParse} onChange={(e) => set('taskParse', e.target.checked)} />
+          Nút “Dán đơn (AI)” khi lên việc bếp (đơn sỉ / bánh đặt)
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={s.remapSuggest} onChange={(e) => set('remapSuggest', e.target.checked)} />
+          “AI gợi ý” khi gán lại hàng ngoài danh mục (Đối chiếu tồn kho)
+        </label>
+      </div>
+
+      <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-700">
+          <label className="flex items-center gap-2 font-semibold">
+            <input type="checkbox" checked={s.briefEnabled} onChange={(e) => set('briefEnabled', e.target.checked)} />
+            Bản tin sáng gửi nhóm Zalo
+          </label>
+          <label className="flex items-center gap-1.5 text-[11px] text-slate-500">
+            Giờ gửi
+            <input type="time" className={inputCls + ' !w-28'} value={s.briefTime} onChange={(e) => set('briefTime', e.target.value)} />
+          </label>
+          <select
+            className={inputCls + ' !w-auto min-w-[220px]'}
+            value={s.briefThreadId || ''}
+            onChange={(e) => set('briefThreadId', Number(e.target.value) || 0)}
+          >
+            <option value="">— Chọn nhóm Zalo —</option>
+            {groups.map((g) => (
+              <option key={g.threadId} value={g.threadId}>
+                {g.name}
+                {g.accountName ? ` (${g.accountName})` : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+        <p className="text-[11px] text-slate-500">
+          Mỗi sáng gửi số liệu hôm qua: doanh thu quầy theo cửa hàng, đơn online, hàng hủy, két / chuyển khoản lệch, việc bếp trễ hạn, hóa đơn và phiếu chi
+          chờ duyệt. Số liệu do hệ thống tính; AI chỉ viết vài câu nhận xét ở đầu (AI lỗi vẫn gửi số liệu). Nhóm lấy từ Hộp thư của tài khoản Zalo cá
+          nhân đã kết nối.
+          {!groups.length && <span className="text-amber-700"> Chưa có nhóm Zalo nào trong Hộp thư.</span>}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={() => brief('preview')} disabled={!!briefBusy} className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50">
+            {briefBusy === 'preview' ? 'Đang soạn…' : 'Xem trước'}
+          </button>
+          <button
+            onClick={() => brief('send')}
+            disabled={!!briefBusy || !s.briefThreadId}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50"
+          >
+            {briefBusy === 'send' ? 'Đang gửi…' : 'Gửi ngay'}
+          </button>
+          {briefStatus && (
+            <span className={`text-[11px] ${briefStatus.ok ? 'text-slate-500' : 'text-red-600'}`}>
+              Lần gần nhất {new Date(briefStatus.at).toLocaleString('vi-VN')}: {briefStatus.message}
+            </span>
+          )}
+        </div>
+        {briefPreview && <pre className="whitespace-pre-wrap text-[11px] bg-slate-50 rounded-lg p-3 text-slate-800 font-sans">{briefPreview}</pre>}
       </div>
 
       <label className="block text-[11px] text-slate-500">

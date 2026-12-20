@@ -38,6 +38,16 @@ export interface AiSettings {
   /** Tính năng Chat */
   chatSuggest: boolean;
   chatOrder: boolean;
+  /** Đợt 2: dán đơn (sỉ / bánh đặt) dạng chữ → AI điền món ở form Lên việc */
+  taskParse: boolean;
+  /** Đợt 2: AI gợi ý gán lại sản phẩm lạc (Đối chiếu tồn kho) */
+  remapSuggest: boolean;
+  /** Đợt 2: bản tin sáng gửi nhóm Zalo */
+  briefEnabled: boolean;
+  /** Giờ gửi bản tin (HH:mm, giờ VN) */
+  briefTime: string;
+  /** ChatThreads.Id của nhóm Zalo nhận bản tin (0 = chưa chọn) */
+  briefThreadId: number;
   /** Tiệm tự viết: giờ mở cửa, chính sách đặt cọc, ship, đổi trả, câu hay hỏi... AI dựa vào đây để trả lời */
   shopInfo: string;
   /** Cách xưng hô / giọng văn */
@@ -63,12 +73,17 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   maskPhone: true,
   chatSuggest: true,
   chatOrder: true,
+  taskParse: true,
+  remapSuggest: true,
+  briefEnabled: false,
+  briefTime: '07:30',
+  briefThreadId: 0,
   shopInfo: '',
   replyStyle: DEFAULT_REPLY_STYLE,
 };
 
-const BOOL_KEYS: (keyof AiSettings)[] = ['enabled', 'disableThinking', 'maskPhone', 'chatSuggest', 'chatOrder'];
-const NUM_KEYS: (keyof AiSettings)[] = ['dailyBudgetUsd', 'maxCallsPerUser', 'priceInput', 'priceCached', 'priceOutput'];
+const BOOL_KEYS: (keyof AiSettings)[] = ['enabled', 'disableThinking', 'maskPhone', 'chatSuggest', 'chatOrder', 'taskParse', 'remapSuggest', 'briefEnabled'];
+const NUM_KEYS: (keyof AiSettings)[] = ['dailyBudgetUsd', 'maxCallsPerUser', 'priceInput', 'priceCached', 'priceOutput', 'briefThreadId'];
 
 let ready: Promise<void> | null = null;
 
@@ -161,6 +176,7 @@ export async function saveAiSettings(input: Partial<Record<keyof AiSettings, unk
       throw new Error('Địa chỉ API phải bắt đầu bằng https://');
     }
     if ((k === 'shopInfo' || k === 'replyStyle') && v.length > 6000) v = v.slice(0, 6000);
+    if (k === 'briefTime' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw new Error('Giờ gửi bản tin phải dạng HH:mm');
     await executeNonQuery(
       `UPDATE AiSettings SET [Value] = @V, UpdatedBy = @U, UpdatedAt = SYSUTCDATETIME() WHERE [Key] = @K;
        IF @@ROWCOUNT = 0 INSERT INTO AiSettings ([Key], [Value], UpdatedBy, UpdatedAt) VALUES (@K, @V, @U, SYSUTCDATETIME());`,
@@ -265,4 +281,47 @@ export async function usageSummary() {
     })),
     recent,
   };
+}
+
+// ───────────────────────── Khoá phụ (không phải cấu hình) ─────────────────────────
+
+/** Đọc / ghi khoá phụ trong AiSettings (vd `brief_last`, `brief_status`) — không lộ qua getAiSettings. */
+export async function readAiKey(key: string): Promise<string | null> {
+  await ensureAiSchema();
+  const rows = await executeQuery<{ Value: string | null }>('SELECT [Value] FROM AiSettings WHERE [Key] = @K', {
+    K: { type: sql.VarChar(60), value: key },
+  });
+  return rows[0]?.Value ?? null;
+}
+
+export async function writeAiKey(key: string, value: string, by = 'system') {
+  await ensureAiSchema();
+  await executeNonQuery(
+    `UPDATE AiSettings SET [Value] = @V, UpdatedBy = @U, UpdatedAt = SYSUTCDATETIME() WHERE [Key] = @K;
+     IF @@ROWCOUNT = 0 INSERT INTO AiSettings ([Key], [Value], UpdatedBy, UpdatedAt) VALUES (@K, @V, @U, SYSUTCDATETIME());`,
+    {
+      K: { type: sql.VarChar(60), value: key },
+      V: { type: sql.NVarChar(sql.MAX), value },
+      U: { type: sql.NVarChar(100), value: by },
+    }
+  );
+}
+
+/** "Giành" mốc: ghi `value` nếu giá trị hiện tại nhỏ hơn (so chuỗi). true = giành được → được chạy. */
+export async function claimAiKey(key: string, value: string): Promise<boolean> {
+  await ensureAiSchema();
+  const rows = await executeQuery<{ Claimed: number }>(
+    `DECLARE @n INT = 0;
+     UPDATE AiSettings SET [Value] = @V, UpdatedBy = 'system', UpdatedAt = SYSUTCDATETIME()
+       WHERE [Key] = @K AND ([Value] IS NULL OR [Value] < @V);
+     SET @n = @@ROWCOUNT;
+     IF @n = 0 AND NOT EXISTS (SELECT 1 FROM AiSettings WHERE [Key] = @K)
+     BEGIN
+       INSERT INTO AiSettings ([Key], [Value], UpdatedBy, UpdatedAt) VALUES (@K, @V, 'system', SYSUTCDATETIME());
+       SET @n = 1;
+     END
+     SELECT @n AS Claimed;`,
+    { K: { type: sql.VarChar(60), value: key }, V: { type: sql.NVarChar(sql.MAX), value } }
+  );
+  return Number(rows[0]?.Claimed) > 0;
 }

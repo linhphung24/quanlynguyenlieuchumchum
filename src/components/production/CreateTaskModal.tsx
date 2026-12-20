@@ -75,6 +75,11 @@ export default function CreateTaskModal({
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
   const [workflowId, setWorkflowId] = useState<number | ''>('');
   const [menuNames, setMenuNames] = useState<string[]>([]);
+  const [aiParse, setAiParse] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState('');
+  const [parsing, setParsing] = useState(false);
+  const [aiNote, setAiNote] = useState('');
 
   useEffect(() => {
     api<{ workflows: Workflow[] }>('/api/production/workflows?active=1')
@@ -82,6 +87,9 @@ export default function CreateTaskModal({
       .catch((e) => toast('Không tải được quy trình: ' + (e as Error).message, 'error'));
     api<{ items: { Name: string }[] }>('/api/pos/menu?onlyActive=true')
       .then((d) => setMenuNames((d.items || []).map((m) => m.Name)))
+      .catch(() => {});
+    api<{ features?: { taskParse?: boolean } }>('/api/ai/settings')
+      .then((d) => setAiParse(!!d.features?.taskParse))
       .catch(() => {});
   }, [api, toast]);
 
@@ -102,6 +110,49 @@ export default function CreateTaskModal({
   const setRow = (i: number, k: keyof Row, v: string) => setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const itemsTotal = rows.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.price) || 0), 0);
   const money = (n: number) => ceilMoney(n).toLocaleString('vi-VN') + 'đ';
+
+  /** Dán đơn dạng chữ → AI tách món + thông tin khách (chỉ điền form, chưa lưu) */
+  const parsePaste = async () => {
+    if (!pasteText.trim()) return toast('Dán nội dung đơn vào trước', 'error');
+    const hasRows = rows.some((r) => r.name.trim());
+    if (hasRows && !window.confirm('Thay danh sách món đang có bằng kết quả AI đọc?')) return;
+    setParsing(true);
+    try {
+      const { parsed: p } = await api<{ parsed: any }>('/api/production/ai-parse', { method: 'POST', body: { text: pasteText, kind } });
+      if (p.items?.length) {
+        setRows(
+          p.items.map((it: any) => ({
+            name: it.name + (it.note ? ` (${it.note})` : ''),
+            qty: String(it.qty),
+            unit: it.unit || '',
+            price: it.price ? String(it.price) : '',
+          }))
+        );
+      }
+      if (p.customerName && !customer.trim()) setCustomer(p.customerName);
+      if (p.phone && !phone.trim()) setPhone(p.phone);
+      if (p.delivery) setShip(p.delivery === 'delivery');
+      if (p.address && !address.trim()) {
+        setAddress(p.address);
+        setShip(true);
+      }
+      if (p.dueAt) setDue(p.dueAt);
+      if (isOrder && p.cakeMessage && !cakeMessage.trim()) setCakeMessage(p.cakeMessage);
+      if (isOrder && p.deposit && !deposit) setDeposit(String(p.deposit));
+      if (p.note && !detail.trim()) setDetail(p.note);
+      const notes: string[] = [];
+      if (!p.items?.length) notes.push('AI không tìm thấy món nào');
+      if (p.unmatched?.length) notes.push(`Món không khớp Menu bán (kiểm tra lại tên): ${p.unmatched.join(', ')}`);
+      if (p.missing?.length) notes.push(`Còn thiếu: ${p.missing.join(', ')}`);
+      setAiNote(notes.join(' · '));
+      setPasteOpen(false);
+      toast('AI đã điền form — kiểm tra lại trước khi lưu', 'success');
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setParsing(false);
+    }
+  };
 
   const submit = async () => {
     const items = rows
@@ -257,6 +308,32 @@ export default function CreateTaskModal({
               </label>
               {ship && <input className={fieldCls} placeholder="Địa chỉ giao *" value={address} onChange={(e) => setAddress(e.target.value)} />}
             </div>
+          </div>
+        )}
+
+        {aiParse && !isSimple && (
+          <div className="rounded-md border border-dashed border-slate-300 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-600">Có đơn khách gửi dạng chữ (Zalo, Excel)? Dán vào để AI điền khách, giờ nhận và danh sách món.</span>
+              <button className={btnSecondary} onClick={() => setPasteOpen((v) => !v)}>
+                <Icon name="note" /> {pasteOpen ? 'Đóng' : 'Dán đơn (AI)'}
+              </button>
+            </div>
+            {pasteOpen && (
+              <>
+                <textarea
+                  className={textareaCls}
+                  rows={6}
+                  value={pasteText}
+                  onChange={(e) => setPasteText(e.target.value)}
+                  placeholder={'VD:\nQuán cà phê ABC - 0912 345 678\nMai 7h giao 25 Lê Lợi\nSu kem 3 hộp\nBông lan trứng muối 20 cái'}
+                />
+                <button className={btnPrimary} onClick={parsePaste} disabled={parsing}>
+                  {parsing ? 'AI đang đọc…' : 'AI đọc đơn'}
+                </button>
+              </>
+            )}
+            {aiNote && <p className="text-[11px] text-amber-700">{aiNote}</p>}
           </div>
         )}
 

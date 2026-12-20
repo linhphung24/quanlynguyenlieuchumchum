@@ -64,6 +64,14 @@ export function startZaloAlertScheduler() {
     } catch (err) {
       console.error('[group-alerts] scheduler error', err);
     }
+    // Bản tin sáng AI gửi nhóm Zalo (Cài đặt kênh chat → Trợ lý AI)
+    try {
+      const { runScheduledMorningBrief } = await import('@/lib/ai/morningBrief');
+      const r = await runScheduledMorningBrief();
+      if (!r.skipped) console.log(`[morning-brief] ${r.message}`);
+    } catch (err) {
+      console.error('[morning-brief] scheduler error', err);
+    }
     // Tự chấm ra khi hết ca mà quên chấm (chỉ lượt vào từ điện thoại đã xác minh) — chạy trước nhắc chấm ra
     try {
       const { runAutoPunchOut } = await import('@/lib/hr/autoPunchOut');

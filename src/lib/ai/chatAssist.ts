@@ -32,12 +32,12 @@ const ORDER_STATUS_VI: Record<string, string> = {
 
 const PHONE_RE = /(?:\+?84|0)(?:[\s.\-]?\d){8,10}/g;
 
-function maskPhones(s: string) {
+export function maskPhones(s: string) {
   return s.replace(PHONE_RE, (m) => (m.replace(/\D/g, '').length >= 9 ? '[SĐT]' : m));
 }
 
 /** SĐT khách gõ trong hội thoại, tin mới nhất trước */
-function phonesInText(texts: string[]): string[] {
+export function phonesInText(texts: string[]): string[] {
   const out: string[] = [];
   for (let i = texts.length - 1; i >= 0; i--) {
     for (const m of texts[i].match(PHONE_RE) || []) {
@@ -57,11 +57,11 @@ function fmtVnTime(utc: Date | string) {
   const d = new Date(new Date(utc).getTime() + 7 * 3600 * 1000);
   return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
-function nowLine() {
+export function nowLine() {
   const d = vnNow();
   return `${WEEKDAYS[d.getUTCDay()]}, ${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
-const k = (n: number) => (n % 1000 === 0 ? `${n / 1000}k` : `${n.toLocaleString('vi-VN')}đ`);
+export const k = (n: number) => (n % 1000 === 0 ? `${n / 1000}k` : `${n.toLocaleString('vi-VN')}đ`);
 
 // ───────────────────────── Dữ liệu ngữ cảnh ─────────────────────────
 
@@ -115,7 +115,7 @@ function pricesInText(text: string): Set<number> {
   return out;
 }
 
-interface MenuCandidate {
+export interface MenuCandidate {
   id: number;
   name: string;
   category: string;
@@ -124,7 +124,7 @@ interface MenuCandidate {
   available: number | null;
 }
 
-async function relevantMenu(text: string, limit: number) {
+export async function relevantMenu(text: string, limit: number) {
   const [items, tracked] = await Promise.all([
     getShopItems(MAIN_STORE_ID),
     executeQuery<{ MenuItemId: number }>('SELECT DISTINCT MenuItemId FROM FgMovements WHERE Qty > 0 AND StoreId = @St', {
@@ -238,7 +238,7 @@ async function loadThread(threadId: number) {
   return t;
 }
 
-function menuLines(c: MenuCandidate[], withId: boolean) {
+export function menuLines(c: MenuCandidate[], withId: boolean) {
   return c.map(
     (m) =>
       `- ${withId ? `[id ${m.id}] ` : ''}${m.name} (${m.category}${m.unit ? `, ${m.unit}` : ''}): ${k(m.price)}` +

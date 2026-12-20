@@ -33,7 +33,11 @@ export async function GET(req: NextRequest) {
     const groupAlerts = isCron
       ? await import('@/lib/production/groupAlerts').then((m) => m.runGroupAlerts()).catch((e) => ({ sent: 0, message: e.message }))
       : undefined;
-    return NextResponse.json({ ...result, fgExpiry, fgWaste, hrAutoOut, hrRemind, shopPayCancelled, groupAlerts });
+    // Bản tin sáng AI (chống gửi trùng theo ngày)
+    const morningBrief = isCron
+      ? await import('@/lib/ai/morningBrief').then((m) => m.runScheduledMorningBrief()).catch((e) => ({ skipped: true, message: e.message }))
+      : undefined;
+    return NextResponse.json({ ...result, fgExpiry, fgWaste, hrAutoOut, hrRemind, shopPayCancelled, groupAlerts, morningBrief });
   } catch (error: any) {
     console.error('GET /api/alerts/zalo/send error:', error);
     return NextResponse.json(

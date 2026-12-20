@@ -1,17 +1,17 @@
-# Graph Report - quanlynguyenlieuchumchum  (2026-12-20)
+# Graph Report - quanlynguyenlieuchumchum  (2026-12-21)
 
 ## Corpus Check
-- 740 files · ~1,788,624 words
+- 745 files · ~1,794,174 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 114 file(s) not represented in the graph (top: .toml 34, .xml 16, (none) 13)
 
 ## Summary
-- 7794 nodes · 20894 edges · 338 communities (250 shown, 88 thin omitted)
+- 7836 nodes · 21058 edges · 274 communities (206 shown, 68 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 76 edges (avg confidence: 0.84)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8972e657`
+- Built from commit: `898c5422`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -24,18 +24,18 @@
 - env
 - common.ts
 - payroll.ts
-- chat/realtime.dart
+- executeQuery
 - account_screen.dart
 - Icon
 - models.dart
 - workflows.ts
 - devices.ts
-- audit.ts
+- customerAuth.ts
 - expense_screen.dart
 - chat/orders.ts
 - hrTypes.ts
 - shifts.ts
-- unit_labels.dart
+- StatelessWidget
 - mobileAuthService.ts
 - react
 - main.js
@@ -57,7 +57,7 @@
 - transfer_screen.dart
 - track
 - AppDelegate
-- review_tab.dart
+- order_screen.dart
 - chatAssist.ts
 - pngIcon.ts
 - compilerOptions
@@ -69,8 +69,8 @@
 - punch.ts
 - MISA ESIGN Open API (V1.0.0)
 - Kế hoạch app điện thoại (Flutter) cho Chat đa kênh & CRM
-- requirePermission
-- presence.ts
+- requests.ts
+- userService.ts
 - Kỹ năng Quản lý Kiến thức và Tự động Test
 - AppContext.tsx
 - Chum Chum Chat — app điện thoại (Flutter)
@@ -78,15 +78,15 @@
 - hr_timesheet_screen.dart
 - ref_crypto
 - fgExpiry.ts
-- chat/ui/inbox_screen.dart
+- executeNonQuery
 - hr_payslips_screen.dart
 - channel_orders
 - hr/settings.ts
 - lib/session.dart
 - analysis_options.yaml
-- transfers.ts
-- logAudit
-- authToken.ts
+- cashVoucherService.ts
+- getCurrentUser
+- middleware.ts
 - review/route.ts
 - chat/models.dart
 - chat/push.ts
@@ -104,7 +104,7 @@
 - zk.js
 - cakes.ts
 - zk.js
-- groupAlerts.ts
+- inventoryReportService.ts
 - migration_stock_opening_adj.sql
 - migration_customers.sql
 - import_ton_dau_t5_2026.sql
@@ -113,18 +113,18 @@
 - migration_user_groups.sql
 - migration_zalo_oauth.sql
 - compress_uploads.js
-- facebook.ts
-- requests.ts
+- chat/store.ts
+- mobileDevices.ts
 - mobile_tasks/pubspec.yaml
 - create_task_screen.dart
-- zaloAlertService.ts
+- transfers.ts
 - gen_cake_images.js
 - task_extras.dart
 - bankSms.ts
-- RemapProductModal.tsx
+- normalizeProductName
 - hr_common.dart
-- chat/store.ts
-- contacts/[id]/route.ts
+- sendToCustomer.ts
+- ai/settings.ts
 - printing.rs
 - mobile_tasks/analysis_options.yaml
 - Chum Chum Bếp (app giao việc sản xuất)
@@ -137,15 +137,15 @@
 - gioi-thieu/page.tsx
 - PosLabelPrintPage.tsx
 - attendance_screen.dart
-- wasteTasks.ts
+- posTableService.ts
 - MISA MEINVOICE Open API (V1.0.0)
 - index.ts
 - seed_cake_designs.js
 - build
-- inventoryReportService.ts
+- zaloAlertService.ts
 - purge_stock_and_invoices.js
 - [token]/page.tsx
-- EditPaidOrderModal.tsx
+- PosOrderDrawer.tsx
 - Tra cứu & tải hóa đơn
 - Biên lai điện tử
 - Luồng sử dụng (Use cases)
@@ -156,7 +156,7 @@
 - ChumChum Chấm Công (app Windows)
 - Phát hành hóa đơn
 - meinvoice-error-codes.md
-- next
+- requirePermission
 - einvoice/store.ts
 - mobile/lib/config.dart
 - Build app iOS bằng GitHub Actions (không cần máy Mac)
@@ -170,42 +170,41 @@
 - chumchum_bep/MainActivity.kt
 - mssql
 - seed_test_demo.js
-- fgVouchers.ts
-- shop/orders.ts
-- cashVoucherService.ts
+- morningBrief.ts
+- db.ts
+- debtService.ts
 - Thông báo website thương mại điện tử bán hàng — shop.chumchumbakery.com
 - gioi-thieu/layout.tsx
 - send.ts
-- mobile_tasks/lib/ui/login_screen.dart
+- client.ts
 - call_ship_screen.dart
 - ios.yml
 - steps
 - main.rs
-- app/layout.tsx
+- constants.ts
 - Phân hệ Nhân sự & Chấm công — kế hoạch
 - dart:io
-- EditPaidOrderModal.tsx
+- presence.ts
 - status
 - bookings.ts
 - lib/ui/thread_screen.dart
 - in-tem-agent/src/main.js
-- getTask
-- material_request_screen.dart
-- sales_screen.dart
+- Phương án vận hành nhiều cửa hàng — sản xuất tập trung
+- summaryReportService.ts
+- trello.ts
 - build
-- audit.ts
-- lib/ui/inbox_screen.dart
+- zaloAlertScheduler.ts
+- orderText.ts
 - offline.rs
 - lalamove.ts
 - tauri.conf.json
 - offline.js
 - with
-- einvoices/route.ts
-- executeNonQuery
+- einvoices/[id]/route.ts
+- paidEdit.ts
 - net.rs
 - delivery/settings/route.ts
 - with
-- useApp
 - ahamove.ts
 - EInvoicesPage.tsx
 - dependencies
@@ -215,28 +214,20 @@
 - [provider]/route.ts
 - geo.ts
 - runner
-- hr_home_screen.dart
-- Phương án vận hành nhiều cửa hàng — sản xuất tập trung
-- mobile_tasks/lib/ui/widgets.dart
-- order_screen.dart
 - in-tem-agent/package.json
 - mobile_tasks/lib/config.dart
-- presence.ts
+- next
 - fmtMoney
 - cham-cong-agent/build.mjs
-- StatelessWidget
-- mobile/lib/ui/widgets.dart
+- String?
 - customerRequest.ts
 - ChumChum In Tem (app Windows)
 - deploy_test_vps.sh
-- fgExpiryAlert.ts
 - nav.rs
 - updater.rs
-- notifications_screen.dart
 - webprint.rs
 - releases.ts
 - pos/package.json
-- chat/ui/widgets.dart
 - web-pos.json
 - zaloOA.ts
 - ChumChum POS — app bán hàng Windows (Tauri 2)
@@ -246,86 +237,31 @@
 - product_picker.dart
 - chumchum-pos
 - scripts
-- hub_shell.dart
-- MaterialPageRoute
 - migrate_chat_schema.js
-- permissionService.ts
+- mobile/dashboard/route.ts
 - tailwind.config.ts
 - ImageUpload.tsx
 - TextPicker.tsx
-- CreateTaskScreen
-- mobile_tasks/lib/main.dart
 - migrate_optimize_product_indexes.js
 - migrate_pos_schema.js
-- sellCheck.ts
-- advance/route.ts
-- package:flutter/material.dart
-- PosTablesPage.tsx
-- labelPrint.ts
-- StatefulWidget
-- sales_format.dart
-- finished_tasks_screen.dart
-- package:flutter/material.dart
-- fcm.ts
-- presence.dart
-- app_services.dart
-- services/realtime.dart
-- review_common.dart
-- package:dio/dio.dart
-- production/push.ts
-- profileShape.ts
-- PosOrderDrawer.tsx
-- ../api.dart
-- services/push.dart
 - Map
-- desktop.ts
-- home_shell.dart
-- getEInvoiceSettings
-- mobile/lib/ui/login_screen.dart
-- ../session.dart
-- List
-- ../config.dart
-- package:flutter/foundation.dart
-- String?
-- package:dio/dio.dart
-- WidgetsBindingObserver
+- groups.ts
+- profileShape.ts
 - importPunches.ts
 - seed_pos_products.js
-- CreateExpenseScreen
 - check_schema.js
 - migrate_barcode_schema.js
-- inbox.ts
 - migrate_customers_and_notes.js
 - migrate_opening_cost_price.js
-- HrTimesheetPage.tsx
-- customer-display/page.tsx
-- ExpenseDetailScreen
-- ChangeNotifier
-- _InboxScreenState
-- InheritedWidget
-- _LoginScreenState
-- _ThreadScreenState
-- _TasksScreenState
-- CreateRequestScreen
-- _EmployeePickerScreen
-- RequestDetailScreen
-- RequestsScreen
-- _CompanyViewState
-- _MyTimesheetViewState
-- TimesheetScreen
-- ThreadOrdersSheet
-- CallShipScreen
-- ShipStatusBox
-- StepScreen
 
 ## God Nodes (most connected - your core abstractions)
-1. `executeNonQuery()` - 373 edges
+1. `executeNonQuery()` - 374 edges
 2. `useApp()` - 244 edges
 3. `Icon()` - 224 edges
-4. `next` - 219 edges
-5. `logAudit()` - 214 edges
-6. `requirePermission()` - 186 edges
-7. `executeQuery()` - 153 edges
+4. `next` - 221 edges
+5. `logAudit()` - 215 edges
+6. `requirePermission()` - 188 edges
+7. `executeQuery()` - 157 edges
 8. `react` - 141 edges
 9. `useChatApi()` - 119 edges
 10. `Spinner()` - 114 edges
@@ -335,21 +271,21 @@
   docs/hr-attendance-plan.md → src/lib/hr/punch.ts
 - `5. POS theo cửa hàng` --references--> `deductFgForPosOrder()`  [INFERRED]
   docs/multi-store-plan.md → src/lib/pos/fgSale.ts
-- `10. Lộ trình` --references--> `getPosStock()`  [INFERRED]
-  docs/multi-store-plan.md → src/lib/pos/sellCheck.ts
-- `10. Lộ trình` --references--> `getShopItems()`  [INFERRED]
-  docs/multi-store-plan.md → src/lib/shop/catalog.ts
-- `10. Lộ trình` --references--> `computeFgExpiry()`  [INFERRED]
-  docs/multi-store-plan.md → src/lib/production/fgExpiry.ts
+- `Code` --references--> `sendStoredFilesToThread()`  [INFERRED]
+  docs/production-app-plan.md → src/lib/chat/send.ts
+- `Code` --references--> `updateChatOrderStatus()`  [INFERRED]
+  docs/production-app-plan.md → src/lib/chat/orders.ts
+- `POST {computerName}:12019/api/SignXML — Ký số dữ liệu XML` --references--> `Message`  [INFERRED]
+  docs/misa/meinvoice-api.md → src/components/chat/ChatInboxPage.tsx
 
 ## Import Cycles
 - None detected.
 
-## Communities (338 total, 88 thin omitted)
+## Communities (274 total, 68 thin omitted)
 
 ### Community 0 - "vnDateStr"
-Cohesion: 0.08
-Nodes (72): dynamic, GET(), dynamic, GET(), dynamic, GET(), POST(), GET() (+64 more)
+Cohesion: 0.13
+Nodes (42): dynamic, GET(), dynamic, GET(), dynamic, GET(), dynamic, GET() (+34 more)
 
 ### Community 1 - "edit_order_screen.dart"
 Cohesion: 0.06
@@ -360,8 +296,8 @@ Cohesion: 0.10
 Nodes (7): binding, main, _pass, _server, _user, wait, main
 
 ### Community 3 - "dashboard_screen.dart"
-Cohesion: 0.05
-Nodes (35): _accountCard, alert, _attendanceTile, big, bigLabel, build, _chatSub, _chatTile (+27 more)
+Cohesion: 0.02
+Nodes (82): HomeShell, _HomeShellState, _SettingsScreenState, _accountCard, alert, _attendanceTile, big, bigLabel (+74 more)
 
 ### Community 4 - "mobile_tasks/lib/models.dart"
 Cohesion: 0.01
@@ -372,68 +308,68 @@ Cohesion: 0.18
 Nodes (11): ASC_ISSUER_ID, ASC_KEY_ID, ASC_PRIVATE_KEY, P12, P12_BASE64, P12_PASSWORD, PROFILE, PROFILE_BASE64 (+3 more)
 
 ### Community 6 - "common.ts"
-Cohesion: 0.11
-Nodes (37): dynamic, GET(), POST(), PUT(), dynamic, GET(), ALLOWED_KEYS, dynamic (+29 more)
+Cohesion: 0.10
+Nodes (35): dynamic, GET(), PUT(), dynamic, GET(), html(), runtime, dynamic (+27 more)
 
 ### Community 7 - "payroll.ts"
 Cohesion: 0.12
-Nodes (35): dynamic, GET(), POST(), ADJ_KINDS, AdjKind, assertDraft(), CASUAL_TAX_RATE, computePayroll() (+27 more)
+Nodes (38): dynamic, POST(), dynamic, GET(), POST(), logAudit(), ADJ_KINDS, AdjKind (+30 more)
 
-### Community 8 - "chat/realtime.dart"
-Cohesion: 0.11
-Nodes (15): api, _cancel, ChatEvent, ChatRealtime, _ctl, data, direction, events (+7 more)
+### Community 8 - "executeQuery"
+Cohesion: 0.06
+Nodes (60): dynamic, GET(), runtime, dynamic, GET(), POST(), GET(), dynamic (+52 more)
 
 ### Community 9 - "account_screen.dart"
 Cohesion: 0.05
 Nodes (43): AccountScreen, _AccountScreenState, action, _address, _apply, _birthday, _busy, _changeAvatar (+35 more)
 
 ### Community 10 - "Icon"
-Cohesion: 0.06
-Nodes (92): BoardTab, ACTORS, blankDraft(), Draft, KIND_HINT, LABEL_KINDS, newStep(), PHASE_RANK (+84 more)
+Cohesion: 0.05
+Nodes (114): ACTORS, blankDraft(), Draft, FlowStrip(), KIND_HINT, LABEL_KINDS, newStep(), PHASE_RANK (+106 more)
 
 ### Community 11 - "models.dart"
 Cohesion: 0.05
 Nodes (40): accountActive, accountAvatar, accountId, accountName, asBool, asDate, asInt, assignedTo (+32 more)
 
 ### Community 12 - "workflows.ts"
-Cohesion: 0.05
-Nodes (76): DELETE(), dynamic, PUT(), runtime, dynamic, GET(), POST(), runtime (+68 more)
+Cohesion: 0.04
+Nodes (86): 6. Tổ nhân sự và công việc theo cửa hàng, DELETE(), dynamic, PUT(), runtime, dynamic, GET(), POST() (+78 more)
 
 ### Community 13 - "devices.ts"
 Cohesion: 0.13
 Nodes (41): device(), dynamic, GET(), POST(), runtime, DELETE(), dynamic, fail() (+33 more)
 
-### Community 14 - "audit.ts"
-Cohesion: 0.05
-Nodes (104): dynamic, POST(), runtime, GET(), DELETE(), dynamic, POST(), runtime (+96 more)
+### Community 14 - "customerAuth.ts"
+Cohesion: 0.10
+Nodes (55): dynamic, fail(), GET(), noStore, POST(), PUT(), runtime, dynamic (+47 more)
 
 ### Community 15 - "expense_screen.dart"
-Cohesion: 0.06
-Nodes (32): _add, _amount, _amountValue, build, _busy, _cancel, _changed, _content (+24 more)
+Cohesion: 0.04
+Nodes (49): _add, _amount, _amountValue, build, _busy, _cancel, _changed, _content (+41 more)
 
 ### Community 16 - "chat/orders.ts"
 Cohesion: 0.08
-Nodes (48): confirmPaymentManually(), dynamic, PATCH(), POST(), runtime, dynamic, POST(), emitChat() (+40 more)
+Nodes (43): confirmPaymentManually(), dynamic, PATCH(), POST(), runtime, dynamic, GET(), runtime (+35 more)
 
 ### Community 17 - "hrTypes.ts"
-Cohesion: 0.03
-Nodes (139): Balance, DAY_TYPES, HrCreateRequestModal(), APPS, Dash, PAYROLL_STATUS, Tone, TONES (+131 more)
+Cohesion: 0.02
+Nodes (178): BoardRow, HrAttendancePage(), methodText(), stripVn(), VoidModal(), Balance, DAY_TYPES, HrCreateRequestModal() (+170 more)
 
 ### Community 18 - "shifts.ts"
-Cohesion: 0.09
-Nodes (61): salesSummary(), dynamic, GET(), POST(), vnd(), dynamic, GET(), POST() (+53 more)
+Cohesion: 0.15
+Nodes (31): dynamic, GET(), POST(), vnd(), dynamic, GET(), POST(), vnd() (+23 more)
 
-### Community 19 - "unit_labels.dart"
-Cohesion: 0.07
-Nodes (28): code, createState, dispose, _i, id, index, initial, itemName (+20 more)
+### Community 19 - "StatelessWidget"
+Cohesion: 0.03
+Nodes (80): _PunchTile, _FabItem, RequestCard, _DayTable, _KpiCard, _MiniStat, _PunchTable, _SubTab (+72 more)
 
 ### Community 20 - "mobileAuthService.ts"
-Cohesion: 0.05
-Nodes (57): dynamic, POST(), runtime, dynamic, POST(), runtime, dynamic, runtime (+49 more)
+Cohesion: 0.07
+Nodes (44): dynamic, POST(), runtime, GET(), dynamic, POST(), runtime, dynamic (+36 more)
 
 ### Community 21 - "react"
 Cohesion: 0.04
-Nodes (124): react, xlsx, Card(), DeliverySettingsPage(), Field(), HookRow(), Hooks, Settings (+116 more)
+Nodes (179): xlsx, Card(), DeliverySettingsPage(), Field(), HookRow(), Hooks, Settings, Filter (+171 more)
 
 ### Community 22 - "main.js"
 Cohesion: 0.11
@@ -452,16 +388,16 @@ Cohesion: 0.05
 Nodes (40): absoluteUrl, accessToken, ApiClient, AuthStore, baseUrl, clear, companyLabel, companyName (+32 more)
 
 ### Community 26 - "app/page.tsx"
-Cohesion: 0.07
-Nodes (68): AccountingDashboardPage, AuditLogPage, BatchesPage, CashReportPage, CashVouchersPage, ChatCustomersPage, ChatInboxPage, ChatOrdersPage (+60 more)
+Cohesion: 0.05
+Nodes (91): AccountingDashboardPage, AuditLogPage, BatchesPage, CashReportPage, CashVouchersPage, ChatCustomersPage, ChatInboxPage, ChatOrdersPage (+83 more)
 
 ### Community 27 - "tasks_screen.dart"
-Cohesion: 0.03
-Nodes (67): ad, _applyBoard, bd, BoardColumn, boardColumns, boardIcons, bucket, busy (+59 more)
+Cohesion: 0.02
+Nodes (91): build, _openThread, build, _punchBody, openHrTarget, _go, _openEmployee, build (+83 more)
 
 ### Community 28 - "chatClient.ts"
-Cohesion: 0.07
-Nodes (61): AiSettingsCard(), FEATURE_LABELS, Provider, Settings, UsageRow, usd(), Channel, CHANNEL_META (+53 more)
+Cohesion: 0.04
+Nodes (115): BoardTabsEditor(), GroupAlertsEditor(), KitchenAppPage(), MembersFilterView(), ShopAdminPage(), ShopCategoriesTab(), fmtDt(), ShopCustomersTab() (+107 more)
 
 ### Community 29 - "package.json"
 Cohesion: 0.11
@@ -477,7 +413,7 @@ Nodes (17): with, cache, channel, distribution, flutter-version, if-no-files-fou
 
 ### Community 32 - "zaloPersonal.ts"
 Cohesion: 0.09
-Nodes (36): dynamic, GET(), runtime, GET(), ChatEvent, g, getChatBus(), listAccounts() (+28 more)
+Nodes (42): DELETE(), dynamic, maxDuration, POST(), runtime, GET(), Attachment, disconnectAccount() (+34 more)
 
 ### Community 33 - "A. Làm 1 lần trên Google Play Console"
 Cohesion: 0.09
@@ -489,19 +425,19 @@ Nodes (23): dependencies, cached_network_image, dio, firebase_core, firebase_mes
 
 ### Community 35 - "thread_orders.dart"
 Cohesion: 0.04
-Nodes (48): activeCount, address, at, _body, build, cakeMessage, _card, channel (+40 more)
+Nodes (50): activeCount, address, at, _body, build, cakeMessage, _card, channel (+42 more)
 
 ### Community 36 - "import_ipos_menu.js"
 Cohesion: 0.19
 Nodes (13): APPLY, args, clean(), config, crypto, downloadImage(), fetchMenu(), fs (+5 more)
 
 ### Community 37 - "config.ts"
-Cohesion: 0.09
-Nodes (42): dynamic, GET(), PATCH(), POST(), PUT(), DELETE(), dynamic, GET() (+34 more)
+Cohesion: 0.06
+Nodes (58): dynamic, GET(), PATCH(), POST(), PUT(), DELETE(), dynamic, GET() (+50 more)
 
 ### Community 38 - "transfer_screen.dart"
-Cohesion: 0.06
-Nodes (35): _add, _addAllInStock, build, category, code, createState, didChangeDependencies, dispose (+27 more)
+Cohesion: 0.03
+Nodes (67): _add, _all, build, category, code, createState, didChangeDependencies, dispose (+59 more)
 
 ### Community 39 - "track"
 Cohesion: 0.18
@@ -511,13 +447,13 @@ Nodes (11): description, required, type, build_number, track, workflow_dispatch,
 Cohesion: 0.08
 Nodes (9): Flutter, AppDelegate, SceneDelegate, RunnerTests, AppDelegate, SceneDelegate, RunnerTests, UIKit (+1 more)
 
-### Community 41 - "review_tab.dart"
-Cohesion: 0.08
-Nodes (22): _approveSelected, _approving, build, createState, _error, _filter, _id, initState (+14 more)
+### Community 41 - "order_screen.dart"
+Cohesion: 0.03
+Nodes (75): _actions, _approve, _body, build, _busy, _buyer, _changed, createState (+67 more)
 
 ### Community 42 - "chatAssist.ts"
-Cohesion: 0.11
-Nodes (37): dynamic, POST(), ExtractedOrder, extractOrder(), fmtVnTime(), k(), loadThread(), loadTranscript() (+29 more)
+Cohesion: 0.16
+Nodes (25): dynamic, POST(), ExtractedOrder, extractOrder(), fmtVnTime(), k(), loadThread(), loadTranscript() (+17 more)
 
 ### Community 43 - "pngIcon.ts"
 Cohesion: 0.15
@@ -529,23 +465,23 @@ Nodes (18): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModu
 
 ### Community 45 - "hr_requests_screen.dart"
 Cohesion: 0.03
-Nodes (70): _act, _addPhotos, _balance, _brFrom, _brTo, build, _busy, canDecide (+62 more)
+Nodes (78): _act, _addPhotos, _balance, _brFrom, _brTo, build, _busy, canDecide (+70 more)
 
 ### Community 47 - "close_shift_screen.dart"
 Cohesion: 0.06
 Nodes (31): _actual, build, _byTotal, _cashDiff, CloseShiftScreen, _CloseShiftScreenState, _confirm, _countCtrls (+23 more)
 
 ### Community 48 - "chat/ui/thread_screen.dart"
-Cohesion: 0.04
-Nodes (49): accountName, _aiBusy, _aiEnabled, _aiSuggest, _api, _applyThread, _base, _buildComposer (+41 more)
+Cohesion: 0.02
+Nodes (89): _InboxScreenState, _ThreadScreenState, accountCount, ChatScope, ChatServices, of, openThreadId, realtime (+81 more)
 
 ### Community 49 - "task_detail_screen.dart"
 Cohesion: 0.04
 Nodes (42): _action, _actions, api, _body, bold, build, _busy, _canEdit (+34 more)
 
 ### Community 50 - "punch.ts"
-Cohesion: 0.10
-Nodes (35): dynamic, POST(), dynamic, GET(), getLocationSecret(), HrLocation, HrShift, PunchMethod (+27 more)
+Cohesion: 0.08
+Nodes (54): dynamic, POST(), dynamic, GET(), claim(), runAutoPunchOut(), HrLocation, HrShift (+46 more)
 
 ### Community 51 - "MISA ESIGN Open API (V1.0.0)"
 Cohesion: 0.09
@@ -555,21 +491,21 @@ Nodes (21): Authentication, Changelog, Chứng thư số, Các mã lỗi thườ
 Cohesion: 0.17
 Nodes (11): 0. Có cần làm app riêng ngay không?, 1.1 Xác thực bằng token (ưu tiên cao nhất), 1.2 Thông báo đẩy cho app gốc (FCM), 1.3 Chuẩn hoá API cho client ngoài, 1. Việc bắt buộc ở backend trước khi làm app, 2. Kiến trúc app Flutter, 3. Lộ trình, 4. API app sẽ dùng (đã có sẵn) (+3 more)
 
-### Community 53 - "requirePermission"
-Cohesion: 0.09
-Nodes (30): dynamic, POST(), dynamic, GET(), dynamic, POST(), DELETE(), dynamic (+22 more)
+### Community 53 - "requests.ts"
+Cohesion: 0.10
+Nodes (43): dynamic, GET(), dynamic, POST(), dynamic, GET(), dynamic, POST() (+35 more)
 
-### Community 54 - "presence.ts"
-Cohesion: 0.16
-Nodes (25): dynamic, GET(), POST(), dynamic, fail(), GET(), POST(), approvedDeviceMap() (+17 more)
+### Community 54 - "userService.ts"
+Cohesion: 0.06
+Nodes (80): dynamic, POST(), runtime, DELETE(), dynamic, POST(), runtime, dynamic (+72 more)
 
 ### Community 55 - "Kỹ năng Quản lý Kiến thức và Tự động Test"
 Cohesion: 0.20
 Nodes (7): 1. Thông tin kết nối, 2. Quy tắc thiết kế/viết code DB, Quy tắc Cơ sở dữ liệu, 1. Kiến thức Nghiệp vụ và Code (Knowledge Base), 2. Quy trình Tự động Test (Auto Testing Workflow), 3. Tiêu chí Báo cáo (Reporting), Kỹ năng Quản lý Kiến thức và Tự động Test
 
 ### Community 56 - "AppContext.tsx"
-Cohesion: 0.05
-Nodes (57): blank(), BoardConfig, BoardStatus, CandidateUser, DUE_LABELS, FULFILL_LABELS, Group, GROUP_COLORS (+49 more)
+Cohesion: 0.08
+Nodes (30): AuthScreen(), Avatar(), deviceName(), QuickEntry, readEntries(), sortEntries(), writeEntries(), APPS (+22 more)
 
 ### Community 57 - "Chum Chum Chat — app điện thoại (Flutter)"
 Cohesion: 0.25
@@ -581,23 +517,23 @@ Nodes (8): batch_deductions, batches, idx_batches_exp_date, idx_batches_inv_id, 
 
 ### Community 59 - "hr_timesheet_screen.dart"
 Cohesion: 0.04
-Nodes (43): active, alert, _board, _boardList, build, _canBoard, color, _content (+35 more)
+Nodes (49): active, alert, _board, _boardList, build, _canBoard, color, _CompanyView (+41 more)
 
 ### Community 60 - "ref_crypto"
 Cohesion: 0.40
 Nodes (5): config, crypto, hashPassword(), main(), sql
 
 ### Community 61 - "fgExpiry.ts"
-Cohesion: 0.15
-Nodes (27): dynamic, GET(), PUT(), runtime, addDays(), clampDays(), computeFgExpiry(), computeLotQueues() (+19 more)
+Cohesion: 0.05
+Nodes (71): 10. Lộ trình, dynamic, POST(), runtime, dynamic, GET(), POST(), PUT() (+63 more)
 
-### Community 62 - "chat/ui/inbox_screen.dart"
-Cohesion: 0.06
-Nodes (29): _accountId, _accounts, _buildList, _channel, _channelAccounts, createState, didChangeDependencies, dispose (+21 more)
+### Community 62 - "executeNonQuery"
+Cohesion: 0.09
+Nodes (28): POST(), DELETE(), PUT(), POST(), DELETE(), dynamic, ensureQrColumns(), GET() (+20 more)
 
 ### Community 63 - "hr_payslips_screen.dart"
-Cohesion: 0.07
-Nodes (28): build, _busy, _c, _cache, _cacheAt, createState, dispose, _error (+20 more)
+Cohesion: 0.04
+Nodes (55): _LoginScreenState, build, _busy, _c, _cache, _cacheAt, createState, dispose (+47 more)
 
 ### Community 64 - "channel_orders"
 Cohesion: 0.36
@@ -605,47 +541,47 @@ Nodes (7): channel_orders, idx_channel_orders_sig, idx_channel_orders_thread, ch
 
 ### Community 65 - "hr/settings.ts"
 Cohesion: 0.10
-Nodes (39): dynamic, GET(), POST(), isAttendanceEnabled(), samplePayslip(), HrRequest, RequestType, ensureHrSchema() (+31 more)
+Nodes (40): dynamic, GET(), POST(), samplePayslip(), HrRequest, LeaveBalance, RequestType, ensureHrSchema() (+32 more)
 
 ### Community 66 - "lib/session.dart"
-Cohesion: 0.04
-Nodes (52): absoluteUrl, api, AppModule, attendance, avatarUrl, baseUrl, _bestLoginError, canAssign (+44 more)
+Cohesion: 0.03
+Nodes (66): accountCount, AppScope, messengerKey, navigatorKey, of, openThreadId, push, realtime (+58 more)
 
 ### Community 67 - "analysis_options.yaml"
 Cohesion: 0.50
 Nodes (3): analyzer, exclude, include
 
-### Community 68 - "transfers.ts"
-Cohesion: 0.08
-Nodes (40): dynamic, GET(), runtime, returnUnitsToStore(), adjustFgStock(), ensureFgSchema(), FG_KIND_LABELS, FG_KINDS (+32 more)
+### Community 68 - "cashVoucherService.ts"
+Cohesion: 0.12
+Nodes (24): dynamic, GET(), POST(), dynamic, GET(), DELETE(), GET(), PUT() (+16 more)
 
-### Community 69 - "logAudit"
-Cohesion: 0.05
-Nodes (92): POST(), GET(), DELETE(), GET(), PUT(), GET(), POST(), POST() (+84 more)
+### Community 69 - "getCurrentUser"
+Cohesion: 0.09
+Nodes (41): GET(), POST(), POST(), GET(), POST(), DELETE(), GET(), PUT() (+33 more)
 
-### Community 70 - "authToken.ts"
+### Community 70 - "middleware.ts"
 Cohesion: 0.16
 Nodes (18): SESSION_COOKIE, config, isPublic(), isShopHost(), middleware(), PUBLIC_EXACT, PUBLIC_PREFIX, publicOrigin() (+10 more)
 
 ### Community 71 - "review/route.ts"
-Cohesion: 0.23
-Nodes (20): dynamic, GET(), guard(), POST(), runtime, POST(), canReviewSales(), DraftResult (+12 more)
+Cohesion: 0.19
+Nodes (25): dynamic, GET(), guard(), POST(), runtime, dynamic, GET(), runtime (+17 more)
 
 ### Community 72 - "chat/models.dart"
 Cohesion: 0.05
 Nodes (41): accountActive, accountAvatar, accountId, accountName, asBool, asDate, asInt, assignedTo (+33 more)
 
 ### Community 73 - "chat/push.ts"
-Cohesion: 0.13
-Nodes (30): DELETE(), dynamic, GET(), POST(), runtime, DELETE(), dynamic, GET() (+22 more)
+Cohesion: 0.10
+Nodes (42): DELETE(), dynamic, GET(), POST(), runtime, DELETE(), dynamic, GET() (+34 more)
 
 ### Community 74 - "meinvoice.ts"
-Cohesion: 0.25
-Nodes (19): POST(), authed(), fail(), field(), getCertificates(), getStatus(), getTemplates(), getToken() (+11 more)
+Cohesion: 0.17
+Nodes (26): connInfo(), dynamic, GET(), POST(), PUT(), runtime, authed(), fail() (+18 more)
 
 ### Community 75 - "step_screen.dart"
 Cohesion: 0.04
-Nodes (45): _addTile, build, _camera, _canPartial, _checklistLeft, _cl, _cnt, _countAt (+37 more)
+Nodes (47): _addTile, build, _camera, _canPartial, _checklistLeft, _cl, _cnt, _countAt (+39 more)
 
 ### Community 76 - "with"
 Cohesion: 0.06
@@ -656,16 +592,16 @@ Cohesion: 0.14
 Nodes (16): zkteco-js, dependencies, zkteco-js@1.7.2, description, devDependencies, esbuild@^0.28.2, postject@^1.0.0-alpha.6, esbuild (+8 more)
 
 ### Community 95 - "cakes.ts"
-Cohesion: 0.13
-Nodes (30): dynamic, GET(), POST(), runtime, sizesText(), dynamic, GET(), runtime (+22 more)
+Cohesion: 0.12
+Nodes (35): dynamic, GET(), POST(), runtime, sizesText(), dynamic, GET(), runtime (+27 more)
 
 ### Community 96 - "zk.js"
 Cohesion: 0.33
 Nodes (13): clean(), errText(), pad(), readAll(), readInfo(), safe(), syncClock(), testDevice() (+5 more)
 
-### Community 97 - "groupAlerts.ts"
+### Community 97 - "inventoryReportService.ts"
 Cohesion: 0.14
-Nodes (28): dynamic, GET(), POST(), PUT(), runtime, claim(), clampInt(), DEFAULT_GROUP_ALERTS (+20 more)
+Nodes (25): GET(), GET(), AGING_BUCKETS, AgingBucketKey, AgingRow, eff(), emptyBuckets(), ExpiryRow (+17 more)
 
 ### Community 98 - "migration_stock_opening_adj.sql"
 Cohesion: 0.83
@@ -675,13 +611,13 @@ Nodes (3): set_updated_at(), stock_opening_adj, trg_stock_opening_adj_updated_at
 Cohesion: 0.20
 Nodes (10): APPLY, DIR, fmtMB(), fs, loadSharp(), main(), MAX_SIDE, OLDER_DAYS (+2 more)
 
-### Community 107 - "facebook.ts"
-Cohesion: 0.11
-Nodes (28): dynamic, GET(), html(), runtime, dynamic, GET(), POST(), runtime (+20 more)
+### Community 107 - "chat/store.ts"
+Cohesion: 0.18
+Nodes (23): dynamic, GET(), POST(), runtime, completeFbOAuth(), fbProfile(), getFbAppCreds(), graphError() (+15 more)
 
-### Community 108 - "requests.ts"
-Cohesion: 0.11
-Nodes (41): dynamic, GET(), dynamic, GET(), dynamic, POST(), dynamic, GET() (+33 more)
+### Community 108 - "mobileDevices.ts"
+Cohesion: 0.18
+Nodes (22): dynamic, fail(), GET(), POST(), cleanId(), cleanName(), cleanPlatform(), countPendingDevices() (+14 more)
 
 ### Community 125 - "mobile_tasks/pubspec.yaml"
 Cohesion: 0.05
@@ -689,11 +625,11 @@ Nodes (42): dependencies, cached_network_image, dio, firebase_core, firebase_mes
 
 ### Community 126 - "create_task_screen.dart"
 Cohesion: 0.03
-Nodes (69): _accessories, _addRefPhotos, _address, _assignee, build, _busy, _cakeMsg, createState (+61 more)
+Nodes (71): _accessories, _addRefPhotos, _address, _assignee, build, _busy, _cakeMsg, createState (+63 more)
 
-### Community 127 - "zaloAlertService.ts"
-Cohesion: 0.16
-Nodes (27): dynamic, GET(), POST(), dynamic, GET(), POST(), dynamic, POST() (+19 more)
+### Community 127 - "transfers.ts"
+Cohesion: 0.13
+Nodes (24): dynamic, GET(), runtime, returnUnitsToStore(), applyTransferDispatch(), applyTransferReceive(), DiscrepancyLine, fmtQ() (+16 more)
 
 ### Community 128 - "gen_cake_images.js"
 Cohesion: 0.11
@@ -707,21 +643,21 @@ Nodes (38): _add, _adding, api, _attach, build, _busy, c, ChecklistSection (+30 
 Cohesion: 0.16
 Nodes (22): dynamic, POST(), runtime, dynamic, GET(), POST(), runtime, checkSmsKey() (+14 more)
 
-### Community 131 - "RemapProductModal.tsx"
-Cohesion: 0.15
-Nodes (17): CODE_HEADERS, findCol(), ImportIssue, NAME_HEADERS, OpeningStockRow, QTY_HEADERS, Conflict, ConflictMode (+9 more)
+### Community 131 - "normalizeProductName"
+Cohesion: 0.38
+Nodes (8): parseJsonLoose(), Prod, RemapPick, suggestRemap(), NameSuggestion, normalizeProductName(), suggestProducts(), tokens()
 
 ### Community 132 - "hr_common.dart"
-Cohesion: 0.05
-Nodes (36): badge, build, child, color, d, hrApiError, hrAppBar, HrAppIcon (+28 more)
+Cohesion: 0.02
+Nodes (73): badge, build, child, color, d, hrApiError, hrAppBar, HrAppIcon (+65 more)
 
-### Community 133 - "chat/store.ts"
-Cohesion: 0.16
-Nodes (25): getThreadPhoneOrders(), PHONE_SQL(), PhoneOrder, tail9(), CUSTOMER_ZALO_SETTING, CustomerTarget, findByPhoneOnPersonal(), findOnAnyAccount() (+17 more)
+### Community 133 - "sendToCustomer.ts"
+Cohesion: 0.15
+Nodes (24): POST(), GET(), cleanTags(), createCustomerFromChat(), updateCrmCustomer(), getThreadPhoneOrders(), PHONE_SQL(), PhoneOrder (+16 more)
 
-### Community 134 - "contacts/[id]/route.ts"
+### Community 134 - "ai/settings.ts"
 Cohesion: 0.18
-Nodes (15): dynamic, POST(), dynamic, GET(), PUT(), dynamic, GET(), cleanTags() (+7 more)
+Nodes (22): dynamic, GET(), POST(), PUT(), getBriefStatus(), AI_PROVIDERS, AiProvider, BOOL_KEYS (+14 more)
 
 ### Community 135 - "printing.rs"
 Cohesion: 0.10
@@ -740,44 +676,44 @@ Cohesion: 0.22
 Nodes (8): concurrency, cancel-in-progress, group, jobs, name, on, push, tags
 
 ### Community 139 - "tasks.ts"
-Cohesion: 0.08
-Nodes (74): fmtPickupTime(), unitCount(), applyTaskStock(), firstLine(), resolveMenuItemIds(), requireActiveGroup(), createLabelJob(), notifyTask() (+66 more)
+Cohesion: 0.05
+Nodes (114): Code, dynamic, GET(), runtime, dynamic, GET(), PATCH(), runtime (+106 more)
 
 ### Community 140 - "Tạo hóa đơn nháp"
 Cohesion: 0.18
 Nodes (11): DELETE /invoiceweb/delete — Xóa hóa đơn nháp, GET /invoiceweb/viewrefid — Xem trước hóa đơn (RefID), POST /invoiceweb/getlist — Lấy DS hóa đơn (RefID), POST /invoiceweb/insert — Tạo hóa đơn nháp, POST /invoiceweb/paging/calculating — Lấy phân trang HĐ từ MTT, POST /invoiceweb/paging — Lấy phân trang HĐ thường, POST /invoiceweb/preview — Xem trước hóa đơn (json), POST /invoiceweb/templates — Lấy DS mẫu hóa đơn (+3 more)
 
 ### Community 145 - "fgUnits.ts"
-Cohesion: 0.14
-Nodes (25): dynamic, GET(), runtime, dynamic, GET(), PATCH(), runtime, closeUnit() (+17 more)
+Cohesion: 0.09
+Nodes (43): dynamic, GET(), runtime, GET(), POST(), POST(), dynamic, GET() (+35 more)
 
 ### Community 146 - "lib/push.dart"
-Cohesion: 0.07
-Nodes (26): api, available, _chat, chatMode, detach, enableWeb, hr, _loadChatMode (+18 more)
+Cohesion: 0.03
+Nodes (57): android, DefaultFirebaseOptions, firebaseBackgroundHandler, hrDeviceId, id, isPresenceMessage, reportPresence, _storage (+49 more)
 
 ### Community 147 - "gioi-thieu/page.tsx"
 Cohesion: 0.08
-Nodes (43): dynamic, GET(), CompanyPage(), dynamic, HeroVisual(), mapsLink(), pickShowcase(), safe() (+35 more)
+Nodes (42): dynamic, GET(), CompanyPage(), dynamic, HeroVisual(), mapsLink(), pickShowcase(), safe() (+34 more)
 
 ### Community 148 - "PosLabelPrintPage.tsx"
-Cohesion: 0.15
-Nodes (24): fmtDay(), fmtTime(), ItemInfo, JobItem, LabelJobRow, PosLabelJobsView(), codeOf(), fmtShort() (+16 more)
+Cohesion: 0.10
+Nodes (43): fmtDay(), fmtTime(), ItemInfo, JobItem, LabelJobRow, PosLabelJobsView(), codeOf(), fmtShort() (+35 more)
 
 ### Community 149 - "attendance_screen.dart"
 Cohesion: 0.04
 Nodes (41): _anyMethod, _askAlwaysLocation, build, _busy, _Card, _checkLocPerm, child, _clock (+33 more)
 
-### Community 150 - "wasteTasks.ts"
-Cohesion: 0.17
-Nodes (16): dynamic, GET(), runtime, FgLot, addDay(), AUTO_WASTE_USER, ddmm(), getPendingWasteByItem() (+8 more)
+### Community 150 - "posTableService.ts"
+Cohesion: 0.19
+Nodes (21): DELETE(), GET(), getSafeHeaderUser(), POST(), PUT(), DELETE(), GET(), POST() (+13 more)
 
 ### Community 151 - "MISA MEINVOICE Open API (V1.0.0)"
 Cohesion: 0.20
 Nodes (9): Authentication, Changelog, Chứng thư số, GET /invoice/get-certificates — Lấy danh sách chứng thư số, GET /invoice/templates — Lấy danh sách mẫu hóa đơn, MISA MEINVOICE Open API (V1.0.0), Mẫu hóa đơn, Overview (+1 more)
 
 ### Community 152 - "index.ts"
-Cohesion: 0.05
-Nodes (100): CalcPage(), RecipeCalcPage(), AccountingDashboardPage(), DashboardData, DebtOpeningModal(), Props, DebtPrintModal(), DebtPrintModalProps (+92 more)
+Cohesion: 0.04
+Nodes (112): react, CalcPage(), RecipeCalcPage(), AccountingDashboardPage(), DashboardData, DebtOpeningModal(), Props, DebtPrintModal() (+104 more)
 
 ### Community 153 - "seed_cake_designs.js"
 Cohesion: 0.16
@@ -787,9 +723,9 @@ Nodes (13): APPLY, ASSET_DIR, CATEGORIES, crypto, DESIGNS, FLAVORS_CREAM, FLAVOR
 Cohesion: 0.22
 Nodes (9): defaults, env, runs-on, timeout-minutes, run, FLUTTER_VERSION, PACKAGE_NAME, build (+1 more)
 
-### Community 155 - "inventoryReportService.ts"
-Cohesion: 0.10
-Nodes (32): GET(), GET(), GET(), GET(), AGING_BUCKETS, AgingBucketKey, AgingRow, eff() (+24 more)
+### Community 155 - "zaloAlertService.ts"
+Cohesion: 0.06
+Nodes (67): dynamic, GET(), POST(), dynamic, GET(), POST(), dynamic, POST() (+59 more)
 
 ### Community 156 - "purge_stock_and_invoices.js"
 Cohesion: 0.18
@@ -799,9 +735,9 @@ Nodes (14): args, beforeIndex, config, env, envPath, fs, getTodayStamp(), handle
 Cohesion: 0.33
 Nodes (8): EMPTY, Field(), Form, Info, InvoiceRequestPage(), money(), Notice(), Shell()
 
-### Community 158 - "EditPaidOrderModal.tsx"
-Cohesion: 0.14
-Nodes (23): PosCameraScannerModal(), initCamera(), startDetectionLoop(), Props, PosCashPaymentModal(), Props, loadSettings(), VIETNAM_BANKS (+15 more)
+### Community 158 - "PosOrderDrawer.tsx"
+Cohesion: 0.05
+Nodes (92): CustomerDisplayPage(), DisplaySettings, modeOf(), Row(), vnd(), DesktopWindowControls(), DesktopBridge(), QueuedOrder (+84 more)
 
 ### Community 159 - "Tra cứu & tải hóa đơn"
 Cohesion: 0.29
@@ -828,8 +764,8 @@ Cohesion: 0.50
 Nodes (4): Lấy thông tin xác thực, POST /invoice/2fa — Xác thực tài khoản bước 2, POST /invoice/token — Lấy mã xác thực, POST /invoice/token/refresh — Làm mới mã xác thực
 
 ### Community 165 - "fifoBatchService.ts"
-Cohesion: 0.10
-Nodes (28): GET(), GET(), POST(), summarize(), GET(), ALLOWED_ROLES, MODES, POST() (+20 more)
+Cohesion: 0.08
+Nodes (39): GET(), GET(), POST(), summarize(), GET(), DELETE(), GET(), PUT() (+31 more)
 
 ### Community 166 - "ChumChum Chấm Công (app Windows)"
 Cohesion: 0.40
@@ -839,13 +775,13 @@ Nodes (4): ChumChum Chấm Công (app Windows), Cài trên máy tính ở tiệm
 Cohesion: 0.67
 Nodes (3): Phát hành hóa đơn, POST /invoice/publishing — Phát hành hóa đơn/vé, POST /invoice/unpublishview — Xem HĐ trước phát hành
 
-### Community 169 - "next"
-Cohesion: 0.04
-Nodes (78): next, dynamic, POST(), runtime, dynamic, POST(), runtime, dynamic (+70 more)
+### Community 169 - "requirePermission"
+Cohesion: 0.06
+Nodes (52): dynamic, GET(), runtime, dynamic, GET(), runtime, dynamic, PUT() (+44 more)
 
 ### Community 170 - "einvoice/store.ts"
-Cohesion: 0.14
-Nodes (27): dynamic, GET(), POST(), runtime, EInvoiceLineInput, CreateInput, DEFAULT_SETTINGS, EInvoiceRow (+19 more)
+Cohesion: 0.12
+Nodes (21): allocate(), BuiltInvoice, EInvoiceLineInput, MisaInvoiceDetail, OPTION_USER_DEFINED, CreateInput, DEFAULT_SETTINGS, EInvoiceRow (+13 more)
 
 ### Community 171 - "mobile/lib/config.dart"
 Cohesion: 0.29
@@ -856,32 +792,32 @@ Cohesion: 0.20
 Nodes (9): 1. Apple Developer — App ID, 2. Chứng chỉ Apple Distribution (tạo bằng openssl trên Windows), 3. Provisioning profile (App Store), 4. App Store Connect — tạo app + API key (để đẩy TestFlight), 5. GitHub Secrets, 6. Chạy build, 7. Cài lên iPhone, 8. Thông báo đẩy (FCM) trên iOS — CHƯA cấu hình (+1 more)
 
 ### Community 173 - "board.ts"
-Cohesion: 0.08
-Nodes (39): dynamic, GET(), PUT(), runtime, dynamic, GET(), runtime, assignBoardTabs() (+31 more)
+Cohesion: 0.07
+Nodes (48): DELETE(), dynamic, GET(), PUT(), runtime, dynamic, GET(), POST() (+40 more)
 
 ### Community 174 - "violations_screen.dart"
-Cohesion: 0.03
-Nodes (66): allowNone, _apply, _at, body, _busy, _cache, _canManage, _comment (+58 more)
+Cohesion: 0.02
+Nodes (116): InboxScreen, ThreadScreen, AttendanceScreen, _AttendanceScreenState, _RequestList, _RequestListState, InboxScreen, ThreadScreen (+108 more)
 
 ### Community 175 - "env"
 Cohesion: 0.29
 Nodes (7): KEY_ALIAS, KEY_PASS, KS, KS_BASE64, KS_PASS, SA_JSON, env
 
 ### Community 176 - "src_lib_db_sql"
-Cohesion: 0.09
-Nodes (43): dynamic, GET(), runtime, dynamic, GET(), dynamic, POST(), runtime (+35 more)
+Cohesion: 0.12
+Nodes (25): dynamic, GET(), runtime, dynamic, GET(), dynamic, POST(), runtime (+17 more)
 
 ### Community 177 - "authedUser"
-Cohesion: 0.06
-Nodes (53): dynamic, GET(), runtime, dynamic, numOrNull(), POST(), runtime, dynamic (+45 more)
+Cohesion: 0.07
+Nodes (38): dynamic, numOrNull(), POST(), runtime, dynamic, POST(), DELETE(), dynamic (+30 more)
 
 ### Community 178 - "review.ts"
 Cohesion: 0.16
-Nodes (20): dynamic, PUT(), runtime, loadOrder(), ApproveResult, clearCompanyRequest(), countAwaiting(), ensureReviewSchema() (+12 more)
+Nodes (17): dynamic, PUT(), runtime, ApproveResult, clearCompanyRequest(), countAwaiting(), listReviewOrders(), MAX_APPROVE_BATCH (+9 more)
 
 ### Community 179 - "violations.ts"
-Cohesion: 0.14
-Nodes (31): dynamic, GET(), POST(), runtime, groupMemberNames(), addSystemComment(), addViolationComment(), changeViolationStatus() (+23 more)
+Cohesion: 0.07
+Nodes (55): dynamic, GET(), runtime, canView(), dynamic, GET(), POST(), runtime (+47 more)
 
 ### Community 182 - "mssql"
 Cohesion: 0.10
@@ -891,17 +827,17 @@ Nodes (11): mssql, config, sql, config, sql, config, sql, config (+3 more)
 Cohesion: 0.15
 Nodes (9): APPLY, args, crypto, DB, N_CUSTOMERS, N_USERS, PASSWORD, ROLES (+1 more)
 
-### Community 184 - "fgVouchers.ts"
-Cohesion: 0.15
-Nodes (21): dynamic, GET(), runtime, canView(), dynamic, GET(), POST(), runtime (+13 more)
+### Community 184 - "morningBrief.ts"
+Cohesion: 0.19
+Nodes (20): BriefData, briefFacts(), BriefResult, BriefStatus, buildMorningBrief(), collectBriefData(), dm(), money() (+12 more)
 
-### Community 185 - "shop/orders.ts"
-Cohesion: 0.09
-Nodes (37): dynamic, GET(), runtime, dynamic, GET(), runtime, dynamic, POST() (+29 more)
+### Community 185 - "db.ts"
+Cohesion: 0.05
+Nodes (62): dynamic, GET(), dynamic, dynamic, GET(), GET(), POST(), GET() (+54 more)
 
-### Community 188 - "cashVoucherService.ts"
-Cohesion: 0.06
-Nodes (48): dynamic, GET(), dynamic, GET(), POST(), dynamic, GET(), DELETE() (+40 more)
+### Community 188 - "debtService.ts"
+Cohesion: 0.26
+Nodes (11): dynamic, GET(), POST(), dynamic, GET(), getSupplierDebtDetail(), getSupplierDebtSummary(), getSupplierOpeningDebts() (+3 more)
 
 ### Community 189 - "Thông báo website thương mại điện tử bán hàng — shop.chumchumbakery.com"
 Cohesion: 0.22
@@ -913,15 +849,15 @@ Nodes (8): metadata, serifLatin, serifVi, viewport, metadata, serifLatin, serifV
 
 ### Community 192 - "send.ts"
 Cohesion: 0.18
-Nodes (18): dynamic, POST(), runtime, MAX_FILES_PER_SEND, StoredFile, loadTarget(), sendFilesToThread(), sendOneFile() (+10 more)
+Nodes (18): dynamic, POST(), runtime, postFbMessage(), sendFbAttachment(), sendFbText(), MAX_FILES_PER_SEND, StoredFile (+10 more)
 
-### Community 193 - "mobile_tasks/lib/ui/login_screen.dart"
-Cohesion: 0.12
-Nodes (16): _Banner, build, _busy, _choices, _choose, color, _companyPicker, createState (+8 more)
+### Community 193 - "client.ts"
+Cohesion: 0.18
+Nodes (16): dynamic, POST(), MenuCandidate, phonesInText(), AiCallOptions, AiError, AiResult, callAI() (+8 more)
 
 ### Community 194 - "call_ship_screen.dart"
-Cohesion: 0.06
-Nodes (31): _act, _address, _body, _book, build, _busy, _cod, compact (+23 more)
+Cohesion: 0.04
+Nodes (52): _act, _address, _body, _book, build, _busy, CallShipScreen, _CallShipScreenState (+44 more)
 
 ### Community 195 - "ios.yml"
 Cohesion: 0.33
@@ -935,17 +871,17 @@ Nodes (6): steps, id, if, name, run, uses
 Cohesion: 0.07
 Nodes (46): app_exit(), app_info(), app_quit(), apply_autostart(), build_tray(), check_pin(), check_pin_cmd(), close_window() (+38 more)
 
-### Community 199 - "app/layout.tsx"
-Cohesion: 0.29
-Nodes (5): interLatin, interVi, metadata, RootLayout(), viewport
+### Community 199 - "constants.ts"
+Cohesion: 0.12
+Nodes (19): interLatin, interVi, metadata, RootLayout(), viewport, AppProvider(), getDefaultPageForRole(), getInitialTabFromStorage() (+11 more)
 
 ### Community 200 - "Phân hệ Nhân sự & Chấm công — kế hoạch"
 Cohesion: 0.20
 Nodes (9): App 2.8.0, App 2.9.0 — giao diện theo HappyTime (03/12/2026), Chưa làm, Giai đoạn 1 — Chấm công (ĐÃ LÀM), Giai đoạn 2 — Xếp ca, đơn từ, bảng công (ĐÃ LÀM), Giai đoạn 3 — Hồ sơ & lương (ĐÃ LÀM), Phân hệ Nhân sự & Chấm công — kế hoạch, Quy định đã chốt (03/12/2026) (+1 more)
 
-### Community 202 - "EditPaidOrderModal.tsx"
-Cohesion: 0.18
-Nodes (16): EditLine, EditPaidOrderModal(), MenuItem, MenuPicker(), METHOD_LABEL, METHODS, nextKey(), PCT_CHIPS (+8 more)
+### Community 202 - "presence.ts"
+Cohesion: 0.30
+Nodes (11): ensurePresenceSchema(), httpError(), key(), PresenceCheck, presenceChecks(), PresenceInput, PresenceStatus, presenceToken() (+3 more)
 
 ### Community 203 - "status"
 Cohesion: 0.40
@@ -956,36 +892,36 @@ Cohesion: 0.16
 Nodes (31): dynamic, GET(), POST(), runtime, applyState(), bookDelivery(), buildRequest(), cancelDelivery() (+23 more)
 
 ### Community 205 - "lib/ui/thread_screen.dart"
-Cohesion: 0.05
-Nodes (41): accountName, _api, _applyThread, _base, _Bubble, _buildComposer, _buildMessages, createState (+33 more)
+Cohesion: 0.02
+Nodes (101): AppServices, build, ChumChumApp, init, main, services, session, build (+93 more)
 
 ### Community 206 - "in-tem-agent/src/main.js"
 Cohesion: 0.06
 Nodes (44): busy(), http, openWindow(), buildBmp(), buildTspl(), n2(), testLabel(), config (+36 more)
 
-### Community 207 - "getTask"
-Cohesion: 0.11
-Nodes (32): Code, dynamic, GET(), runtime, dynamic, GET(), PATCH(), runtime (+24 more)
+### Community 207 - "Phương án vận hành nhiều cửa hàng — sản xuất tập trung"
+Cohesion: 0.18
+Nodes (10): 11. Việc cần làm ngoài phần mềm, 1. Các quyết định đã chốt, 2. Mô hình kho, 3. Luồng chuyển hàng (loại việc `transfer`) — KHÔNG giấy tờ, 4. Chứng từ, 5. POS theo cửa hàng, 7. Đặt hàng nội bộ & kế hoạch sản xuất (giai đoạn 2), 8. Web shop & bánh đặt (giai đoạn 2) (+2 more)
 
-### Community 208 - "material_request_screen.dart"
-Cohesion: 0.06
-Nodes (32): _add, _all, build, category, code, createState, didChangeDependencies, dispose (+24 more)
+### Community 208 - "summaryReportService.ts"
+Cohesion: 0.29
+Nodes (7): GET(), GET(), getPeriodMovements(), getStockCardReport(), PeriodMovement, StockCardItem, StockCardReport
 
-### Community 209 - "sales_screen.dart"
-Cohesion: 0.07
-Nodes (26): bold, children, color, createState, _data, _error, hint, icon (+18 more)
+### Community 209 - "trello.ts"
+Cohesion: 0.50
+Nodes (6): dynamic, POST(), auth(), createTrelloCard(), fetchTrelloBoards(), getTrelloConfig()
 
 ### Community 210 - "build"
 Cohesion: 0.22
 Nodes (9): defaults, env, runs-on, timeout-minutes, run, BUNDLE_ID, FLUTTER_VERSION, build (+1 more)
 
-### Community 211 - "audit.ts"
-Cohesion: 0.10
-Nodes (26): DELETE(), dynamic, PUT(), runtime, deleteGroup(), getGroup(), GROUP_COLORS, GroupMember (+18 more)
+### Community 211 - "zaloAlertScheduler.ts"
+Cohesion: 0.36
+Nodes (5): register(), startChatBackground(), listAccounts(), restoreZaloPersonalSessions(), g
 
-### Community 212 - "lib/ui/inbox_screen.dart"
-Cohesion: 0.06
-Nodes (27): _accountId, _accounts, _buildList, _channel, _channelAccounts, createState, didChangeDependencies, dispose (+19 more)
+### Community 212 - "orderText.ts"
+Cohesion: 0.36
+Nodes (7): buildOrderLines(), DEFAULT_ACCESSORIES, itemText(), ORDER_GREETING, OrderTextInput, OrderTextItem, shortMoney()
 
 ### Community 213 - "offline.rs"
 Cohesion: 0.12
@@ -1007,13 +943,13 @@ Nodes (23): add(), cancelAuto(), checkNotices(), close(), filtered(), goOnline()
 Cohesion: 0.25
 Nodes (8): with, cache, channel, flutter-version, name, path, retention-days, xcode-version
 
-### Community 218 - "einvoices/route.ts"
-Cohesion: 0.15
-Nodes (13): dynamic, GET(), runtime, dynamic, GET(), runtime, allocate(), buildInvoiceData() (+5 more)
+### Community 218 - "einvoices/[id]/route.ts"
+Cohesion: 0.20
+Nodes (17): dynamic, GET(), POST(), runtime, dynamic, GET(), POST(), runtime (+9 more)
 
-### Community 219 - "executeNonQuery"
-Cohesion: 0.05
-Nodes (67): POST(), DELETE(), PUT(), POST(), dynamic, GET(), runtime, dynamic (+59 more)
+### Community 219 - "paidEdit.ts"
+Cohesion: 0.15
+Nodes (20): dynamic, GET(), POST(), getDbPool(), reverseFgForPosOrder(), adjustCustomer(), describeChanges(), detailToLine() (+12 more)
 
 ### Community 220 - "net.rs"
 Cohesion: 0.12
@@ -1027,17 +963,13 @@ Nodes (21): dynamic, GET(), POST(), PUT(), runtime, webhooks(), lalamoveSetWebho
 Cohesion: 0.05
 Nodes (38): defaults, runs-on, steps, run, POS_RELEASE_KEY, POS_RELEASE_URL, TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD (+30 more)
 
-### Community 223 - "useApp"
-Cohesion: 0.07
-Nodes (118): BoardTabsEditor(), GroupAlertsEditor(), GroupsEditor(), KitchenAppPage(), MembersFilterView(), NewUserModal(), ShopAdminPage(), ShopCakesTab() (+110 more)
-
 ### Community 224 - "ahamove.ts"
 Cohesion: 0.21
 Nodes (19): ahamoveCancel(), ahamoveGet(), ahamovePlace(), ahamoveQuote(), ahamoveState(), ahamoveTest(), BASE, cache (+11 more)
 
 ### Community 225 - "EInvoicesPage.tsx"
-Cohesion: 0.23
-Nodes (23): Buyer, BuyerFields(), buyerOf(), EInvoice, einvoiceApi(), invNumber(), openInvoicePdf(), SOURCE_LABEL (+15 more)
+Cohesion: 0.21
+Nodes (26): Buyer, BuyerFields(), buyerOf(), EInvoice, einvoiceApi(), invNumber(), openInvoicePdf(), SOURCE_LABEL (+18 more)
 
 ### Community 226 - "dependencies"
 Cohesion: 0.13
@@ -1067,22 +999,6 @@ Nodes (7): fetchJson(), geocode(), GeoPoint, goong(), osm(), parseCoords(), vali
 Cohesion: 0.40
 Nodes (5): runner, default, description, options, type
 
-### Community 233 - "hr_home_screen.dart"
-Cohesion: 0.07
-Nodes (19): _appsCard, build, createState, _d, didChangeAppLifecycleState, dispose, _error, _HeaderButton (+11 more)
-
-### Community 234 - "Phương án vận hành nhiều cửa hàng — sản xuất tập trung"
-Cohesion: 0.14
-Nodes (13): 10. Lộ trình, 11. Việc cần làm ngoài phần mềm, 1. Các quyết định đã chốt, 2. Mô hình kho, 3. Luồng chuyển hàng (loại việc `transfer`) — KHÔNG giấy tờ, 4. Chứng từ, 5. POS theo cửa hàng, 6. Tổ nhân sự và công việc theo cửa hàng (+5 more)
-
-### Community 235 - "mobile_tasks/lib/ui/widgets.dart"
-Cohesion: 0.07
-Nodes (27): build, _day, diff, _dm, fmtCountdown, fmtDateTime, fmtDue, fmtItem (+19 more)
-
-### Community 236 - "order_screen.dart"
-Cohesion: 0.08
-Nodes (25): _actions, _approve, _body, build, _busy, _buyer, _changed, createState (+17 more)
-
 ### Community 237 - "in-tem-agent/package.json"
 Cohesion: 0.16
 Nodes (13): description, devDependencies, esbuild@^0.28.2, postject@^1.0.0-alpha.6, esbuild, postject, main, name (+5 more)
@@ -1091,37 +1007,29 @@ Nodes (13): description, devDependencies, esbuild@^0.28.2, postject@^1.0.0-alpha
 Cohesion: 0.06
 Nodes (30): bg, Brand, brown, cream, custom, danger, dangerBg, dangerBgLight (+22 more)
 
-### Community 239 - "presence.ts"
-Cohesion: 0.24
-Nodes (13): dynamic, POST(), ensurePresenceSchema(), httpError(), key(), PresenceCheck, PresenceInput, PresenceStatus (+5 more)
+### Community 239 - "next"
+Cohesion: 0.09
+Nodes (23): next, dynamic, GET(), runtime, dynamic, POST(), dynamic, IMG (+15 more)
 
 ### Community 240 - "fmtMoney"
 Cohesion: 0.09
-Nodes (53): k(), buildShiftA4Html(), buildZReportLines(), cancelPendingOrderReq(), CloseShiftModal(), DENOMINATIONS, DiffBadge(), emptyDenoms() (+45 more)
+Nodes (55): buildShiftA4Html(), buildZReportLines(), cancelPendingOrderReq(), CloseShiftModal(), DENOMINATIONS, DiffBadge(), emptyDenoms(), EXPENSE_STATUS (+47 more)
 
 ### Community 241 - "cham-cong-agent/build.mjs"
 Cohesion: 0.27
 Nodes (4): EXE, OUT, EXE, OUT
 
-### Community 242 - "StatelessWidget"
-Cohesion: 0.08
-Nodes (25): _PunchTile, _FabItem, RequestCard, _DayTable, _KpiCard, _MiniStat, _PunchTable, _SubTab (+17 more)
-
-### Community 243 - "mobile/lib/ui/widgets.dart"
-Cohesion: 0.08
-Nodes (24): AccountTag, avatar, bold, build, channel, channelColor, ChatAvatar, day (+16 more)
+### Community 243 - "String?"
+Cohesion: 0.03
+Nodes (56): AccountTag, avatar, bold, build, channel, channelColor, ChatAvatar, day (+48 more)
 
 ### Community 244 - "customerRequest.ts"
-Cohesion: 0.13
-Nodes (23): dynamic, GET(), runtime, dynamic, GET(), runtime, dynamic, GET() (+15 more)
+Cohesion: 0.17
+Nodes (19): dynamic, GET(), runtime, dynamic, GET(), POST(), runtime, getRequestInfo() (+11 more)
 
 ### Community 245 - "ChumChum In Tem (app Windows)"
 Cohesion: 0.40
 Nodes (4): ChumChum In Tem (app Windows), Cài trên máy quầy, Cách hoạt động, Phát triển
-
-### Community 247 - "fgExpiryAlert.ts"
-Cohesion: 0.27
-Nodes (11): POST(), baseUrl(), buildFgExpiryMessages(), ddmm(), FgAlertStatus, Group, groupLots(), money() (+3 more)
 
 ### Community 250 - "nav.rs"
 Cohesion: 0.14
@@ -1130,10 +1038,6 @@ Nodes (21): close(), customer_monitor(), list(), monitor_name(), MonitorInfo, op
 ### Community 251 - "updater.rs"
 Cohesion: 0.24
 Nodes (13): background_once(), check(), CHECK_EVERY, check_now(), download(), endpoint(), FIRST_CHECK_AFTER, info() (+5 more)
-
-### Community 252 - "notifications_screen.dart"
-Cohesion: 0.08
-Nodes (22): build, color, createState, didChangeDependencies, dispose, _error, _icon, initState (+14 more)
 
 ### Community 253 - "webprint.rs"
 Cohesion: 0.26
@@ -1147,17 +1051,13 @@ Nodes (18): dynamic, GET(), authorized(), dynamic, GET(), POST(), dynamic, GET()
 Cohesion: 0.17
 Nodes (12): description, devDependencies, @tauri-apps/cli@^2, name, private, scripts, build, dev (+4 more)
 
-### Community 256 - "chat/ui/widgets.dart"
-Cohesion: 0.08
-Nodes (24): AccountTag, avatar, bold, build, channel, channelColor, ChatAvatar, day (+16 more)
-
 ### Community 258 - "web-pos.json"
 Cohesion: 0.22
 Nodes (8): description, identifier, local, permissions, remote, urls, $schema, windows
 
 ### Community 259 - "zaloOA.ts"
-Cohesion: 0.11
-Nodes (37): DELETE(), dynamic, maxDuration, POST(), runtime, dynamic, GET(), dynamic (+29 more)
+Cohesion: 0.18
+Nodes (21): dynamic, POST(), runtime, fetchJson(), getAccountByExternal(), updateAccountTokens(), completeZaloOAuth(), getValidOAToken() (+13 more)
 
 ### Community 260 - "ChumChum POS — app bán hàng Windows (Tauri 2)"
 Cohesion: 0.22
@@ -1175,157 +1075,29 @@ Nodes (34): AppUpdater, _askInstall, _busy, check, _downloaded, _lastCheck, mess
 Cohesion: 0.25
 Nodes (8): scripts, build, db:purge-stock, dev, dev:3001, dev:3005, lint, start
 
-### Community 267 - "hub_shell.dart"
-Cohesion: 0.09
-Nodes (12): _askWebPermission, build, createState, didChangeAppLifecycleState, didChangeDependencies, dispose, HubShell, _HubShellState (+4 more)
-
-### Community 268 - "MaterialPageRoute"
-Cohesion: 0.09
-Nodes (22): build, _openThread, build, _punchBody, openHrTarget, _go, _openEmployee, build (+14 more)
-
 ### Community 269 - "migrate_chat_schema.js"
 Cohesion: 0.40
 Nodes (3): config, sql, steps
 
-### Community 270 - "permissionService.ts"
-Cohesion: 0.27
-Nodes (8): GET(), POST(), dynamic, runtime, ensureRolePermissionsInitialized(), getAllRolePermissions(), saveRolePermissions(), SYSTEM_ROLE_FEATURES
+### Community 270 - "mobile/dashboard/route.ts"
+Cohesion: 0.08
+Nodes (58): chatSummary(), dynamic, GET(), num(), salesSummary(), taskSummary(), dynamic, GET() (+50 more)
 
 ### Community 271 - "tailwind.config.ts"
 Cohesion: 0.22
 Nodes (8): tailwindcss@^3.4.1, tailwindcss, CARAMEL, config, DANGER, GOOD, WARM, WARN
 
-### Community 275 - "mobile_tasks/lib/main.dart"
-Cohesion: 0.09
-Nodes (17): base, bg, build, buildAppTheme, ChumChumApp, copyWith, init, initializeDateFormatting (+9 more)
+### Community 290 - "Map"
+Cohesion: 0.03
+Nodes (55): api, available, _loadMode, mode, PushService, register, sendTest, serverConfigured (+47 more)
 
-### Community 278 - "sellCheck.ts"
-Cohesion: 0.35
-Nodes (11): GET(), POST(), checkPosOrderSellable(), getOrderShortages(), getOrderUnitConflicts(), orderStoreId(), PosStock, Shortage (+3 more)
-
-### Community 279 - "advance/route.ts"
-Cohesion: 0.08
-Nodes (37): dynamic, GET(), runtime, dynamic, parseCounted(), parseReceived(), POST(), runtime (+29 more)
-
-### Community 280 - "package:flutter/material.dart"
-Cohesion: 0.14
-Nodes (9): _SettingsScreenState, build, _busy, createState, _logout, _run, SettingsScreen, _SettingsScreenState (+1 more)
-
-### Community 281 - "PosTablesPage.tsx"
-Cohesion: 0.29
-Nodes (15): PosOrderDrawer(), PosPaymentSettingsPage(), PosTablesPage(), broadcastClearCustomerDisplay(), broadcastCustomerOrder(), broadcastRequestFullscreen(), closeCustomerDisplayWindow(), getChannel() (+7 more)
-
-### Community 282 - "labelPrint.ts"
-Cohesion: 0.19
-Nodes (18): code128Svg(), encodeCode128(), PATTERNS, QUIET_MODULES, addDaysYmd(), DEFAULT_LABEL_TEMPLATE, esc(), fmtDay() (+10 more)
-
-### Community 283 - "StatefulWidget"
-Cohesion: 0.11
-Nodes (24): InboxScreen, ThreadScreen, AttendanceScreen, _AttendanceScreenState, _RequestList, _RequestListState, InboxScreen, ThreadScreen (+16 more)
-
-### Community 284 - "sales_format.dart"
+### Community 293 - "groups.ts"
 Cohesion: 0.10
-Nodes (18): asNum, ceilMoney, _d, _dt, fmtD, fmtDT, fmtHM, fmtMoney (+10 more)
-
-### Community 285 - "finished_tasks_screen.dart"
-Cohesion: 0.11
-Nodes (17): build, createState, _dayLabel, _error, _FinishedCard, finishedKeepDays, FinishedTasksScreen, _FinishedTasksScreenState (+9 more)
-
-### Community 286 - "package:flutter/material.dart"
-Cohesion: 0.22
-Nodes (5): build, _busy, createState, _run, SettingsScreen
-
-### Community 287 - "fcm.ts"
-Cohesion: 0.20
-Nodes (14): DELETE(), dynamic, POST(), runtime, appPlatform(), FcmMessage, getAccessToken(), getAccount() (+6 more)
-
-### Community 288 - "presence.dart"
-Cohesion: 0.11
-Nodes (8): firebaseBackgroundHandler, hrDeviceId, id, isPresenceMessage, reportPresence, _storage, token, url
-
-### Community 289 - "app_services.dart"
-Cohesion: 0.10
-Nodes (10): accountCount, messengerKey, navigatorKey, of, openThreadId, push, realtime, services (+2 more)
-
-### Community 290 - "services/realtime.dart"
-Cohesion: 0.11
-Nodes (15): api, _cancel, ChatEvent, ChatRealtime, _ctl, data, direction, events (+7 more)
-
-### Community 291 - "review_common.dart"
-Cohesion: 0.11
-Nodes (16): askReason, build, ctl, highDiscountPercent, list, n, needsApproval, ok (+8 more)
-
-### Community 292 - "package:dio/dio.dart"
-Cohesion: 0.20
-Nodes (9): b, _bytes, deviceName, fromBytes, name, os, preloadFiles, xfileImage (+1 more)
-
-### Community 293 - "production/push.ts"
-Cohesion: 0.25
-Nodes (16): DELETE(), dynamic, POST(), runtime, AppPlatform, isFcmConfigured(), recordNotifications(), deleteProductionDevice() (+8 more)
+Nodes (34): dynamic, GET(), POST(), runtime, DELETE(), dynamic, POST(), runtime (+26 more)
 
 ### Community 294 - "profileShape.ts"
-Cohesion: 0.23
-Nodes (14): addr(), arr(), D(), HrAddress, HrCertificate, HrEmergencyContact, HrExperience, HrFileRef (+6 more)
-
-### Community 295 - "PosOrderDrawer.tsx"
-Cohesion: 0.16
-Nodes (16): PCT_CHIPS, Props, recalcLine(), vnd(), BankInfo, num(), PosPrintReceiptModal(), useEInvoiceQr() (+8 more)
-
-### Community 296 - "../api.dart"
-Cohesion: 0.12
-Nodes (12): _body, build, createState, _error, initState, _load, _loading, _qty (+4 more)
-
-### Community 297 - "services/push.dart"
-Cohesion: 0.12
-Nodes (14): api, available, _loadMode, mode, PushService, register, sendTest, serverConfigured (+6 more)
-
-### Community 298 - "Map"
-Cohesion: 0.12
-Nodes (11): api, baseUrl, displayName, init, isLoggedIn, login, logout, notice (+3 more)
-
-### Community 299 - "desktop.ts"
-Cohesion: 0.24
-Nodes (16): DesktopWindowControls(), DesktopBridge(), QueuedOrder, absolutize(), desktopEmit(), desktopInvoke(), desktopListen(), desktopOpenDrawer() (+8 more)
-
-### Community 300 - "home_shell.dart"
-Cohesion: 0.17
-Nodes (9): build, createState, didChangeAppLifecycleState, didChangeDependencies, dispose, _onForegroundPush, _openThread, _s (+1 more)
-
-### Community 301 - "getEInvoiceSettings"
-Cohesion: 0.36
-Nodes (8): connInfo(), dynamic, GET(), PUT(), runtime, isSandboxTaxCode(), getEInvoiceSettings(), saveEInvoiceSettings()
-
-### Community 302 - "mobile/lib/ui/login_screen.dart"
-Cohesion: 0.15
-Nodes (12): build, _busy, createState, didChangeDependencies, dispose, _error, LoginScreen, _pass (+4 more)
-
-### Community 303 - "../session.dart"
 Cohesion: 0.22
-Nodes (7): accountCount, ChatScope, ChatServices, of, openThreadId, realtime, session
-
-### Community 304 - "List"
-Cohesion: 0.17
-Nodes (9): _body, build, createState, _days, _error, initState, _load, ScheduleScreen (+1 more)
-
-### Community 305 - "../config.dart"
-Cohesion: 0.20
-Nodes (7): AppServices, build, ChumChumApp, init, main, services, session
-
-### Community 306 - "package:flutter/foundation.dart"
-Cohesion: 0.22
-Nodes (6): android, DefaultFirebaseOptions, android, DefaultFirebaseOptions, ios, web
-
-### Community 307 - "String?"
-Cohesion: 0.18
-Nodes (8): Extension on String, build, name, parts, size, url, UserAvatar, userInitials
-
-### Community 308 - "package:dio/dio.dart"
-Cohesion: 0.25
-Nodes (4): deviceName, preloadFiles, xfileImage, xfilePart
-
-### Community 309 - "WidgetsBindingObserver"
-Cohesion: 0.40
-Nodes (4): HomeShell, _HomeShellState, DashboardScreen, _DashboardScreenState
+Nodes (15): addr(), arr(), D(), emptyProfile(), HrAddress, HrCertificate, HrEmergencyContact, HrExperience (+7 more)
 
 ### Community 310 - "importPunches.ts"
 Cohesion: 0.23
@@ -1335,37 +1107,25 @@ Nodes (10): dynamic, POST(), importPunches(), ImportRowInput, ImportRowResult, M
 Cohesion: 0.40
 Nodes (3): config, items, sql
 
-### Community 315 - "inbox.ts"
-Cohesion: 0.42
-Nodes (8): dynamic, GET(), POST(), countUnread(), ensureTable(), listMyNotifications(), markRead(), UserNotification
-
-### Community 318 - "HrTimesheetPage.tsx"
-Cohesion: 0.06
-Nodes (62): BoardRow, HrAttendancePage(), methodText(), stripVn(), VoidModal(), dateCell(), ImportResponse, norm() (+54 more)
-
-### Community 319 - "customer-display/page.tsx"
-Cohesion: 0.33
-Nodes (8): CustomerDisplayPage(), DisplaySettings, modeOf(), Row(), vnd(), CustomerDisplayMode, CustomerDisplayPayload, getActiveOrderFromStorage()
-
 ## Knowledge Gaps
-- **1840 isolated node(s):** `_d`, `_error`, `_loading`, `_busy`, `_status` (+1835 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3628 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **88 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **1840 isolated node(s):** `_addItem`, `build`, `_cash`, `createState`, `data` (+1835 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3639 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **68 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `next` connect `next` to `vnDateStr`, `bankSms.ts`, `zaloOA.ts`, `common.ts`, `contacts/[id]/route.ts`, `payroll.ts`, `workflows.ts`, `devices.ts`, `audit.ts`, `permissionService.ts`, `chat/orders.ts`, `fgUnits.ts`, `shifts.ts`, `gioi-thieu/page.tsx`, `mobileAuthService.ts`, `wasteTasks.ts`, `sellCheck.ts`, `advance/route.ts`, `app/page.tsx`, `inventoryReportService.ts`, `package.json`, `ShopApp.tsx`, `fcm.ts`, `zaloPersonal.ts`, `fifoBatchService.ts`, `config.ts`, `production/push.ts`, `chatAssist.ts`, `einvoice/store.ts`, `getEInvoiceSettings`, `board.ts`, `src_lib_db_sql`, `authedUser`, `review.ts`, `punch.ts`, `violations.ts`, `requirePermission`, `presence.ts`, `importPunches.ts`, `fgVouchers.ts`, `shop/orders.ts`, `inbox.ts`, `cashVoucherService.ts`, `fgExpiry.ts`, `gioi-thieu/layout.tsx`, `send.ts`, `hr/settings.ts`, `transfers.ts`, `logAudit`, `authToken.ts`, `review/route.ts`, `app/layout.tsx`, `chat/push.ts`, `bookings.ts`, `getTask`, `audit.ts`, `einvoices/route.ts`, `executeNonQuery`, `delivery/settings/route.ts`, `cakes.ts`, `groupAlerts.ts`, `dependencies`, `[provider]/route.ts`, `facebook.ts`, `requests.ts`, `presence.ts`, `customerRequest.ts`, `releases.ts`, `zaloAlertService.ts`?**
-  _High betweenness centrality (0.076) - this node is a cross-community bridge._
-- **What connects `_d`, `_error`, `_loading` to the rest of the system?**
+- **Why does `next` connect `next` to `vnDateStr`, `bankSms.ts`, `zaloOA.ts`, `ai/settings.ts`, `common.ts`, `executeQuery`, `payroll.ts`, `tasks.ts`, `workflows.ts`, `devices.ts`, `mobile/dashboard/route.ts`, `customerAuth.ts`, `chat/orders.ts`, `fgUnits.ts`, `shifts.ts`, `gioi-thieu/page.tsx`, `mobileAuthService.ts`, `posTableService.ts`, `app/page.tsx`, `zaloAlertService.ts`, `package.json`, `ShopApp.tsx`, `zaloPersonal.ts`, `fifoBatchService.ts`, `config.ts`, `groups.ts`, `requirePermission`, `chatAssist.ts`, `board.ts`, `src_lib_db_sql`, `authedUser`, `review.ts`, `violations.ts`, `punch.ts`, `requests.ts`, `userService.ts`, `importPunches.ts`, `db.ts`, `debtService.ts`, `fgExpiry.ts`, `executeNonQuery`, `gioi-thieu/layout.tsx`, `send.ts`, `hr/settings.ts`, `client.ts`, `cashVoucherService.ts`, `getCurrentUser`, `middleware.ts`, `review/route.ts`, `constants.ts`, `chat/push.ts`, `meinvoice.ts`, `bookings.ts`, `summaryReportService.ts`, `trello.ts`, `einvoices/[id]/route.ts`, `paidEdit.ts`, `delivery/settings/route.ts`, `cakes.ts`, `inventoryReportService.ts`, `dependencies`, `[provider]/route.ts`, `chat/store.ts`, `mobileDevices.ts`, `customerRequest.ts`, `releases.ts`, `transfers.ts`?**
+  _High betweenness centrality (0.073) - this node is a cross-community bridge._
+- **What connects `_addItem`, `build`, `_cash` to the rest of the system?**
   _1840 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `vnDateStr` be split into smaller, more focused modules?**
-  _Cohesion score 0.08175559380378658 - nodes in this community are weakly interconnected._
-- **Why does `executeNonQuery()` connect `executeNonQuery` to `vnDateStr`, `bankSms.ts`, `zaloOA.ts`, `chat/store.ts`, `contacts/[id]/route.ts`, `common.ts`, `payroll.ts`, `tasks.ts`, `workflows.ts`, `devices.ts`, `audit.ts`, `permissionService.ts`, `chat/orders.ts`, `fgUnits.ts`, `shifts.ts`, `mobileAuthService.ts`, `sellCheck.ts`, `advance/route.ts`, `wasteTasks.ts`, `fcm.ts`, `zaloPersonal.ts`, `config.ts`, `production/push.ts`, `next`, `chatAssist.ts`, `einvoice/store.ts`, `getEInvoiceSettings`, `board.ts`, `src_lib_db_sql`, `authedUser`, `review.ts`, `punch.ts`, `violations.ts`, `requirePermission`, `presence.ts`, `fgVouchers.ts`, `shop/orders.ts`, `inbox.ts`, `cashVoucherService.ts`, `fgExpiry.ts`, `hr/settings.ts`, `transfers.ts`, `logAudit`, `review/route.ts`, `chat/push.ts`, `bookings.ts`, `getTask`, `audit.ts`, `lalamove.ts`, `delivery/settings/route.ts`, `cakes.ts`, `groupAlerts.ts`, `requests.ts`, `presence.ts`, `fgExpiryAlert.ts`, `zaloAlertService.ts`?**
-  _High betweenness centrality (0.043) - this node is a cross-community bridge._
+  _Cohesion score 0.13411764705882354 - nodes in this community are weakly interconnected._
+- **Why does `executeNonQuery()` connect `executeNonQuery` to `vnDateStr`, `bankSms.ts`, `zaloOA.ts`, `sendToCustomer.ts`, `ai/settings.ts`, `payroll.ts`, `common.ts`, `executeQuery`, `tasks.ts`, `workflows.ts`, `devices.ts`, `mobile/dashboard/route.ts`, `customerAuth.ts`, `chat/orders.ts`, `fgUnits.ts`, `shifts.ts`, `mobileAuthService.ts`, `posTableService.ts`, `zaloAlertService.ts`, `zaloPersonal.ts`, `config.ts`, `groups.ts`, `fifoBatchService.ts`, `requirePermission`, `einvoice/store.ts`, `board.ts`, `src_lib_db_sql`, `authedUser`, `review.ts`, `punch.ts`, `violations.ts`, `requests.ts`, `userService.ts`, `morningBrief.ts`, `db.ts`, `debtService.ts`, `fgExpiry.ts`, `client.ts`, `hr/settings.ts`, `cashVoucherService.ts`, `getCurrentUser`, `review/route.ts`, `chat/push.ts`, `meinvoice.ts`, `presence.ts`, `bookings.ts`, `lalamove.ts`, `paidEdit.ts`, `delivery/settings/route.ts`, `cakes.ts`, `chat/store.ts`, `mobileDevices.ts`, `transfers.ts`?**
+  _High betweenness centrality (0.042) - this node is a cross-community bridge._
 - **Should `edit_order_screen.dart` be split into smaller, more focused modules?**
   _Cohesion score 0.06060606060606061 - nodes in this community are weakly interconnected._
-- **Why does `ceilMoney()` connect `index.ts` to `bankSms.ts`, `RemapProductModal.tsx`, `Icon`, `chat/orders.ts`, `hrTypes.ts`, `shifts.ts`, `gioi-thieu/page.tsx`, `react`, `labelPrint.ts`, `chatClient.ts`, `[token]/page.tsx`, `ShopApp.tsx`, `zaloPersonal.ts`, `PosOrderDrawer.tsx`, `violations.ts`, `shop/orders.ts`, `cashVoucherService.ts`, `HrTimesheetPage.tsx`, `logAudit`, `bookings.ts`, `executeNonQuery`, `fmtMoney`, `fgExpiryAlert.ts`?**
-  _High betweenness centrality (0.020) - this node is a cross-community bridge._
+- **Why does `logAudit()` connect `payroll.ts` to `vnDateStr`, `bankSms.ts`, `sendToCustomer.ts`, `ai/settings.ts`, `common.ts`, `executeQuery`, `tasks.ts`, `workflows.ts`, `devices.ts`, `mobile/dashboard/route.ts`, `customerAuth.ts`, `chat/orders.ts`, `fgUnits.ts`, `shifts.ts`, `mobileAuthService.ts`, `posTableService.ts`, `zaloAlertService.ts`, `zaloPersonal.ts`, `fifoBatchService.ts`, `config.ts`, `groups.ts`, `einvoice/store.ts`, `board.ts`, `authedUser`, `review.ts`, `punch.ts`, `violations.ts`, `requests.ts`, `userService.ts`, `importPunches.ts`, `db.ts`, `debtService.ts`, `fgExpiry.ts`, `executeNonQuery`, `hr/settings.ts`, `cashVoucherService.ts`, `getCurrentUser`, `review/route.ts`, `meinvoice.ts`, `bookings.ts`, `einvoices/[id]/route.ts`, `paidEdit.ts`, `delivery/settings/route.ts`, `cakes.ts`, `mobileDevices.ts`, `transfers.ts`?**
+  _High betweenness centrality (0.023) - this node is a cross-community bridge._
 - **Should `screenshots_test.dart` be split into smaller, more focused modules?**
   _Cohesion score 0.1 - nodes in this community are weakly interconnected._

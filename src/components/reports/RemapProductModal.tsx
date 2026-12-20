@@ -50,6 +50,41 @@ export default function RemapProductModal({ orphanName, orphanQty, orphanUnit, o
   const [conflicts, setConflicts] = useState<Conflict[] | null>(null);
   const [mode, setMode] = useState<ConflictMode>('sum');
   const [saving, setSaving] = useState(false);
+  const [aiOn, setAiOn] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiPicks, setAiPicks] = useState<(ProductOption & { confidence: number; reason: string })[] | null>(null);
+  const [aiNote, setAiNote] = useState('');
+
+  useEffect(() => {
+    fetch('/api/ai/settings')
+      .then((r) => r.json())
+      .then((d) => setAiOn(!!d.features?.remapSuggest))
+      .catch(() => {});
+  }, []);
+
+  const askAi = async () => {
+    setAiBusy(true);
+    setAiNote('');
+    try {
+      const res = await fetch('/api/reports/inventory/remap/suggest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fromName: orphanName, unit: orphanUnit, qty: orphanQty, value: orphanValue }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'AI không gợi ý được');
+      setAiPicks(d.picks || []);
+      setAiNote(d.noMatch ? d.note || 'AI không thấy sản phẩm nào trùng — có thể cần thêm sản phẩm mới.' : d.note || '');
+      if (d.picks?.[0]) {
+        setSelectedId(d.picks[0].Id);
+        setConflicts(null);
+      }
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   useEffect(() => {
     fetch('/api/products')
@@ -67,7 +102,7 @@ export default function RemapProductModal({ orphanName, orphanQty, orphanUnit, o
   }, [products, search]);
 
   const selected =
-    suggestions.find((s) => s.Id === selectedId) || products.find((p) => p.Id === selectedId) || null;
+    suggestions.find((s) => s.Id === selectedId) || aiPicks?.find((p) => p.Id === selectedId) || products.find((p) => p.Id === selectedId) || null;
 
   const submit = async (conflictMode: ConflictMode | null) => {
     if (!selectedId) return;
@@ -138,6 +173,30 @@ export default function RemapProductModal({ orphanName, orphanQty, orphanUnit, o
               Chưa gán mã: {qty(orphanQty)} {orphanUnit} · {ceilMoney(orphanValue).toLocaleString('vi-VN')} ₫
             </div>
           </div>
+
+          {aiOn && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <div className="font-semibold text-slate-700">AI gợi ý</div>
+                <button onClick={askAi} disabled={aiBusy} className={btnSecondary}>
+                  {aiBusy ? 'AI đang xem…' : aiPicks ? 'Hỏi lại AI' : 'Hỏi AI'}
+                </button>
+              </div>
+              {aiPicks?.map((p) =>
+                option(
+                  p,
+                  <span className="text-right max-w-[45%]">
+                    <span className={`block text-[10px] font-semibold ${p.confidence >= 80 ? 'text-emerald-700' : p.confidence >= 50 ? 'text-amber-700' : 'text-slate-500'}`}>
+                      {p.confidence}% chắc
+                    </span>
+                    <span className="block text-[10px] text-slate-500">{p.reason}</span>
+                  </span>
+                )
+              )}
+              {aiNote && <div className="text-[11px] text-slate-600">{aiNote}</div>}
+              {aiPicks && <div className="text-[11px] text-[#a35f2c]">AI có thể nhầm — kiểm tra đúng hàng, đúng đơn vị trước khi gán.</div>}
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <div className="font-semibold text-slate-700">Gợi ý gần giống</div>
