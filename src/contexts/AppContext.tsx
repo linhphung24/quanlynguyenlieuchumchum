@@ -11,7 +11,7 @@ import React, {
 } from 'react';
 import { User, RolePermission, PageName, Toast, AppModule } from '@/types';
 import { isDesktopApp } from '@/lib/desktop';
-import { canApproveExpense, canReviewSales, isChatOnlyRole, isPosOnlyRole, isProductionOnlyRole } from '@/lib/constants';
+import { canApproveExpense, canAskData, canReviewSales, isChatOnlyRole, isPosOnlyRole, isProductionOnlyRole } from '@/lib/constants';
 
 /** Dấu "đã đăng nhập trong lần mở app máy POS này" (sessionStorage) */
 const DESKTOP_SESSION_KEY = 'cc_desktop_session';
@@ -128,6 +128,8 @@ const PAGE_FEATURE_MAP: Record<PageName, string> = {
   'sales-review': 'Menu_EInvoices',
   // Quyền thật theo VAI TRÒ (canApproveExpense) — xem canAccess
   'expense-review': 'Menu_Vouchers_Chi',
+  // Quyền thật theo VAI TRÒ (canAskData) — xem canAccess
+  'ai-ask': 'Menu_SummaryReport',
   'hr-dashboard': 'Menu_HR',
   'hr-attendance': 'Menu_HR',
   'hr-employees': 'Menu_HR',
@@ -140,6 +142,7 @@ const PAGE_FEATURE_MAP: Record<PageName, string> = {
 
 const VALID_PAGES: PageName[] = [
   'accounting-dashboard',
+  'ai-ask',
   'invoices',
   'batches',
   'vouchers',
@@ -235,6 +238,8 @@ function getModuleForPage(page: PageName, preferredModule?: AppModule): AppModul
   if (page === 'einvoices') return preferredModule === 'pos' ? 'pos' : 'accounting';
   // Duyệt đơn bán & HĐĐT: Kế toán (kế toán, quản lý) + Kho (thủ kho)
   if (page === 'sales-review') return preferredModule === 'warehouse' ? 'warehouse' : 'accounting';
+  // Hỏi đáp số liệu (AI): Kế toán → Báo cáo Tài chính, và Quản trị
+  if (page === 'ai-ask') return preferredModule === 'admin' ? 'admin' : 'accounting';
   if (page.startsWith('chat-')) return 'chat';
   if (page.startsWith('report-')) return preferredModule === 'warehouse' ? 'warehouse' : 'accounting';
   if (page.startsWith('pos-')) {
@@ -376,7 +381,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             next = 'chat-inbox';
           }
         } else if (mod === 'admin') {
-          if (!ADMIN_PAGES.includes(prev) && prev !== 'zalo-notification') {
+          if (!ADMIN_PAGES.includes(prev) && prev !== 'zalo-notification' && prev !== 'ai-ask') {
             const canView = (k: string) => user?.Role === 'admin' || !!permissions[k]?.canView;
             next = canView('Menu_Workflows')
               ? 'admin-workflows'
@@ -389,7 +394,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         } else if (mod === 'hr') {
           if (!prev.startsWith('hr-')) next = 'hr-dashboard';
         } else if (mod === 'warehouse') {
-          if (prev.startsWith('pos-') || prev.startsWith('chat-') || prev.startsWith('hr-') || ADMIN_PAGES.includes(prev) || ['vouchers', 'debts', 'accounting-dashboard'].includes(prev)) {
+          if (prev.startsWith('pos-') || prev.startsWith('chat-') || prev.startsWith('hr-') || ADMIN_PAGES.includes(prev) || ['vouchers', 'debts', 'accounting-dashboard', 'ai-ask'].includes(prev)) {
             next = 'invoices';
           }
         } else if (mod === 'accounting') {
@@ -739,6 +744,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // Theo VAI TRÒ, không theo ma trận quyền: chỉ Quản lý / Kế toán / Thủ kho
       if (page === 'sales-review') return canReviewSales(user.Role);
       if (page === 'expense-review') return canApproveExpense(user.Role);
+      if (page === 'ai-ask') return canAskData(user.Role);
       const fKey = PAGE_FEATURE_MAP[page];
       if (!fKey) return true;
       return hasPermission(fKey, 'view');

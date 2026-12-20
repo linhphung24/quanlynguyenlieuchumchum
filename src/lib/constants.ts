@@ -58,6 +58,12 @@ export function canApproveExpense(role?: string | null): boolean {
   return (EXPENSE_APPROVER_ROLES as readonly string[]).includes((role || '').toLowerCase());
 }
 
+/** Hỏi đáp số liệu bằng AI (doanh thu, nhập hàng, hủy hàng...): admin / quản lý / kế toán — theo VAI TRÒ. */
+export const DATA_ASK_ROLES = ['admin', 'manager', 'ketoan', 'accountant'] as const;
+export function canAskData(role?: string | null): boolean {
+  return (DATA_ASK_ROLES as readonly string[]).includes((role || '').toLowerCase());
+}
+
 /** Nhân viên bán hàng: chỉ phân hệ POS (+ Chat nếu được cấp quyền). */
 export function isPosOnlyRole(role?: string | null): boolean {
   const r = (role || '').toLowerCase();

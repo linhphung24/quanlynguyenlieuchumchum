@@ -382,6 +382,7 @@ export type PageName =
   | 'einvoices'
   | 'sales-review'
   | 'expense-review'
+  | 'ai-ask'
   | 'hr-attendance'
   | 'hr-employees'
   | 'hr-settings'

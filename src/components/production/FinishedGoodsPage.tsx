@@ -28,6 +28,7 @@ import {
   toolbarCls,
 } from "@/components/shared/ui";
 import { fmtShort } from "./taskTypes";
+import ProductionPlanTab from "./ProductionPlanTab";
 import FgOpeningTab from "./FgOpeningTab";
 import FgVouchersView from "./FgVouchersView";
 import TransfersView from "./TransfersView";
@@ -169,7 +170,7 @@ export default function FinishedGoodsPage() {
   const storeName = stores.find((s) => s.Id === storeId)?.Name || "";
 
   const [tab, setTab] = useState<
-    "stock" | "opening" | "vouchers" | "expiry" | "waste" | "transfers"
+    "stock" | "opening" | "vouchers" | "expiry" | "waste" | "transfers" | "plan"
   >("stock");
   const [rows, setRows] = useState<StockRow[]>([]);
   const [expiry, setExpiry] = useState<ExpiryData | null>(null);
@@ -312,6 +313,7 @@ export default function FinishedGoodsPage() {
           {tabBtn("vouchers", "Lịch sử nhập hàng bán")}
           {tabBtn("expiry", "Hạn dùng", stats.expiredItems)}
           {tabBtn("waste", "Huỷ hàng")}
+          {tabBtn("plan", "Gợi ý sản xuất")}
           {stores.length > 1 && tabBtn("transfers", "Chuyển hàng")}
           {stores.length > 1 && (
             <span className="ml-2 text-xs text-slate-500" title="Đổi kho ở ô chọn cửa hàng góc trên màn hình">
@@ -649,6 +651,8 @@ export default function FinishedGoodsPage() {
       {tab === "vouchers" && <FgVouchersView />}
 
       {tab === "transfers" && <TransfersView />}
+
+      {tab === "plan" && <ProductionPlanTab />}
 
       {tab === "expiry" && (
         <ExpiryTab

@@ -97,6 +97,7 @@ export default function Nav() {
       title: 'Báo cáo Tài chính',
       items: [
         { id: 'cash-report', label: 'Sổ quỹ tiền mặt', icon: 'book' },
+        { id: 'ai-ask', label: 'Hỏi đáp số liệu (AI)', icon: 'chat' },
       ],
     },
     {
@@ -133,6 +134,7 @@ export default function Nav() {
         { id: 'permissions', label: 'Phân quyền', icon: 'key' },
         { id: 'zalo-notification', label: 'Thông báo Zalo tồn kho', icon: 'bell' },
         { id: 'audit-log', label: 'Nhật ký', icon: 'history' },
+        { id: 'ai-ask', label: 'Hỏi đáp số liệu (AI)', icon: 'chat' },
       ],
     },
   ];

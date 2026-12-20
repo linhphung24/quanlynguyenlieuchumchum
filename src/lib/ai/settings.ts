@@ -48,6 +48,17 @@ export interface AiSettings {
   briefTime: string;
   /** ChatThreads.Id của nhóm Zalo nhận bản tin (0 = chưa chọn) */
   briefThreadId: number;
+  /** Đợt 3: hỏi đáp số liệu (gọi hàm đọc báo cáo có sẵn, AI không viết SQL) */
+  dataAsk: boolean;
+  /** Đợt 3: gợi ý số bánh bán sẵn nên làm (Kho thành phẩm) */
+  productionPlan: boolean;
+  /** Đợt 3: đọc ảnh hóa đơn NCC → phiếu nhập nháp (cần model đọc được ảnh) */
+  invoiceRead: boolean;
+  /** Model đọc ảnh riêng (DeepSeek không đọc ảnh). Khoá trống = dùng cấu hình chính */
+  visionProvider: AiProvider;
+  visionBaseUrl: string;
+  visionModel: string;
+  visionApiKey: string;
   /** Tiệm tự viết: giờ mở cửa, chính sách đặt cọc, ship, đổi trả, câu hay hỏi... AI dựa vào đây để trả lời */
   shopInfo: string;
   /** Cách xưng hô / giọng văn */
@@ -78,11 +89,18 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   briefEnabled: false,
   briefTime: '07:30',
   briefThreadId: 0,
+  dataAsk: true,
+  productionPlan: true,
+  invoiceRead: true,
+  visionProvider: 'gemini',
+  visionBaseUrl: AI_PROVIDERS.gemini.baseUrl,
+  visionModel: AI_PROVIDERS.gemini.model,
+  visionApiKey: '',
   shopInfo: '',
   replyStyle: DEFAULT_REPLY_STYLE,
 };
 
-const BOOL_KEYS: (keyof AiSettings)[] = ['enabled', 'disableThinking', 'maskPhone', 'chatSuggest', 'chatOrder', 'taskParse', 'remapSuggest', 'briefEnabled'];
+const BOOL_KEYS: (keyof AiSettings)[] = ['enabled', 'disableThinking', 'maskPhone', 'chatSuggest', 'chatOrder', 'taskParse', 'remapSuggest', 'briefEnabled', 'dataAsk', 'productionPlan', 'invoiceRead'];
 const NUM_KEYS: (keyof AiSettings)[] = ['dailyBudgetUsd', 'maxCallsPerUser', 'priceInput', 'priceCached', 'priceOutput', 'briefThreadId'];
 
 let ready: Promise<void> | null = null;
@@ -151,13 +169,22 @@ export async function getAiSettings(): Promise<AiSettings> {
   if (!(s.provider in AI_PROVIDERS)) s.provider = 'deepseek';
   if (!s.baseUrl) s.baseUrl = AI_PROVIDERS[s.provider as AiProvider].baseUrl;
   if (!s.model) s.model = AI_PROVIDERS[s.provider as AiProvider].model;
+  if (!(s.visionProvider in AI_PROVIDERS)) s.visionProvider = 'gemini';
+  if (!s.visionBaseUrl) s.visionBaseUrl = AI_PROVIDERS[s.visionProvider as AiProvider].baseUrl;
+  if (!s.visionModel) s.visionModel = AI_PROVIDERS[s.visionProvider as AiProvider].model;
   return s as AiSettings;
 }
 
 /** Cấu hình gửi về trình duyệt: không có khoá API. */
 export function publicAiSettings(s: AiSettings) {
-  const { apiKey, ...rest } = s;
-  return { ...rest, apiKeySet: !!apiKey, apiKeyHint: apiKey ? '••••' + apiKey.slice(-4) : '' };
+  const { apiKey, visionApiKey, ...rest } = s;
+  return {
+    ...rest,
+    apiKeySet: !!apiKey,
+    apiKeyHint: apiKey ? '••••' + apiKey.slice(-4) : '',
+    visionApiKeySet: !!visionApiKey,
+    visionApiKeyHint: visionApiKey ? '••••' + visionApiKey.slice(-4) : '',
+  };
 }
 
 /** Lưu cấu hình. `apiKey` rỗng / dạng che "••••" = giữ khoá cũ. */
@@ -170,9 +197,9 @@ export async function saveAiSettings(input: Partial<Record<keyof AiSettings, unk
     if (BOOL_KEYS.includes(k)) v = toBool(input[k], false) ? '1' : '0';
     else if (NUM_KEYS.includes(k)) v = String(toNum(input[k], DEFAULT_AI_SETTINGS[k] as number));
     else v = String(input[k]).trim();
-    if (k === 'apiKey' && (!v || v.startsWith('••••'))) continue;
-    if (k === 'provider' && !(v in AI_PROVIDERS)) continue;
-    if (k === 'baseUrl' && v && !/^https:\/\//i.test(v) && !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(v)) {
+    if ((k === 'apiKey' || k === 'visionApiKey') && (!v || v.startsWith('••••'))) continue;
+    if ((k === 'provider' || k === 'visionProvider') && !(v in AI_PROVIDERS)) continue;
+    if ((k === 'baseUrl' || k === 'visionBaseUrl') && v && !/^https:\/\//i.test(v) && !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(v)) {
       throw new Error('Địa chỉ API phải bắt đầu bằng https://');
     }
     if ((k === 'shopInfo' || k === 'replyStyle') && v.length > 6000) v = v.slice(0, 6000);

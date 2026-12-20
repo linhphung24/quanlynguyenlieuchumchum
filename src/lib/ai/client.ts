@@ -5,9 +5,25 @@
  */
 import { AiSettings, getAiSettings, logAiUsage, todayUsage } from './settings';
 
+export type AiContentPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+
+export interface AiToolCall {
+  id: string;
+  type: 'function';
+  function: { name: string; arguments: string };
+}
+
 export interface AiMessage {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  /** Chuỗi, hoặc mảng phần (chữ + ảnh data URL) cho model đọc ảnh */
+  content: string | AiContentPart[] | null;
+  tool_calls?: AiToolCall[];
+  tool_call_id?: string;
+}
+
+export interface AiTool {
+  type: 'function';
+  function: { name: string; description: string; parameters: Record<string, unknown> };
 }
 
 export interface AiCallOptions {
@@ -23,6 +39,10 @@ export interface AiCallOptions {
   settings?: AiSettings;
   /** Bỏ qua hạn mức (kiểm tra kết nối) */
   skipLimits?: boolean;
+  /** Hàm cho AI gọi (function calling) — có thì kết quả có thể là `toolCalls` thay vì nội dung */
+  tools?: AiTool[];
+  /** Có ảnh → dùng model đọc ảnh (cấu hình vision*), khoá vision trống thì dùng cấu hình chính */
+  vision?: boolean;
 }
 
 export class AiError extends Error {
@@ -40,6 +60,10 @@ export interface AiResult {
   outputTokens: number;
   costUsd: number;
   durationMs: number;
+  /** AI muốn gọi hàm (chỉ khi truyền `tools`) */
+  toolCalls?: AiToolCall[];
+  /** Tin của AI để đưa lại vào hội thoại khi gọi hàm */
+  message?: AiMessage;
 }
 
 function cost(s: AiSettings, input: number, cached: number, output: number) {
@@ -82,8 +106,17 @@ function describeHttpError(status: number, data: any, text: string) {
   return `AI báo lỗi: ${msg}`;
 }
 
+/** Cấu hình dùng cho lần gọi: model đọc ảnh nếu `vision` và đã nhập khoá riêng. */
+function effective(base: AiSettings, vision?: boolean): AiSettings {
+  if (!vision || !base.visionApiKey) return base;
+  return { ...base, provider: base.visionProvider, baseUrl: base.visionBaseUrl, model: base.visionModel, apiKey: base.visionApiKey };
+}
+
 export async function callAI(opts: AiCallOptions): Promise<AiResult> {
-  const s = opts.settings ?? (await getAiSettings());
+  const s = effective(opts.settings ?? (await getAiSettings()), opts.vision);
+  if (opts.vision && /deepseek/i.test(s.baseUrl + ' ' + s.model)) {
+    throw new AiError('DeepSeek không đọc được ảnh — nhập khoá model đọc ảnh (Gemini) trong cấu hình Trợ lý AI');
+  }
   if (!s.apiKey) throw new AiError('Chưa nhập khoá API cho trợ lý AI (Cài đặt kênh chat → Trợ lý AI)');
   if (!s.baseUrl || !s.model) throw new AiError('Chưa cấu hình địa chỉ API / model cho trợ lý AI');
   if (!opts.skipLimits) {
@@ -104,6 +137,7 @@ export async function callAI(opts: AiCallOptions): Promise<AiResult> {
     stream: false,
   };
   if (opts.json) body.response_format = { type: 'json_object' };
+  if (opts.tools?.length) body.tools = opts.tools;
   const wantNoThinking = s.disableThinking && /deepseek/i.test(s.baseUrl + ' ' + s.model);
   if (wantNoThinking) body.thinking = { type: 'disabled' };
 
@@ -130,11 +164,23 @@ export async function callAI(opts: AiCallOptions): Promise<AiResult> {
   const cachedTokens = Number(usage.prompt_cache_hit_tokens ?? usage.prompt_tokens_details?.cached_tokens) || 0;
   const outputTokens = Number(usage.completion_tokens) || 0;
   const costUsd = cost(s, inputTokens, cachedTokens, outputTokens);
-  const content = String(resp.data?.choices?.[0]?.message?.content ?? '').trim();
+  const msg = resp.data?.choices?.[0]?.message || {};
+  const content = String(msg.content ?? '').trim();
+  const toolCalls: AiToolCall[] | undefined = Array.isArray(msg.tool_calls) && msg.tool_calls.length ? msg.tool_calls : undefined;
+  const ok = !!content || !!toolCalls;
 
-  await logAiUsage({ ...base, inputTokens, cachedTokens, outputTokens, costUsd, ok: !!content, error: content ? null : 'Trả về rỗng' });
-  if (!content) throw new AiError('AI trả về nội dung rỗng, thử lại', 502);
-  return { content, inputTokens, cachedTokens, outputTokens, costUsd, durationMs };
+  await logAiUsage({ ...base, inputTokens, cachedTokens, outputTokens, costUsd, ok, error: ok ? null : 'Trả về rỗng' });
+  if (!ok) throw new AiError('AI trả về nội dung rỗng, thử lại', 502);
+  return {
+    content,
+    inputTokens,
+    cachedTokens,
+    outputTokens,
+    costUsd,
+    durationMs,
+    toolCalls,
+    message: { role: 'assistant', content: msg.content ?? null, ...(toolCalls ? { tool_calls: toolCalls } : {}) },
+  };
 }
 
 /** Lấy object JSON từ câu trả lời (chịu được ```json ... ``` hoặc chữ thừa trước / sau). */

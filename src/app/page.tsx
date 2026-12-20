@@ -74,6 +74,7 @@ const HrPayrollPage = dynamic(() => import('@/components/hr/HrPayrollPage'), { l
 const ShopAdminPage = dynamic(() => import('@/components/admin/ShopAdminPage'), { loading: () => <PageLoading /> });
 const EInvoicesPage = dynamic(() => import('@/components/einvoices/EInvoicesPage'), { loading: () => <PageLoading /> });
 const ExpenseApprovalPage = dynamic(() => import('@/components/vouchers/ExpenseApprovalPage'), { loading: () => <PageLoading /> });
+const AiAskPage = dynamic(() => import('@/components/ai/AiAskPage'), { loading: () => <PageLoading /> });
 const SalesReviewPage = dynamic(() => import('@/components/einvoices/SalesReviewPage'), { loading: () => <PageLoading /> });
 const ChatSettingsPage = dynamic(() => import('@/components/chat/ChatSettingsPage'), { loading: () => <PageLoading /> });
 
@@ -238,6 +239,8 @@ export default function Home() {
         return <EInvoicesPage />;
       case 'sales-review':
         return <SalesReviewPage />;
+      case 'ai-ask':
+        return <AiAskPage />;
       case 'expense-review':
         return <ExpenseApprovalPage />;
       default:

@@ -27,6 +27,14 @@ interface Settings {
   briefEnabled: boolean;
   briefTime: string;
   briefThreadId: number;
+  dataAsk: boolean;
+  productionPlan: boolean;
+  invoiceRead: boolean;
+  visionProvider: Provider;
+  visionBaseUrl: string;
+  visionModel: string;
+  visionApiKeySet: boolean;
+  visionApiKeyHint: string;
   shopInfo: string;
   replyStyle: string;
 }
@@ -49,6 +57,9 @@ const FEATURE_LABELS: Record<string, string> = {
   task_parse: 'Đọc đơn dán (Lên việc)',
   remap_suggest: 'Gợi ý gán sản phẩm',
   morning_brief: 'Bản tin sáng',
+  data_ask: 'Hỏi đáp số liệu',
+  production_plan: 'Gợi ý sản xuất',
+  invoice_read: 'Đọc ảnh hóa đơn NCC',
   test: 'Kiểm tra kết nối',
 };
 
@@ -68,6 +79,7 @@ export default function AiSettingsCard() {
   const [providers, setProviders] = useState<Record<Provider, { label: string; baseUrl: string; model: string }> | null>(null);
   const [usage, setUsage] = useState<UsageRow[]>([]);
   const [apiKey, setApiKey] = useState('');
+  const [visionKey, setVisionKey] = useState('');
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -107,10 +119,11 @@ export default function AiSettingsCard() {
   const save = async () => {
     setSaving(true);
     try {
-      const { apiKeySet, apiKeyHint, ...rest } = s;
-      const d = await api<any>('/api/ai/settings', { method: 'PUT', body: { ...rest, apiKey } });
+      const { apiKeySet, apiKeyHint, visionApiKeySet, visionApiKeyHint, ...rest } = s;
+      const d = await api<any>('/api/ai/settings', { method: 'PUT', body: { ...rest, apiKey, visionApiKey: visionKey } });
       setS(d.settings);
       setApiKey('');
+      setVisionKey('');
       toast('Đã lưu cấu hình trợ lý AI', 'success');
       load();
     } catch (e) {
@@ -227,6 +240,68 @@ export default function AiSettingsCard() {
           <input type="checkbox" checked={s.remapSuggest} onChange={(e) => set('remapSuggest', e.target.checked)} />
           “AI gợi ý” khi gán lại hàng ngoài danh mục (Đối chiếu tồn kho)
         </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={s.dataAsk} onChange={(e) => set('dataAsk', e.target.checked)} />
+          Trang “Hỏi đáp số liệu (AI)” (quản lý / kế toán)
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={s.productionPlan} onChange={(e) => set('productionPlan', e.target.checked)} />
+          AI giải thích gợi ý sản xuất (Kho thành phẩm)
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={s.invoiceRead} onChange={(e) => set('invoiceRead', e.target.checked)} />
+          “Đọc ảnh hóa đơn (AI)” khi lập phiếu nhập kho
+        </label>
+      </div>
+
+      <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+        <div className="text-xs font-semibold text-slate-700">Model đọc ảnh (hóa đơn nhà cung cấp)</div>
+        <p className="text-[11px] text-slate-500">
+          DeepSeek không đọc được ảnh. Nhập khoá Google Gemini (aistudio.google.com → Get API key, có gói miễn phí) để dùng “Đọc ảnh hóa đơn”. Để trống
+          = dùng cấu hình chính ở trên (chỉ được nếu cấu hình chính là Gemini / OpenAI). Chi phí đọc ảnh ước tính theo giá ở mục hạn mức nên có thể lệch.
+        </p>
+        <div className="grid md:grid-cols-3 gap-3 text-[11px] text-slate-500">
+          <label>
+            Nhà cung cấp
+            <select
+              className={inputCls + ' mt-1'}
+              value={s.visionProvider}
+              onChange={(e) => {
+                const p = e.target.value as Provider;
+                setS((x) => (x ? { ...x, visionProvider: p, visionBaseUrl: providers[p].baseUrl || x.visionBaseUrl, visionModel: providers[p].model || x.visionModel } : x));
+              }}
+            >
+              {(Object.keys(providers) as Provider[])
+                .filter((p) => p !== 'deepseek')
+                .map((p) => (
+                  <option key={p} value={p}>
+                    {providers[p].label}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            Model
+            <input className={inputCls + ' mt-1'} value={s.visionModel} onChange={(e) => set('visionModel', e.target.value)} placeholder="gemini-2.5-flash" />
+          </label>
+          <label>
+            Khoá API {s.visionApiKeySet && <span className="text-emerald-700">(đã lưu {s.visionApiKeyHint})</span>}
+            <input
+              type="password"
+              autoComplete="off"
+              className={inputCls + ' mt-1'}
+              value={visionKey}
+              onChange={(e) => setVisionKey(e.target.value)}
+              placeholder={s.visionApiKeySet ? 'Để trống = giữ khoá cũ' : 'AIza…'}
+            />
+          </label>
+          {s.visionProvider === 'custom' && (
+            <label className="md:col-span-3">
+              Địa chỉ API (tương thích OpenAI)
+              <input className={inputCls + ' mt-1'} value={s.visionBaseUrl} onChange={(e) => set('visionBaseUrl', e.target.value)} />
+            </label>
+          )}
+        </div>
       </div>
 
       <div className="rounded-xl border border-slate-200 p-3 space-y-2">

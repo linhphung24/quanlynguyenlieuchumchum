@@ -20,6 +20,10 @@ export async function GET(req: NextRequest) {
       chatOrder: on && s.chatOrder,
       taskParse: on && s.taskParse,
       remapSuggest: on && s.remapSuggest,
+      dataAsk: on && s.dataAsk,
+      productionPlan: on && s.productionPlan,
+      // Đọc ảnh: cần khoá model đọc ảnh riêng, hoặc cấu hình chính không phải DeepSeek
+      invoiceRead: on && s.invoiceRead && (!!s.visionApiKey || !/deepseek/i.test(s.baseUrl + ' ' + s.model)),
     };
     if (!isManagerRole(role)) return NextResponse.json({ features });
     const [usage, zaloGroups, briefStatus] = await Promise.all([

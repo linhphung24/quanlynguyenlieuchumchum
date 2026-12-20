@@ -146,6 +146,10 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
     title: 'Hóa đơn điện tử',
     subtitle: 'Hóa đơn bán hàng phát hành qua MISA meInvoice — đơn POS phát hành sau khi duyệt, xuất cho đơn chat / đơn sỉ, hóa đơn thay thế',
   },
+  'ai-ask': {
+    title: 'Hỏi đáp số liệu (AI)',
+    subtitle: 'Hỏi bằng tiếng Việt — AI tra các báo cáo có sẵn (doanh thu quầy, món bán chạy, hủy hàng, tồn kho, nhập hàng, đơn online, việc bếp) rồi trả lời',
+  },
   'expense-review': {
     title: 'Duyệt phiếu chi bán hàng',
     subtitle: 'Phiếu chi thu ngân lập trên app (ảnh hàng hóa + biên nhận), đã tính vào chi két lúc chốt ca — duyệt để ghi phiếu chi vào sổ quỹ',

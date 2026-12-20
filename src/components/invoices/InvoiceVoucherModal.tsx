@@ -64,6 +64,65 @@ export default function InvoiceVoucherModal({
   const [saving, setSaving] = useState(false);
   const [violations, setViolations] = useState<string[]>([]);
 
+  // AI đọc ảnh hóa đơn NCC → điền phiếu nhập nháp
+  const [aiRead, setAiRead] = useState(false);
+  const [aiReading, setAiReading] = useState(false);
+  const [aiReview, setAiReview] = useState<{ notes: string[]; lines: { index: number; rawName: string; warning: string; candidates: { id: number; name: string; unit: string }[] }[] } | null>(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    fetch('/api/ai/settings')
+      .then((r) => r.json())
+      .then((d) => setAiRead(!!d.features?.invoiceRead))
+      .catch(() => setAiRead(false));
+  }, [isOpen]);
+
+  const handleAiReadInvoice = async (file: File) => {
+    const hasLines = details.some((d) => d.ProductName.trim());
+    if (hasLines && !window.confirm('Thay các dòng hàng đang có bằng kết quả AI đọc từ ảnh?')) return;
+    setAiReading(true);
+    setAiReview(null);
+    try {
+      const fd = new FormData();
+      fd.append('photo', file, file.name || 'hoa-don.jpg');
+      const res = await fetch('/api/invoices/ai-read', { method: 'POST', body: fd });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'AI không đọc được ảnh');
+      if (d.supplierName) setPartner(d.supplierName);
+      if (d.invoiceDate) setInvDate(d.invoiceDate);
+      if (d.imageUrl) setImageUrl(d.imageUrl);
+      if (d.invoiceNo && !note.trim()) setNote(`Nhập hàng theo HĐ số ${d.invoiceNo}${d.supplierName ? ' - ' + d.supplierName : ''}`);
+      const lines: InvoiceDetail[] = (d.lines || []).map((l: any) => {
+        const prod = l.productId ? productList.find((p) => p.Id === l.productId) : null;
+        return {
+          ProductName: prod ? prod.Name : l.rawName,
+          ProductId: prod ? prod.Id : null,
+          ProductCode: prod ? prod.Code : undefined,
+          Unit: prod?.Unit || l.unit || 'kg',
+          Amount: Number(l.qty) || 0,
+          Price: Number(l.price) || 0,
+        };
+      });
+      if (lines.length) setDetails(lines);
+      setAiReview({
+        notes: d.notes || [],
+        lines: (d.lines || [])
+          .map((l: any, index: number) => ({ index, rawName: l.rawName, warning: l.warning, candidates: l.candidates || [] }))
+          .filter((l: any) => l.warning),
+      });
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setAiReading(false);
+    }
+  };
+
+  const pickAiCandidate = (index: number, productId: number) => {
+    const prod = productList.find((p) => p.Id === productId);
+    if (!prod) return;
+    setDetails((prev) => prev.map((x, i) => (i === index ? { ...x, ProductName: prod.Name, ProductId: prod.Id, ProductCode: prod.Code, Unit: prod.Unit || x.Unit } : x)));
+    setAiReview((r) => (r ? { ...r, lines: r.lines.filter((l) => l.index !== index) } : r));
+  };
+
   // Load suppliers list
   useEffect(() => {
     fetch('/api/suppliers')
@@ -618,6 +677,49 @@ export default function InvoiceVoucherModal({
                   • {v}
                 </p>
               ))}
+            </div>
+          )}
+
+          {type === 'in' && !editingInvoice && aiRead && (
+            <div className="rounded-lg border border-dashed border-slate-300 p-3 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-slate-600">Có ảnh hóa đơn / phiếu giao hàng của nhà cung cấp? AI đọc và điền sẵn NCC, ngày, các dòng hàng — kiểm tra lại trước khi lưu.</span>
+                <label className={`px-3 py-2 rounded-lg border border-slate-300 font-semibold cursor-pointer hover:bg-slate-50 ${aiReading ? 'opacity-50 pointer-events-none' : ''}`}>
+                  {aiReading ? 'AI đang đọc ảnh…' : 'Đọc ảnh hóa đơn (AI)'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (f) handleAiReadInvoice(f);
+                    }}
+                  />
+                </label>
+              </div>
+              {aiReview && (aiReview.notes.length > 0 || aiReview.lines.length > 0) && (
+                <div className="rounded-md bg-amber-50 text-amber-800 p-2.5 space-y-1.5">
+                  {aiReview.notes.map((n, i) => (
+                    <div key={i}>• {n}</div>
+                  ))}
+                  {aiReview.lines.map((l) => (
+                    <div key={l.index}>
+                      • Dòng {l.index + 1} &quot;{l.rawName}&quot;: {l.warning}
+                      {l.candidates.length > 0 && (
+                        <span className="ml-1">
+                          — chọn:{' '}
+                          {l.candidates.map((c) => (
+                            <button key={c.id} type="button" onClick={() => pickAiCandidate(l.index, c.id)} className="ml-1 underline font-semibold hover:text-amber-950">
+                              {c.name} ({c.unit})
+                            </button>
+                          ))}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
