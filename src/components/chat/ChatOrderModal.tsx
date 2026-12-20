@@ -42,12 +42,28 @@ function defaultDelivery() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+interface AiOrder {
+  customerName: string | null;
+  phone: string | null;
+  address: string | null;
+  deliveryMethod: 'pickup' | 'delivery' | null;
+  deliveryAt: string | null;
+  items: { menuItemId: number | null; name: string; qty: number; price: number; note: string }[];
+  cakeMessage: string | null;
+  deposit: number | null;
+  note: string | null;
+  missing: string[];
+}
+
 export default function ChatOrderModal({
   prefill,
+  aiOrder = false,
   onClose,
   onCreated,
 }: {
   prefill: OrderPrefill;
+  /** Hiện nút "AI điền từ hội thoại" (cần prefill.threadId) */
+  aiOrder?: boolean;
   onClose: () => void;
   onCreated: (r: { code: string; trelloUrl: string | null; trelloError: string | null }) => void;
 }) {
@@ -74,6 +90,41 @@ export default function ChatOrderModal({
   // Quy trình sản xuất của việc bếp (bắt buộc) — chọn sẵn quy trình mặc định của "Bánh đặt"
   const [workflows, setWorkflows] = useState<{ Id: number; Name: string; IsDefault: boolean; Steps: { label: string }[] }[]>([]);
   const [workflowId, setWorkflowId] = useState<number | ''>('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiNote, setAiNote] = useState<string | null>(null);
+
+  /** AI đọc hội thoại → điền sẵn form. Chỉ là nháp: nhân viên kiểm tra rồi mới bấm Tạo đơn. */
+  const aiFill = async () => {
+    if (!prefill.threadId || aiBusy) return;
+    if (lines.length && !window.confirm('Thay danh sách sản phẩm đang có bằng kết quả AI đọc từ hội thoại?')) return;
+    setAiBusy(true);
+    try {
+      const { order: o } = await api<{ order: AiOrder }>(`/api/chat/threads/${prefill.threadId}/ai`, {
+        method: 'POST',
+        body: { action: 'order' },
+      });
+      if (o.customerName) setCustomerName(o.customerName);
+      if (o.phone && !phone.trim()) setPhone(o.phone);
+      if (o.address) setAddress(o.address);
+      if (o.deliveryMethod) setMethod(o.deliveryMethod);
+      if (o.deliveryAt) setDeliveryAt(o.deliveryAt);
+      if (o.items.length) setLines(o.items.map((i) => ({ menuItemId: i.menuItemId, name: i.name, qty: i.qty, price: i.price, note: i.note })));
+      if (o.cakeMessage) setCakeMessage(o.cakeMessage);
+      if (o.deposit) setDeposit(o.deposit);
+      if (o.note) setNote((n) => (n.trim() ? n : o.note || ''));
+      const outside = o.items.filter((i) => !i.menuItemId).length;
+      const parts = [
+        o.items.length ? `AI đã điền ${o.items.length} sản phẩm` : 'AI không tìm thấy sản phẩm nào trong hội thoại',
+        outside ? `${outside} món ngoài menu — kiểm tra giá` : '',
+        o.missing.length ? `Còn thiếu: ${o.missing.join(', ')}` : '',
+      ].filter(Boolean);
+      setAiNote(parts.join(' · ') + '. Kiểm tra lại trước khi tạo đơn.');
+    } catch (e) {
+      toast('AI: ' + (e as Error).message, 'error');
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   useEffect(() => {
     api<{ items: MenuItem[] }>('/api/pos/menu?onlyActive=true')
@@ -183,10 +234,30 @@ export default function ChatOrderModal({
             <h3 className="text-sm font-bold text-slate-800">🧾 Tạo đơn hàng</h3>
             <p className="text-[11px] text-slate-500">Đơn sẽ lên ngay bảng Công việc bếp (app Chum Chum Bếp) khi lưu.</p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-lg leading-none px-2">
-            ×
-          </button>
+          <div className="flex items-center gap-2">
+            {aiOrder && prefill.threadId && (
+              <button
+                onClick={aiFill}
+                disabled={aiBusy}
+                title="AI đọc hội thoại và điền sẵn sản phẩm, giờ nhận, địa chỉ, chữ trên bánh"
+                className="text-xs px-3 py-1.5 rounded-lg border border-teal-300 bg-white text-teal-700 font-semibold hover:bg-teal-50 disabled:opacity-50"
+              >
+                {aiBusy ? 'AI đang đọc hội thoại…' : 'AI điền từ hội thoại'}
+              </button>
+            )}
+            <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-lg leading-none px-2">
+              ×
+            </button>
+          </div>
         </div>
+        {aiNote && (
+          <div className="px-5 py-2 text-[11px] bg-amber-50 text-amber-800 border-b border-amber-100 flex justify-between gap-2">
+            <span>{aiNote}</span>
+            <button onClick={() => setAiNote(null)} className="text-amber-600 hover:text-amber-900">
+              ×
+            </button>
+          </div>
+        )}
 
         <div className="flex-1 overflow-y-auto grid md:grid-cols-5 gap-0">
           {/* Sản phẩm */}

@@ -42,6 +42,10 @@ class _ThreadScreenState extends State<ThreadScreen> {
   String? _error;
   ThreadOrdersData? _orders;
 
+  /// Trợ lý AI gợi ý trả lời (server bật ở Cài đặt kênh chat → Trợ lý AI). Server cũ không có API → ẩn nút.
+  bool _aiEnabled = false;
+  bool _aiBusy = false;
+
   ApiClient get _api => _s.session.api;
   String get _base => '/api/chat/threads/${widget.threadId}';
 
@@ -89,6 +93,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
       });
       if ((_thread?.unreadCount ?? 0) > 0) _markRead();
       _loadOrders();
+      _loadAi();
     } catch (e) {
       if (mounted) setState(() => _error = errorMessage(e));
     } finally {
@@ -182,6 +187,34 @@ class _ThreadScreenState extends State<ThreadScreen> {
       await _fetchNew();
     } catch (e) {
       if (mounted) showSnack(context, errorMessage(e), error: true);
+    }
+  }
+
+  Future<void> _loadAi() async {
+    try {
+      final d = await _api.get('/api/ai/settings');
+      final f = (d is Map ? d['features'] : null) as Map?;
+      if (mounted) setState(() => _aiEnabled = f?['chatSuggest'] == true);
+    } catch (_) {
+      // Server cũ / lỗi mạng → không hiện nút AI
+    }
+  }
+
+  /// Ô soạn trống → AI soạn câu trả lời; đã gõ ý ngắn → AI viết lại cho lịch sự, đủ ý. Không tự gửi.
+  Future<void> _aiSuggest() async {
+    if (_aiBusy) return;
+    setState(() => _aiBusy = true);
+    try {
+      final d = await _api.post('$_base/ai', data: {'action': 'suggest', 'draft': _text.text});
+      final reply = (d is Map ? d['reply'] : null)?.toString() ?? '';
+      if (mounted && reply.isNotEmpty) {
+        _text.text = reply;
+        _text.selection = TextSelection.collapsed(offset: reply.length);
+      }
+    } catch (e) {
+      if (mounted) showSnack(context, 'AI: ${errorMessage(e)}', error: true);
+    } finally {
+      if (mounted) setState(() => _aiBusy = false);
     }
   }
 
@@ -458,6 +491,15 @@ class _ThreadScreenState extends State<ThreadScreen> {
                     icon: const Icon(Icons.image_outlined),
                     onPressed: _sending ? null : () => _sendImages(camera: false),
                   ),
+                  if (_aiEnabled)
+                    IconButton(
+                      tooltip: 'AI gợi ý trả lời (gõ sẵn ý ngắn để AI viết lại)',
+                      color: const Color(Brand.orange),
+                      icon: _aiBusy
+                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.auto_awesome),
+                      onPressed: _aiBusy || _sending ? null : _aiSuggest,
+                    ),
                   Expanded(
                     child: TextField(
                       controller: _text,

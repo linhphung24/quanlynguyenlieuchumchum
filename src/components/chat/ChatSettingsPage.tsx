@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { CHANNEL_META, Channel, fmtDateTime, useChatApi, useChatStream } from './chatClient';
+import AiSettingsCard from './AiSettingsCard';
 
 interface Account {
   Id: number;
@@ -563,6 +564,8 @@ export default function ChatSettingsPage() {
           </div>
         </section>
       )}
+
+      <AiSettingsCard />
 
       {/* Trello */}
       <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">

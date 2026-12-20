@@ -154,6 +154,9 @@ export default function ChatInboxPage() {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [orderPrefill, setOrderPrefill] = useState<OrderPrefill | null>(null);
+  // Trợ lý AI (chỉ tạo nháp) — bật / tắt ở Cài đặt kênh chat → Trợ lý AI
+  const [aiFeatures, setAiFeatures] = useState({ chatSuggest: false, chatOrder: false });
+  const [aiBusy, setAiBusy] = useState(false);
   const [panelKey, setPanelKey] = useState(0);
   const [quick, setQuick] = useState<string[]>(DEFAULT_QUICK);
   const [showQuick, setShowQuick] = useState(false);
@@ -178,6 +181,30 @@ export default function ChatInboxPage() {
       if (Array.isArray(saved) && saved.length) setQuick(saved);
     } catch {}
   }, []);
+
+  useEffect(() => {
+    api<{ features: { chatSuggest: boolean; chatOrder: boolean } }>('/api/ai/settings')
+      .then((d) => setAiFeatures({ chatSuggest: !!d.features?.chatSuggest, chatOrder: !!d.features?.chatOrder }))
+      .catch(() => {});
+  }, [api]);
+
+  /** Gợi ý trả lời: ô soạn trống → AI soạn mới; đã gõ ý ngắn → AI viết lại cho lịch sự, đủ ý. Không tự gửi. */
+  const aiSuggest = async () => {
+    const threadId = selectedId;
+    if (!threadId || aiBusy) return;
+    setAiBusy(true);
+    try {
+      const r = await api<{ reply: string }>(`/api/chat/threads/${threadId}/ai`, {
+        method: 'POST',
+        body: { action: 'suggest', draft: text },
+      });
+      if (selectedRef.current === threadId) setText(r.reply);
+    } catch (e) {
+      toast('AI: ' + (e as Error).message, 'error');
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   // Mở thread được yêu cầu từ trang khác (CRM) hoặc từ thông báo đẩy (PushBridge)
   useEffect(() => {
@@ -937,6 +964,16 @@ export default function ChatInboxPage() {
                     >
                       📎
                     </button>
+                    {aiFeatures.chatSuggest && (
+                      <button
+                        onClick={aiSuggest}
+                        disabled={aiBusy || sending}
+                        title={text.trim() ? 'AI viết lại ý bạn đang gõ cho lịch sự, đủ ý (chưa gửi)' : 'AI gợi ý câu trả lời (chưa gửi — sửa rồi bấm Gửi)'}
+                        className="px-2 md:px-2.5 py-2 rounded-lg border border-teal-300 text-teal-700 bg-teal-50 hover:bg-teal-100 text-xs font-bold disabled:opacity-50 whitespace-nowrap"
+                      >
+                        {aiBusy ? '…' : text.trim() ? 'AI sửa' : 'AI'}
+                      </button>
+                    )}
                     <textarea
                       rows={1}
                       value={text}
@@ -954,7 +991,7 @@ export default function ChatInboxPage() {
                           send();
                         }
                       }}
-                      placeholder="Nhập tin nhắn…"
+                      placeholder={aiBusy ? 'AI đang soạn…' : 'Nhập tin nhắn…'}
                       enterKeyHint="send"
                       className="flex-1 min-w-0 resize-none max-h-32 min-h-[38px] px-3 py-2 rounded-lg border border-slate-200 text-base md:text-[13px] focus:outline-none focus:ring-2 focus:ring-teal-500/30"
                     />
@@ -1022,6 +1059,7 @@ export default function ChatInboxPage() {
       {orderPrefill && (
         <ChatOrderModal
           prefill={orderPrefill}
+          aiOrder={aiFeatures.chatOrder}
           onClose={() => setOrderPrefill(null)}
           onCreated={(r) => {
             setOrderPrefill(null);
