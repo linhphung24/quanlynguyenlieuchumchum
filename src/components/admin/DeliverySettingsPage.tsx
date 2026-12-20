@@ -161,7 +161,7 @@ export default function DeliverySettingsPage() {
     <div className={pageCls}>
       <div className={toolbarCls}>
         <div className="flex items-center gap-2 text-xs text-slate-600">
-          {dirty ? <Badge tone="amber">Có thay đổi chưa lưu</Badge> : <span>Nhân viên bấm "Gọi ship" ở đơn đi ship (Công việc bếp / Đơn đặt hàng web)</span>}
+          {dirty ? <Badge tone="amber">Có thay đổi chưa lưu</Badge> : <span>Nhân viên bấm "Gọi ship" ở đơn đi ship (Công việc bếp / Đặt hàng online)</span>}
         </div>
         {canEdit && (
           <button className={btnPrimary} disabled={!dirty || busy === 'save'} onClick={save}>

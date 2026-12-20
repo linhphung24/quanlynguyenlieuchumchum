@@ -437,6 +437,8 @@ function mapTask(r: any) {
             PaidAmount: Number(r.OrderPaidAmount) || 0,
             /** Đơn web: 'design' = bánh đặt theo mẫu (bếp làm mới); null = bánh có sẵn / đơn chat */
             ShopKind: (r.OrderShopKind as string) || null,
+            /** Kênh của đơn: web | facebook | zalo_oa | zalo_personal | ... (đơn tạo tay = kênh hội thoại hoặc null) */
+            Channel: (r.OrderChannel as string) || null,
           }
         : null,
     // Khách: bánh đặt lấy từ đơn chat, đơn sỉ lấy từ cột Partner*
@@ -473,7 +475,7 @@ const SELECT_TASK = `
          o.Items AS OrderItems, o.CakeMessage AS OrderCakeMessage, o.Accessories AS OrderAccessories,
          o.ShippingFee AS OrderShippingFee, o.Deposit AS OrderDeposit, o.Discount AS OrderDiscount,
          o.PointsDiscount AS OrderPointsDiscount, o.Total AS OrderTotal, o.Note AS OrderNote, o.CreatedBy AS OrderCreatedBy,
-         o.PayMethod AS OrderPayMethod, o.PaidAt AS OrderPaidAt, o.PaidAmount AS OrderPaidAmount, o.ShopKind AS OrderShopKind,
+         o.PayMethod AS OrderPayMethod, o.PaidAt AS OrderPaidAt, o.PaidAmount AS OrderPaidAmount, o.ShopKind AS OrderShopKind, o.Channel AS OrderChannel,
          (SELECT COUNT(*) FROM ProductionTaskComments c WHERE c.TaskId = t.Id AND c.Kind = 'comment') AS CommentCount,
          pg.Name AS AssignedGroupName,
          (SELECT ISNULL(inv.ApprovalStatus, 'approved') FROM Invoices inv WHERE inv.Id = t.InvoiceId) AS InvoiceStatus,
@@ -530,7 +532,7 @@ export interface ListTaskFilter {
   from?: string;
   to?: string;
   limit?: number;
-  /** Chỉ việc của đơn chat thuộc kênh này (vd 'web' = đơn đặt trên cửa hàng online) */
+  /** Chỉ việc của đơn chat thuộc kênh này (vd 'web' = đơn đặt trên cửa hàng online; 'online' = mọi đơn web + chat) */
   channel?: string;
   /** Chỉ việc theo hình thức nhận (bánh đặt lấy theo đơn chat) */
   fulfillment?: 'pickup' | 'delivery';
@@ -546,7 +548,7 @@ export async function listTasks(f: ListTaskFilter = {}) {
   const params: Record<string, { type: any; value: any }> = {};
   const status = f.status || 'open';
   if (status === 'open') where.push(`t.Status IN ('todo','doing')`);
-  // active = chưa giao, chưa huỷ (trang Đơn đặt hàng web của POS)
+  // active = chưa giao, chưa huỷ (trang Đặt hàng online của POS)
   else if (status === 'active') where.push(`t.Status IN ('todo','doing','done','received')`);
   else if (status === 'board') {
     where.push(`(t.Status IN ('todo','doing','done','received')
@@ -565,7 +567,10 @@ export async function listTasks(f: ListTaskFilter = {}) {
     where.push('(t.StoreId = @Store OR t.FromStoreId = @Store)');
     params.Store = { type: sql.Int, value: f.storeId };
   }
-  if (f.channel) {
+  if (f.channel === 'online') {
+    // Đặt hàng online = mọi việc gắn đơn (web + đơn chat Messenger / Zalo)
+    where.push('t.ChatOrderId IS NOT NULL AND o.Id IS NOT NULL');
+  } else if (f.channel) {
     where.push('o.Channel = @Ch');
     params.Ch = { type: sql.VarChar(20), value: f.channel };
   }

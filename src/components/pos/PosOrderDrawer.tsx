@@ -453,7 +453,7 @@ export default function PosOrderDrawer({
           triggerScanFeedback(`Bánh ${code} ĐÃ ĐƯỢC ĐẶT TRÊN WEB (${u.orderCode || ''}) — không bán được`, 'error');
           window.alert(
             `BÁNH NÀY ĐÃ ĐƯỢC KHÁCH ĐẶT TRÊN WEB\n\n${u.itemName} · tem ${code}\nĐơn ${u.orderCode || '?'}${u.customerName ? ` · ${u.customerName}` : ''}${at ? ` · nhận ${at}` : ''}\n\n` +
-              'Hãy để lại chiếc bánh này cho khách đặt và lấy chiếc khác.\nNếu khách tại quầy vẫn muốn lấy chiếc này, phải HUỶ đơn web trước (POS → Đơn đặt hàng web) rồi quét lại.'
+              'Hãy để lại chiếc bánh này cho khách đặt và lấy chiếc khác.\nNếu khách tại quầy vẫn muốn lấy chiếc này, phải HUỶ đơn web trước (POS → Đặt hàng online) rồi quét lại.'
           );
           return;
         }

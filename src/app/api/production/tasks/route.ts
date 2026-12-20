@@ -11,7 +11,7 @@ export const runtime = 'nodejs';
 const FEATURE = 'Menu_ProductionTasks';
 
 /**
- * GET ?channel=web (chỉ đơn đặt trên web) &fulfillment=pickup|delivery
+ * GET ?channel=web (chỉ đơn đặt trên web) | online (web + đơn chat) &fulfillment=pickup|delivery
  *     ?status=finished&days=3 (việc đã xong bước cuối quy trình trong N ngày, mới xong trước)
  *     ?status=open|board|todo|doing|done|received|delivered|cancelled|all &kind=order|retail|wholesale|ready &mine=1 &q=<tìm theo tên/nội dung/bình luận/món/loại> &from=YYYY-MM-DD &to=YYYY-MM-DD
  * Trả kèm `rights` (view/create/edit) để app biết nút bước nào bấm được.
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
       to: q.get('to') || undefined,
       limit: Number(q.get('limit')) || undefined,
       q: q.get('q') || undefined,
-      channel: q.get('channel') === 'web' ? 'web' : undefined,
+      channel: q.get('channel') === 'web' || q.get('channel') === 'online' ? (q.get('channel') as string) : undefined,
       fulfillment: q.get('fulfillment') === 'pickup' || q.get('fulfillment') === 'delivery' ? (q.get('fulfillment') as 'pickup' | 'delivery') : undefined,
       // ?store=1 → chỉ việc của cửa hàng đang chọn (chuyển hàng: kho đi hoặc kho đến). Không gửi = mọi cửa hàng
       storeId: q.get('store') === '1' && requestedStoreId(req) ? await resolveStoreId(req) : undefined,

@@ -1,11 +1,13 @@
 'use client';
 
 /**
- * POS → Đơn đặt hàng web: đơn khách đặt trên cửa hàng online (ChatOrders.Channel = 'web'), chia 2 tab
+ * POS → Đặt hàng online: mọi đơn khách đặt online — cửa hàng web (ChatOrders.Channel = 'web') + đơn tạo từ Chat
+ * (Messenger / Zalo OA / Zalo cá nhân), chia 2 tab
  * "Lấy tại cửa hàng" / "Đi ship". Mỗi đơn là 1 việc theo quy trình đơn web (lib/shop/settings.ts → webWorkflowSteps):
  *   Lấy bánh cất tủ cho khách (trừ kho thành phẩm) → Viết chữ & đóng hộp → [Đi ship — chỉ đơn ship] → Đã giao khách.
  * Đơn bánh đặt theo mẫu (ChatOrders.ShopKind = 'design') đi theo quy trình làm bánh của bếp (tổ "Sản xuất tầng 2", ưu tiên
  * Cao) → khi bếp chưa xong nằm ở nhóm "Chờ hoàn thành" đầu danh sách.
+ * Đơn chat đi theo quy trình đã chọn khi tạo (mặc định Bánh đặt — bếp làm) → khi bếp chưa xong cũng nằm ở "Chờ hoàn thành".
  * Bấm bước dùng chung engine Công việc bếp (/api/production/tasks/:id PATCH advance, StepModal khi cần ảnh / tính kho).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -23,12 +25,23 @@ import DateInput from '@/components/shared/DateInput';
 const FEATURE = 'Menu_ProductionTasks';
 type Tab = 'pickup' | 'delivery';
 type View = 'active' | 'delivered' | 'cancelled';
+type ChannelFilter = 'all' | 'web' | 'chat';
+
+const CHANNEL_LABELS: Record<string, string> = {
+  web: 'Web',
+  facebook: 'Messenger',
+  zalo_oa: 'Zalo OA',
+  zalo_personal: 'Zalo',
+};
+const channelOf = (t: Task) => t.Order?.Channel || '';
+const isWeb = (t: Task) => channelOf(t) === 'web';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-/** Đơn bánh đặt theo mẫu mà bếp CHƯA làm xong (việc còn todo / doing) → nhóm "Chờ hoàn thành" riêng */
-const isDesignMaking = (t: Task) => t.Order?.ShopKind === 'design' && (t.Status === 'todo' || t.Status === 'doing');
+/** Bếp CHƯA làm xong (việc còn todo / doing): bánh đặt theo mẫu trên web hoặc đơn từ Chat → nhóm "Chờ hoàn thành" riêng.
+ *  Đơn web bánh có sẵn thì bước đầu do quầy làm → nhóm theo bước như thường. */
+const isDesignMaking = (t: Task) => (t.Order?.ShopKind === 'design' || !isWeb(t)) && (t.Status === 'todo' || t.Status === 'doing');
 const MAKING_KEY = '_design_making';
 
 /** Việc đang chờ làm bước nào — để nhóm đơn theo bước trong tab */
@@ -49,6 +62,7 @@ export default function PosWebOrdersPage() {
   const [from, setFrom] = useState(() => dayStr(new Date(Date.now() - 6 * 86400000)));
   const [to, setTo] = useState(() => dayStr(new Date(Date.now() + 7 * 86400000)));
   const [search, setSearch] = useState('');
+  const [channel, setChannel] = useState<ChannelFilter>('all');
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [rights, setRights] = useState<TaskRights>({
@@ -70,19 +84,19 @@ export default function PosWebOrdersPage() {
       const my = ++seq.current;
       if (!silent) setLoading(true);
       try {
-        const qs = new URLSearchParams({ channel: 'web', status: view, limit: '500' });
+        const qs = new URLSearchParams({ channel: 'online', status: view, limit: '500' });
         if (view !== 'active') {
           qs.set('from', from);
           qs.set('to', to);
         }
         const d = await api<{ tasks: Task[]; rights?: TaskRights }>(`/api/production/tasks?${qs}`);
         if (my !== seq.current) return;
-        // Báo đơn web mới (chỉ ở danh sách đang xử lý, từ lần tải thứ 2)
+        // Báo đơn online mới (chỉ ở danh sách đang xử lý, từ lần tải thứ 2)
         if (view === 'active') {
           const prev = knownIds.current;
           if (prev) {
             const fresh = d.tasks.filter((t) => !prev.has(t.Id));
-            if (fresh.length) toast(`Có ${fresh.length} đơn web mới: ${fresh.map((t) => t.OrderCode || t.Code).join(', ')}`, 'info');
+            if (fresh.length) toast(`Có ${fresh.length} đơn online mới: ${fresh.map((t) => t.OrderCode || t.Code).join(', ')}`, 'info');
           }
           knownIds.current = new Set(d.tasks.map((t) => t.Id));
         }
@@ -122,13 +136,14 @@ export default function PosWebOrdersPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return tasks;
-    return tasks.filter((t) =>
+    const list = channel === 'all' ? tasks : tasks.filter((t) => (channel === 'web' ? isWeb(t) : !isWeb(t)));
+    if (!q) return list;
+    return list.filter((t) =>
       [t.OrderCode, t.Code, t.CustomerName, t.Phone, t.Address, t.Order?.CakeMessage, ...t.Items.map((i) => i.name)]
         .filter(Boolean)
         .some((s) => String(s).toLowerCase().includes(q))
     );
-  }, [tasks, search]);
+  }, [tasks, search, channel]);
 
   const byTab = useMemo(() => {
     const m: Record<Tab, Task[]> = { pickup: [], delivery: [] };
@@ -155,14 +170,14 @@ export default function PosWebOrdersPage() {
       if (!map.has(key)) {
         map.set(key, {
           key,
-          label: making ? 'Chờ hoàn thành — bánh theo mẫu bếp đang làm' : s ? `Chờ: ${s.label}` : 'Xong các bước',
+          label: making ? 'Chờ hoàn thành — bếp đang làm' : s ? `Chờ: ${s.label}` : 'Xong các bước',
           tasks: [],
         });
         order.push(key);
       }
       map.get(key)!.tasks.push(t);
     }
-    // Xếp nhóm theo thứ tự bước trong quy trình; "Chờ hoàn thành" (bánh theo mẫu) đứng đầu
+    // Xếp nhóm theo thứ tự bước trong quy trình; "Chờ hoàn thành" (bếp đang làm) đứng đầu
     const rank = (key: string) => {
       if (key === MAKING_KEY) return -1;
       const t = map.get(key)!.tasks[0];
@@ -200,7 +215,7 @@ export default function PosWebOrdersPage() {
 
   const cancelOrder = async (t: Task) => {
     if (!t.ChatOrderId) return;
-    if (!window.confirm(`Huỷ đơn web ${t.OrderCode}?\nBánh đang giữ cho đơn được trả lại để bán (POS + web).`)) return;
+    if (!window.confirm(`Huỷ đơn ${t.OrderCode}?\nBánh đang giữ cho đơn được trả lại để bán (POS + web).`)) return;
     setBusyId(t.Id);
     try {
       await api(`/api/chat/orders/${t.ChatOrderId}`, { method: 'PATCH', body: { status: 'cancelled' } });
@@ -261,6 +276,11 @@ Kiểm tra app ngân hàng trước khi xác nhận.`)) return;
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <select className={tInput} value={channel} onChange={(e) => setChannel(e.target.value as ChannelFilter)} title="Nguồn đơn">
+            <option value="all">Mọi nguồn</option>
+            <option value="web">Đặt trên web</option>
+            <option value="chat">Đơn từ Chat</option>
+          </select>
           <select className={tInput} value={view} onChange={(e) => setView(e.target.value as View)}>
             <option value="active">Đang xử lý</option>
             <option value="delivered">Đã giao</option>
@@ -287,7 +307,7 @@ Kiểm tra app ngân hàng trước khi xác nhận.`)) return;
         ) : !byTab[tab].length ? (
           <div className="h-40 flex flex-col items-center justify-center text-sm text-slate-400 gap-2">
             <Icon name={tab === 'delivery' ? 'truck' : 'store'} size={28} />
-            {view === 'active' ? 'Không có đơn web nào đang chờ xử lý' : 'Không có đơn trong khoảng ngày đã chọn'}
+            {view === 'active' ? 'Không có đơn online nào đang chờ xử lý' : 'Không có đơn trong khoảng ngày đã chọn'}
           </div>
         ) : (
           <div className="space-y-5">
@@ -390,6 +410,9 @@ function OrderCard({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="font-mono text-sm font-semibold text-[#a35f2c]">{t.OrderCode || t.Code}</span>
+              {channelOf(t) && (
+                <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{CHANNEL_LABELS[channelOf(t)] || channelOf(t)}</span>
+              )}
               {t.Status === 'cancelled' && <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Đã huỷ</span>}
               {pay === 'transfer' &&
                 (t.Order?.PaidAt ? (
@@ -404,7 +427,7 @@ function OrderCard({
                 <span className="text-[11px] px-1.5 py-0.5 rounded bg-[#fdf6ec] text-[#a35f2c] border border-[#f0dcc6]">Bánh theo mẫu</span>
               )}
             </div>
-            <div className="mt-1 font-semibold text-base text-slate-800 truncate">{t.CustomerName || 'Khách web'}</div>
+            <div className="mt-1 font-semibold text-base text-slate-800 truncate">{t.CustomerName || 'Khách online'}</div>
             {t.Phone && (
               <a href={`tel:${t.Phone}`} onClick={(e) => e.stopPropagation()} className="text-sm text-slate-600 hover:text-[#c8773a]">
                 {t.Phone}

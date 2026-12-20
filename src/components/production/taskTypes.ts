@@ -221,6 +221,8 @@ export interface Task {
     PaidAmount?: number;
     /** Đơn web: 'design' = bánh đặt theo mẫu (bếp làm mới) */
     ShopKind?: string | null;
+    /** Kênh đơn: web | facebook | zalo_oa | zalo_personal ... */
+    Channel?: string | null;
   } | null;
 }
 

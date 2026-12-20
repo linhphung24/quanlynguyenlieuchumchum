@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
 /**
  * Nhân viên xác nhận tay đơn web chuyển khoản đã nhận đủ tiền (SMS không về, vd OCB không báo giao dịch < 50.000đ).
- * Quản lý / admin hoặc quyền Sửa Đơn chat (giống nút Huỷ đơn ở trang Đơn đặt hàng web).
+ * Quản lý / admin hoặc quyền Sửa Đơn chat (giống nút Huỷ đơn ở trang Đặt hàng online).
  */
 async function confirmPaymentManually(req: NextRequest, id: number) {
   const a = authedUser(req);
