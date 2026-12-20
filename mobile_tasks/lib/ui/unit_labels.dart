@@ -254,6 +254,7 @@ class _UnitPagerState extends State<_UnitPager> {
     appBar: AppBar(
       backgroundColor: Colors.black,
       foregroundColor: Colors.white,
+      titleTextStyle: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
       title: Text('Chiếc ${_i + 1}/${widget.units.length}'),
     ),
     body: PageView.builder(

@@ -727,6 +727,7 @@ class _QrScanScreenState extends State<_QrScanScreen> {
       title: const Text('Quét mã QR chấm công'),
       backgroundColor: Colors.black,
       foregroundColor: Colors.white,
+      titleTextStyle: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
     ),
     body: Stack(
       alignment: Alignment.center,

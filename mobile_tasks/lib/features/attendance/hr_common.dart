@@ -45,7 +45,7 @@ List<Map<String, dynamic>> hrList(dynamic v) => [
 PreferredSizeWidget hrAppBar(String title, {List<Widget>? actions, PreferredSizeWidget? bottom}) => AppBar(
   backgroundColor: hrHeaderColor,
   foregroundColor: Colors.white,
-  title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+  title: Text(title, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
   actions: [
     ...?actions,
     Padding(
