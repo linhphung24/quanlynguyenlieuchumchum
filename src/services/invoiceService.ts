@@ -264,6 +264,53 @@ export async function validateFifoTimeline(
   return violations;
 }
 
+/**
+ * Phiếu NHẬP phải gắn 1 nhà cung cấp đang dùng trong danh mục — nếu không, phiếu không vào Sổ công nợ NCC
+ * (công nợ chỉ nhận phiếu có SupplierId hoặc tên trùng khít tên NCC). Tên đối tác ghi theo tên NCC.
+ * Phiếu xuất giữ cách cũ (đối tác là bộ phận nhận, tự do).
+ */
+async function resolveInvoiceSupplier(invoice: Partial<Invoice>): Promise<{ supplierId: number | null; partner: string }> {
+  const partner = (invoice.Partner || '').trim();
+  if (invoice.Type !== 'in') {
+    let supplierId = invoice.SupplierId || null;
+    if (!supplierId && partner) {
+      try {
+        const match = await executeScalar<number>(
+          'SELECT TOP 1 Id FROM Suppliers WHERE LOWER(LTRIM(RTRIM(Name))) = LOWER(@Partner)',
+          { Partner: { type: sql.NVarChar(255), value: partner } }
+        );
+        if (match) supplierId = match;
+      } catch {}
+    }
+    return { supplierId, partner: invoice.Partner || '' };
+  }
+
+  const rows = invoice.SupplierId
+    ? await executeQuery<{ Id: number; Name: string }>(
+        'SELECT Id, LTRIM(RTRIM(Name)) AS Name FROM Suppliers WHERE Id = @Id AND IsActive = 1',
+        { Id: { type: sql.Int, value: invoice.SupplierId } }
+      )
+    : [];
+  let sup = rows[0];
+  if (!sup && partner) {
+    sup = (
+      await executeQuery<{ Id: number; Name: string }>(
+        `SELECT TOP 1 Id, LTRIM(RTRIM(Name)) AS Name FROM Suppliers
+          WHERE IsActive = 1 AND LOWER(LTRIM(RTRIM(Name))) = LOWER(@Partner) ORDER BY Id`,
+        { Partner: { type: sql.NVarChar(255), value: partner } }
+      )
+    )[0];
+  }
+  if (!sup) {
+    throw new Error(
+      partner
+        ? `Nhà cung cấp "${partner}" chưa có trong danh mục Nhà cung cấp. Chọn đúng NCC trong danh sách (hoặc thêm NCC mới) để phiếu vào được Sổ công nợ.`
+        : 'Phiếu nhập phải chọn nhà cung cấp trong danh mục.'
+    );
+  }
+  return { supplierId: Number(sup.Id), partner: sup.Name };
+}
+
 export async function saveInvoice(
   invoice: Partial<Invoice>,
   details: InvoiceDetail[],
@@ -282,16 +329,7 @@ export async function saveInvoice(
   const status =
     invoice.ApprovalStatus || (isApprover ? 'approved' : 'pending');
 
-  let resolvedSupplierId = invoice.SupplierId || null;
-  if (!resolvedSupplierId && invoice.Partner?.trim()) {
-    try {
-      const match = await executeScalar<number>(
-        'SELECT TOP 1 Id FROM Suppliers WHERE LOWER(LTRIM(RTRIM(Name))) = LOWER(LTRIM(RTRIM(@Partner)))',
-        { Partner: { type: sql.NVarChar(255), value: invoice.Partner.trim() } }
-      );
-      if (match) resolvedSupplierId = match;
-    } catch {}
-  }
+  const { supplierId: resolvedSupplierId, partner: resolvedPartner } = await resolveInvoiceSupplier(invoice);
 
   const insertMasterSql = `
     INSERT INTO Invoices (Type, InvDate, Code, Partner, SupplierId, Note, ImageUrl, CreatedBy, CreatedAt, ApprovalStatus, ApprovedBy, ApprovedAt)
@@ -305,7 +343,7 @@ export async function saveInvoice(
     Type: { type: sql.NVarChar(10), value: invoice.Type },
     InvDate: { type: sql.Date, value: invoice.InvDate },
     Code: { type: sql.NVarChar(50), value: invoice.Code },
-    Partner: { type: sql.NVarChar(255), value: invoice.Partner || '' },
+    Partner: { type: sql.NVarChar(255), value: resolvedPartner },
     SupplierId: { type: sql.Int, value: resolvedSupplierId },
     Note: { type: sql.NVarChar(sql.MAX), value: invoice.Note || '' },
     ImageUrl: { type: sql.NVarChar(sql.MAX), value: invoice.ImageUrl || '' },
@@ -373,6 +411,11 @@ export async function updateInvoice(
   details: InvoiceDetail[],
   currentUser: string = 'system'
 ): Promise<void> {
+  // Id không tồn tại (vd 0) → trước đây UPDATE không trúng dòng nào mà vẫn báo thành công, phiếu bị mất
+  const exists = invoiceId > 0
+    ? await executeScalar<number>('SELECT COUNT(*) FROM Invoices WHERE Id = @Id', { Id: { type: sql.Int, value: invoiceId } })
+    : 0;
+  if (!exists) throw new Error('Không tìm thấy chứng từ cần sửa');
   if (await isDateLocked(invoice.InvDate)) {
     const d = new Date(invoice.InvDate!);
     throw new Error(
@@ -381,6 +424,7 @@ export async function updateInvoice(
   }
   const unknown = await findUnknownProducts(details);
   if (unknown.length) throw unknownProductsError(unknown);
+  const { supplierId: resolvedSupplierId, partner: resolvedPartner } = await resolveInvoiceSupplier(invoice);
 
   await logAudit(
     currentUser,
@@ -391,16 +435,6 @@ export async function updateInvoice(
     `Sửa hóa đơn ${invoice.Code}: ngày ${invoice.InvDate}, ${details.length} dòng chi tiết`
   );
 
-  let resolvedSupplierId = invoice.SupplierId || null;
-  if (!resolvedSupplierId && invoice.Partner?.trim()) {
-    try {
-      const match = await executeScalar<number>(
-        'SELECT TOP 1 Id FROM Suppliers WHERE LOWER(LTRIM(RTRIM(Name))) = LOWER(LTRIM(RTRIM(@Partner)))',
-        { Partner: { type: sql.NVarChar(255), value: invoice.Partner.trim() } }
-      );
-      if (match) resolvedSupplierId = match;
-    } catch {}
-  }
 
   const updateMasterSql = `
     UPDATE Invoices
@@ -413,7 +447,7 @@ export async function updateInvoice(
     Type: { type: sql.NVarChar(10), value: invoice.Type },
     InvDate: { type: sql.Date, value: invoice.InvDate },
     Code: { type: sql.NVarChar(50), value: invoice.Code },
-    Partner: { type: sql.NVarChar(255), value: invoice.Partner || '' },
+    Partner: { type: sql.NVarChar(255), value: resolvedPartner },
     SupplierId: { type: sql.Int, value: resolvedSupplierId },
     Note: { type: sql.NVarChar(sql.MAX), value: invoice.Note || '' },
     ImageUrl: { type: sql.NVarChar(sql.MAX), value: invoice.ImageUrl || '' },

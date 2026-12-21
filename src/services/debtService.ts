@@ -8,6 +8,8 @@ import {
 } from '@/types';
 import { logAudit } from '@/lib/audit';
 import { ceilMoney } from '@/lib/utils';
+import { normalizeProductName, suggestProducts } from '@/lib/productMatch';
+import { isDateLocked } from '@/services/periodLockService';
 
 export async function getSupplierDebtSummary(
   fromDate: string,
@@ -167,6 +169,8 @@ export async function getSupplierDebtSummary(
   });
 
   const kw = keyword.trim().toLowerCase();
+  // Tìm theo số phiếu (NK-..., PC-...): lấy NCC có chứng từ khớp mã
+  const byCode = kw.length >= 3 ? await suppliersByDocCode(keyword.trim()) : null;
 
   const suppliers: SupplierDebtSummary[] = rows
     .map((r) => {
@@ -202,7 +206,8 @@ export async function getSupplierDebtSummary(
       if (!kw) return true;
       return (
         s.SupplierName.toLowerCase().includes(kw) ||
-        (s.Phone && s.Phone.toLowerCase().includes(kw))
+        (s.Phone && s.Phone.toLowerCase().includes(kw)) ||
+        (!!byCode && (byCode.ids.has(s.SupplierId) || byCode.names.has(s.SupplierName.trim().toLowerCase())))
       );
     });
 
@@ -544,4 +549,145 @@ export async function saveBulkSupplierOpeningDebts(
       currentUser
     );
   }
+}
+
+// ─── Chứng từ chưa gắn nhà cung cấp ─────────────────────────────────────────
+// Sổ công nợ chỉ nhận phiếu có SupplierId hoặc tên đối tác TRÙNG KHÍT tên NCC trong danh mục.
+// Phiếu ghi tên lệch (vd thiếu "( CÓ VAT)") bị bỏ ra ngoài công nợ mà không ai biết → liệt kê để gắn lại.
+
+export interface UnlinkedDebtDoc {
+  Kind: 'invoice' | 'voucher';
+  Id: number;
+  Code: string;
+  DocDate: string;
+  DocType: string; // 'in' | 'chi' | 'thu'
+  Partner: string;
+  Amount: number;
+  Description: string;
+  Suggestions: { Id: number; Name: string }[];
+}
+
+/** Bỏ dấu, ký tự đặc biệt và cụm "(có VAT)/(k VAT)" để so tên NCC. */
+function supplierKey(name: string): string {
+  return normalizeProductName(name)
+    .replace(/\b(co|k|ko|khong)\s+vat\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function suggestSuppliers(partner: string, suppliers: { Id: number; Name: string }[]) {
+  const key = supplierKey(partner);
+  if (!key) return [];
+  const exact = suppliers.filter((s) => supplierKey(s.Name) === key);
+  if (exact.length) return exact.slice(0, 3);
+  const prefix = suppliers.filter((s) => {
+    const k = supplierKey(s.Name);
+    return k.startsWith(key + ' ') || key.startsWith(k + ' ');
+  });
+  if (prefix.length) return prefix.slice(0, 3);
+  return suggestProducts(partner, suppliers, 3, 0.5).map((x) => x.item);
+}
+
+export async function getUnlinkedDebtDocs(): Promise<UnlinkedDebtDoc[]> {
+  const notMatched = (alias: string) => `NOT EXISTS (
+      SELECT 1 FROM Suppliers s WHERE s.IsActive = 1
+        AND (s.Id = ${alias}.SupplierId OR LOWER(LTRIM(RTRIM(s.Name))) = LOWER(LTRIM(RTRIM(${alias}.Partner))))
+    )`;
+  const rows = await executeQuery<any>(
+    `SELECT 'invoice' AS Kind, i.Id, i.Code, CONVERT(VARCHAR(10), i.InvDate, 120) AS DocDate, i.Type AS DocType,
+            ISNULL(i.Partner, '') AS Partner, ISNULL(i.Note, '') AS Description,
+            ISNULL((SELECT SUM(CASE WHEN d.Subtotal > 0 THEN d.Subtotal ELSE d.Amount * d.Price END)
+                    FROM InvoiceDetails d WHERE d.InvoiceId = i.Id), 0) AS Amount
+       FROM Invoices i
+      WHERE i.Type = 'in' AND ISNULL(i.ApprovalStatus, 'approved') = 'approved'
+        AND ${notMatched('i')}
+     UNION ALL
+     SELECT 'voucher', v.Id, v.Code, CONVERT(VARCHAR(10), v.VoucherDate, 120), v.Type,
+            ISNULL(v.Partner, ''), ISNULL(v.Reason, ''), v.Amount
+       FROM CashVouchers v
+      WHERE v.Type IN ('chi', 'thu')
+        AND EXISTS (SELECT 1 FROM CashVoucherDetails cd WHERE cd.VoucherId = v.Id
+                      AND ((v.Type = 'chi' AND cd.DebitAccount LIKE '331%') OR (v.Type = 'thu' AND cd.CreditAccount LIKE '331%')))
+        AND ${notMatched('v')}
+     ORDER BY DocDate DESC, Code DESC`
+  );
+  if (!rows.length) return [];
+  const suppliers = await executeQuery<{ Id: number; Name: string }>(
+    'SELECT Id, LTRIM(RTRIM(Name)) AS Name FROM Suppliers WHERE IsActive = 1'
+  );
+  return rows.map((r) => ({
+    Kind: r.Kind,
+    Id: Number(r.Id),
+    Code: r.Code || '',
+    DocDate: r.DocDate || '',
+    DocType: r.DocType || '',
+    Partner: r.Partner || '',
+    Amount: Number(r.Amount) || 0,
+    Description: r.Description || '',
+    Suggestions: suggestSuppliers(r.Partner || '', suppliers).map((s) => ({ Id: Number(s.Id), Name: s.Name })),
+  }));
+}
+
+/**
+ * Gắn phiếu nhập / phiếu thu-chi vào NCC trong danh mục: ghi SupplierId + đổi tên đối tác theo tên NCC.
+ * Không đổi số tiền, hàng hoá, tồn kho. Chặn khi kỳ đã khoá sổ.
+ */
+export async function linkDebtDocToSupplier(
+  kind: 'invoice' | 'voucher',
+  id: number,
+  supplierId: number,
+  userName: string
+): Promise<{ code: string; oldPartner: string; newPartner: string }> {
+  const sup = (
+    await executeQuery<{ Id: number; Name: string }>(
+      'SELECT Id, LTRIM(RTRIM(Name)) AS Name FROM Suppliers WHERE Id = @Id AND IsActive = 1',
+      { Id: { type: sql.Int, value: supplierId } }
+    )
+  )[0];
+  if (!sup) throw new Error('Nhà cung cấp không tồn tại hoặc đã ngừng dùng');
+
+  const table = kind === 'invoice' ? 'Invoices' : 'CashVouchers';
+  const dateCol = kind === 'invoice' ? 'InvDate' : 'VoucherDate';
+  const doc = (
+    await executeQuery<any>(
+      `SELECT Id, Code, Partner, CONVERT(VARCHAR(10), ${dateCol}, 120) AS DocDate FROM ${table} WHERE Id = @Id`,
+      { Id: { type: sql.Int, value: id } }
+    )
+  )[0];
+  if (!doc) throw new Error('Không tìm thấy chứng từ');
+  if (await isDateLocked(doc.DocDate)) {
+    throw new Error(`Kỳ của chứng từ ${doc.Code} đã khoá sổ — mở khoá sổ trước khi gắn nhà cung cấp`);
+  }
+
+  await executeNonQuery(`UPDATE ${table} SET SupplierId = @SupplierId, Partner = @Partner WHERE Id = @Id`, {
+    Id: { type: sql.Int, value: id },
+    SupplierId: { type: sql.Int, value: sup.Id },
+    Partner: { type: sql.NVarChar(255), value: sup.Name },
+  });
+  await logAudit(
+    userName,
+    userName,
+    'UPDATE',
+    kind === 'invoice' ? 'Invoice' : 'CashVoucher',
+    String(id),
+    `Gắn nhà cung cấp cho ${doc.Code}: "${doc.Partner || ''}" → "${sup.Name}" (Sổ công nợ NCC)`
+  );
+  return { code: doc.Code, oldPartner: doc.Partner || '', newPartner: sup.Name };
+}
+
+/** NCC (Id + tên chuẩn hoá) có chứng từ khớp mã đang tìm — để ô tìm kiếm Sổ công nợ tìm được theo số phiếu. */
+async function suppliersByDocCode(kw: string): Promise<{ ids: Set<number>; names: Set<string> }> {
+  const rows = await executeQuery<{ SupplierId: number | null; Partner: string | null }>(
+    `SELECT SupplierId, Partner FROM Invoices WHERE Type = 'in' AND Code LIKE @Kw
+     UNION
+     SELECT SupplierId, Partner FROM CashVouchers WHERE Code LIKE @Kw`,
+    { Kw: { type: sql.NVarChar(100), value: `%${kw}%` } }
+  );
+  const ids = new Set<number>();
+  const names = new Set<string>();
+  for (const r of rows) {
+    if (r.SupplierId) ids.add(Number(r.SupplierId));
+    if (r.Partner?.trim()) names.add(r.Partner.trim().toLowerCase());
+  }
+  return { ids, names };
 }

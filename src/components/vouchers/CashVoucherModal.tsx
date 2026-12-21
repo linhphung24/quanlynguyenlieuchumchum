@@ -26,6 +26,9 @@ export default function CashVoucherModal({
   editingVoucher = null,
 }: CashVoucherModalProps) {
   const { user } = useApp();
+  // Id = 0 là phiếu mới được điền sẵn (vd "Trả tiền NCC" ở Sổ công nợ), không phải sửa phiếu có sẵn.
+  // Trước đây coi là sửa → PUT /api/cash-vouchers/0 → phiếu không được lưu mà vẫn báo thành công.
+  const isEdit = !!editingVoucher?.Id;
   const [type, setType] = useState<'thu' | 'chi'>(initialType);
   const [voucherDate, setVoucherDate] = useState<string>(
     toLocalDateStr(new Date())
@@ -97,7 +100,7 @@ export default function CashVoucherModal({
   useEffect(() => {
     if (!isOpen) return;
 
-    if (editingVoucher) {
+    if (isEdit && editingVoucher) {
       setType(editingVoucher.Type);
       setVoucherDate(editingVoucher.VoucherDate);
       setCode(editingVoucher.Code);
@@ -128,32 +131,33 @@ export default function CashVoucherModal({
         })
         .catch((err) => console.error(err));
     } else {
+      const pre = editingVoucher; // điền sẵn (có thể null)
       setType(initialType);
-      setVoucherDate(toLocalDateStr(new Date()));
-      setPartner('');
-      setSupplierId(null);
+      setVoucherDate(pre?.VoucherDate || toLocalDateStr(new Date()));
+      setPartner(pre?.Partner || '');
+      setSupplierId(pre?.SupplierId || null);
       setCurrentDebt(null);
-      setPartnerAddress('');
-      setReceiver('');
-      setReason('');
-      setPaymentMethod('Tiền mặt');
+      setPartnerAddress(pre?.PartnerAddress || '');
+      setReceiver(pre?.Receiver || '');
+      setReason(pre?.Reason || '');
+      setPaymentMethod(pre?.PaymentMethod || 'Tiền mặt');
       setAttachedDocs('');
       setNote('');
       setDetails([
         {
-          Description: '',
+          Description: pre?.Reason || '',
           DebitAccount: initialType === 'thu' ? '111' : '331',
           CreditAccount: initialType === 'thu' ? '131' : '111',
-          Amount: 0,
+          Amount: pre?.Amount || 0,
         },
       ]);
       fetchNextCode(initialType);
     }
-  }, [isOpen, editingVoucher, initialType]);
+  }, [isOpen, editingVoucher?.Id, initialType]);
 
   const handleTypeChange = (newType: 'thu' | 'chi') => {
     setType(newType);
-    if (!editingVoucher) {
+    if (!isEdit) {
       fetchNextCode(newType);
       // Swap default accounts
       setDetails((prev) =>
@@ -234,7 +238,7 @@ export default function CashVoucherModal({
       };
 
       let res;
-      if (editingVoucher) {
+      if (isEdit && editingVoucher) {
         res = await fetch(`/api/cash-vouchers/${editingVoucher.Id}`, {
           method: 'PUT',
           headers: requestHeaders,
@@ -273,7 +277,7 @@ export default function CashVoucherModal({
           <div className="flex items-center gap-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">
-                {editingVoucher
+                {isEdit
                   ? `Sửa ${type === 'thu' ? 'Phiếu Thu' : 'Phiếu Chi'}`
                   : `Lập ${type === 'thu' ? 'Phiếu Thu' : 'Phiếu Chi'} Tiền Mặt`}
               </h2>
@@ -300,7 +304,7 @@ export default function CashVoucherModal({
                 Loại phiếu
               </label>
               <select
-                disabled={Boolean(editingVoucher)}
+                disabled={isEdit}
                 value={type}
                 onChange={(e) => handleTypeChange(e.target.value as 'thu' | 'chi')}
                 className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"

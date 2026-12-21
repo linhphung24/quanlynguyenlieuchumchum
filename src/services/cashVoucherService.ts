@@ -230,6 +230,11 @@ export async function updateVoucher(
   details: CashVoucherDetail[],
   currentUser: string = 'system'
 ): Promise<void> {
+  // Id không tồn tại (vd 0) → trước đây UPDATE không trúng dòng nào mà vẫn báo thành công, phiếu bị mất
+  const exists = id > 0
+    ? await executeScalar<number>('SELECT COUNT(*) FROM CashVouchers WHERE Id = @Id', { Id: { type: sql.Int, value: id } })
+    : 0;
+  if (!exists) throw new Error('Không tìm thấy phiếu thu/chi cần sửa');
   if (await isDateLocked(voucher.VoucherDate)) {
     const d = new Date(voucher.VoucherDate!);
     throw new Error(

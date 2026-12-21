@@ -12,6 +12,7 @@ import {
 import { useApp } from '@/contexts/AppContext';
 import DebtPrintModal from './DebtPrintModal';
 import DebtOpeningModal from './DebtOpeningModal';
+import UnlinkedDocsModal, { UnlinkedDoc } from './UnlinkedDocsModal';
 import CashVoucherModal from '@/components/vouchers/CashVoucherModal';
 import InvoiceVoucherModal from '@/components/invoices/InvoiceVoucherModal';
 import DateInput from '@/components/shared/DateInput';
@@ -43,6 +44,16 @@ export default function DebtsPage() {
   const [debtOpeningModalOpen, setDebtOpeningModalOpen] = useState(false);
   const [cashVoucherOpen, setCashVoucherOpen] = useState(false);
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
+  // Chứng từ chưa gắn NCC (không vào công nợ)
+  const [unlinked, setUnlinked] = useState<UnlinkedDoc[]>([]);
+  const [unlinkedOpen, setUnlinkedOpen] = useState(false);
+
+  const loadUnlinked = useCallback(() => {
+    fetch('/api/debts?unlinked=1')
+      .then((r) => r.json())
+      .then((d) => setUnlinked(d.docs || []))
+      .catch(() => {});
+  }, []);
 
   // KPI Totals from API
   const [kpiTotals, setKpiTotals] = useState({
@@ -155,6 +166,10 @@ export default function DebtsPage() {
     }
   }, [fromDate, toDate, loadDebts]);
 
+  useEffect(() => {
+    loadUnlinked();
+  }, [loadUnlinked]);
+
   // Filtered suppliers
   // Sắp xếp theo ngày nhập gần nhất giảm dần (NCC chưa nhập lần nào xuống cuối)
   const filteredSuppliers = useMemo(() => {
@@ -257,7 +272,14 @@ export default function DebtsPage() {
               <Icon name="download" />
               Excel
             </button>
-            <button onClick={loadDebts} title="Nạp lại" className={btnIcon}>
+            <button
+              onClick={() => {
+                loadDebts();
+                loadUnlinked();
+              }}
+              title="Nạp lại"
+              className={btnIcon}
+            >
               <Icon name="refresh" />
             </button>
           </div>
@@ -287,7 +309,7 @@ export default function DebtsPage() {
               <option value="overpaid">Trả dư</option>
             </select>
 
-            <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm tên NCC, SĐT..." className="w-48" />
+            <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm NCC, SĐT, số phiếu..." className="w-56" />
           </div>
         </div>
 
@@ -308,6 +330,21 @@ export default function DebtsPage() {
             tone="text-slate-900"
           />
         </div>
+
+        {unlinked.length > 0 && (
+          <div className="mx-4 md:mx-5 mb-3 px-4 py-2.5 rounded-xl bg-[#fbd9d6] text-[#8c1d16] text-xs flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong>{unlinked.length} chứng từ chưa gắn nhà cung cấp</strong> (tên đối tác không khớp danh mục NCC) —
+              chưa được tính vào công nợ
+              {unlinked.some((d) => d.DocType === 'in') &&
+                `, gồm ${fmt(unlinked.filter((d) => d.DocType === 'in').reduce((t, d) => t + d.Amount, 0))} ₫ tiền hàng nhập`}
+              .
+            </span>
+            <button onClick={() => setUnlinkedOpen(true)} className={btnSecondary}>
+              Xem &amp; gắn NCC
+            </button>
+          </div>
+        )}
 
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
           {/* Bảng tổng hợp theo NCC */}
@@ -539,6 +576,7 @@ export default function DebtsPage() {
           onClose={() => setCashVoucherOpen(false)}
           onSaved={() => {
             loadDebts();
+            loadUnlinked();
             toast('Đã ghi nhận phiếu chi thanh toán công nợ thành công', 'success');
           }}
           initialType="chi"
@@ -585,6 +623,17 @@ export default function DebtsPage() {
           products={products}
           recipes={recipes}
           onProductsUpdated={setProducts}
+        />
+      )}
+
+      {unlinkedOpen && (
+        <UnlinkedDocsModal
+          docs={unlinked}
+          onClose={() => setUnlinkedOpen(false)}
+          onLinked={() => {
+            loadUnlinked();
+            loadDebts();
+          }}
         />
       )}
 

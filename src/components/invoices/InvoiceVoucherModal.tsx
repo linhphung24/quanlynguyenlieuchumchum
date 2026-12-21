@@ -31,6 +31,8 @@ export default function InvoiceVoucherModal({
   onProductsUpdated,
 }: InvoiceVoucherModalProps) {
   const { user, currentModule } = useApp();
+  // Id = 0 là phiếu mới được điền sẵn (vd mở từ Sổ công nợ), không phải sửa phiếu có sẵn
+  const isEdit = !!editingInvoice?.Id;
   const [type, setType] = useState<'in' | 'out'>(initialType);
   const [invDate, setInvDate] = useState<string>(toLocalDateStr(new Date()));
   const [code, setCode] = useState<string>('');
@@ -136,6 +138,7 @@ export default function InvoiceVoucherModal({
   // Track debt for selected partner
   useEffect(() => {
     if (type !== 'in' || !partner?.trim()) {
+      if (type === 'in') setSupplierId(null);
       setCurrentDebt(null);
       return;
     }
@@ -171,7 +174,7 @@ export default function InvoiceVoucherModal({
       })
       .catch((err) => console.error(err));
 
-    if (editingInvoice) {
+    if (isEdit && editingInvoice) {
       setType(editingInvoice.Type);
       setInvDate(editingInvoice.InvDate);
       setCode(editingInvoice.Code);
@@ -212,10 +215,11 @@ export default function InvoiceVoucherModal({
       const prefix = initialType === 'in' ? 'NK-' : 'XK-';
       const rand = Math.floor(1000 + Math.random() * 9000);
       setCode(`${prefix}${today.replace(/-/g, '').slice(2)}-${rand}`);
-      setPartner('');
-      setSupplierId(null);
+      // Mở từ Sổ công nợ: điền sẵn NCC (bản ghi Id = 0 là phiếu MỚI, không phải sửa)
+      setPartner(editingInvoice?.Partner || '');
+      setSupplierId(editingInvoice?.SupplierId || null);
       setCurrentDebt(null);
-      setNote('');
+      setNote(editingInvoice?.Note || '');
       setImageUrl('');
       setDetails([{ ProductName: '', Unit: 'kg', Amount: 1, Price: 0 }]);
     }
@@ -561,6 +565,16 @@ export default function InvoiceVoucherModal({
       return;
     }
 
+    // Phiếu nhập phải gắn NCC trong danh mục, nếu không sẽ không vào Sổ công nợ NCC
+    if (type === 'in' && !supplierId) {
+      alert(
+        partner.trim()
+          ? `Nhà cung cấp "${partner.trim()}" chưa có trong danh mục. Chọn đúng tên trong danh sách gợi ý (hoặc thêm ở Danh mục Nhà cung cấp) để phiếu vào được Sổ công nợ.`
+          : 'Vui lòng chọn nhà cung cấp cho phiếu nhập.'
+      );
+      return;
+    }
+
     if (type === 'out') {
       const isValid = await handleValidateFifo();
       if (!isValid) {
@@ -602,7 +616,7 @@ export default function InvoiceVoucherModal({
       };
 
       let res;
-      if (editingInvoice) {
+      if (isEdit && editingInvoice) {
         res = await fetch(`/api/invoices/${editingInvoice.Id}`, {
           method: 'PUT',
           headers: requestHeaders,
@@ -641,7 +655,7 @@ export default function InvoiceVoucherModal({
           <div className="flex items-center gap-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">
-                {editingInvoice ? 'Sửa Chứng từ Kho' : 'Lập Chứng từ Kho Mới'}
+                {isEdit ? 'Sửa Chứng từ Kho' : 'Lập Chứng từ Kho Mới'}
               </h2>
               <p className="text-xs text-slate-500">
                 {type === 'in' ? 'Phiếu Nhập Kho (Mẫu 01-VT)' : 'Phiếu Xuất Kho (Mẫu 02-VT)'} • TT 99/2025/TT-BTC
@@ -680,7 +694,7 @@ export default function InvoiceVoucherModal({
             </div>
           )}
 
-          {type === 'in' && !editingInvoice && aiRead && (
+          {type === 'in' && !isEdit && aiRead && (
             <div className="rounded-lg border border-dashed border-slate-300 p-3 space-y-2 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-slate-600">Có ảnh hóa đơn / phiếu giao hàng của nhà cung cấp? AI đọc và điền sẵn NCC, ngày, các dòng hàng — kiểm tra lại trước khi lưu.</span>
@@ -730,7 +744,7 @@ export default function InvoiceVoucherModal({
                 Loại chứng từ
               </label>
               <select
-                disabled={Boolean(editingInvoice)}
+                disabled={isEdit}
                 value={type}
                 onChange={(e) => setType(e.target.value as 'in' | 'out')}
                 className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
@@ -783,6 +797,11 @@ export default function InvoiceVoucherModal({
                 ))}
               </datalist>
 
+              {type === 'in' && partner.trim() !== '' && !supplierId && (
+                <div className="mt-1 text-[11px] text-rose-700">
+                  Chưa có trong danh mục Nhà cung cấp — chọn đúng tên trong danh sách gợi ý, nếu không phiếu không vào được Sổ công nợ.
+                </div>
+              )}
               {type === 'in' && currentDebt !== null && (
                 <div className="flex items-center gap-1.5 mt-1 text-[11px]">
                   <span className="text-slate-500">Công nợ hiện tại:</span>
