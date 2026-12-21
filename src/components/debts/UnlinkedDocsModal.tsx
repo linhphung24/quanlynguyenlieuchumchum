@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { fmtDate } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
 import * as ui from '@/components/shared/ui';
+import SupplierPicker from '@/components/shared/SupplierPicker';
 
 export interface UnlinkedDoc {
   Kind: 'invoice' | 'voucher';
@@ -32,23 +33,8 @@ export default function UnlinkedDocsModal({
   onLinked: () => void;
 }) {
   const { toast } = useApp();
-  const [suppliers, setSuppliers] = useState<{ Id: number; Name: string }[]>([]);
   const [choice, setChoice] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch('/api/suppliers')
-      .then((r) => r.json())
-      .then((d) =>
-        setSuppliers(
-          (d.suppliers || [])
-            .filter((s: any) => s.IsActive !== false)
-            .map((s: any) => ({ Id: Number(s.Id), Name: String(s.Name || '').trim() }))
-            .sort((a: any, b: any) => a.Name.localeCompare(b.Name, 'vi'))
-        )
-      )
-      .catch(() => {});
-  }, []);
 
   // Chọn sẵn gợi ý đầu tiên
   useEffect(() => {
@@ -94,7 +80,7 @@ export default function UnlinkedDocsModal({
       title="Chứng từ chưa gắn nhà cung cấp"
       subtitle="Tên đối tác không khớp NCC nào trong danh mục nên chưa được tính vào Sổ công nợ"
       onClose={onClose}
-      width="max-w-5xl"
+      width="max-w-6xl"
     >
       <div className="p-5 space-y-3 overflow-y-auto">
         <p className="text-xs text-[#5b4a3b]">
@@ -124,43 +110,25 @@ export default function UnlinkedDocsModal({
             <tbody className="divide-y divide-[#efe6db]">
               {docs.map((d) => {
                 const key = `${d.Kind}-${d.Id}`;
-                const suggestedIds = new Set(d.Suggestions.map((s) => s.Id));
                 return (
                   <tr key={key}>
-                    <td className="px-3 py-2 font-mono font-medium">{d.Code}</td>
+                    <td className="px-3 py-2 font-mono font-medium whitespace-nowrap">{d.Code}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{d.DocDate ? fmtDate(d.DocDate) : ''}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{TYPE_LABEL[d.DocType] || d.DocType}</td>
                     <td className="px-3 py-2">
                       <div className="font-semibold">{d.Partner || '(trống)'}</div>
-                      {d.Description && <div className="text-[11px] text-[#7a6656] truncate max-w-xs">{d.Description}</div>}
+                      {d.Description && <div className="text-[11px] text-[#7a6656] truncate max-w-[16rem]">{d.Description}</div>}
                     </td>
                     <td className="px-3 py-2 text-right font-mono">{ui.fmtMoney(d.Amount)}</td>
                     <td className="px-3 py-2">
-                      <select
-                        value={choice[key] ?? ''}
-                        onChange={(e) => setChoice((c) => ({ ...c, [key]: Number(e.target.value) }))}
-                        className={`${ui.inputCls} w-72 max-w-full`}
-                      >
-                        <option value="">— Chọn nhà cung cấp —</option>
-                        {d.Suggestions.length > 0 && (
-                          <optgroup label="Gợi ý (tên gần giống)">
-                            {d.Suggestions.map((s) => (
-                              <option key={s.Id} value={s.Id}>
-                                {s.Name}
-                              </option>
-                            ))}
-                          </optgroup>
-                        )}
-                        <optgroup label="Tất cả nhà cung cấp">
-                          {suppliers
-                            .filter((s) => !suggestedIds.has(s.Id))
-                            .map((s) => (
-                              <option key={s.Id} value={s.Id}>
-                                {s.Name}
-                              </option>
-                            ))}
-                        </optgroup>
-                      </select>
+                      <SupplierPicker
+                        value={choice[key] ?? null}
+                        allowAll={false}
+                        placeholder="— Chọn nhà cung cấp —"
+                        suggestions={d.Suggestions}
+                        onChange={(id) => setChoice((c) => ({ ...c, [key]: id || 0 }))}
+                        className="w-64"
+                      />
                     </td>
                     <td className="px-3 py-2 text-right">
                       <button

@@ -18,6 +18,7 @@ import InvoiceVoucherModal from '@/components/invoices/InvoiceVoucherModal';
 import DateInput from '@/components/shared/DateInput';
 import * as ui from '@/components/shared/ui';
 import { SearchInput } from '@/components/shared/ui';
+import SupplierPicker from '@/components/shared/SupplierPicker';
 
 export default function DebtsPage() {
   const { toast } = useApp();
@@ -36,6 +37,8 @@ export default function DebtsPage() {
   const [toDate, setToDate] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [keyword, setKeyword] = useState<string>('');
+  // Lọc 1 NCC: theo mã, hoặc tên trùng (Sổ công nợ gộp các NCC trùng tên vào Id nhỏ nhất)
+  const [supplierFilter, setSupplierFilter] = useState<{ id: number; name: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
 
@@ -175,12 +178,18 @@ export default function DebtsPage() {
   const filteredSuppliers = useMemo(() => {
     return suppliers
       .filter((s) => !statusFilter || s.Status === statusFilter)
+      .filter(
+        (s) =>
+          !supplierFilter ||
+          s.SupplierId === supplierFilter.id ||
+          s.SupplierName.trim().toLowerCase() === supplierFilter.name.trim().toLowerCase()
+      )
       .sort(
         (a, b) =>
           (b.LastImportDate || '').localeCompare(a.LastImportDate || '') ||
           a.SupplierName.localeCompare(b.SupplierName, 'vi')
       );
-  }, [suppliers, statusFilter]);
+  }, [suppliers, statusFilter, supplierFilter]);
 
   const selectedSupplier = useMemo(() => {
     return suppliers.find((s) => s.SupplierId === selectedSupplierId) || null;
@@ -309,6 +318,19 @@ export default function DebtsPage() {
               <option value="overpaid">Trả dư</option>
             </select>
 
+            <SupplierPicker
+              value={supplierFilter?.id ?? null}
+              onChange={(id, s) => {
+                setSupplierFilter(id && s ? { id, name: s.Name } : null);
+                if (id && s) {
+                  const row = suppliers.find(
+                    (x) => x.SupplierId === id || x.SupplierName.trim().toLowerCase() === s.Name.trim().toLowerCase()
+                  );
+                  if (row) setSelectedSupplierId(row.SupplierId);
+                }
+              }}
+              className="w-56"
+            />
             <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm NCC, SĐT, số phiếu..." className="w-56" />
           </div>
         </div>

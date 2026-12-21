@@ -21,7 +21,8 @@ export async function getAllInvoices(
   fromDate: string,
   toDate: string,
   keyword: string = '',
-  type: string = ''
+  type: string = '',
+  supplierId: number | null = null
 ): Promise<Invoice[]> {
   await ensureSubtotalsUpdated();
 
@@ -53,6 +54,13 @@ export async function getAllInvoices(
   if (type) {
     queryText += ` AND i.Type = @Type`;
     params.Type = { type: sql.NVarChar(10), value: type };
+  }
+
+  // Lọc theo nhà cung cấp: gắn mã NCC hoặc tên đối tác trùng tên NCC (cùng điều kiện Sổ công nợ)
+  if (supplierId) {
+    queryText += ` AND (i.SupplierId = @SupplierId OR LOWER(LTRIM(RTRIM(i.Partner))) IN (
+        SELECT LOWER(LTRIM(RTRIM(Name))) FROM Suppliers WHERE Id = @SupplierId))`;
+    params.SupplierId = { type: sql.Int, value: supplierId };
   }
 
   queryText += ` ORDER BY i.InvDate DESC, i.Id DESC`;

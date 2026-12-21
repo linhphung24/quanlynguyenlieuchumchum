@@ -18,7 +18,9 @@ export async function GET(req: NextRequest) {
     const toDate = searchParams.get('toDate') || defaultTo;
     const keyword = searchParams.get('keyword') || '';
 
-    const report = await getCashReport(fromDate, toDate, keyword);
+    const supplierId = Number(searchParams.get('supplierId')) || null;
+
+    const report = await getCashReport(fromDate, toDate, keyword, supplierId);
     return NextResponse.json({ report });
   } catch (err: any) {
     console.error('Error fetching cash report:', err);

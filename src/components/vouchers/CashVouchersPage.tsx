@@ -10,6 +10,7 @@ import VoucherPrintModal from './VoucherPrintModal';
 import DateInput from '@/components/shared/DateInput';
 import * as ui from '@/components/shared/ui';
 import { SearchInput } from '@/components/shared/ui';
+import SupplierPicker from '@/components/shared/SupplierPicker';
 
 export default function CashVouchersPage() {
   const { toast, setActivePage } = useApp();
@@ -26,6 +27,7 @@ export default function CashVouchersPage() {
   const [toDate, setToDate] = useState<string>('');
   const [filterType, setFilterType] = useState<string>('');
   const [keyword, setKeyword] = useState<string>('');
+  const [supplierFilter, setSupplierFilter] = useState<number | null>(null);
 
   // Modals
   const [modalOpen, setModalOpen] = useState(false);
@@ -67,6 +69,7 @@ export default function CashVouchersPage() {
       if (fromDate) params.set('fromDate', fromDate);
       if (toDate) params.set('toDate', toDate);
       if (keyword) params.set('keyword', keyword);
+      if (supplierFilter) params.set('supplierId', String(supplierFilter));
       if (filterType) params.set('type', filterType);
 
       const res = await fetch(`/api/cash-vouchers?${params.toString()}`);
@@ -84,7 +87,7 @@ export default function CashVouchersPage() {
     } catch (err) {
       console.error(err);
     }
-  }, [fromDate, toDate, keyword, filterType, selectedVoucher?.Id]);
+  }, [fromDate, toDate, keyword, supplierFilter, filterType, selectedVoucher?.Id]);
 
   // Load details when voucher selected
   useEffect(() => {
@@ -236,6 +239,7 @@ export default function CashVouchersPage() {
               <option value="chi">Phiếu chi (PC)</option>
             </select>
 
+            <SupplierPicker value={supplierFilter} onChange={(id) => setSupplierFilter(id)} className="w-56" />
             <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm số phiếu, đối tượng, lý do..." className="w-56" />
           </div>
         </div>

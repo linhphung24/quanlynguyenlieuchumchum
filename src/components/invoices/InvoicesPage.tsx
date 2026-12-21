@@ -9,6 +9,7 @@ import InvoicePrintModal from './InvoicePrintModal';
 import DateInput from '@/components/shared/DateInput';
 import * as ui from '@/components/shared/ui';
 import { SearchInput } from '@/components/shared/ui';
+import SupplierPicker from '@/components/shared/SupplierPicker';
 
 export default function InvoicesPage() {
   const { user, hasPermission, toast } = useApp();
@@ -29,6 +30,7 @@ export default function InvoicesPage() {
   const [filterType, setFilterType] = useState<string>('');
   const [filterStatus, setFilterStatus] = useState<string>('');
   const [keyword, setKeyword] = useState<string>('');
+  const [supplierFilter, setSupplierFilter] = useState<number | null>(null);
 
   // Modals
   const [modalOpen, setModalOpen] = useState(false);
@@ -74,6 +76,7 @@ export default function InvoicesPage() {
       if (fromDate) params.set('fromDate', fromDate);
       if (toDate) params.set('toDate', toDate);
       if (keyword) params.set('keyword', keyword);
+      if (supplierFilter) params.set('supplierId', String(supplierFilter));
       if (filterType) params.set('type', filterType);
 
       const res = await fetch(`/api/invoices?${params.toString()}`);
@@ -92,7 +95,7 @@ export default function InvoicesPage() {
     } catch (err) {
       console.error(err);
     }
-  }, [fromDate, toDate, keyword, filterType, selectedInvoice?.Id]);
+  }, [fromDate, toDate, keyword, supplierFilter, filterType, selectedInvoice?.Id]);
 
   // Load details when selected invoice changes
   const loadSelectedDetails = useCallback((invoiceId: number) => {
@@ -369,6 +372,7 @@ export default function InvoicesPage() {
               <option value="rejected">Từ chối</option>
             </select>
 
+            <SupplierPicker value={supplierFilter} onChange={(id) => setSupplierFilter(id)} className="w-56" />
             <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm số HĐ, đối tác, tên SP..." className="w-52" />
           </div>
         </div>

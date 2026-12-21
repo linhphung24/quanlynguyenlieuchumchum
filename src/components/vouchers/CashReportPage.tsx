@@ -9,6 +9,7 @@ import CashOpeningModal from './CashOpeningModal';
 import DateInput from '@/components/shared/DateInput';
 import * as ui from '@/components/shared/ui';
 import { SearchInput } from '@/components/shared/ui';
+import SupplierPicker from '@/components/shared/SupplierPicker';
 
 export default function CashReportPage() {
   const { toast, setActivePage } = useApp();
@@ -23,6 +24,7 @@ export default function CashReportPage() {
   const [fromDate, setFromDate] = useState<string>('');
   const [toDate, setToDate] = useState<string>('');
   const [keyword, setKeyword] = useState<string>('');
+  const [supplierFilter, setSupplierFilter] = useState<number | null>(null);
 
   // Modals
   const [printModalOpen, setPrintModalOpen] = useState(false);
@@ -71,6 +73,7 @@ export default function CashReportPage() {
     try {
       const params = new URLSearchParams({ fromDate, toDate });
       if (keyword.trim()) params.set('keyword', keyword.trim());
+      if (supplierFilter) params.set('supplierId', String(supplierFilter));
 
       const res = await fetch(`/api/cash-report?${params.toString()}`);
       const json = await res.json();
@@ -83,7 +86,7 @@ export default function CashReportPage() {
     } finally {
       setLoading(false);
     }
-  }, [fromDate, toDate, keyword, toast]);
+  }, [fromDate, toDate, keyword, supplierFilter, toast]);
 
   useEffect(() => {
     loadReport();
@@ -231,6 +234,7 @@ export default function CashReportPage() {
               </div>
             )}
 
+            <SupplierPicker value={supplierFilter} onChange={(id) => setSupplierFilter(id)} className="w-56" />
             <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm số phiếu, đối tác, lý do..." className="w-56" />
           </div>
         </div>

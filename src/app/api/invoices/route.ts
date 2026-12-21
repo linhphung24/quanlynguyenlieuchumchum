@@ -9,7 +9,9 @@ export async function GET(req: NextRequest) {
     const keyword = req.nextUrl.searchParams.get('keyword') || '';
     const type = req.nextUrl.searchParams.get('type') || '';
 
-    const invoices = await getAllInvoices(fromDate, toDate, keyword, type);
+    const supplierId = Number(req.nextUrl.searchParams.get('supplierId')) || null;
+
+    const invoices = await getAllInvoices(fromDate, toDate, keyword, type, supplierId);
     return NextResponse.json({ invoices });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

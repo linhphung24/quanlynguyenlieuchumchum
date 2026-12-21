@@ -37,17 +37,25 @@ export async function getVouchers(
   fromDate: string,
   toDate: string,
   keyword: string = '',
-  type: string = ''
+  type: string = '',
+  supplierId: number | null = null
 ): Promise<CashVoucher[]> {
   const hasKeyword = Boolean(keyword.trim());
   let queryText = 'SELECT * FROM CashVouchers WHERE 1=1';
   const params: Record<string, { type?: any; value: any }> = {};
 
-  if (!hasKeyword) {
-    queryText += ' AND VoucherDate >= @FromDate AND VoucherDate <= @ToDate';
-    params.FromDate = { type: sql.Date, value: fromDate };
-    params.ToDate = { type: sql.Date, value: toDate };
-  } else {
+  // Kỳ lọc luôn áp dụng, kể cả khi đang tìm kiếm (trước đây tìm kiếm bỏ qua kỳ → hiện phiếu mọi ngày)
+  queryText += ' AND VoucherDate >= @FromDate AND VoucherDate <= @ToDate';
+  params.FromDate = { type: sql.Date, value: fromDate };
+  params.ToDate = { type: sql.Date, value: toDate };
+
+  if (supplierId) {
+    queryText += ` AND (CashVouchers.SupplierId = @SupplierId OR LOWER(LTRIM(RTRIM(CashVouchers.Partner))) IN (
+        SELECT LOWER(LTRIM(RTRIM(Name))) FROM Suppliers WHERE Id = @SupplierId))`;
+    params.SupplierId = { type: sql.Int, value: supplierId };
+  }
+
+  if (hasKeyword) {
     queryText += ` AND (
       Code LIKE @Keyword OR
       Partner LIKE @Keyword OR
@@ -428,7 +436,8 @@ export async function saveCashOpeningBalance(
 export async function getCashReport(
   fromDate: string,
   toDate: string,
-  keyword: string = ''
+  keyword: string = '',
+  supplierId: number | null = null
 ): Promise<CashReportData> {
   const openingInfo = await getCashOpeningBalance();
   const initOpeningAmount = openingInfo ? openingInfo.OpeningAmount : 0;
@@ -480,6 +489,12 @@ export async function getCashReport(
       Reason LIKE @Keyword
     )`;
     params.Keyword = { type: sql.NVarChar(255), value: `%${keyword.trim()}%` };
+  }
+
+  if (supplierId) {
+    query += ` AND (CashVouchers.SupplierId = @SupplierId OR LOWER(LTRIM(RTRIM(CashVouchers.Partner))) IN (
+        SELECT LOWER(LTRIM(RTRIM(Name))) FROM Suppliers WHERE Id = @SupplierId))`;
+    params.SupplierId = { type: sql.Int, value: supplierId };
   }
 
   query += ` ORDER BY VoucherDate ASC, Id ASC`;
