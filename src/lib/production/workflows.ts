@@ -170,6 +170,10 @@ const step = (s: Partial<WorkflowStep> & Pick<WorkflowStep, 'key' | 'label' | 'p
   ...s,
 });
 
+/** Checklist bước "Đã giao khách" của đơn khách (Bánh đặt / Đơn web). Đơn đã chuyển khoản đủ thì hệ thống tự tích
+ *  + tự hoàn thành bước (tasks.ts → autoFinishPaidOrderTask). */
+export const PAYMENT_CHECK_ITEM = 'Kiểm tra đã nhận tiền của khách hàng';
+
 /** Quy trình mặc định — tạo sẵn lần đầu, và dùng cho việc cũ chưa gắn quy trình. */
 export const DEFAULT_STEPS: Record<TaskKind, WorkflowStep[]> = {
   order: [
@@ -187,7 +191,7 @@ export const DEFAULT_STEPS: Record<TaskKind, WorkflowStep[]> = {
     }),
     step({ key: 'received', label: 'Cửa hàng đã nhận', phase: 'received', actor: 'store', optional: true }),
     shippingStep(),
-    step({ key: 'delivered', label: 'Đã giao khách', phase: 'delivered', actor: 'store', stock: 'out' }),
+    step({ key: 'delivered', label: 'Đã giao khách', phase: 'delivered', actor: 'store', stock: 'out', checklist: [PAYMENT_CHECK_ITEM] }),
   ],
   retail: [
     step({ key: 'start', label: 'Nhận việc', phase: 'doing', actor: 'kitchen', optional: true }),
@@ -352,6 +356,60 @@ function withoutPhotos(steps: WorkflowStep[]): WorkflowStep[] | null {
  *  - quy trình + việc đang chạy Bánh lẻ: bỏ bắt buộc chụp ảnh
  * Admin sửa lại sau đó không bị ghi đè.
  */
+/**
+ * Chạy 1 lần (cờ `migr_pay_check`, 22/12/2026): thêm mục checklist PAYMENT_CHECK_ITEM vào bước "Đã giao" (phase
+ * delivered, bước cuối) của mọi quy trình Bánh đặt (gồm quy trình đơn web) + việc Bánh đặt gắn đơn đang chạy.
+ */
+async function migratePaymentCheckOnce() {
+  const claimed = await executeQuery<any>(
+    `INSERT INTO ProductionSettings ([Key], Value, UpdatedBy, UpdatedAt)
+     OUTPUT INSERTED.[Key]
+     SELECT 'migr_pay_check', 'done', 'system', SYSUTCDATETIME()
+     WHERE NOT EXISTS (SELECT 1 FROM ProductionSettings WHERE [Key] = 'migr_pay_check')`
+  ).catch(() => []);
+  if (!claimed.length) return;
+  const deliveredStep = (steps: WorkflowStep[]) => {
+    const last = steps[steps.length - 1];
+    return last && last.phase === 'delivered' ? last : null;
+  };
+  const wfs = await executeQuery<{ Id: number; Steps: string }>(`SELECT Id, Steps FROM ProductionWorkflows WHERE Kind = 'order'`).catch(() => []);
+  for (const w of wfs) {
+    const steps = parseSteps(w.Steps);
+    const last = deliveredStep(steps);
+    if (!last || (last.checklist || []).includes(PAYMENT_CHECK_ITEM)) continue;
+    last.checklist = normalizeStepChecklist([...(last.checklist || []), PAYMENT_CHECK_ITEM]);
+    await executeNonQuery(`UPDATE ProductionWorkflows SET Steps = @S, UpdatedBy = 'system', UpdatedAt = SYSUTCDATETIME() WHERE Id = @Id`, {
+      Id: { type: sql.Int, value: w.Id },
+      S: { type: sql.NVarChar(sql.MAX), value: JSON.stringify(steps) },
+    }).catch(() => {});
+  }
+  const hasCols = await executeScalar<number>(
+    `SELECT CASE WHEN COL_LENGTH('ProductionTasks', 'Steps') IS NOT NULL AND COL_LENGTH('ProductionTasks', 'Checklist') IS NOT NULL THEN 1 ELSE 0 END`
+  ).catch(() => 0);
+  if (!hasCols) return;
+  const tasks = await executeQuery<{ Id: number; Steps: string | null; Checklist: string | null }>(
+    `SELECT Id, Steps, Checklist FROM ProductionTasks
+     WHERE Kind = 'order' AND ChatOrderId IS NOT NULL AND Status NOT IN ('delivered', 'cancelled')`
+  ).catch(() => []);
+  for (const t of tasks) {
+    const steps = t.Steps ? parseSteps(t.Steps) : DEFAULT_STEPS.order;
+    const last = deliveredStep(steps);
+    if (!last) continue;
+    let cl: any[] = [];
+    try {
+      cl = t.Checklist ? JSON.parse(t.Checklist) : [];
+    } catch {
+      cl = [];
+    }
+    if (!Array.isArray(cl) || cl.length >= 50 || cl.some((c) => c?.stepKey === last.key && c?.text === PAYMENT_CHECK_ITEM)) continue;
+    cl.push({ id: Math.random().toString(36).slice(2, 10), text: PAYMENT_CHECK_ITEM, done: false, stepKey: last.key, stepLabel: last.label });
+    await executeNonQuery('UPDATE ProductionTasks SET Checklist = @C WHERE Id = @Id', {
+      Id: { type: sql.Int, value: t.Id },
+      C: { type: sql.NVarChar(sql.MAX), value: JSON.stringify(cl) },
+    }).catch(() => {});
+  }
+}
+
 async function migrateWorkflowsOnce() {
   await executeNonQuery(`
     IF OBJECT_ID('ProductionSettings') IS NULL
@@ -416,6 +474,7 @@ export function ensureWorkflowSchema(): Promise<void> {
           );
         END`);
       await migrateWorkflowsOnce();
+      await migratePaymentCheckOnce();
       // Mỗi loại việc luôn có ít nhất 1 quy trình mặc định
       for (const kind of TASK_KINDS) {
         const n = await executeScalar<number>('SELECT COUNT(*) FROM ProductionWorkflows WHERE Kind = @K', {

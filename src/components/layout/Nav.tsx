@@ -166,7 +166,7 @@ export default function Nav() {
       title: 'Bán hàng & Quầy Thu ngân',
       items: [
         { id: 'pos-tables', label: 'Sơ đồ Bàn & Bán hàng', icon: 'store' },
-        { id: 'pos-web-orders', label: 'Đặt hàng online', icon: 'bag' },
+        { id: 'pos-web-orders', label: 'Đơn đặt hàng', icon: 'bag' },
         { id: 'pos-fg-receipts', label: 'Lịch sử nhập hàng bán', icon: 'history' },
         { id: 'pos-labels', label: 'In tem mã vạch', icon: 'tag' },
         { id: 'pos-customers', label: 'Khách hàng & Tích điểm', icon: 'star' },

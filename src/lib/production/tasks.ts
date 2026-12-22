@@ -1279,6 +1279,56 @@ export async function deliverTaskForOrder(orderId: number, user: string) {
   await moveToStep(t, t.Steps.length - 1, { user, forced: true, note: 'đơn chat chuyển "Hoàn thành"' });
 }
 
+/** Đơn của khách đã thanh toán đủ: chuyển khoản đã về (PaidAt) hoặc đã cọc ≥ tổng tiền. */
+function isOrderPaid(t: ProductionTask) {
+  const o = t.Order;
+  if (!o) return false;
+  return !!o.PaidAt || (o.Total > 0 && o.Deposit >= o.Total);
+}
+
+/**
+ * Bánh đặt gắn đơn khách (Bánh đặt / Đơn web), CHỈ đơn đi ship: khách đã chuyển khoản đủ và việc chỉ còn bước CUỐI ("Đã giao khách")
+ * → hệ thống tự làm bước cuối, nhân viên không cần bấm xác nhận. Bước tuỳ chọn còn lại phía trước KHÔNG bị bỏ qua
+ * (có thể có checklist) — phải làm xong mới tới lượt tự hoàn thành. Gọi sau mỗi lần qua bước và khi tiền về.
+ * Không ném lỗi. Trả true nếu đã tự hoàn thành.
+ */
+export async function autoFinishPaidOrderTask(taskId: number, by: string): Promise<boolean> {
+  try {
+    const t = await getTask(taskId);
+    if (!t || t.Kind !== 'order' || !t.ChatOrderId || t.Status === 'cancelled' || t.IsFinished) return false;
+    // Chỉ đơn đi ship: đơn lấy tại cửa hàng vẫn để nhân viên bấm "Đã giao khách" khi khách tới lấy
+    if (t.DeliveryMethod !== 'delivery') return false;
+    if (t.OrderStatus === 'cancelled' || !isOrderPaid(t)) return false;
+    const lastIdx = lastApplicableIndex(t.Steps);
+    const remaining = t.Steps.map((s, i) => ({ s, i })).filter(({ s, i }) => i > t.StepIndex && !s.notApplicable);
+    if (remaining.length !== 1 || remaining[0].i !== lastIdx || t.Steps[lastIdx].phase !== 'delivered') return false;
+    const final = t.Steps[lastIdx];
+    const sys = 'Hệ thống (đã chuyển khoản)';
+    // Tích sẵn checklist của bước cuối (vd "Kiểm tra đã nhận tiền của khách hàng") — tiền đã về tài khoản
+    if (t.Checklist.some((c) => c.stepKey === final.key && !c.done)) {
+      const at = new Date().toISOString();
+      const cl = t.Checklist.map((c) => (c.stepKey === final.key && !c.done ? { ...c, done: true, doneBy: sys, doneAt: at } : c));
+      await executeNonQuery('UPDATE ProductionTasks SET Checklist = @C WHERE Id = @Id', {
+        Id: { type: sql.Int, value: t.Id },
+        C: { type: sql.NVarChar(sql.MAX), value: JSON.stringify(cl) },
+      });
+    }
+    const again = await getTask(taskId);
+    if (!again || again.Status === 'cancelled' || again.IsFinished) return !!again?.IsFinished;
+    await moveToStep(again, lastIdx, { user: sys, forced: true, note: 'khách đã chuyển khoản đủ — tự hoàn thành' });
+    // Đơn chat → "Hoàn thành" (tích điểm khách); việc đã xong nên deliverTaskForOrder không chạy lại
+    if (t.OrderStatus !== 'done') {
+      const { updateChatOrderStatus } = await import('@/lib/chat/orders');
+      await updateChatOrderStatus(t.ChatOrderId, 'done', sys);
+    }
+    emitChat({ type: 'order', orderId: t.ChatOrderId });
+    return true;
+  } catch (e) {
+    console.error('[production] tự hoàn thành đơn đã thanh toán lỗi', e);
+    return false;
+  }
+}
+
 /**
  * Hãng vận chuyển (Ahamove / Lalamove) báo giao thành công → đưa việc tới bước CUỐI (không đòi ảnh, ghi kho các bước
  * còn lại như "Hoàn thành" đơn chat). Bánh đặt: đơn chat → "Hoàn thành" (tích điểm), việc chạy theo deliverTaskForOrder.
@@ -1966,6 +2016,8 @@ async function moveToStep(t: ProductionTask, targetIdx: number, o: MoveOptions) 
   if (t.Kind === 'material' && targetIdx === lastApplicableIndex(steps) - 1 && t.CreatedBy && t.CreatedBy !== user) {
     void notifyUsers(t.Id, [t.CreatedBy], `Kho đã bàn giao nguyên liệu: ${t.Title}`, 'Kiểm đủ số lượng, chụp ảnh và bấm xác nhận');
   }
+  // Đơn khách đã chuyển khoản đủ + chỉ còn bước "Đã giao khách" → tự hoàn thành
+  if (!o.forced && t.ChatOrderId && t.Kind === 'order' && targetIdx < lastApplicableIndex(steps)) await autoFinishPaidOrderTask(t.Id, user);
   return { task: await getTask(t.Id), notifyError, stockWarnings: Array.from(warnings), labels: labelJob?.total || 0 };
 }
 

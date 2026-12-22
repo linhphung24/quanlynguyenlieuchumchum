@@ -3,7 +3,7 @@
  * Mặt hàng bán online = món trong Menu bán (PosMenuItems), tồn = kho thành phẩm (FgMovements).
  */
 import { executeQuery, executeNonQuery, sql } from '@/lib/db';
-import { WorkflowStep, ensureWorkflowSchema, listWorkflows, saveWorkflow, shippingStep } from '@/lib/production/workflows';
+import { WorkflowStep, ensureWorkflowSchema, listWorkflows, saveWorkflow, shippingStep, PAYMENT_CHECK_ITEM } from '@/lib/production/workflows';
 
 export interface ShopSettings {
   enabled: boolean;
@@ -263,7 +263,7 @@ export function webWorkflowSteps(salesGroupId: number | null): WorkflowStep[] {
       hint: 'Chụp ảnh hàng khi giao cho shipper / đi giao — ảnh tự gửi Zalo cho khách',
       ...g,
     },
-    { ...base, key: 'delivered', label: 'Đã giao khách', phase: 'delivered', actor: 'store', ...g },
+    { ...base, key: 'delivered', label: 'Đã giao khách', phase: 'delivered', actor: 'store', checklist: [PAYMENT_CHECK_ITEM], ...g },
   ];
 }
 

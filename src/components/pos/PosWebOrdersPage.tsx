@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * POS → Đặt hàng online: mọi đơn khách đặt online — cửa hàng web (ChatOrders.Channel = 'web') + đơn tạo từ Chat
- * (Messenger / Zalo OA / Zalo cá nhân), chia 2 tab
+ * POS → Đơn đặt hàng: mọi đơn khách đặt online — cửa hàng web (ChatOrders.Channel = 'web') + đơn tạo từ Chat
+ * (Messenger / Zalo OA / Zalo cá nhân) + đơn nhân viên tạo ngay tại trang này (nút "Tạo đơn" → ChatOrderModal), chia 2 tab
  * "Lấy tại cửa hàng" / "Đi ship". Mỗi đơn là 1 việc theo quy trình đơn web (lib/shop/settings.ts → webWorkflowSteps):
  *   Lấy bánh cất tủ cho khách (trừ kho thành phẩm) → Viết chữ & đóng hộp → [Đi ship — chỉ đơn ship] → Đã giao khách.
  * Đơn bánh đặt theo mẫu (ChatOrders.ShopKind = 'design') đi theo quy trình làm bánh của bếp (tổ "Sản xuất tầng 2", ưu tiên
@@ -21,6 +21,7 @@ import StepModal, { StepResult } from '@/components/production/StepModal';
 import { Task, TaskRights, WorkerGroup, WorkflowStep, canDoStep, currentStepLabel, fmtDue, fmtItem, fmtShort } from '@/components/production/taskTypes';
 import { tBtnPrimary, tBtnSecondary, tBtnDanger, tChip, tIconBtn, tInput } from './posUi';
 import DateInput from '@/components/shared/DateInput';
+import ChatOrderModal from '@/components/chat/ChatOrderModal';
 
 const FEATURE = 'Menu_ProductionTasks';
 type Tab = 'pickup' | 'delivery';
@@ -56,6 +57,8 @@ export default function PosWebOrdersPage() {
   const isAdmin = role === 'admin';
   const me = user?.FullName || user?.Username || '';
   const canCancel = isAdmin || role === 'manager' || hasPermission('Menu_ChatOrders', 'edit');
+  const canCreateOrder = isAdmin || role === 'manager' || hasPermission('Menu_ChatOrders', 'create') || hasPermission(FEATURE, 'create');
+  const [creating, setCreating] = useState(false);
 
   const [tab, setTab] = useState<Tab>('pickup');
   const [view, setView] = useState<View>('active');
@@ -261,6 +264,13 @@ Kiểm tra app ngân hàng trước khi xác nhận.`)) return;
       {/* Toolbar */}
       <div className="px-4 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
+          {canCreateOrder && (
+            <button className={tBtnPrimary} onClick={() => setCreating(true)}>
+              <span className="flex items-center gap-2">
+                <Icon name="plus" size={16} /> Tạo đơn
+              </span>
+            </button>
+          )}
           {(
             [
               ['pickup', 'Lấy tại cửa hàng', 'store'],
@@ -279,7 +289,7 @@ Kiểm tra app ngân hàng trước khi xác nhận.`)) return;
           <select className={tInput} value={channel} onChange={(e) => setChannel(e.target.value as ChannelFilter)} title="Nguồn đơn">
             <option value="all">Mọi nguồn</option>
             <option value="web">Đặt trên web</option>
-            <option value="chat">Đơn từ Chat</option>
+            <option value="chat">Đơn từ Chat / tạo tay</option>
           </select>
           <select className={tInput} value={view} onChange={(e) => setView(e.target.value as View)}>
             <option value="active">Đang xử lý</option>
@@ -307,7 +317,7 @@ Kiểm tra app ngân hàng trước khi xác nhận.`)) return;
         ) : !byTab[tab].length ? (
           <div className="h-40 flex flex-col items-center justify-center text-sm text-slate-400 gap-2">
             <Icon name={tab === 'delivery' ? 'truck' : 'store'} size={28} />
-            {view === 'active' ? 'Không có đơn online nào đang chờ xử lý' : 'Không có đơn trong khoảng ngày đã chọn'}
+            {view === 'active' ? 'Không có đơn đặt hàng nào đang chờ xử lý' : 'Không có đơn trong khoảng ngày đã chọn'}
           </div>
         ) : (
           <div className="space-y-5">
@@ -354,6 +364,20 @@ Kiểm tra app ngân hàng trước khi xác nhận.`)) return;
         />
       )}
       {stepping && <StepModal task={stepping.task} step={stepping.step} onClose={() => setStepping(null)} onDone={onStepDone} />}
+      {creating && (
+        <ChatOrderModal
+          prefill={{}}
+          onClose={() => setCreating(false)}
+          onCreated={(r) => {
+            setCreating(false);
+            if (r.trelloError) toast(`Đã tạo đơn ${r.code} nhưng lỗi Trello: ${r.trelloError}`, 'error');
+            else toast(`Đã tạo đơn ${r.code}`, 'success');
+            // Đơn tự tạo không cần báo "đơn online mới"
+            knownIds.current = null;
+            load(true);
+          }}
+        />
+      )}
       {shipId != null && (
         <CallShipModal
           taskId={shipId}
@@ -410,8 +434,10 @@ function OrderCard({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="font-mono text-sm font-semibold text-[#a35f2c]">{t.OrderCode || t.Code}</span>
-              {channelOf(t) && (
-                <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{CHANNEL_LABELS[channelOf(t)] || channelOf(t)}</span>
+              {t.Order && (
+                <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                  {channelOf(t) ? CHANNEL_LABELS[channelOf(t)] || channelOf(t) : 'Trực tiếp'}
+                </span>
               )}
               {t.Status === 'cancelled' && <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Đã huỷ</span>}
               {pay === 'transfer' &&

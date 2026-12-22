@@ -185,6 +185,18 @@ export async function confirmWebOrderTransfer(orderCode: string, amount: number,
     console.error('[shop-pay] ghi nhật ký thanh toán lỗi', e);
   }
   if (o.Status === 'cancelled') return { status: 'cancelled_order', orderId, orderCode };
+  // Đủ tiền + việc bếp chỉ còn bước "Đã giao khách" → tự hoàn thành (không cần nhân viên bấm)
+  if (u.PaidAt) {
+    try {
+      const t = await executeQuery<any>('SELECT Id FROM ProductionTasks WHERE ChatOrderId = @O', { O: { type: sql.Int, value: orderId } });
+      if (t[0]) {
+        const { autoFinishPaidOrderTask } = await import('@/lib/production/tasks');
+        await autoFinishPaidOrderTask(Number(t[0].Id), by);
+      }
+    } catch (e) {
+      console.error('[shop-pay] tự hoàn thành việc lỗi', e);
+    }
+  }
   return { status: u.PaidAt ? 'paid' : 'partial', orderId, orderCode, due };
 }
 

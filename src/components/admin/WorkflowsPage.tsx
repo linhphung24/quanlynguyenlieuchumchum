@@ -702,7 +702,8 @@ function StepChecklistEditor({ items, editable, onChange }: { items: string[]; e
       {items.length > 0 && (
         <ol className="space-y-0.5 mb-1.5">
           {items.map((it, i) => (
-            <li key={`${i}-${it}`} className="flex items-center gap-2 group text-sm">
+            // key theo vị trí: key có nội dung làm input bị dựng lại mỗi lần gõ → mất focus
+            <li key={i} className="flex items-center gap-2 group text-sm">
               <span className="w-5 text-right text-[11px] text-slate-400">{i + 1}.</span>
               {editable ? (
                 <input
