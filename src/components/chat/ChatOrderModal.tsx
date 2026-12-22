@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi, vnd } from './chatClient';
-import { buildOrderMessage, DEFAULT_ACCESSORIES } from '@/lib/chat/orderText';
+import { buildOrderMessage, DEFAULT_ACCESSORIES, lineDiscount } from '@/lib/chat/orderText';
 
 interface MenuItem {
   Id: number;
@@ -20,7 +20,15 @@ interface Line {
   qty: number;
   price: number;
   note: string;
+  /** Giảm giá riêng món: theo % hoặc số tiền */
+  discMode: 'pct' | 'vnd';
+  discValue: number;
 }
+
+const newLine = (p: Omit<Line, 'discMode' | 'discValue'>): Line => ({ ...p, discMode: 'pct', discValue: 0 });
+/** Tiền giảm của dòng */
+const lineDisc = (l: Line) => lineDiscount(l.qty, l.price, l.discMode === 'vnd' ? l.discValue : 0, l.discMode === 'pct' ? l.discValue : 0);
+const QUICK_PCT = [5, 10, 15, 20, 50, 100];
 
 export interface OrderPrefill {
   threadId?: number | null;
@@ -78,7 +86,10 @@ export default function ChatOrderModal({
   const [method, setMethod] = useState<'pickup' | 'delivery'>('pickup');
   const [deliveryAt, setDeliveryAt] = useState(defaultDelivery());
   const [shippingFee, setShippingFee] = useState(0);
-  const [discount, setDiscount] = useState(0);
+  const [isGift, setIsGift] = useState(false);
+  const [giftRecipient, setGiftRecipient] = useState('');
+  const [giftPhone, setGiftPhone] = useState('');
+  const [giftNote, setGiftNote] = useState('');
   const [pointsUsed, setPointsUsed] = useState(0);
   const [deposit, setDeposit] = useState(0);
   const [note, setNote] = useState('');
@@ -108,7 +119,7 @@ export default function ChatOrderModal({
       if (o.address) setAddress(o.address);
       if (o.deliveryMethod) setMethod(o.deliveryMethod);
       if (o.deliveryAt) setDeliveryAt(o.deliveryAt);
-      if (o.items.length) setLines(o.items.map((i) => ({ menuItemId: i.menuItemId, name: i.name, qty: i.qty, price: i.price, note: i.note })));
+      if (o.items.length) setLines(o.items.map((i) => newLine({ menuItemId: i.menuItemId, name: i.name, qty: i.qty, price: i.price, note: i.note })));
       if (o.cakeMessage) setCakeMessage(o.cakeMessage);
       if (o.deposit) setDeposit(o.deposit);
       if (o.note) setNote((n) => (n.trim() ? n : o.note || ''));
@@ -150,20 +161,34 @@ export default function ChatOrderModal({
       setLines((ls) => {
         const i = ls.findIndex((l) => l.menuItemId === m.Id);
         if (i >= 0) return ls.map((l, idx) => (idx === i ? { ...l, qty: l.qty + 1 } : l));
-        return [...ls, { menuItemId: m.Id, name: m.Name, qty: 1, price: Number(m.Price) || 0, note: '' }];
+        return [...ls, newLine({ menuItemId: m.Id, name: m.Name, qty: 1, price: Number(m.Price) || 0, note: '' })];
       });
     } else {
-      setLines((ls) => [...ls, { menuItemId: null, name: search.trim() || 'Bánh theo yêu cầu', qty: 1, price: 0, note: '' }]);
+      setLines((ls) => [...ls, newLine({ menuItemId: null, name: search.trim() || 'Bánh theo yêu cầu', qty: 1, price: 0, note: '' })]);
     }
     setSearch('');
   };
 
   const updLine = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
 
-  const subtotal = lines.reduce((s, l) => s + l.qty * l.price, 0);
-  const maxPoints = Math.min(prefill.customerPoints || 0, Math.floor(Math.max(0, subtotal + shippingFee - discount) / 1000));
+  const gross = lines.reduce((s, l) => s + l.qty * l.price, 0);
+  const itemDiscount = lines.reduce((s, l) => s + lineDisc(l), 0);
+  // Tạm tính = Σ thành tiền món SAU giảm giá từng món (server tính lại giống hệt)
+  const subtotal = gross - itemDiscount;
+  const ship = method === 'delivery' ? shippingFee : 0;
+  const maxPoints = Math.min(prefill.customerPoints || 0, Math.floor(Math.max(0, subtotal + ship) / 1000));
   const pts = Math.min(pointsUsed, maxPoints);
-  const total = Math.max(0, subtotal + shippingFee - discount - pts * 1000);
+  const total = Math.max(0, subtotal + ship - pts * 1000);
+  const gift = method === 'delivery' && isGift;
+  /** Dòng gửi server: giảm theo % hoặc số tiền */
+  const itemsPayload = lines.map((l) => ({
+    menuItemId: l.menuItemId,
+    name: l.name,
+    qty: l.qty,
+    price: l.price,
+    note: l.note,
+    ...(l.discMode === 'pct' ? { discountPercent: l.discValue } : { discount: l.discValue }),
+  }));
 
   const preview = useMemo(
     () =>
@@ -173,22 +198,28 @@ export default function ChatOrderModal({
         deliveryAt: deliveryAt ? new Date(deliveryAt) : null,
         deliveryMethod: method,
         address,
-        items: lines,
+        items: lines.map((l) => ({ ...l, discount: lineDisc(l), discountPercent: l.discMode === 'pct' ? l.discValue : 0 })),
         cakeMessage,
-        shippingFee: method === 'delivery' ? shippingFee : 0,
-        discount,
+        shippingFee: ship,
+        discount: 0,
         pointsDiscount: pts * 1000,
         total,
         deposit,
         accessories,
+        giftRecipient: gift ? giftRecipient : '',
+        giftPhone: gift ? giftPhone : '',
+        giftNote: gift ? giftNote : '',
       }),
-    [customerName, phone, deliveryAt, method, address, lines, cakeMessage, shippingFee, discount, pts, total, deposit, accessories]
+    [customerName, phone, deliveryAt, method, address, lines, cakeMessage, ship, pts, total, deposit, accessories, gift, giftRecipient, giftPhone, giftNote]
   );
 
   const submit = async () => {
     if (!customerName.trim()) return toast('Nhập tên khách hàng', 'error');
     if (!lines.length) return toast('Thêm ít nhất 1 sản phẩm', 'error');
     if (lines.some((l) => !l.name.trim() || l.qty <= 0)) return toast('Kiểm tra tên và số lượng sản phẩm', 'error');
+    if (lines.some((l) => l.discMode === 'pct' && l.discValue > 100)) return toast('Giảm giá theo % tối đa 100', 'error');
+    if (gift && (!giftRecipient.trim() || !giftPhone.trim())) return toast('Bánh tặng: nhập tên và SĐT người được tặng', 'error');
+    if (gift && !address.trim()) return toast('Nhập địa chỉ giao bánh tặng', 'error');
     if (!workflowId) return toast('Chọn quy trình làm bánh (Quản trị → Quy trình sản xuất)', 'error');
     setSaving(true);
     try {
@@ -202,9 +233,8 @@ export default function ChatOrderModal({
           address,
           deliveryMethod: method,
           deliveryAt: deliveryAt ? new Date(deliveryAt).toISOString() : null,
-          items: lines,
-          shippingFee: method === 'delivery' ? shippingFee : 0,
-          discount,
+          items: itemsPayload,
+          shippingFee: ship,
           pointsUsed: pts,
           deposit,
           note,
@@ -212,6 +242,10 @@ export default function ChatOrderModal({
           accessories,
           sendConfirmation,
           workflowId,
+          isGift: gift,
+          giftRecipient: gift ? giftRecipient : '',
+          giftPhone: gift ? giftPhone : '',
+          giftNote: gift ? giftNote : '',
         },
       });
       if (r.confirmationError) toast('Đã tạo đơn nhưng gửi tin xác nhận lỗi: ' + r.confirmationError, 'error');
@@ -336,7 +370,47 @@ export default function ChatOrderModal({
                         onChange={(e) => updLine(i, { price: Math.max(0, Number(e.target.value) || 0) })}
                         title="Đơn giá"
                       />
-                      <span className="text-xs font-semibold text-slate-700 ml-auto">{vnd(l.qty * l.price)}</span>
+                      <span className="text-xs font-semibold text-slate-700 ml-auto text-right">
+                        {lineDisc(l) > 0 && <span className="block text-[10px] font-normal text-slate-400 line-through">{vnd(l.qty * l.price)}</span>}
+                        {vnd(l.qty * l.price - lineDisc(l))}
+                      </span>
+                    </div>
+                    <div className="flex gap-1.5 items-center flex-wrap text-[11px] text-slate-500">
+                      <span>Giảm giá</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={l.discMode === 'pct' ? 100 : undefined}
+                        step={l.discMode === 'pct' ? 1 : 1000}
+                        className="w-20 px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs outline-none focus:border-teal-400"
+                        value={l.discValue || ''}
+                        placeholder="0"
+                        onChange={(e) => updLine(i, { discValue: Math.max(0, Number(e.target.value) || 0) })}
+                      />
+                      <div className="flex rounded-lg border border-slate-200 overflow-hidden">
+                        {(['pct', 'vnd'] as const).map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => updLine(i, { discMode: m, discValue: 0 })}
+                            className={`px-2 py-1 ${l.discMode === m ? 'bg-slate-800 text-white font-semibold' : 'bg-white text-slate-600'}`}
+                          >
+                            {m === 'pct' ? '%' : 'đ'}
+                          </button>
+                        ))}
+                      </div>
+                      {l.discMode === 'pct' &&
+                        QUICK_PCT.map((p) => (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => updLine(i, { discValue: l.discValue === p ? 0 : p })}
+                            className={`px-1.5 py-1 rounded border ${l.discValue === p ? 'border-teal-500 bg-teal-50 text-teal-700 font-semibold' : 'border-slate-200 bg-white'}`}
+                          >
+                            {p}%
+                          </button>
+                        ))}
+                      {lineDisc(l) > 0 && <span className="ml-auto text-rose-600 font-semibold">−{vnd(lineDisc(l))}</span>}
                     </div>
                     <input
                       className={inputCls}
@@ -368,7 +442,37 @@ export default function ChatOrderModal({
               ))}
             </div>
             {method === 'delivery' && (
-              <input className={inputCls} placeholder="Địa chỉ giao hàng" value={address} onChange={(e) => setAddress(e.target.value)} />
+              <>
+                <button
+                  type="button"
+                  onClick={() => setIsGift((v) => !v)}
+                  className={`w-full py-2 rounded-lg border text-xs font-semibold ${
+                    isGift ? 'border-teal-500 bg-teal-50 text-teal-800' : 'border-dashed border-slate-300 bg-white text-slate-600 hover:border-teal-400'
+                  }`}
+                >
+                  {isGift ? '✓ Bánh tặng — giao cho người được tặng' : '+ Bánh tặng (giao cho người khác)'}
+                </button>
+                {isGift && (
+                  <div className="space-y-2 border border-teal-200 bg-white rounded-xl p-2.5">
+                    <p className="text-[11px] text-slate-500">Người đặt (ở trên) là người tặng. Tài xế liên hệ người được tặng.</p>
+                    <input className={inputCls} placeholder="Tên người được tặng *" value={giftRecipient} onChange={(e) => setGiftRecipient(e.target.value)} />
+                    <input className={inputCls} placeholder="SĐT người được tặng *" value={giftPhone} onChange={(e) => setGiftPhone(e.target.value)} />
+                    <textarea
+                      className={inputCls}
+                      rows={2}
+                      placeholder="Lời nhắn khi giao: giao bất ngờ, không báo giá, kèm thiệp ghi…"
+                      value={giftNote}
+                      onChange={(e) => setGiftNote(e.target.value)}
+                    />
+                  </div>
+                )}
+                <input
+                  className={inputCls}
+                  placeholder={isGift ? 'Địa chỉ người được tặng *' : 'Địa chỉ giao hàng'}
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                />
+              </>
             )}
             <label className="block text-[11px] text-slate-500">
               Ngày giờ nhận
@@ -381,10 +485,6 @@ export default function ChatOrderModal({
                   <input type="number" min={0} step={1000} className={inputCls + ' mt-1'} value={shippingFee} onChange={(e) => setShippingFee(Math.max(0, Number(e.target.value) || 0))} />
                 </label>
               )}
-              <label>
-                Giảm giá
-                <input type="number" min={0} step={1000} className={inputCls + ' mt-1'} value={discount} onChange={(e) => setDiscount(Math.max(0, Number(e.target.value) || 0))} />
-              </label>
               <label>
                 Đã cọc
                 <input type="number" min={0} step={1000} className={inputCls + ' mt-1'} value={deposit} onChange={(e) => setDeposit(Math.max(0, Number(e.target.value) || 0))} />
@@ -454,19 +554,19 @@ export default function ChatOrderModal({
 
             <div className="bg-white border border-slate-200 rounded-xl p-3 text-xs space-y-1">
               <div className="flex justify-between">
-                <span className="text-slate-500">Tạm tính</span>
-                <span>{vnd(subtotal)}</span>
+                <span className="text-slate-500">Tiền hàng</span>
+                <span>{vnd(gross)}</span>
               </div>
+              {itemDiscount > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Giảm giá từng món</span>
+                  <span className="text-rose-600">-{vnd(itemDiscount)}</span>
+                </div>
+              )}
               {method === 'delivery' && shippingFee > 0 && (
                 <div className="flex justify-between">
                   <span className="text-slate-500">Phí ship</span>
                   <span>{vnd(shippingFee)}</span>
-                </div>
-              )}
-              {discount > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Giảm giá</span>
-                  <span>-{vnd(discount)}</span>
                 </div>
               )}
               {pts > 0 && (

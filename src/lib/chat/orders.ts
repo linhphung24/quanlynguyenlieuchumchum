@@ -5,7 +5,7 @@ import { CHANNEL_LABELS, ChatChannel, getThreadContext } from './store';
 import { createTrelloCard, addTrelloComment, isTrelloEnabled } from './trello';
 import { redeemPoints, refundPoints, earnForCompletedOrder, reverseCompletedOrder, VND_PER_POINT_REDEEM } from './loyalty';
 import { sendTextToThread } from './send';
-import { buildOrderLines, buildOrderMessage, OrderTextInput } from './orderText';
+import { buildOrderLines, buildOrderMessage, OrderTextInput, lineDiscount, lineNet } from './orderText';
 import { ceilMoney } from '@/lib/utils';
 
 export const ORDER_STATUSES = ['new', 'confirmed', 'making', 'delivering', 'done', 'cancelled'] as const;
@@ -25,6 +25,29 @@ export interface OrderItemInput {
   qty: number;
   price: number;
   note?: string;
+  /** Giảm giá riêng món (tiền). Có discountPercent thì tính theo %. */
+  discount?: number;
+  discountPercent?: number;
+}
+
+/** Chuẩn hoá 1 dòng hàng: số lượng, giá, giảm giá dòng (≤ thành tiền). Bỏ trường giảm khi = 0. */
+export function normalizeOrderItem(i: OrderItemInput) {
+  const qty = Number(i.qty) || 0;
+  const price = Math.max(0, Number(i.price) || 0);
+  const pct = Math.min(100, Math.max(0, Number(i.discountPercent) || 0));
+  const discount = lineDiscount(qty, price, i.discount, pct);
+  // Giữ trường phụ của nguồn khác gửi lên (vd unit), bỏ trường giảm giá cũ rồi ghi lại theo chuẩn
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { discount: _d, discountPercent: _p, ...rest } = i;
+  return {
+    ...rest,
+    menuItemId: i.menuItemId ? Number(i.menuItemId) : null,
+    name: String(i.name || '').trim(),
+    qty,
+    price,
+    ...(i.note ? { note: String(i.note) } : {}),
+    ...(discount > 0 ? { discount, ...(pct > 0 ? { discountPercent: pct } : {}) } : {}),
+  };
 }
 
 export interface CreateOrderInput {
@@ -52,6 +75,11 @@ export interface CreateOrderInput {
   channel?: string | null;
   /** Việc bếp tự sinh: mức ưu tiên (0–3) + tổ được giao (vd đơn bánh theo mẫu trên web → tổ sản xuất, ưu tiên Cao) */
   task?: { priority?: number; groupId?: number | null } | null;
+  /** Bánh tặng (chỉ đơn giao hàng): người được tặng nhận bánh tại địa chỉ giao */
+  isGift?: boolean;
+  giftRecipient?: string;
+  giftPhone?: string;
+  giftNote?: string;
 }
 
 const vnd = (n: number) => ceilMoney(n).toLocaleString('vi-VN') + 'đ';
@@ -78,7 +106,9 @@ function ensureOrderColumns(): Promise<void> {
     orderColumnsReady = executeNonQuery(`
       IF COL_LENGTH('ChatOrders', 'CakeMessage') IS NULL ALTER TABLE ChatOrders ADD CakeMessage NVARCHAR(1000) NULL;
       IF COL_LENGTH('ChatOrders', 'Accessories') IS NULL ALTER TABLE ChatOrders ADD Accessories NVARCHAR(2000) NULL;
-      IF COL_LENGTH('ChatOrders', 'WorkflowId') IS NULL ALTER TABLE ChatOrders ADD WorkflowId INT NULL;`)
+      IF COL_LENGTH('ChatOrders', 'WorkflowId') IS NULL ALTER TABLE ChatOrders ADD WorkflowId INT NULL;
+      IF COL_LENGTH('ChatOrders', 'GiftRecipient') IS NULL
+        ALTER TABLE ChatOrders ADD GiftRecipient NVARCHAR(255) NULL, GiftPhone NVARCHAR(20) NULL, GiftNote NVARCHAR(500) NULL;`)
       .then(() => undefined)
       .catch((err) => {
         orderColumnsReady = null;
@@ -105,9 +135,7 @@ function buildCard(
 }
 
 export async function createChatOrder(input: CreateOrderInput, user: string) {
-  const items = (input.items || [])
-    .map((i) => ({ ...i, name: String(i.name || '').trim(), qty: Number(i.qty) || 0, price: Math.max(0, Number(i.price) || 0) }))
-    .filter((i) => i.name && i.qty > 0);
+  const items = (input.items || []).map(normalizeOrderItem).filter((i) => i.name && i.qty > 0);
   if (!items.length) throw new Error('Đơn hàng cần ít nhất 1 sản phẩm');
   const customerName = String(input.customerName || '').trim();
   if (!customerName) throw new Error('Vui lòng nhập tên khách hàng');
@@ -124,9 +152,10 @@ export async function createChatOrder(input: CreateOrderInput, user: string) {
     }
   }
 
-  const subtotal = items.reduce((s, i) => s + i.qty * i.price, 0);
+  // Tạm tính = Σ thành tiền dòng SAU giảm giá từng món (giống POS). Giảm cả đơn chỉ còn cho nguồn cũ gửi lên.
+  const subtotal = items.reduce((s, i) => s + lineNet(i), 0);
   const shippingFee = Math.max(0, Number(input.shippingFee) || 0);
-  const discount = Math.max(0, Number(input.discount) || 0);
+  const discount = Math.min(subtotal, Math.max(0, Number(input.discount) || 0));
   let pointsUsed = Math.max(0, Math.floor(Number(input.pointsUsed) || 0));
   if (!customerId) pointsUsed = 0;
   const maxPoints = Math.floor(Math.max(0, subtotal + shippingFee - discount) / VND_PER_POINT_REDEEM);
@@ -138,6 +167,11 @@ export async function createChatOrder(input: CreateOrderInput, user: string) {
   const deliveryMethod = input.deliveryMethod === 'delivery' ? 'delivery' : 'pickup';
   const cakeMessage = String(input.cakeMessage || '').trim();
   const accessories = String(input.accessories || '').trim();
+  const isGift = !!input.isGift && deliveryMethod === 'delivery';
+  const giftRecipient = isGift ? String(input.giftRecipient || '').trim().slice(0, 255) : '';
+  const giftPhone = isGift ? String(input.giftPhone || '').trim().slice(0, 20) : '';
+  const giftNote = isGift ? String(input.giftNote || '').trim().slice(0, 500) : '';
+  if (isGift && (!giftRecipient || !giftPhone)) throw new Error('Bánh tặng: nhập tên và SĐT người được tặng');
   await ensureOrderColumns();
   // Bắt buộc gắn quy trình hợp lệ (đúng loại "Bánh đặt", đang dùng) — kiểm tra TRƯỚC khi ghi đơn
   const { resolveWorkflowForKind } = await import('@/lib/production/workflows');
@@ -149,9 +183,11 @@ export async function createChatOrder(input: CreateOrderInput, user: string) {
     try {
       orderId = await executeScalar<number>(
         `INSERT INTO ChatOrders (OrderCode, ThreadId, ContactId, CustomerId, Channel, CustomerName, Phone, Address, DeliveryMethod,
-           DeliveryAt, Items, Subtotal, ShippingFee, Discount, PointsUsed, PointsDiscount, Total, Deposit, Note, CakeMessage, Accessories, WorkflowId, Status, CreatedBy)
+           DeliveryAt, Items, Subtotal, ShippingFee, Discount, PointsUsed, PointsDiscount, Total, Deposit, Note, CakeMessage, Accessories, WorkflowId,
+           GiftRecipient, GiftPhone, GiftNote, Status, CreatedBy)
          OUTPUT INSERTED.Id
-         VALUES (@Code, @Th, @Ct, @Cu, @Ch, @N, @Ph, @Ad, @DM, @DA, @It, @Sub, @Ship, @Dis, @PU, @PD, @Tot, @Dep, @Note, @Cake, @Acc, @Wf, 'new', @U)`,
+         VALUES (@Code, @Th, @Ct, @Cu, @Ch, @N, @Ph, @Ad, @DM, @DA, @It, @Sub, @Ship, @Dis, @PU, @PD, @Tot, @Dep, @Note, @Cake, @Acc, @Wf,
+           @GR, @GP, @GN, 'new', @U)`,
         {
           Code: { type: sql.NVarChar(30), value: code },
           Th: { type: sql.Int, value: input.threadId || null },
@@ -175,6 +211,9 @@ export async function createChatOrder(input: CreateOrderInput, user: string) {
           Cake: { type: sql.NVarChar(1000), value: cakeMessage || null },
           Acc: { type: sql.NVarChar(2000), value: accessories || null },
           Wf: { type: sql.Int, value: workflow.Id },
+          GR: { type: sql.NVarChar(255), value: giftRecipient || null },
+          GP: { type: sql.NVarChar(20), value: giftPhone || null },
+          GN: { type: sql.NVarChar(500), value: giftNote || null },
           U: { type: sql.NVarChar(100), value: user },
         }
       );
@@ -211,6 +250,9 @@ export async function createChatOrder(input: CreateOrderInput, user: string) {
     total,
     deposit,
     accessories,
+    giftRecipient,
+    giftPhone,
+    giftNote,
   };
   const card = buildCard({ ...text, code, subtotal, note: input.note || '', channel, createdBy: user });
   let trello: { id: string; url: string } | null = null;
@@ -268,8 +310,10 @@ export interface UpdateOrderInfoInput {
   workflowId?: number | null;
 }
 
-const itemsLabel = (items: { name: string; qty: number; price?: number }[]) =>
-  items.map((i) => `${i.qty} ${i.name}${i.price ? ` (${Math.round(i.price / 1000)}k)` : ''}`).join(', ') || '(trống)';
+const itemsLabel = (items: { name: string; qty: number; price?: number; discount?: number }[]) =>
+  items
+    .map((i) => `${i.qty} ${i.name}${i.price ? ` (${Math.round(i.price / 1000)}k)` : ''}${i.discount ? ` −${Math.round(i.discount / 1000)}k` : ''}`)
+    .join(', ') || '(trống)';
 
 /**
  * Sửa thông tin đơn (quản lý sửa trong app Bếp / web). Không đổi trạng thái, điểm đã dùng, giảm giá.
@@ -325,14 +369,21 @@ export async function updateChatOrderInfo(id: number, input: UpdateOrderInfoInpu
   })();
   let items = oldItems;
   if (input.items !== undefined) {
+    // Nơi sửa không gửi giảm giá (vd app Bếp cũ) → giữ giảm giá của dòng cũ cùng món (theo % nếu có, không thì số tiền)
+    const used = new Set<number>();
     items = (input.items || [])
-      .map((i) => ({
-        menuItemId: i.menuItemId ? Number(i.menuItemId) : null,
-        name: String(i.name || '').trim(),
-        qty: Number(i.qty) || 0,
-        price: Math.max(0, Number(i.price) || 0),
-        ...(i.note ? { note: String(i.note) } : {}),
-      }))
+      .map((i) => {
+        if (i.discount === undefined && i.discountPercent === undefined) {
+          const idx = oldItems.findIndex(
+            (x, k) => !used.has(k) && (i.menuItemId ? Number(x.menuItemId) === Number(i.menuItemId) : String(x.name).trim() === String(i.name).trim())
+          );
+          if (idx >= 0) {
+            used.add(idx);
+            return normalizeOrderItem({ ...i, discount: oldItems[idx].discount, discountPercent: oldItems[idx].discountPercent });
+          }
+        }
+        return normalizeOrderItem(i);
+      })
       .filter((i) => i.name && i.qty > 0);
     if (!items.length) throw new Error('Đơn hàng cần ít nhất 1 sản phẩm');
     const a = itemsLabel(oldItems);
@@ -351,7 +402,7 @@ export async function updateChatOrderInfo(id: number, input: UpdateOrderInfoInpu
   let workflowId: number | null = o.WorkflowId != null ? Number(o.WorkflowId) : null;
   if (input.workflowId) workflowId = Number(input.workflowId);
 
-  const subtotal = items.reduce((s, i) => s + i.qty * i.price, 0);
+  const subtotal = items.reduce((s, i) => s + lineNet(i), 0);
   const discount = Number(o.Discount) || 0;
   const pointsDiscount = Number(o.PointsDiscount) || 0;
   const total = Math.max(0, subtotal + shippingFee - discount - pointsDiscount);

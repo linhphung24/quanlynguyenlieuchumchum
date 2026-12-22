@@ -14,7 +14,7 @@ interface PhoneOrder {
   Address: string | null;
   DeliveryMethod: string | null;
   DeliveryAt: string | null;
-  Items: { name: string; qty: number; price?: number; unit?: string }[];
+  Items: { name: string; qty: number; price?: number; unit?: string; discount?: number }[];
   Total: number;
   Deposit: number;
   Status: string;
@@ -118,7 +118,7 @@ export default function PhoneOrdersSection({ threadId, refreshKey }: { threadId:
                             <span className="truncate">
                               {it.qty} {it.unit || ''} × {it.name}
                             </span>
-                            {it.price != null && <span className="shrink-0">{vnd(it.qty * it.price)}</span>}
+                            {it.price != null && <span className="shrink-0">{vnd(it.qty * it.price - (Number(it.discount) || 0))}</span>}
                           </div>
                         ))}
                       </div>

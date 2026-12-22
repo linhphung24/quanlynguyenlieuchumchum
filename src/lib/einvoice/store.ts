@@ -228,7 +228,7 @@ export async function loadChatSource(orderId: number): Promise<InvoiceSourceData
   try {
     items = JSON.parse(o.Items || '[]');
   } catch {}
-  const lines: EInvoiceLineInput[] = items.map((i) => ({ name: String(i.name || ''), unit: i.unit || 'Cái', qty: Number(i.qty) || 0, price: Number(i.price) || 0 }));
+  const lines: EInvoiceLineInput[] = items.map((i) => ({ name: String(i.name || ''), unit: i.unit || 'Cái', qty: Number(i.qty) || 0, price: Number(i.price) || 0, discount: Number(i.discount) || 0 }));
   if (Number(o.ShippingFee) > 0) lines.push({ name: 'Phí vận chuyển', unit: 'Lần', qty: 1, price: Number(o.ShippingFee) });
   return {
     sourceType: 'chat',

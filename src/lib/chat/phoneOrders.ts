@@ -27,7 +27,7 @@ export interface PhoneOrder {
   Address: string | null;
   DeliveryMethod: string | null;
   DeliveryAt: string | null;
-  Items: { name: string; qty: number; price?: number; unit?: string }[];
+  Items: { name: string; qty: number; price?: number; unit?: string; discount?: number }[];
   Total: number;
   Deposit: number;
   Status: string;

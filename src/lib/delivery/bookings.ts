@@ -91,7 +91,8 @@ async function loadTask(taskId: number): Promise<TaskCtx> {
   await ensureTaskSchema();
   const rows = await executeQuery<TaskCtx>(
     `SELECT t.Id, t.Code, t.Kind, t.Status, t.ChatOrderId, o.ThreadId, o.OrderCode, o.Status AS OrderStatus,
-            ISNULL(o.CustomerName, t.PartnerName) AS CustomerName, ISNULL(o.Phone, t.PartnerPhone) AS Phone,
+            COALESCE(NULLIF(o.GiftRecipient, ''), o.CustomerName, t.PartnerName) AS CustomerName,
+            COALESCE(NULLIF(o.GiftPhone, ''), o.Phone, t.PartnerPhone) AS Phone,
             ISNULL(o.Address, t.PartnerAddress) AS Address,
             ISNULL(o.DeliveryMethod, ISNULL(t.Fulfillment, 'pickup')) AS DeliveryMethod,
             t.Items, t.Title, o.Total AS OrderTotal, o.Deposit AS OrderDeposit, o.ShippingFee AS OrderShippingFee, o.PaidAt AS OrderPaidAt
@@ -455,7 +456,7 @@ async function notifyCustomerDriver(b: BookingRow) {
   let error: string | null = null;
   try {
     const [o] = b.ChatOrderId
-      ? await executeQuery<{ ThreadId: number | null; OrderCode: string }>('SELECT ThreadId, OrderCode FROM ChatOrders WHERE Id = @Id', {
+      ? await executeQuery<{ ThreadId: number | null; OrderCode: string; Phone: string | null }>('SELECT ThreadId, OrderCode, Phone FROM ChatOrders WHERE Id = @Id', {
           Id: { type: sql.Int, value: b.ChatOrderId },
         })
       : [];
@@ -470,7 +471,7 @@ async function notifyCustomerDriver(b: BookingRow) {
     ].filter(Boolean);
     const { resolveCustomerThread } = await import('@/lib/chat/sendToCustomer');
     const { sendTextToThread } = await import('@/lib/chat/send');
-    const target = await resolveCustomerThread({ threadId: o?.ThreadId ?? null, phone: b.RecipientPhone });
+    const target = await resolveCustomerThread({ threadId: o?.ThreadId ?? null, phone: o?.Phone || b.RecipientPhone });
     await sendTextToThread(target.threadId, lines.join('\n'), sysUser(b.Provider));
   } catch (e) {
     error = (e as Error).message.slice(0, 500);

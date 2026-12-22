@@ -237,6 +237,9 @@ export function ensureTaskSchema(): Promise<void> {
         ALTER TABLE ChatOrders ADD Accessories NVARCHAR(2000) NULL;
       IF OBJECT_ID('ChatOrders') IS NOT NULL AND COL_LENGTH('ChatOrders', 'WorkflowId') IS NULL
         ALTER TABLE ChatOrders ADD WorkflowId INT NULL;
+      -- Bánh tặng: người được tặng (người nhận bánh khác người đặt)
+      IF OBJECT_ID('ChatOrders') IS NOT NULL AND COL_LENGTH('ChatOrders', 'GiftRecipient') IS NULL
+        ALTER TABLE ChatOrders ADD GiftRecipient NVARCHAR(255) NULL, GiftPhone NVARCHAR(20) NULL, GiftNote NVARCHAR(500) NULL;
       -- Đơn web: 'design' = bánh đặt theo mẫu (bếp làm mới), NULL = bánh có sẵn
       IF OBJECT_ID('ChatOrders') IS NOT NULL AND COL_LENGTH('ChatOrders', 'ShopKind') IS NULL
         ALTER TABLE ChatOrders ADD ShopKind VARCHAR(20) NULL;
@@ -421,7 +424,13 @@ function mapTask(r: any) {
     Order:
       r.ChatOrderId != null
         ? {
-            Items: parseJson<{ menuItemId?: number | null; name: string; qty: number; price: number; note?: string }[]>(r.OrderItems, []),
+            Items: parseJson<
+              { menuItemId?: number | null; name: string; qty: number; price: number; note?: string; discount?: number; discountPercent?: number }[]
+            >(r.OrderItems, []),
+            /** Bánh tặng: người được tặng nhận bánh tại địa chỉ giao (null = không phải bánh tặng) */
+            Gift: r.OrderGiftRecipient
+              ? { recipient: String(r.OrderGiftRecipient), phone: (r.OrderGiftPhone as string) || '', note: (r.OrderGiftNote as string) || '' }
+              : null,
             CakeMessage: (r.OrderCakeMessage as string) || '',
             Accessories: (r.OrderAccessories as string) || '',
             ShippingFee: Number(r.OrderShippingFee) || 0,
@@ -476,6 +485,7 @@ const SELECT_TASK = `
          o.ShippingFee AS OrderShippingFee, o.Deposit AS OrderDeposit, o.Discount AS OrderDiscount,
          o.PointsDiscount AS OrderPointsDiscount, o.Total AS OrderTotal, o.Note AS OrderNote, o.CreatedBy AS OrderCreatedBy,
          o.PayMethod AS OrderPayMethod, o.PaidAt AS OrderPaidAt, o.PaidAmount AS OrderPaidAmount, o.ShopKind AS OrderShopKind, o.Channel AS OrderChannel,
+         o.GiftRecipient AS OrderGiftRecipient, o.GiftPhone AS OrderGiftPhone, o.GiftNote AS OrderGiftNote,
          (SELECT COUNT(*) FROM ProductionTaskComments c WHERE c.TaskId = t.Id AND c.Kind = 'comment') AS CommentCount,
          pg.Name AS AssignedGroupName,
          (SELECT ISNULL(inv.ApprovalStatus, 'approved') FROM Invoices inv WHERE inv.Id = t.InvoiceId) AS InvoiceStatus,
@@ -1232,8 +1242,18 @@ function orderTaskDetail(o: any) {
     deliveryAt,
     deliveryMethod: o.DeliveryMethod || 'pickup',
     address: o.Address || '',
-    items: items.map((i) => ({ name: i.name, qty: Number(i.qty) || 0, price: Number(i.price) || 0, note: i.note })),
+    items: items.map((i) => ({
+      name: i.name,
+      qty: Number(i.qty) || 0,
+      price: Number(i.price) || 0,
+      note: i.note,
+      discount: Number(i.discount) || 0,
+      discountPercent: Number(i.discountPercent) || 0,
+    })),
     cakeMessage: o.CakeMessage || '',
+    giftRecipient: o.GiftRecipient || '',
+    giftPhone: o.GiftPhone || '',
+    giftNote: o.GiftNote || '',
     shippingFee: Number(o.ShippingFee) || 0,
     discount: Number(o.Discount) || 0,
     pointsDiscount: Number(o.PointsDiscount) || 0,

@@ -216,7 +216,14 @@ export default function ChatOrdersPage() {
                                       {i.qty} × {i.name}
                                       {i.note && <span className="text-slate-500"> — {i.note}</span>}
                                     </span>
-                                    <span>{vnd(i.qty * i.price)}</span>
+                                    <span className="text-right shrink-0">
+                                      {Number(i.discount) > 0 && (
+                                        <span className="block text-[10px] text-rose-600">
+                                          giảm {i.discountPercent ? `${i.discountPercent}%` : vnd(i.discount)} (gốc {vnd(i.qty * i.price)})
+                                        </span>
+                                      )}
+                                      {vnd(i.qty * i.price - (Number(i.discount) || 0))}
+                                    </span>
                                   </div>
                                 ))}
                               </div>
@@ -226,6 +233,13 @@ export default function ChatOrdersPage() {
                                 {Number(o.Discount) > 0 && <div>Giảm giá: -{vnd(o.Discount)}</div>}
                                 {o.PointsUsed > 0 && <div>Đổi {o.PointsUsed} điểm: -{vnd(o.PointsDiscount)}</div>}
                                 {o.PointsEarned > 0 && <div className="text-emerald-700">Đã tích {o.PointsEarned} điểm</div>}
+                                {o.GiftRecipient && (
+                                  <div className="text-teal-800">
+                                    Bánh tặng → {o.GiftRecipient}
+                                    {o.GiftPhone ? ` · ${o.GiftPhone}` : ''}
+                                    {o.GiftNote ? ` — ${o.GiftNote}` : ''}
+                                  </div>
+                                )}
                                 {o.Address && <div>📍 {o.Address}</div>}
                                 {o.Note && <div>📝 {o.Note}</div>}
                                 {o.CakeMessage && <div>Nội dung: {o.CakeMessage}</div>}
