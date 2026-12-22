@@ -1,5 +1,6 @@
 import type { LegalInfo, PolicyFacts } from './legal';
 import { ceilMoney } from '@/lib/utils';
+import { VND_PER_POINT_EARN, VND_PER_POINT_REDEEM } from '@/lib/chat/loyalty';
 
 /**
  * Nội dung các trang chính sách của website bán hàng (shop.chumchumbakery.com/chinh-sach/<slug>) —
@@ -7,7 +8,7 @@ import { ceilMoney } from '@/lib/utils';
  * Phần phụ thuộc cấu hình (thanh toán, giao hàng, giờ mở cửa) đọc từ Cài đặt cửa hàng online.
  * Các con số cam kết dưới đây là bản đề xuất — chủ tiệm xem lại và sửa cho đúng trước khi nộp hồ sơ.
  */
-export const POLICY_UPDATED = '15/12/2026';
+export const POLICY_UPDATED = '22/12/2026';
 /** Khách báo bánh lỗi / sai đơn trong vòng bao nhiêu giờ kể từ khi nhận */
 export const REPORT_WINDOW_HOURS = 24;
 /** Hoàn tiền trong bao nhiêu ngày làm việc kể từ khi tiệm xác nhận */
@@ -234,6 +235,45 @@ export function buildPolicy(slug: string, l: LegalInfo, f: PolicyFacts): Policy 
             heading: `${transfer ? '4' : '3'}. Hóa đơn`,
             blocks: [
               'Cửa hàng xuất hóa đơn điện tử theo quy định. Khách hàng cần hóa đơn cho công ty vui lòng cung cấp mã số thuế, tên đơn vị, địa chỉ và email nhận hóa đơn khi đặt hàng hoặc liên hệ cửa hàng trong ngày mua hàng.',
+            ],
+          },
+          {
+            // Khoản 3 Điều 10 NĐ 248/2026: công khai cách hình thành / sử dụng điểm, phạm vi, điều kiện,
+            // tỷ lệ, giới hạn quy đổi, trách nhiệm các bên; điểm không quy đổi ra tiền mặt.
+            // Số liệu lấy từ lib/chat/loyalty.ts (dùng chung POS + đơn chat/web) — đổi quy tắc ở đó thì trang này tự đổi theo.
+            heading: `${transfer ? '5' : '4'}. Chương trình tích điểm khách hàng thân thiết`,
+            blocks: [
+              'Đối tượng và phạm vi áp dụng',
+              [
+                'Áp dụng cho khách hàng có thông tin khách hàng (theo số điện thoại) tại cửa hàng: mua tại cửa hàng (báo số điện thoại khi thanh toán), đặt hàng trên website hoặc qua các kênh nhắn tin của cửa hàng.',
+                'Khách hàng có tài khoản trên website đã xác minh số điện thoại được gộp chung điểm với số điện thoại đó và xem lịch sử mua hàng tại mục Tài khoản.',
+                'Tham gia miễn phí, không bắt buộc. Khách không cung cấp số điện thoại vẫn mua hàng bình thường nhưng không được tích điểm.',
+              ],
+              'Cách tích điểm',
+              [
+                `Cứ mỗi ${vnd(VND_PER_POINT_EARN)} khách thực trả (sau giảm giá) được 1 điểm, làm tròn xuống, không tính phần lẻ dưới ${vnd(VND_PER_POINT_EARN)}.`,
+                'Đơn mua tại cửa hàng được cộng điểm ngay khi thanh toán. Đơn đặt trên website hoặc qua kênh nhắn tin được cộng điểm khi đơn hoàn thành (đã giao / khách đã nhận).',
+                'Đơn bị huỷ không được tích điểm. Đơn đã cộng điểm mà sau đó bị huỷ hoặc hoàn tiền thì điểm đã cộng bị thu hồi tương ứng.',
+              ],
+              'Cách sử dụng điểm',
+              [
+                `1 điểm được dùng để giảm ${vnd(VND_PER_POINT_REDEEM)} trên giá trị đơn hàng mua tại cửa hàng hoặc đặt qua nhân viên cửa hàng (kênh nhắn tin). Khách báo số điện thoại và số điểm muốn dùng khi thanh toán / khi chốt đơn.`,
+                'Số tiền giảm bằng điểm không vượt quá giá trị hàng hóa của đơn và không vượt quá số điểm khách đang có. Không dùng điểm để trừ phí giao hàng.',
+                'Điểm đã dùng cho đơn bị huỷ (chưa thanh toán / chưa giao) được hoàn lại vào tài khoản điểm của khách.',
+                'Hiện website chưa hỗ trợ tự trừ điểm khi đặt hàng online; khách muốn dùng điểm cho đơn online vui lòng liên hệ cửa hàng trước khi thanh toán.',
+              ],
+              'Giới hạn và điều kiện',
+              [
+                'Điểm KHÔNG được quy đổi thành tiền mặt, không được chuyển khoản, không được chuyển nhượng cho số điện thoại khác.',
+                'Điểm không có giá trị thanh toán khi chương trình khuyến mại riêng có ghi rõ không áp dụng cùng tích điểm.',
+                'Cửa hàng có thể điều chỉnh tỷ lệ tích / đổi điểm hoặc kết thúc chương trình; thay đổi được công bố trên trang này trước khi áp dụng và không làm mất số điểm khách đã tích trước thời điểm thay đổi.',
+              ],
+              'Trách nhiệm các bên',
+              [
+                'Cửa hàng ghi nhận đầy đủ, chính xác điểm cộng / trừ theo từng đơn hàng; khách hàng được tra cứu số điểm, lịch sử tích / dùng điểm tại cửa hàng hoặc qua hotline.',
+                'Khách hàng cung cấp đúng số điện thoại của mình và tự bảo mật thông tin tài khoản. Cửa hàng không chịu trách nhiệm với điểm bị sử dụng do khách tiết lộ số điện thoại / mật khẩu cho người khác.',
+                'Thắc mắc, sai lệch về điểm được tiếp nhận và giải quyết theo Chính sách giải quyết khiếu nại.',
+              ],
             ],
           },
         ],
