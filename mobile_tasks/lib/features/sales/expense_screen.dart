@@ -151,7 +151,7 @@ class _CreateExpenseScreenState extends State<CreateExpenseScreen> {
       );
       if (!mounted) return;
       final v = r is Map ? r['voucher'] : null;
-      showSnack(context, 'Đã lập phiếu chi ${v is Map ? v['Code'] ?? '' : ''} — chờ kế toán duyệt');
+      showSnack(context, 'Đã lập phiếu chi ${v is Map ? v['Code'] ?? '' : ''}, chờ kế toán duyệt');
       Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) showSnack(context, errorMessage(e), error: true);
@@ -182,7 +182,7 @@ class _CreateExpenseScreenState extends State<CreateExpenseScreen> {
                   child: InkWell(
                     onTap: _saving ? null : () => setState(() => list.removeAt(i)),
                     child: Container(
-                      decoration: const BoxDecoration(color: Color(Brand.muted), shape: BoxShape.circle),
+                      decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
                       padding: const EdgeInsets.all(3),
                       child: const Icon(Icons.close, size: 16, color: Colors.white),
                     ),
@@ -206,7 +206,7 @@ class _CreateExpenseScreenState extends State<CreateExpenseScreen> {
                   children: [
                     Icon(Icons.add_a_photo_outlined, color: Color(Brand.orange)),
                     SizedBox(height: 4),
-                    Text('Chụp', style: TextStyle(color: Color(Brand.orange), fontSize: 12)),
+                    Text('Chụp', style: TextStyle(color: Color(Brand.link), fontSize: 12)),
                   ],
                 ),
               ),
@@ -246,7 +246,7 @@ class _CreateExpenseScreenState extends State<CreateExpenseScreen> {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     fmtMoney(_amountValue),
-                    style: const TextStyle(color: Color(Brand.orange), fontWeight: FontWeight.w600),
+                    style: const TextStyle(color: Color(Brand.link), fontWeight: FontWeight.w600),
                   ),
                 ),
               const SizedBox(height: 12),
@@ -284,13 +284,10 @@ class _CreateExpenseScreenState extends State<CreateExpenseScreen> {
             const SizedBox(height: 8),
           ],
           FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(Brand.orange),
-              minimumSize: const Size.fromHeight(52),
-            ),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             onPressed: _saving ? null : _submit,
             icon: const Icon(Icons.send_outlined),
-            label: Text(_saving ? 'Đang gửi...' : 'Lập phiếu & gửi kế toán'),
+            label: Text(_saving ? 'Đang gửi...' : 'Gửi kế toán duyệt'),
           ),
           const SizedBox(height: 24),
         ],

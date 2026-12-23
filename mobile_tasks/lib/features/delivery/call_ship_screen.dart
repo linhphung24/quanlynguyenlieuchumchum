@@ -110,7 +110,7 @@ class _CallShipScreenState extends State<CallShipScreen> {
     try {
       await AppScope.of(context).api.post(_path, data: {'action': 'book', 'provider': q['provider'], ..._body()});
       if (!mounted) return;
-      showSnack(context, 'Đã gọi $label — đang tìm tài xế');
+      showSnack(context, 'Đã gọi $label, đang tìm tài xế');
       Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) setState(() => _error = errorMessage(e));
@@ -138,11 +138,11 @@ class _CallShipScreenState extends State<CallShipScreen> {
               children: [
                 if (c != null && providers.isEmpty)
                   const _Warn(
-                    'Chưa bật hãng vận chuyển nào. Quản trị → Vận chuyển (gọi ship) trên web để nhập khoá Ahamove / Lalamove.',
+                    'Chưa bật hãng vận chuyển nào. Quản trị > Vận chuyển (gọi ship) trên web để nhập khoá Ahamove / Lalamove.',
                   ),
                 if (c != null && providers.isNotEmpty && !pickupReady)
                   const _Warn(
-                    'Chưa cấu hình điểm lấy hàng (địa chỉ, toạ độ, SĐT tiệm) trên web: Quản trị → Vận chuyển.',
+                    'Chưa cấu hình điểm lấy hàng (địa chỉ, toạ độ, SĐT tiệm) trên web: Quản trị > Vận chuyển.',
                   ),
                 if (active != null)
                   _Warn(
@@ -212,7 +212,7 @@ class _CallShipScreenState extends State<CallShipScreen> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Colors.black12),
+        side: const BorderSide(color: Color(Brand.line)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -227,7 +227,7 @@ class _CallShipScreenState extends State<CallShipScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                     decoration: BoxDecoration(color: Color(Brand.warnBg), borderRadius: BorderRadius.circular(6)),
-                    child: const Text('Thử nghiệm', style: TextStyle(fontSize: 11)),
+                    child: const Text('Thử nghiệm', style: TextStyle(fontSize: 12)),
                   ),
                 ],
                 const Spacer(),
@@ -303,7 +303,7 @@ class _Warn extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       border: Border.all(color: error ? Color(Brand.dangerSoft) : Color(Brand.warnSoft)),
     ),
-    child: Text(text, style: TextStyle(color: error ? Color(Brand.danger) : Colors.brown.shade800)),
+    child: Text(text, style: TextStyle(color: error ? Color(Brand.danger) : Color(Brand.warn))),
   );
 }
 
@@ -369,7 +369,7 @@ class _ShipStatusBoxState extends State<ShipStatusBox> {
         ? Color(Brand.good)
         : (s.status == 'cancelled' || s.status == 'failed')
         ? Color(Brand.danger)
-        : Colors.blue.shade700;
+        : Color(Brand.sub);
     final driver = [
       s.driverName,
       s.driverPhone,
@@ -406,7 +406,7 @@ class _ShipStatusBoxState extends State<ShipStatusBox> {
       decoration: BoxDecoration(
         color: s.active ? const Color(Brand.cream) : Color(Brand.surface50),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.black12),
+        border: Border.all(color: Color(Brand.line)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

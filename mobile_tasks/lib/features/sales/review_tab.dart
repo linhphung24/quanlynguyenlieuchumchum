@@ -94,11 +94,7 @@ class _ReviewTabState extends State<ReviewTab> with AutomaticKeepAliveClientMixi
 
   Future<void> _approveSelected() async {
     if (!_ready) {
-      return showSnack(
-        context,
-        'Chưa bật / chưa cấu hình hóa đơn điện tử (web → Hóa đơn điện tử → Cấu hình)',
-        error: true,
-      );
+      return showSnack(context, 'Hóa đơn điện tử chưa bật. Vào web, trang Hóa đơn điện tử, bấm Cấu hình', error: true);
     }
     final ids = _selected.toList();
     final ok = await showDialog<bool>(
@@ -204,7 +200,7 @@ class _ReviewTabState extends State<ReviewTab> with AutomaticKeepAliveClientMixi
                   color: Color(Brand.warnBgLight),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Text(
-                    'Chưa bật / chưa cấu hình hóa đơn điện tử — chưa duyệt được.',
+                    'Hóa đơn điện tử chưa bật nên chưa duyệt được.',
                     style: TextStyle(color: Color(Brand.warn)),
                   ),
                 ),

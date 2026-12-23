@@ -8,12 +8,12 @@ import 'attendance_screen.dart';
 import 'hr_payslips_screen.dart';
 import 'hr_requests_screen.dart';
 
-// Dùng chung cho các màn Nhân sự (bố cục theo app HappyTime: đầu trang nâu, thẻ trắng bo tròn, nút chính màu cam).
+// Dùng chung cho các màn Nhân sự (bố cục theo app HappyTime: đầu trang nâu, thẻ trắng bo tròn, nút chính nâu đậm).
 
 /// Nền nâu đầu trang (cùng màu nền icon app).
 const hrHeaderColor = Color(0xFF351500);
 const hrBrand = Color(Brand.orange);
-const hrBg = Color(0xFFF4F4F5);
+const hrBg = Color(Brand.bg);
 
 final hrDm = DateFormat('dd/MM');
 final hrDmy = DateFormat('dd/MM/yyyy');
@@ -35,7 +35,7 @@ String hrHours(int minutes) {
 }
 
 String hrApiError(Object e) =>
-    e is ApiException && e.status == 404 ? 'Server chưa hỗ trợ tính năng này — cần cập nhật server' : errorMessage(e);
+    e is ApiException && e.status == 404 ? 'Server chưa hỗ trợ tính năng này, cần cập nhật server' : errorMessage(e);
 
 List<Map<String, dynamic>> hrList(dynamic v) => [
   for (final x in (v as List? ?? const [])) (x as Map).cast<String, dynamic>(),
@@ -45,7 +45,10 @@ List<Map<String, dynamic>> hrList(dynamic v) => [
 PreferredSizeWidget hrAppBar(String title, {List<Widget>? actions, PreferredSizeWidget? bottom}) => AppBar(
   backgroundColor: hrHeaderColor,
   foregroundColor: Colors.white,
-  title: Text(title, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
+  title: Text(
+    title,
+    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
+  ),
   actions: [
     ...?actions,
     Padding(
@@ -67,7 +70,7 @@ PreferredSizeWidget hrTabBar(List<String> tabs) => PreferredSize(
     child: TabBar(
       isScrollable: true,
       tabAlignment: TabAlignment.start,
-      labelColor: hrBrand,
+      labelColor: const Color(Brand.brown),
       unselectedLabelColor: Color(Brand.muted),
       indicatorColor: hrBrand,
       indicatorWeight: 3,
@@ -98,17 +101,9 @@ class HrCard extends StatelessWidget {
 
 /// Ô ứng dụng: icon trên nền màu nhạt + nhãn (lưới "Ứng dụng").
 class HrAppIcon extends StatelessWidget {
-  const HrAppIcon({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.color,
-    this.onTap,
-    this.badge = 0,
-  });
+  const HrAppIcon({super.key, required this.icon, required this.label, this.onTap, this.badge = 0});
   final IconData icon;
   final String label;
-  final Color color;
   final VoidCallback? onTap;
   final int badge;
 
@@ -127,8 +122,8 @@ class HrAppIcon extends StatelessWidget {
             child: Container(
               width: 56,
               height: 56,
-              decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
-              child: Icon(icon, color: color, size: 28),
+              decoration: BoxDecoration(color: const Color(Brand.warnBg), borderRadius: BorderRadius.circular(16)),
+              child: Icon(icon, color: const Color(Brand.warn), size: 28),
             ),
           ),
           const SizedBox(height: 8),
@@ -155,7 +150,7 @@ class HrStatBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Expanded(
     child: Material(
-      color: const Color(0xFFF3F4F6),
+      color: const Color(Brand.surface50),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -195,10 +190,10 @@ class HrEmpty extends StatelessWidget {
     child: Column(
       children: [
         Container(
-          width: 120,
-          height: 120,
-          decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(60)),
-          child: Icon(icon, size: 64, color: const Color(0xFFF59E0B)),
+          width: 88,
+          height: 88,
+          decoration: BoxDecoration(color: const Color(Brand.warnBg), borderRadius: BorderRadius.circular(44)),
+          child: Icon(icon, size: 44, color: const Color(Brand.warn)),
         ),
         const SizedBox(height: 16),
         Text(
@@ -231,7 +226,6 @@ Widget hrBottomButton({required String label, required VoidCallback? onPressed, 
     child: FilledButton(
       onPressed: busy ? null : onPressed,
       style: FilledButton.styleFrom(
-        backgroundColor: hrBrand,
         minimumSize: const Size.fromHeight(54),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
@@ -285,7 +279,7 @@ Future<DateTime?> pickMonth(BuildContext context, DateTime initial) {
               for (var m = 1; m <= 12; m++)
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: year == initial.year && m == initial.month ? hrBrand : null,
+                    backgroundColor: year == initial.year && m == initial.month ? const Color(Brand.brown) : null,
                     foregroundColor: year == initial.year && m == initial.month ? Colors.white : null,
                     padding: EdgeInsets.zero,
                   ),

@@ -208,7 +208,7 @@ class _ThreadOrdersSheetState extends State<ThreadOrdersSheet> {
     if (d.orders.isEmpty) {
       return _message(
         d.phones.isEmpty
-            ? 'Liên hệ chưa có SĐT — thêm SĐT vào hồ sơ khách (trên web) để tìm đơn đã đặt.'
+            ? 'Liên hệ chưa có SĐT, thêm SĐT vào hồ sơ khách (trên web) để tìm đơn đã đặt.'
             : 'Chưa có đơn nào đặt bằng SĐT này.',
       );
     }
@@ -251,7 +251,7 @@ class _ThreadOrdersSheetState extends State<ThreadOrdersSheet> {
       decoration: BoxDecoration(color: Color(bg), borderRadius: BorderRadius.circular(8)),
       child: Text(
         orderStatusLabels[o.status] ?? o.status,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(fg)),
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(fg)),
       ),
     );
   }
@@ -281,7 +281,10 @@ class _ThreadOrdersSheetState extends State<ThreadOrdersSheet> {
                     child: Text.rich(
                       TextSpan(
                         children: [
-                          TextSpan(text: o.code, style: const TextStyle(fontWeight: FontWeight.w800)),
+                          TextSpan(
+                            text: o.code,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
                           if (o.channelText.isNotEmpty) TextSpan(text: ' · ${o.channelText}', style: small),
                         ],
                       ),
@@ -295,18 +298,16 @@ class _ThreadOrdersSheetState extends State<ThreadOrdersSheet> {
               const SizedBox(height: 4),
               Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      o.deliveryAt != null ? 'Nhận ${_dt(o.deliveryAt)}' : _dt(o.at),
-                      style: small,
-                    ),
-                  ),
+                  Expanded(child: Text(o.deliveryAt != null ? 'Nhận ${_dt(o.deliveryAt)}' : _dt(o.at), style: small)),
                   _statusChip(o),
                 ],
               ),
               if (kitchen != null) ...[
                 const SizedBox(height: 4),
-                Text(kitchen, style: const TextStyle(fontSize: 12, color: Color(Brand.warn), fontWeight: FontWeight.w600)),
+                Text(
+                  kitchen,
+                  style: const TextStyle(fontSize: 12, color: Color(Brand.warn), fontWeight: FontWeight.w600),
+                ),
               ],
               if (open) ..._details(o, small),
             ],
@@ -371,15 +372,15 @@ class _ThreadOrdersSheetState extends State<ThreadOrdersSheet> {
                 'customer' => 'Cùng khách',
                 _ => 'Khớp SĐT',
               }}',
-              style: const TextStyle(fontSize: 11, color: Color(Brand.faint)),
+              style: const TextStyle(fontSize: 12, color: Color(Brand.faint)),
             ),
           ),
           if (canOpenTask)
             TextButton.icon(
               style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => TaskDetailScreen(taskId: asInt(o.task!['id']))),
-              ),
+              onPressed: () =>
+                  Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: (_) => TaskDetailScreen(taskId: asInt(o.task!['id'])))),
               icon: const Icon(Icons.assignment_outlined, size: 16),
               label: Text('Việc ${asStr(o.task!['code']) ?? ''}'),
             ),

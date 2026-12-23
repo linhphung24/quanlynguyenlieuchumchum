@@ -138,7 +138,7 @@ class _MyTimesheetViewState extends State<MyTimesheetView> with AutomaticKeepAli
                 Expanded(
                   child: Text(
                     '${hrDmy.format(first)}  →  ${hrDmy.format(last)}',
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.black87),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(Brand.brown)),
                   ),
                 ),
                 IconButton(
@@ -175,7 +175,6 @@ class _MyTimesheetViewState extends State<MyTimesheetView> with AutomaticKeepAli
       backgroundColor: hrBg,
       body: body,
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: hrBrand,
         foregroundColor: Colors.white,
         onPressed: () => _createRequest(),
         icon: const Icon(Icons.add),
@@ -214,32 +213,27 @@ class _MyTimesheetViewState extends State<MyTimesheetView> with AutomaticKeepAli
           ),
         ),
       SizedBox(
-        height: 150,
+        height: 126,
         child: ListView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
           children: [
             _KpiCard(
-              color: const Color(0xFFFDF6E3),
+              color: Colors.white,
               title: hourly ? 'Tổng giờ tính lương' : 'Tổng công ghi nhận',
               value: hourly ? hrHours(hrInt(t['roundedMinutes'])) : hrNum(units),
               unit: hourly ? 'giờ' : null,
               sub: hourly ? null : '/${hrNum(std)}',
             ),
+            _KpiCard(color: Colors.white, title: 'Tổng số giờ làm', value: hrHours(hrInt(t['minutes'])), unit: 'giờ'),
             _KpiCard(
-              color: const Color(0xFFF1EEFB),
-              title: 'Tổng số giờ làm',
-              value: hrHours(hrInt(t['minutes'])),
-              unit: 'giờ',
-            ),
-            _KpiCard(
-              color: const Color(0xFFE7F7F1),
+              color: Colors.white,
               title: 'Tổng giờ làm thêm',
               value: hrHours(hrInt(t['otMinutes'])),
               unit: 'giờ',
             ),
             _KpiCard(
-              color: const Color(0xFFFDECEC),
+              color: hrInt(t['lateCount']) + hrInt(t['earlyCount']) > 0 ? const Color(Brand.dangerBg) : Colors.white,
               title: 'Đi muộn / về sớm',
               value: '${hrInt(t['lateCount']) + hrInt(t['earlyCount'])}',
               unit: 'lần',
@@ -316,14 +310,14 @@ class _KpiCard extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, maxLines: 2, style: const TextStyle(fontSize: 14, color: Colors.black87)),
+        Text(title, maxLines: 2, style: const TextStyle(fontSize: 14, color: Color(Brand.brown))),
         const Spacer(),
         Text.rich(
           TextSpan(
             children: [
               TextSpan(
                 text: value,
-                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Color(0xFF1F2937)),
+                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Color(Brand.brown)),
               ),
               if (unit != null)
                 TextSpan(
@@ -356,14 +350,14 @@ class _MiniStat extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text(label, style: const TextStyle(fontSize: 14, color: Colors.black87)),
+        Text(label, style: const TextStyle(fontSize: 14, color: Color(Brand.brown))),
         const SizedBox(height: 4),
         Text(
           value,
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
-            color: alert ? Color(Brand.danger) : Colors.black87,
+            color: alert ? Color(Brand.danger) : Color(Brand.brown),
           ),
         ),
       ],
@@ -386,7 +380,11 @@ class _SubTab extends StatelessWidget {
         children: [
           Text(
             label,
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: active ? hrBrand : Color(Brand.muted)),
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: active ? const Color(Brand.brown) : Color(Brand.muted),
+            ),
           ),
           const SizedBox(height: 8),
           Container(width: 28, height: 3, color: active ? hrBrand : Colors.transparent),
@@ -407,11 +405,15 @@ Widget _dateCell(String ymd, {bool today = false}) {
     children: [
       Text(
         d == null ? ymd : hrDm.format(d),
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: today ? hrBrand : Color(Brand.muted)),
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: today ? const Color(Brand.link) : Color(Brand.muted),
+        ),
       ),
       Text(
-        d == null ? '' : _wdUpper.format(d).toUpperCase(),
-        style: TextStyle(fontSize: 11, color: today ? hrBrand : Color(Brand.muted)),
+        d == null ? '' : _wdUpper.format(d),
+        style: TextStyle(fontSize: 12, color: today ? const Color(Brand.link) : Color(Brand.muted)),
       ),
     ],
   );
@@ -428,13 +430,13 @@ class _DayTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final today = hrYmd.format(DateTime.now());
     final cols = <(String, double)>[
-      if (onCreate != null) ('TẠO ĐƠN', 76),
-      ('CÔNG\nTHỰC TẾ', 84),
-      ('SỐ GIỜ\nLÀM VIỆC', 84),
-      ('ĐI MUỘN\n(PHÚT)', 80),
-      ('VỀ SỚM\n(PHÚT)', 80),
-      ('SỐ GIỜ OT\n(GIỜ)', 84),
-      ('ĐƠN TỪ', 150),
+      if (onCreate != null) ('Tạo đơn', 76),
+      ('Công\nthực tế', 84),
+      ('Giờ\nlàm việc', 84),
+      ('Đi muộn\n(phút)', 80),
+      ('Về sớm\n(phút)', 80),
+      ('Làm thêm\n(giờ)', 84),
+      ('Đơn từ', 150),
     ];
     Widget head(String t, double w) => Container(
       width: w,
@@ -444,7 +446,7 @@ class _DayTable extends StatelessWidget {
       child: Text(t, style: const TextStyle(fontSize: 12, color: Color(Brand.muted), height: 1.2)),
     );
     Color bg(int i, String date) =>
-        date == today ? const Color(0xFFFFF7ED) : (i.isOdd ? const Color(0xFFF7F7F8) : Colors.white);
+        date == today ? const Color(Brand.orangeBg) : (i.isOdd ? const Color(Brand.surface50) : Colors.white);
     String codeOf(Map<String, dynamic> d) => '${d['code'] ?? ''}';
 
     List<Map<String, dynamic>> reqsOf(String date) => requests
@@ -477,7 +479,7 @@ class _DayTable extends StatelessWidget {
             ),
             child: Column(
               children: [
-                head('NGÀY', 96),
+                head('Ngày', 96),
                 for (final (i, d) in days.indexed)
                   Container(
                     height: _rowH,
@@ -518,7 +520,7 @@ class _DayTable extends StatelessWidget {
                                 fontWeight: FontWeight.w700,
                                 color: d['absent'] == true || d['missingOut'] == true
                                     ? Color(Brand.danger)
-                                    : Colors.black87,
+                                    : Color(Brand.brown),
                               ),
                             ),
                           ),
@@ -584,8 +586,8 @@ class _DayTable extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 13,
                                     color: rs.any((r) => r['Status'] == 'pending')
-                                        ? const Color(0xFFD97706)
-                                        : Colors.black87,
+                                        ? const Color(Brand.link)
+                                        : Color(Brand.brown),
                                   ),
                                 );
                               },
@@ -647,7 +649,7 @@ class _PunchTable extends StatelessWidget {
               children: [
                 SizedBox(
                   width: 100,
-                  child: Text('NGÀY', style: TextStyle(fontSize: 12, color: Color(Brand.muted))),
+                  child: Text('Ngày', style: TextStyle(fontSize: 12, color: Color(Brand.muted))),
                 ),
                 Text('CHECK IN - CHECK OUT', style: TextStyle(fontSize: 12, color: Color(Brand.muted))),
               ],
@@ -670,8 +672,8 @@ class _PunchTable extends StatelessWidget {
                       return Container(
                         constraints: const BoxConstraints(minHeight: _rowH),
                         color: date == today
-                            ? const Color(0xFFFFF7ED)
-                            : (i.isOdd ? const Color(0xFFF7F7F8) : Colors.white),
+                            ? const Color(Brand.orangeBg)
+                            : (i.isOdd ? const Color(Brand.surface50) : Colors.white),
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         child: Row(
                           children: [
@@ -684,7 +686,7 @@ class _PunchTable extends StatelessWidget {
                                   fontWeight: FontWeight.w600,
                                   color: late
                                       ? Color(Brand.danger)
-                                      : (ps.isEmpty ? Color(Brand.faint) : Colors.black87),
+                                      : (ps.isEmpty ? Color(Brand.faint) : Color(Brand.brown)),
                                 ),
                               ),
                             ),
@@ -855,7 +857,7 @@ class _CompanyViewState extends State<_CompanyView> with AutomaticKeepAliveClien
                       leading: Icon(
                         Icons.circle,
                         size: 12,
-                        color: on ? Color(Brand.goodMid) : (t == null ? Colors.black26 : Color(Brand.muted)),
+                        color: on ? Color(Brand.goodMid) : (t == null ? Color(Brand.faint) : Color(Brand.muted)),
                       ),
                       title: Text('${r['Name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: Text(
@@ -917,7 +919,7 @@ class _CompanyViewState extends State<_CompanyView> with AutomaticKeepAliveClien
               ),
               Text(
                 hrNum(units),
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: hrBrand),
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(Brand.link)),
               ),
               const Text(' công', style: TextStyle(color: Color(Brand.muted))),
             ],

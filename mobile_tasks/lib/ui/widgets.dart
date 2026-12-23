@@ -46,9 +46,9 @@ String fmtItem(TaskItem i) => '${fmtQty(i.qty)}${(i.unit ?? '').isEmpty ? ' ×' 
 /// Màu theo mức ưu tiên: Gấp đỏ, Cao cam, Bình thường xám, Thấp xám nhạt.
 (Color fg, Color bg) priorityColors(int p) => switch (p) {
   >= 3 => (Color(Brand.danger), Color(Brand.dangerBgLight)),
-  2 => (const Color(0xFFB45309), const Color(0xFFFEF3C7)),
+  2 => (const Color(Brand.warn), const Color(Brand.warnBg)),
   0 => (Color(Brand.sub), Color(Brand.surface100)),
-  _ => (Colors.blueGrey.shade700, Colors.blueGrey.shade50),
+  _ => (const Color(Brand.sub), const Color(Brand.surface100)),
 };
 
 /// Nhãn ưu tiên. Mặc định ẩn mức "Bình thường" để thẻ gọn ([showNormal] = true để luôn hiện).
@@ -88,12 +88,12 @@ class StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (Color fg, Color bg) = switch (task.status) {
-      'doing' => (const Color(Brand.orange), const Color(0xFFFCEBDD)),
+      'doing' => (const Color(Brand.warn), const Color(Brand.warnBg)),
       'done' => (Color(Brand.good), Color(Brand.goodBg)),
-      'received' => (Color(Brand.warn), Color(Brand.orangeBg)),
+      'received' => (Color(Brand.good), Color(Brand.goodBg)),
       'delivered' => (Color(Brand.sub), Color(Brand.surface100)),
       'cancelled' => (Color(Brand.sub), Color(Brand.line)),
-      _ => (Colors.blueGrey.shade800, Colors.blueGrey.shade50),
+      _ => (const Color(Brand.sub), const Color(Brand.surface100)),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -156,9 +156,13 @@ class NetPhoto extends StatelessWidget {
         width: size,
         height: size,
         fit: BoxFit.cover,
-        placeholder: (_, _) => Container(width: size, height: size, color: Colors.black12),
-        errorWidget: (_, _, _) =>
-            Container(width: size, height: size, color: Colors.black12, child: const Icon(Icons.broken_image_outlined)),
+        placeholder: (_, _) => Container(width: size, height: size, color: Color(Brand.line)),
+        errorWidget: (_, _, _) => Container(
+          width: size,
+          height: size,
+          color: Color(Brand.line),
+          child: const Icon(Icons.broken_image_outlined),
+        ),
       ),
     ),
   );
@@ -193,7 +197,7 @@ void showSnack(BuildContext context, String text, {bool error = false}) {
     );
 }
 
-/// Thanh tiến độ quy trình: mỗi đoạn = 1 bước, tô cam bước đã làm + "2/4 · Gato đã xong → Cửa hàng đã nhận".
+/// Thanh tiến độ quy trình: mỗi đoạn = 1 bước, tô cam bước đã làm + "2/4 · Gato đã xong, tiếp: Cửa hàng đã nhận".
 class StepProgress extends StatelessWidget {
   const StepProgress(this.task, {super.key});
   final ProductionTask task;
@@ -214,7 +218,7 @@ class StepProgress extends StatelessWidget {
                   child: Container(
                     height: 4,
                     decoration: BoxDecoration(
-                      color: i <= task.stepIndex ? const Color(Brand.orange) : Colors.black12,
+                      color: i <= task.stepIndex ? const Color(Brand.orange) : Color(Brand.line),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -224,7 +228,7 @@ class StepProgress extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          '${steps.take(task.stepIndex + 1).where((s) => !s.notApplicable).length}/${steps.where((s) => !s.notApplicable).length} · ${task.currentStepLabel}${next.isNotEmpty ? '  →  ${next.first.label}' : ''}',
+          '${steps.take(task.stepIndex + 1).where((s) => !s.notApplicable).length}/${steps.where((s) => !s.notApplicable).length} · ${task.currentStepLabel}${next.isNotEmpty ? ', tiếp: ${next.first.label}' : ''}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),

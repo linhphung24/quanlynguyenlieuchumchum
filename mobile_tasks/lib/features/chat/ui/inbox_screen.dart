@@ -335,7 +335,7 @@ class _ThreadTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 13,
-                            color: unread ? Colors.black87 : Color(Brand.muted),
+                            color: unread ? Color(Brand.brown) : Color(Brand.muted),
                             fontWeight: unread ? FontWeight.w500 : null,
                           ),
                         ),
@@ -348,7 +348,7 @@ class _ThreadTile extends StatelessWidget {
                             color: Color(Brand.dangerMid),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Text('${t.unreadCount}', style: const TextStyle(color: Colors.white, fontSize: 11)),
+                          child: Text('${t.unreadCount}', style: const TextStyle(color: Colors.white, fontSize: 12)),
                         ),
                     ],
                   ),
@@ -361,8 +361,11 @@ class _ThreadTile extends StatelessWidget {
                             Container(
                               margin: const EdgeInsets.only(right: 6),
                               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                              decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(4)),
-                              child: const Text('Nhóm', style: TextStyle(fontSize: 10, color: Color(Brand.muted))),
+                              decoration: BoxDecoration(
+                                color: Color(Brand.line),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text('Nhóm', style: TextStyle(fontSize: 12, color: Color(Brand.muted))),
                             ),
                           if (showAccount)
                             Flexible(
@@ -370,7 +373,7 @@ class _ThreadTile extends StatelessWidget {
                                 name: t.accountName,
                                 avatar: t.accountAvatar,
                                 channel: t.channel,
-                                fontSize: 11,
+                                fontSize: 12,
                               ),
                             ),
                           if (t.assignedTo != null) ...[
@@ -380,13 +383,13 @@ class _ThreadTile extends StatelessWidget {
                               child: Text(
                                 t.assignedTo!,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11, color: Color(Brand.muted)),
+                                style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
                               ),
                             ),
                           ],
                           if (t.status == 'done') ...[
                             const SizedBox(width: 8),
-                            const Text('✓ xong', style: TextStyle(fontSize: 11, color: Color(0xFF059669))),
+                            const Text('Đã xong', style: TextStyle(fontSize: 12, color: Color(Brand.good))),
                           ],
                         ],
                       ),

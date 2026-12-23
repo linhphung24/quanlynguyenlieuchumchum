@@ -27,7 +27,7 @@ class UserAvatar extends StatelessWidget {
       foregroundImage: has ? CachedNetworkImageProvider(url!) : null,
       child: Text(
         userInitials(name),
-        style: TextStyle(fontSize: size * 0.36, fontWeight: FontWeight.w700, color: const Color(Brand.orange)),
+        style: TextStyle(fontSize: size * 0.36, fontWeight: FontWeight.w700, color: const Color(Brand.link)),
       ),
     );
   }

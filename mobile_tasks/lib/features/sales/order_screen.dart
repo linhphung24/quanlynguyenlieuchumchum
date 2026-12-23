@@ -327,7 +327,8 @@ class _OrderScreenState extends State<OrderScreen> {
     final canReview = s.has(AppModule.salesReview);
     final canEdit = _d?['rights']?['edit'] == true;
     final state = '${_review?['State'] ?? ''}';
-    final buttons = <Widget>[
+    // Nút phụ 1 hàng, nút duyệt chiếm trọn hàng dưới (để chung 1 hàng thì chữ bị bóp dọc trên máy hẹp)
+    final side = <Widget>[
       if (canEdit)
         Expanded(
           child: OutlinedButton.icon(
@@ -344,25 +345,32 @@ class _OrderScreenState extends State<OrderScreen> {
         Expanded(
           child: OutlinedButton(onPressed: _busy ? null : _unskip, child: const Text('Bỏ "Không xuất"')),
         ),
-      if (canReview && needsApproval.contains(state))
-        Expanded(
-          flex: 2,
-          child: FilledButton.icon(
-            onPressed: _busy ? null : _approve,
-            icon: _busy
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.verified_outlined),
-            label: Text(state == 'error' ? 'Phát hành lại' : 'Duyệt & phát hành'),
-          ),
-        ),
     ];
-    if (buttons.isEmpty) return null;
+    final approve = canReview && needsApproval.contains(state);
+    if (side.isEmpty && !approve) return null;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (i, b) in buttons.indexed) ...[if (i > 0) const SizedBox(width: 8), b],
+            if (side.isNotEmpty)
+              Row(
+                children: [
+                  for (final (i, b) in side.indexed) ...[if (i > 0) const SizedBox(width: 8), b],
+                ],
+              ),
+            if (side.isNotEmpty && approve) const SizedBox(height: 8),
+            if (approve)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: _busy ? null : _approve,
+                icon: _busy
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.verified_outlined),
+                label: Text(state == 'error' ? 'Phát hành lại' : 'Duyệt và phát hành'),
+              ),
           ],
         ),
       ),

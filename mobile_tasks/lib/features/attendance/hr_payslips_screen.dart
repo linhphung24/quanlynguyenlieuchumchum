@@ -108,7 +108,7 @@ class _PayslipsScreenState extends State<PayslipsScreen> {
                           const Text('Thời gian', style: TextStyle(color: Color(Brand.muted))),
                           Text(
                             _periodLabel,
-                            style: const TextStyle(color: hrBrand, fontSize: 17, fontWeight: FontWeight.w600),
+                            style: const TextStyle(color: Color(Brand.link), fontSize: 17, fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
@@ -164,8 +164,8 @@ class _PayslipCard extends StatelessWidget {
           Container(
             width: 48,
             height: 48,
-            decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(14)),
-            child: const Icon(Icons.request_quote_outlined, color: Color(0xFFB45309)),
+            decoration: BoxDecoration(color: const Color(Brand.warnBg), borderRadius: BorderRadius.circular(14)),
+            child: const Icon(Icons.request_quote_outlined, color: Color(Brand.link)),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -186,7 +186,7 @@ class _PayslipCard extends StatelessWidget {
                         ? 'Đã phản hồi'
                         : 'Chưa xác nhận',
                   ].join(' · '),
-                  style: TextStyle(fontSize: 13, color: st == null ? const Color(0xFFD97706) : Color(Brand.muted)),
+                  style: TextStyle(fontSize: 13, color: st == null ? const Color(Brand.link) : Color(Brand.muted)),
                 ),
               ],
             ),
@@ -197,7 +197,7 @@ class _PayslipCard extends StatelessWidget {
               const Text('Thực lĩnh', style: TextStyle(fontSize: 12, color: Color(Brand.muted))),
               Text(
                 fmtMoney(p['Net']),
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: hrBrand),
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: Color(Brand.link)),
               ),
             ],
           ),
@@ -238,7 +238,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e is ApiException && e.status == 405 ? 'Server chưa hỗ trợ — cần cập nhật server' : errorMessage(e);
+          _error = e is ApiException && e.status == 405 ? 'Server chưa hỗ trợ, cần cập nhật server' : errorMessage(e);
           _busy = false;
         });
       }
@@ -257,13 +257,13 @@ class _PasswordDialogState extends State<_PasswordDialog> {
           Stack(
             clipBehavior: Clip.none,
             children: [
-              const Icon(Icons.receipt_long, size: 72, color: Color(0xFFF59E0B)),
+              const Icon(Icons.receipt_long, size: 72, color: Color(Brand.orange)),
               Positioned(
                 right: -14,
                 bottom: -6,
                 child: Container(
                   padding: const EdgeInsets.all(6),
-                  decoration: const BoxDecoration(color: Color(0xFF16A34A), shape: BoxShape.circle),
+                  decoration: const BoxDecoration(color: Color(Brand.good), shape: BoxShape.circle),
                   child: const Icon(Icons.lock, color: Colors.white, size: 22),
                 ),
               ),
@@ -296,7 +296,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(50),
-                    foregroundColor: Colors.black87,
+                    foregroundColor: Color(Brand.brown),
                   ),
                   onPressed: _busy ? null : () => Navigator.of(context).pop(),
                   child: const Text('Hủy bỏ', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
@@ -305,7 +305,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: hrBrand, minimumSize: const Size.fromHeight(50)),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                   onPressed: _busy ? null : _go,
                   child: _busy
                       ? const SizedBox(
@@ -439,7 +439,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
                 const Text('Tiền thực nhận', style: TextStyle(color: Color(Brand.muted))),
                 Text(
                   fmtMoney(p['Net']),
-                  style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: hrBrand),
+                  style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Color(Brand.link)),
                 ),
                 if ('${d['name'] ?? ''}'.isNotEmpty)
                   Text(
@@ -514,9 +514,9 @@ class _PayslipScreenState extends State<PayslipScreen> {
             )
           else if (_status == 'feedback')
             const Text(
-              'Bạn đã gửi phản hồi — quản lý sẽ kiểm tra.',
+              'Bạn đã gửi phản hồi, quản lý sẽ kiểm tra.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: hrBrand),
+              style: TextStyle(color: Color(Brand.link)),
             ),
         ],
       ),
@@ -537,7 +537,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: FilledButton(
-                        style: FilledButton.styleFrom(backgroundColor: hrBrand, minimumSize: const Size.fromHeight(52)),
+                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                         onPressed: _busy ? null : () => _respond('confirm'),
                         child: const Text('Xác nhận đúng'),
                       ),

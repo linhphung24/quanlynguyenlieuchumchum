@@ -234,7 +234,7 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
                 child: FloatingActionButton(
                   heroTag: 'punch',
                   elevation: 0,
-                  backgroundColor: a?['state'] == 'in' ? const Color(0xFFB45309) : hrBrand,
+                  backgroundColor: a?['state'] == 'in' ? const Color(Brand.warn) : hrBrand,
                   foregroundColor: Colors.white,
                   shape: const CircleBorder(),
                   tooltip: a?['state'] == 'in' ? 'Chấm ra' : 'Chấm vào',
@@ -257,7 +257,7 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
             const SizedBox(width: 14),
             Expanded(
               child: Text(
-                _loading && _d == null ? 'Đang tải…' : 'Bạn chưa được thiết lập chấm công — liên hệ quản lý.',
+                _loading && _d == null ? 'Đang tải…' : 'Tài khoản này chưa bật chấm công. Nhờ quản lý bật giúp.',
                 style: const TextStyle(color: Color(Brand.muted), fontSize: 15),
               ),
             ),
@@ -281,16 +281,16 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF8F1),
+              color: const Color(Brand.orangeBg),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFF3E5D8)),
+              border: Border.all(color: const Color(Brand.line)),
             ),
             child: Column(
               children: [
                 Text(
-                  shift == null ? 'Hôm nay bạn không có ca làm việc nào' : 'Ca hôm nay: $shift',
+                  shift == null ? 'Hôm nay bạn không có ca' : 'Ca hôm nay: $shift',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Colors.black87),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Color(Brand.brown)),
                 ),
                 if (shift != null || isIn) ...[
                   const SizedBox(height: 4),
@@ -325,7 +325,7 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
             child: LinearProgressIndicator(
               value: std > 0 ? (units / std).clamp(0, 1).toDouble() : 0,
               minHeight: 10,
-              backgroundColor: const Color(0xFFE5E7EB),
+              backgroundColor: const Color(Brand.line),
               color: hrBrand,
             ),
           ),
@@ -338,44 +338,22 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
   Widget _appsCard(Map<String, dynamic> a) {
     final pending = asNum(a['pendingApprovals']).toInt();
     final items = <Widget>[
-      HrAppIcon(
-        icon: Icons.fingerprint,
-        label: 'Chấm công',
-        color: const Color(0xFF15803D),
-        onTap: () => _go(const AttendanceScreen()),
-      ),
+      HrAppIcon(icon: Icons.fingerprint, label: 'Chấm công', onTap: () => _go(const AttendanceScreen())),
       HrAppIcon(
         icon: Icons.description_outlined,
         label: 'Đơn từ',
-        color: const Color(0xFF7C3AED),
         badge: pending,
         onTap: () => _go(RequestsScreen(initialTab: pending > 0 ? 'approve' : null)),
       ),
-      HrAppIcon(
-        icon: Icons.event_available_outlined,
-        label: 'Bảng công',
-        color: const Color(0xFF059669),
-        onTap: () => _go(const TimesheetScreen()),
-      ),
-      HrAppIcon(
-        icon: Icons.calendar_view_week_outlined,
-        label: 'Lịch làm',
-        color: const Color(0xFFEA580C),
-        onTap: () => _go(const ScheduleScreen()),
-      ),
+      HrAppIcon(icon: Icons.event_available_outlined, label: 'Bảng công', onTap: () => _go(const TimesheetScreen())),
+      HrAppIcon(icon: Icons.calendar_view_week_outlined, label: 'Lịch làm', onTap: () => _go(const ScheduleScreen())),
       HrAppIcon(
         icon: Icons.request_quote_outlined,
         label: 'Bảng lương',
-        color: const Color(0xFFCA8A04),
         badge: asNum(a['newPayslips']).toInt(),
         onTap: () => _go(const PayslipsScreen()),
       ),
-      HrAppIcon(
-        icon: Icons.person_outline,
-        label: 'Tài khoản',
-        color: const Color(0xFFF97316),
-        onTap: () => _go(const AccountScreen()),
-      ),
+      HrAppIcon(icon: Icons.person_outline, label: 'Tài khoản', onTap: () => _go(const AccountScreen())),
     ];
     return HrCard(
       padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
@@ -406,7 +384,7 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
               Container(
                 width: 42,
                 height: 42,
-                decoration: BoxDecoration(color: const Color(0xFFFFF1E6), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: const Color(Brand.orangeBg), borderRadius: BorderRadius.circular(12)),
                 child: const Icon(Icons.description_outlined, color: Color(Brand.brown)),
               ),
               const SizedBox(width: 12),
@@ -416,7 +394,10 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
               if (ym.length == 7)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(
+                    color: const Color(Brand.surface50),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   child: Text(
                     '${ym.substring(5)}/${ym.substring(0, 4)}',
                     style: const TextStyle(fontWeight: FontWeight.w600),
@@ -441,7 +422,7 @@ class _HrHomeScreenState extends State<HrHomeScreen> with WidgetsBindingObserver
               HrStatBox(
                 value: '${asNum(r['pending']).toInt()}',
                 label: 'Chờ duyệt',
-                color: const Color(0xFFF59E0B),
+                color: const Color(Brand.orange),
                 onTap: open,
               ),
               const SizedBox(width: 8),

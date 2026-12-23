@@ -104,7 +104,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            r == null ? 'BÁO CÁO LỆCH — chờ quản lý xử lý' : 'Báo cáo lệch đã xử lý',
+            r == null ? 'BÁO CÁO LỆCH, chờ quản lý xử lý' : 'Báo cáo lệch đã xử lý',
             style: TextStyle(fontWeight: FontWeight.w800, color: r == null ? Color(Brand.danger) : Color(Brand.good)),
           ),
           const SizedBox(height: 6),
@@ -502,7 +502,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: Colors.black12),
+            border: Border.all(color: Color(Brand.line)),
           ),
           child: SelectableText(t.detail, style: const TextStyle(height: 1.45)),
         ),
@@ -519,14 +519,14 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           ),
           child: Text(
             t.invoiceCode != null
-                ? 'Phiếu xuất kho ${t.invoiceCode} — ${t.invoiceStatus == 'approved'
+                ? 'Phiếu xuất kho ${t.invoiceCode}, ${t.invoiceStatus == 'approved'
                       ? 'kế toán đã duyệt'
                       : t.invoiceStatus == 'rejected'
                       ? 'kế toán từ chối'
                       : t.invoiceStatus == null
                       ? 'phiếu đã bị xoá'
                       : 'chờ kế toán duyệt'}'
-                : 'Chưa lập được phiếu xuất kho: ${t.invoiceError} — báo quản lý lập lại trên web',
+                : 'Chưa lập được phiếu xuất kho: ${t.invoiceError}, báo quản lý lập lại trên web',
             style: const TextStyle(fontWeight: FontWeight.w500),
           ),
         ),
@@ -627,7 +627,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
         decoration: const BoxDecoration(
           color: Colors.white,
-          border: Border(top: BorderSide(color: Colors.black12)),
+          border: Border(top: BorderSide(color: Color(Brand.line))),
         ),
         child: Row(
           children: [
@@ -681,8 +681,8 @@ class _Heading extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 18, bottom: 8),
     child: Text(
-      text.toUpperCase(),
-      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(Brand.muted), letterSpacing: 0.6),
+      text,
+      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(Brand.brown)),
     ),
   );
 }
@@ -746,8 +746,8 @@ class _StepTile extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: done ? (skipped ? Colors.black12 : orange) : Colors.white,
-        border: done ? null : Border.all(color: isNext ? orange : Colors.black26, width: isNext ? 2 : 1),
+        color: done ? (skipped ? Color(Brand.line) : orange) : Colors.white,
+        border: done ? null : Border.all(color: isNext ? orange : Color(Brand.faint), width: isNext ? 2 : 1),
       ),
       child: done && !skipped
           ? const Icon(Icons.check, size: 16, color: Colors.white)
@@ -771,7 +771,7 @@ class _StepTile extends StatelessWidget {
             children: [
               circle,
               if (!last)
-                Expanded(child: Container(width: 2, color: done ? orange.withValues(alpha: 0.6) : Colors.black12)),
+                Expanded(child: Container(width: 2, color: done ? orange.withValues(alpha: 0.6) : Color(Brand.line))),
             ],
           ),
           const SizedBox(width: 12),
@@ -785,7 +785,7 @@ class _StepTile extends StatelessWidget {
                     step.label + (tags.isEmpty ? '' : '  ·  ${tags.join(' · ')}'),
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: done ? Colors.black87 : (isNext ? const Color(Brand.brown) : Color(Brand.muted)),
+                      color: done ? Color(Brand.brown) : (isNext ? const Color(Brand.brown) : Color(Brand.muted)),
                     ),
                   ),
                   if (e != null)

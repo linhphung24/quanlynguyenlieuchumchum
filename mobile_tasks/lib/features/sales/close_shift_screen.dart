@@ -91,7 +91,7 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
     }
     final lech = _cashDiff != 0 || (_transferDiff != null && _transferDiff != 0);
     if (lech && _notesCtrl.text.trim().isEmpty) {
-      _snack('Ca bị lệch tiền — bắt buộc ghi chú lý do');
+      _snack('Ca bị lệch tiền, bắt buộc ghi chú lý do');
       return;
     }
     if (!_counted &&
@@ -145,7 +145,7 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
       final st = d['stocktake'] is Map ? d['stocktake'] as Map : null;
       _snack(
         'Đã chốt ca ${s['ShiftCode'] ?? ''}'
-        '${st?['code'] != null ? ' — giao việc kiểm kê ${st!['code']} cho Tổ bán hàng' : ''}',
+        '${st?['code'] != null ? ', giao việc kiểm kê ${st!['code']} cho Tổ bán hàng' : ''}',
       );
       Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => ShiftReportScreen(shiftId: id)));
     } catch (e) {
@@ -180,7 +180,7 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
               child: ListTile(
                 leading: Icon(Icons.warning_amber_rounded, color: Color(Brand.warn)),
                 title: Text('Còn ${widget.pendingCount} đơn chưa thanh toán'),
-                subtitle: const Text('Nên thanh toán / huỷ ở máy POS trước khi chốt'),
+                subtitle: const Text('Nên thanh toán hoặc huỷ ở máy POS trước khi chốt'),
               ),
             ),
           SalesCard(
@@ -280,7 +280,7 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
                   hintText: 'Bắt buộc khi lệch tiền mặt hoặc chuyển khoản',
                   border: const OutlineInputBorder(),
                   errorText: (_cashDiff != 0 || (trDiff != null && trDiff != 0)) && _notesCtrl.text.trim().isEmpty
-                      ? 'Ca bị lệch — ghi lý do'
+                      ? 'Ca bị lệch, ghi lý do'
                       : null,
                 ),
                 onChanged: (_) => setState(() {}),
@@ -293,10 +293,7 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
           child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(Brand.orange),
-              minimumSize: const Size.fromHeight(52),
-            ),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             onPressed: _saving ? null : _submit,
             icon: _saving
                 ? const SizedBox(
@@ -305,7 +302,7 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                   )
                 : const Icon(Icons.lock_outline),
-            label: Text('Chốt ca · thực tế ${fmtMoney(_actual)}'),
+            label: Text('Chốt ca, thực tế ${fmtMoney(_actual)}'),
           ),
         ),
       ),
@@ -319,16 +316,29 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
       child: Row(
         children: [
           SizedBox(
-            width: 82,
-            child: Text(fmtMoney(d), style: const TextStyle(fontWeight: FontWeight.w600)),
+            width: 76,
+            child: Text(fmtMoney(d), style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: Text(
+                c > 0 ? fmtMoney(d * c) : '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: const TextStyle(color: Color(Brand.muted), fontSize: 13),
+              ),
+            ),
           ),
           IconButton.outlined(
-            visualDensity: VisualDensity.compact,
+            style: IconButton.styleFrom(side: const BorderSide(color: Color(Brand.lineStrong))),
             onPressed: c > 0 ? () => _setCount(d, c - 1) : null,
             icon: const Icon(Icons.remove, size: 18),
           ),
+          const SizedBox(width: 6),
           SizedBox(
-            width: 64,
+            width: 60,
             child: TextField(
               controller: _countCtrls[d],
               textAlign: TextAlign.center,
@@ -343,17 +353,11 @@ class _CloseShiftScreenState extends State<CloseShiftScreen> {
               onChanged: (v) => setState(() => _counts[d] = int.tryParse(v) ?? 0),
             ),
           ),
+          const SizedBox(width: 6),
           IconButton.outlined(
-            visualDensity: VisualDensity.compact,
+            style: IconButton.styleFrom(side: const BorderSide(color: Color(Brand.lineStrong))),
             onPressed: () => _setCount(d, c + 1),
             icon: const Icon(Icons.add, size: 18),
-          ),
-          Expanded(
-            child: Text(
-              c > 0 ? fmtMoney(d * c) : '',
-              textAlign: TextAlign.right,
-              style: const TextStyle(color: Color(Brand.muted)),
-            ),
           ),
         ],
       ),

@@ -64,7 +64,7 @@ class ChatAvatar extends StatelessWidget {
             foregroundImage: hasUrl ? CachedNetworkImageProvider(url!) : null,
             child: Text(
               initialsOf(name),
-              style: TextStyle(fontSize: size * 0.32, fontWeight: FontWeight.w700, color: const Color(Brand.orange)),
+              style: TextStyle(fontSize: size * 0.32, fontWeight: FontWeight.w700, color: const Color(Brand.link)),
             ),
           ),
           Positioned(

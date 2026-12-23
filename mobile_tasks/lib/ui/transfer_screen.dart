@@ -306,7 +306,7 @@ class _TransferScreenState extends State<TransferScreen> {
               children: [
                 Text(l.m.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                 Text(
-                  'Tồn kho đi ${_fmt(l.m.stock)} ${l.m.unit}${over ? ' — nhiều hơn tồn' : ''}',
+                  'Tồn kho đi ${_fmt(l.m.stock)} ${l.m.unit}${over ? ', nhiều hơn tồn' : ''}',
                   style: TextStyle(fontSize: 12, color: over ? Color(Brand.danger) : Color(Brand.muted)),
                 ),
               ],

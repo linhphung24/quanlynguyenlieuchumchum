@@ -26,23 +26,23 @@ class RequestTypeMeta {
 }
 
 const requestTypes = <String, RequestTypeMeta>{
-  'leave': RequestTypeMeta('Nghỉ phép năm', 'Tạo đơn nghỉ phép', Icons.beach_access_outlined, Color(0xFF7C3AED)),
+  'leave': RequestTypeMeta('Nghỉ phép năm', 'Tạo đơn nghỉ phép', Icons.beach_access_outlined, Color(Brand.link)),
   'unpaid': RequestTypeMeta(
     'Nghỉ không lương',
     'Tạo đơn nghỉ không lương',
     Icons.event_busy_outlined,
-    Color(0xFF64748B),
+    Color(Brand.link),
   ),
   'late_early': RequestTypeMeta(
     'Đi muộn / về sớm',
     'Tạo đơn đi muộn / về sớm',
     Icons.schedule_outlined,
-    Color(0xFFEA580C),
+    Color(Brand.link),
   ),
-  'missing_punch': RequestTypeMeta('Quên chấm công', 'Tạo đơn quên chấm công', Icons.fingerprint, Color(0xFFDC2626)),
-  'shift_change': RequestTypeMeta('Đổi ca', 'Tạo đơn đổi ca', Icons.swap_horiz, Color(0xFF0891B2)),
-  'overtime': RequestTypeMeta('Làm thêm giờ', 'Tạo đơn làm thêm giờ', Icons.more_time, Color(0xFF059669)),
-  'business': RequestTypeMeta('Công tác', 'Tạo đơn công tác', Icons.work_outline, Color(0xFF2563EB)),
+  'missing_punch': RequestTypeMeta('Quên chấm công', 'Tạo đơn quên chấm công', Icons.fingerprint, Color(Brand.link)),
+  'shift_change': RequestTypeMeta('Đổi ca', 'Tạo đơn đổi ca', Icons.swap_horiz, Color(Brand.link)),
+  'overtime': RequestTypeMeta('Làm thêm giờ', 'Tạo đơn làm thêm giờ', Icons.more_time, Color(Brand.link)),
+  'business': RequestTypeMeta('Công tác', 'Tạo đơn công tác', Icons.work_outline, Color(Brand.link)),
 };
 
 const requestStatusLabels = {
@@ -54,7 +54,7 @@ const requestStatusLabels = {
 const _dayTypes = {'leave', 'unpaid', 'business'};
 
 Color requestStatusColor(String s) => switch (s) {
-  'pending' => const Color(0xFFD97706),
+  'pending' => const Color(Brand.link),
   'approved' => Color(Brand.good),
   'rejected' => Color(Brand.danger),
   _ => Color(Brand.muted),
@@ -163,7 +163,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
               Positioned.fill(
                 child: GestureDetector(
                   onTap: () => setState(() => _fabOpen = false),
-                  child: Container(color: Color(Brand.muted)),
+                  child: Container(color: Colors.black54),
                 ),
               ),
             if (_fabOpen)
@@ -188,7 +188,6 @@ class _RequestsScreenState extends State<RequestsScreen> {
           ],
         ),
         floatingActionButton: FloatingActionButton(
-          backgroundColor: hrBrand,
           foregroundColor: Colors.white,
           shape: const CircleBorder(),
           onPressed: () => canFor ? setState(() => _fabOpen = !_fabOpen) : _create(forOther: false),
@@ -312,12 +311,7 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
                 runSpacing: 8,
                 children: [
                   for (final e in opts.entries)
-                    ChoiceChip(
-                      label: Text(e.value),
-                      selected: value == e.key,
-                      selectedColor: hrBrand.withValues(alpha: 0.15),
-                      onSelected: (_) => set(() => on(e.key)),
-                    ),
+                    ChoiceChip(label: Text(e.value), selected: value == e.key, onSelected: (_) => set(() => on(e.key))),
                 ],
               ),
             ],
@@ -358,11 +352,7 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(backgroundColor: hrBrand),
-                          onPressed: () => Navigator.pop(c, true),
-                          child: const Text('Áp dụng'),
-                        ),
+                        child: FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Áp dụng')),
                       ),
                     ],
                   ),
@@ -411,7 +401,7 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
                 icon: const Icon(Icons.tune),
                 label: Text(_filterCount > 0 ? 'Bộ lọc ($_filterCount)' : 'Bộ lọc'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.black87,
+                  foregroundColor: Color(Brand.brown),
                   minimumSize: const Size(0, 46),
                   shape: const StadiumBorder(),
                 ),
@@ -450,7 +440,7 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                             child: Row(
                               children: [
-                                const Icon(Icons.beach_access_outlined, color: Color(0xFF7C3AED)),
+                                const Icon(Icons.beach_access_outlined, color: Color(Brand.link)),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
@@ -729,7 +719,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: FilledButton(
-                        style: FilledButton.styleFrom(backgroundColor: hrBrand, minimumSize: const Size.fromHeight(52)),
+                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                         onPressed: _busy ? null : () => _act('approve'),
                         child: const Text('Duyệt'),
                       ),
@@ -789,12 +779,7 @@ Future<bool?> startCreateRequest(
               physics: const NeverScrollableScrollPhysics(),
               children: [
                 for (final e in requestTypes.entries)
-                  HrAppIcon(
-                    icon: e.value.icon,
-                    label: e.value.label,
-                    color: e.value.color,
-                    onTap: () => Navigator.pop(c, e.key),
-                  ),
+                  HrAppIcon(icon: e.value.icon, label: e.value.label, onTap: () => Navigator.pop(c, e.key)),
               ],
             ),
           ],
@@ -887,13 +872,13 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
     final from = await showTimePicker(
       context: context,
       initialTime: a ?? const TimeOfDay(hour: 17, minute: 0),
-      helpText: '$title — TỪ',
+      helpText: '$title: từ ngày',
     );
     if (from == null || !mounted) return null;
     final to = await showTimePicker(
       context: context,
       initialTime: b ?? TimeOfDay(hour: (from.hour + 2) % 24, minute: from.minute),
-      helpText: '$title — ĐẾN',
+      helpText: '$title: đến ngày',
     );
     if (to == null) return null;
     return (from, to);
@@ -996,7 +981,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
       if (!mounted) return;
       showSnack(
         context,
-        widget.forEmployee == null ? 'Đã gửi đơn — chờ duyệt' : 'Đã tạo đơn hộ ${widget.forEmployee!['Name']}',
+        widget.forEmployee == null ? 'Đã gửi đơn, chờ duyệt' : 'Đã tạo đơn hộ ${widget.forEmployee!['Name']}',
       );
       Navigator.of(context).pop(true);
     } catch (e) {
@@ -1034,7 +1019,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: value == null ? FontWeight.normal : FontWeight.w600,
-                      color: value == null ? Color(Brand.faint) : Colors.black87,
+                      color: value == null ? Color(Brand.faint) : Color(Brand.brown),
                     ),
                   ),
                 ],
@@ -1087,7 +1072,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
         children: [
           if (widget.forEmployee != null)
             Container(
-              color: const Color(0xFFFFF7ED),
+              color: const Color(Brand.orangeBg),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               margin: const EdgeInsets.only(bottom: 10),
               child: Text(
@@ -1187,7 +1172,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                   initialValue: _type,
                   decoration: InputDecoration(
                     filled: true,
-                    fillColor: const Color(0xFFF7F7F8),
+                    fillColor: const Color(Brand.surface50),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: BorderSide(color: Color(Brand.lineStrong)),
@@ -1217,7 +1202,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                         children: [
                           Text(
                             'Phép năm (${hrNum(asNum(b!['remaining']))} ngày)',
-                            style: const TextStyle(color: hrBrand, fontSize: 15),
+                            style: const TextStyle(color: Color(Brand.link), fontSize: 15),
                           ),
                           const SizedBox(width: 6),
                           Icon(Icons.check, color: Color(Brand.goodMid), size: 20),
@@ -1312,7 +1297,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                 decoration: InputDecoration(
                   hintText: _isLeave ? 'Nhập thông tin...' : 'Nhập lý do',
                   filled: true,
-                  fillColor: const Color(0xFFF3F4F6),
+                  fillColor: const Color(Brand.surface50),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
                 ),
               ),
@@ -1322,7 +1307,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
             _label(
               'Ảnh đính kèm',
               trailing: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: hrBrand, visualDensity: VisualDensity.compact),
+                style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
                 onPressed: _photos.length >= 5 ? null : _addPhotos,
                 icon: const Icon(Icons.cloud_upload_outlined, size: 18),
                 label: const Text('Tải lên'),
@@ -1348,7 +1333,7 @@ class _CreateRequestScreenState extends State<CreateRequestScreen> {
                             child: InkWell(
                               onTap: () => setState(() => _photos.removeAt(i)),
                               child: Container(
-                                decoration: const BoxDecoration(color: Color(Brand.muted), shape: BoxShape.circle),
+                                decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
                                 child: const Icon(Icons.close, size: 18, color: Colors.white),
                               ),
                             ),

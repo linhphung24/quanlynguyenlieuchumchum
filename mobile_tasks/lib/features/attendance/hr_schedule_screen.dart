@@ -73,7 +73,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           final leave = (day['leave'] as Map?)?.cast<String, dynamic>();
           final isToday = day['date'] == today;
           return Container(
-            color: isToday ? const Color(0xFFFDF6EC) : null,
+            color: isToday ? const Color(Brand.orangeBg) : null,
             child: ListTile(
               leading: SizedBox(
                 width: 48,
@@ -96,7 +96,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     Text(
                       'Nghỉ',
                       style: TextStyle(
-                        color: scheduled ? Colors.black87 : Color(Brand.faint),
+                        color: scheduled ? Color(Brand.brown) : Color(Brand.faint),
                         fontWeight: scheduled ? FontWeight.w600 : null,
                       ),
                     ),
@@ -105,7 +105,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                       s['Kind'] == 'flex' ? '${s['Name']}' : '${s['Name']} ${s['StartTime']}–${s['EndTime']}',
                       style: TextStyle(
                         fontWeight: scheduled ? FontWeight.w700 : FontWeight.normal,
-                        color: scheduled ? Colors.black87 : Color(Brand.muted),
+                        color: scheduled ? Color(Brand.brown) : Color(Brand.muted),
                       ),
                     ),
                 ],

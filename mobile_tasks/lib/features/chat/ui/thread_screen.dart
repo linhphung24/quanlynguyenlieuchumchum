@@ -299,14 +299,14 @@ class _ThreadScreenState extends State<ThreadScreen> {
                       children: [
                         Text(
                           '${channelLabels[t.channel] ?? t.channel} · ',
-                          style: const TextStyle(fontSize: 11, color: Color(Brand.muted)),
+                          style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
                         ),
                         Flexible(
                           child: AccountTag(
                             name: t.accountName,
                             avatar: t.accountAvatar,
                             channel: t.channel,
-                            fontSize: 11,
+                            fontSize: 12,
                           ),
                         ),
                       ],
@@ -343,7 +343,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
             ),
         ],
       ),
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(Brand.bg),
       body: Column(
         children: [
           if (t?.assignedTo != null)
@@ -375,7 +375,9 @@ class _ThreadScreenState extends State<ThreadScreen> {
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
-          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(Brand.line)))),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: Color(Brand.line))),
+          ),
           child: Row(
             children: [
               const Icon(Icons.receipt_long_outlined, size: 18, color: Color(Brand.warn)),
@@ -390,7 +392,10 @@ class _ThreadScreenState extends State<ThreadScreen> {
                   style: const TextStyle(fontSize: 12, color: Color(Brand.warn), fontWeight: FontWeight.w600),
                 ),
               ),
-              const Text('Xem', style: TextStyle(fontSize: 12, color: Color(Brand.orange), fontWeight: FontWeight.w700)),
+              const Text(
+                'Xem',
+                style: TextStyle(fontSize: 12, color: Color(Brand.link), fontWeight: FontWeight.w700),
+              ),
               const Icon(Icons.chevron_right, size: 18, color: Color(Brand.orange)),
             ],
           ),
@@ -444,7 +449,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Text(
-            'Tài khoản kênh này đã ngắt kết nối — không thể gửi tin.',
+            'Tài khoản kênh này đã ngắt kết nối, không thể gửi tin.',
             style: TextStyle(color: Color(Brand.danger), fontSize: 13),
           ),
         ),
@@ -465,13 +470,13 @@ class _ThreadScreenState extends State<ThreadScreen> {
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
                   child: Row(
                     children: [
-                      const Text('Gửi từ: ', style: TextStyle(fontSize: 11, color: Color(Brand.muted))),
+                      const Text('Gửi từ: ', style: TextStyle(fontSize: 12, color: Color(Brand.muted))),
                       Flexible(
                         child: AccountTag(
                           name: t.accountName,
                           avatar: t.accountAvatar,
                           channel: t.channel,
-                          fontSize: 11,
+                          fontSize: 12,
                           bold: true,
                         ),
                       ),
@@ -544,7 +549,7 @@ class _DayChip extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 10),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(color: const Color(0x0F000000), borderRadius: BorderRadius.circular(12)),
-      child: Text(label, style: const TextStyle(fontSize: 11, color: Color(Brand.muted))),
+      child: Text(label, style: const TextStyle(fontSize: 12, color: Color(Brand.muted))),
     ),
   );
 }
@@ -567,7 +572,7 @@ class _CallLine extends StatelessWidget {
         decoration: BoxDecoration(
           color: missed ? Color(Brand.dangerBgLight) : Colors.white,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: missed ? Color(Brand.dangerSoft) : Colors.black12),
+          border: Border.all(color: missed ? Color(Brand.dangerSoft) : Color(Brand.line)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -608,7 +613,7 @@ class _Bubble extends StatelessWidget {
     final out = m.isOut;
     if (m.msgType == 'call') return _CallLine(message: m);
     final bg = out ? const Color(Brand.orange) : Colors.white;
-    final fg = out ? Colors.white : Colors.black87;
+    final fg = out ? Colors.white : Color(Brand.brown);
     final children = <Widget>[];
     for (final a in m.attachments) {
       final url = api.absoluteUrl(a.thumb ?? a.url);
@@ -681,7 +686,7 @@ class _Bubble extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 4, top: 6),
                 child: Text(
                   m.senderName!,
-                  style: const TextStyle(fontSize: 11, color: Color(Brand.muted), fontWeight: FontWeight.w600),
+                  style: const TextStyle(fontSize: 12, color: Color(Brand.muted), fontWeight: FontWeight.w600),
                 ),
               ),
             Container(
@@ -689,7 +694,7 @@ class _Bubble extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: bg,
-                border: out ? null : Border.all(color: Colors.black12),
+                border: out ? null : Border.all(color: Color(Brand.line)),
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(16),
                   topRight: const Radius.circular(16),
@@ -705,7 +710,7 @@ class _Bubble extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Text(meta, style: const TextStyle(fontSize: 10, color: Color(Brand.faint))),
+              child: Text(meta, style: const TextStyle(fontSize: 12, color: Color(Brand.faint))),
             ),
           ],
         ),

@@ -151,10 +151,10 @@ class _FinishedTasksScreenState extends State<FinishedTasksScreen> {
           ),
           Container(
             width: double.infinity,
-            color: const Color(0xFFFDF6EC),
+            color: const Color(Brand.orangeBg),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: const Text(
-              'App chỉ lưu việc hoàn thành trong $finishedKeepDays ngày gần nhất. Xem lâu hơn trên web: Công việc bếp → Đã hoàn thành.',
+              'App chỉ lưu việc hoàn thành trong $finishedKeepDays ngày gần nhất. Xem lâu hơn trên web: Công việc bếp > Đã hoàn thành.',
               style: TextStyle(fontSize: 12, color: Color(Brand.muted)),
             ),
           ),
@@ -172,7 +172,7 @@ class _FinishedTasksScreenState extends State<FinishedTasksScreen> {
                         ? ListView(
                             children: const [
                               SizedBox(height: 120),
-                              Icon(Icons.task_alt, size: 48, color: Colors.black26),
+                              Icon(Icons.task_alt, size: 48, color: Color(Brand.faint)),
                               SizedBox(height: 12),
                               Text(
                                 'Chưa có việc hoàn thành trong $finishedKeepDays ngày',
@@ -210,7 +210,7 @@ class _FinishedCard extends StatelessWidget {
       color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Colors.black12),
+        side: const BorderSide(color: Color(Brand.line)),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),

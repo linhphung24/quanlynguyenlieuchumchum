@@ -354,11 +354,11 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
           const Color(Brand.danger),
           () => _create(wasteOnly: true),
         ),
-      (Icons.inventory_2_outlined, 'Gọi nguyên liệu', 'Bếp gọi NVL từ kho', null, _requestMaterial),
+      (Icons.inventory_2_outlined, 'Gọi nguyên liệu', 'Bếp gọi hàng từ kho', null, _requestMaterial),
       if (session.stores.length > 1)
-        (Icons.local_shipping_outlined, 'Chuyển hàng', 'Xưởng → cửa hàng / giữa các cửa hàng', null, _transfer),
+        (Icons.local_shipping_outlined, 'Chuyển hàng', 'Từ xưởng ra cửa hàng, giữa các cửa hàng', null, _transfer),
       (Icons.task_alt, 'Đã hoàn thành', 'Việc xong quy trình 3 ngày gần đây', null, _openFinished),
-      (Icons.gavel_outlined, 'Vi phạm', 'Lỗi theo công việc · phản ánh · chốt lỗi', null, _openViolations),
+      (Icons.gavel_outlined, 'Vi phạm', 'Lỗi ghi trên từng việc, phản ánh, chốt lỗi', null, _openViolations),
     ];
     final picked = await showModalBottomSheet<int>(
       context: context,
@@ -397,7 +397,7 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
     final cols = _byColumn;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Công việc', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text('Công việc'),
         actions: [
           const NotificationBell(),
           IconButton(
@@ -411,8 +411,6 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
           controller: _tabs,
           isScrollable: true,
           tabAlignment: TabAlignment.start,
-          labelColor: const Color(Brand.orange),
-          indicatorColor: const Color(Brand.orange),
           tabs: [
             for (final c in _cols)
               Tab(
@@ -495,7 +493,7 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
               },
               decoration: InputDecoration(
                 isDense: true,
-                hintText: 'Tìm tên, nội dung, bình luận, loại bánh...',
+                hintText: 'Tìm khách, món, nội dung',
                 prefixIcon: const Icon(Icons.search, size: 20),
                 suffixIcon: _search.text.isEmpty
                     ? null
@@ -524,7 +522,7 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
           ? ListView(
               children: [
                 const SizedBox(height: 120),
-                Icon(c.icon, size: 48, color: Colors.black26),
+                Icon(c.icon, size: 48, color: Color(Brand.faint)),
                 const SizedBox(height: 12),
                 Text(
                   'Không có việc',
@@ -598,7 +596,7 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver, 
                 ? ListView(
                     children: [
                       const SizedBox(height: 100),
-                      Icon(c.icon, size: 48, color: Colors.black26),
+                      Icon(c.icon, size: 48, color: Color(Brand.faint)),
                       const SizedBox(height: 12),
                       Text(
                         _shipExpected ? 'Không có đơn ship nào đang chờ làm' : 'Chưa có hàng sẵn sàng đi giao',
@@ -675,11 +673,11 @@ class _ShipCard extends StatelessWidget {
       elevation: 0,
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: late && !expected ? Color(Brand.dangerSoft) : Colors.black12),
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: late && !expected ? Color(Brand.dangerSoft) : Color(Brand.line)),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -706,7 +704,7 @@ class _ShipCard extends StatelessWidget {
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                         height: 1.3,
-                        color: address.isEmpty ? Color(Brand.danger) : Colors.black87,
+                        color: address.isEmpty ? Color(Brand.danger) : Color(Brand.brown),
                       ),
                     ),
                   ),
@@ -754,7 +752,7 @@ class _ShipCard extends StatelessWidget {
                       due == null ? 'Chưa hẹn giờ giao' : 'Giao ${fmtDue(due)} (${fmtCountdown(due)})',
                       style: TextStyle(
                         fontSize: 14,
-                        color: late ? Color(Brand.danger) : Colors.black87,
+                        color: late ? Color(Brand.danger) : Color(Brand.brown),
                         fontWeight: late ? FontWeight.w600 : null,
                       ),
                     ),
@@ -864,12 +862,12 @@ class _CountBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
-        color: hot ? Color(Brand.dangerMid) : Colors.black12,
+        color: hot ? Color(Brand.dangerMid) : Color(Brand.line),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
         '${list.length}',
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: hot ? Colors.white : Colors.black87),
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: hot ? Colors.white : Color(Brand.brown)),
       ),
     );
   }
@@ -957,18 +955,14 @@ class _TaskCard extends StatelessWidget {
       elevation: 0,
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(
           width: urgent ? 1.6 : 1,
-          color: urgent
-              ? Color(Brand.dangerMid)
-              : t.overdue
-              ? Color(Brand.dangerSoft)
-              : (t.status == 'doing' ? const Color(Brand.orange).withValues(alpha: 0.5) : Colors.black12),
+          color: urgent ? Color(Brand.dangerMid) : (t.overdue ? Color(Brand.dangerSoft) : Color(Brand.line)),
         ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -1002,7 +996,7 @@ class _TaskCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(t.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                        Text(t.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.3)),
                         if (items.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           Text(items, maxLines: 2, overflow: TextOverflow.ellipsis),

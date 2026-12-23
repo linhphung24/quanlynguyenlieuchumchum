@@ -46,7 +46,6 @@ class _SalesScreenState extends State<SalesScreen> {
           bottom: tabs.length < 2
               ? null
               : TabBar(
-                  labelColor: const Color(Brand.orange),
                   indicatorColor: const Color(Brand.orange),
                   tabs: [for (final t in tabs) Tab(text: t.$1)],
                 ),
@@ -185,11 +184,8 @@ class _CurrentShiftTabState extends State<_CurrentShiftTab> with AutomaticKeepAl
         if (_data?['canCreateExpense'] == true)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(Brand.orange),
-                minimumSize: const Size.fromHeight(48),
-              ),
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(backgroundColor: Colors.white, minimumSize: const Size.fromHeight(48)),
               onPressed: () async {
                 final done = await Navigator.of(context).push<bool>(
                   MaterialPageRoute(builder: (_) => CreateExpenseScreen(shiftCode: '${s['ShiftCode'] ?? ''}')),
@@ -197,7 +193,7 @@ class _CurrentShiftTabState extends State<_CurrentShiftTab> with AutomaticKeepAl
                 if (done == true) _load();
               },
               icon: const Icon(Icons.add_a_photo_outlined),
-              label: const Text('Lập phiếu chi (chụp hàng + biên nhận)'),
+              label: const Text('Lập phiếu chi'),
             ),
           ),
         if (movements.isNotEmpty)
@@ -231,21 +227,19 @@ class _CurrentShiftTabState extends State<_CurrentShiftTab> with AutomaticKeepAl
             ],
           ),
         const SizedBox(height: 4),
-        FilledButton.tonalIcon(
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(backgroundColor: Colors.white, minimumSize: const Size.fromHeight(48)),
           onPressed: () {
             final id = asNum(s['Id']).toInt();
             Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ShiftReportScreen(shiftId: id)));
           },
           icon: const Icon(Icons.receipt_long_outlined),
-          label: const Text('Xem chi tiết ca (món, đơn)'),
+          label: const Text('Xem món và đơn trong ca'),
         ),
         if (_data?['canClose'] == true || (_data?['canClose'] == null && _data?['canCreateExpense'] == true)) ...[
           const SizedBox(height: 10),
           FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(Brand.brown),
-              minimumSize: const Size.fromHeight(48),
-            ),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: () async {
               await Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -357,7 +351,7 @@ class _HistoryTabState extends State<_HistoryTab> with AutomaticKeepAliveClientM
         const Divider(height: 1),
         if (!_loading && _shifts.isNotEmpty)
           Container(
-            color: const Color(0xFFFDF6EC),
+            color: const Color(Brand.orangeBg),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Column(
               children: [
@@ -438,17 +432,14 @@ class SalesCard extends StatelessWidget {
     elevation: 0,
     color: Colors.white,
     margin: const EdgeInsets.only(bottom: 10),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: Color(Brand.line)),
-    ),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     child: Padding(
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (title != null) ...[
-            Text(title!, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(title!, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
             const SizedBox(height: 8),
           ],
           ...children,
@@ -502,7 +493,7 @@ class SalesMessage extends StatelessWidget {
     // ListView để kéo xuống tải lại được cả khi trống
     children: [
       const SizedBox(height: 120),
-      Icon(icon, size: 48, color: Colors.black26),
+      Icon(icon, size: 48, color: Color(Brand.faint)),
       const SizedBox(height: 12),
       Text(
         text,
