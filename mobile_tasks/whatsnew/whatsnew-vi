@@ -1,6 +1,4 @@
-Bản thử nghiệm đầu tiên của ChumChum Staff - ứng dụng cho nhân viên Chum Chum Bakery:
-- Chấm công bằng GPS, Wi-Fi, mã QR hoặc chụp ảnh; xem bảng công, lịch làm, gửi đơn từ, xem phiếu lương
-- Nhận và làm việc bếp theo quy trình, chụp ảnh hoàn thành, gọi nguyên liệu
-- Trả lời tin nhắn khách hàng Facebook / Zalo
-- Xem ca bán hàng và doanh thu
-- Sửa tiêu đề khó đọc ở màn Bảng công, Đơn từ
+- Giao diện mới, gọn và dễ đọc hơn ở mọi màn
+- Sửa nút lọc "Của tôi", "Liên quan tôi" bị mất chữ khi chọn
+- Sửa nút "Sửa đơn" bị bóp chữ ở màn đơn bán hàng
+- Chốt ca: bảng đếm tiền theo mệnh giá dễ bấm hơn
