@@ -243,7 +243,7 @@ export default function Header() {
         >
           <Icon name="list" size={20} />
         </button>
-        <div className="min-w-0">
+        <div className={`min-w-0 ${canSwitchModule ? 'hidden sm:block' : ''}`}>
           <h1 className="text-base md:text-lg font-extrabold text-[#1a0f07] tracking-tight leading-none flex items-center gap-2 min-w-0">
             <span className="truncate">{pageInfo.title}</span>
             {loading && (
@@ -266,14 +266,14 @@ export default function Header() {
                   key={mod}
                   onClick={() => setCurrentModule(mod)}
                   title={meta.label}
-                  className={`flex items-center gap-1.5 px-2 md:px-3 py-1.5 rounded-lg text-xs transition-all ${
+                  className={`flex items-center gap-1.5 px-1.5 md:px-3 py-1.5 rounded-lg text-xs transition-all ${
                     isActive 
                       ? 'bg-[#1a0f07] text-white font-bold' 
                       : 'text-[#5b4a3b] hover:text-[#1a0f07] hover:bg-[#f4efe8] font-medium'
                   }`}
                 >
                   <Icon name={meta.icon} size={13} />
-                  <span className="hidden xl:inline">{meta.short}</span>
+                  <span className={isActive ? 'hidden xl:inline' : 'hidden 2xl:inline'}>{meta.short}</span>
                 </button>
               );
             })}
@@ -305,7 +305,7 @@ export default function Header() {
                 if (!id || id === storeId) return;
                 selectStore(id).catch((err) => toast((err as Error).message, 'error'));
               }}
-              className="bg-transparent outline-none font-medium max-w-[8rem] xl:max-w-[12rem] truncate"
+              className="bg-transparent outline-none font-medium max-w-[4.5rem] sm:max-w-[8rem] 2xl:max-w-[12rem] truncate"
             >
               {stores.map((st) => (
                 <option key={st.Id} value={st.Id}>

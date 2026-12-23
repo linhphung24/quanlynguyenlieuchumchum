@@ -5,9 +5,10 @@ import { useApp } from '@/contexts/AppContext';
 import { CHANNEL_META, Channel, ORDER_STATUS_META, RANK_META, SEGMENT_META, fmtDateTime, useChatApi, vnd } from './chatClient';
 import DateInput from '@/components/shared/DateInput';
 import PhoneOrdersSection from './PhoneOrdersSection';
+import { btnPrimary, btnSecondary, Icon, Spinner } from '@/components/shared/ui';
 
 const inputCls =
-  'w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400';
+  'w-full min-h-9 px-3 py-2 rounded-lg border border-[#ddd0c1] bg-white text-base md:text-[13px] text-[#1a0f07] placeholder-[#7a6656] focus:outline-none focus:border-[#c8773a] focus:ring-2 focus:ring-[#c8773a]/20';
 
 interface Props {
   contactId: number | null;
@@ -104,19 +105,19 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
     }
   };
 
-  if (!contactId && !customerId) return <div className="p-6 text-xs text-slate-400 text-center">Chọn một hội thoại</div>;
+  if (!contactId && !customerId) return <div className="p-6 text-[13px] text-slate-500 text-center">Chọn một hội thoại</div>;
 
   // Chưa liên kết khách hàng
   if (!customerId) {
     return (
       <div className="p-4 space-y-3">
-        <div className="text-xs font-bold text-slate-700">Hồ sơ khách hàng</div>
-        <p className="text-[11px] text-slate-500">Liên hệ này chưa gắn với khách hàng. Tạo hồ sơ để lưu lịch sử mua và tích điểm.</p>
-        <div className="flex rounded-lg border border-slate-200 overflow-hidden text-[11px]">
-          <button onClick={() => setMode('create')} className={`flex-1 py-1.5 ${mode === 'create' ? 'bg-teal-600 text-white' : 'bg-white text-slate-600'}`}>
+        <h3 className="text-base font-extrabold text-[#1a0f07]">Lưu hồ sơ khách</h3>
+        <p className="text-[13px] text-[#5b4a3b]">Khách này chưa có hồ sơ. Lưu lại để xem lịch sử mua và tích điểm.</p>
+        <div className="flex rounded-lg border border-slate-200 overflow-hidden text-[13px] font-semibold">
+          <button onClick={() => setMode('create')} className={`flex-1 h-9 ${mode === 'create' ? 'bg-[#1a0f07] text-white' : 'bg-white text-slate-600'}`}>
             Tạo mới
           </button>
-          <button onClick={() => setMode('link')} className={`flex-1 py-1.5 ${mode === 'link' ? 'bg-teal-600 text-white' : 'bg-white text-slate-600'}`}>
+          <button onClick={() => setMode('link')} className={`flex-1 h-9 ${mode === 'link' ? 'bg-[#1a0f07] text-white' : 'bg-white text-slate-600'}`}>
             Gắn khách có sẵn
           </button>
         </div>
@@ -125,7 +126,7 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
             <input className={inputCls} placeholder="Họ tên *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             <input className={inputCls} placeholder="Số điện thoại *" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
             <input className={inputCls} placeholder="Địa chỉ" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
-            <label className="block text-[11px] text-slate-500">
+            <label className="block text-xs text-slate-500">
               Ngày sinh
               <DateInput className={inputCls + ' mt-1'} value={form.birthday} onChange={(e) => setForm({ ...form, birthday: e.target.value })} />
             </label>
@@ -133,7 +134,7 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
             <button
               disabled={saving}
               onClick={() => link({ action: 'create-customer', ...form })}
-              className="w-full py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-50"
+              className={`${btnPrimary} w-full`}
             >
               Lưu hồ sơ khách
             </button>
@@ -146,25 +147,25 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
                 key={c.Id}
                 disabled={saving}
                 onClick={() => link({ action: 'link', customerId: c.Id })}
-                className="w-full text-left px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-teal-50 text-xs"
+                className="w-full text-left px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-teal-50 text-[13px]"
               >
                 <div className="font-semibold text-slate-700">{c.Name}</div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-xs text-slate-500">
                   {c.CustomerCode} · {c.Phone} · {c.Points} điểm
                 </div>
               </button>
             ))}
           </div>
         )}
-        <button onClick={() => onCreateOrder(null)} className="w-full py-2 rounded-lg border border-teal-200 text-teal-700 hover:bg-teal-50 text-xs font-semibold">
-          🧾 Tạo đơn (không tích điểm)
+        <button onClick={() => onCreateOrder(null)} className={`${btnSecondary} w-full`}>
+          Tạo đơn không tích điểm
         </button>
         {threadId ? <PhoneOrdersSection threadId={threadId} refreshKey={refreshKey} /> : null}
       </div>
     );
   }
 
-  if (loading && !data) return <div className="p-6 text-xs text-slate-400 text-center">Đang tải hồ sơ…</div>;
+  if (loading && !data) return <div className="p-6 text-[13px]"><Spinner label="Đang tải hồ sơ" /></div>;
   if (!data) return null;
   const c = data.customer;
   const rank = RANK_META[c.Rank] || RANK_META.regular;
@@ -176,8 +177,8 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
       <div>
         <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="text-sm font-bold text-slate-800">{c.Name}</div>
-            <div className="text-[11px] text-slate-500">
+            <div className="text-base font-extrabold text-[#1a0f07]">{c.Name}</div>
+            <div className="text-xs text-slate-500">
               {c.CustomerCode} · {c.Phone}
             </div>
           </div>
@@ -193,16 +194,16 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
               });
               setEditing((v) => !v);
             }}
-            className="text-[11px] text-teal-700 hover:underline shrink-0"
+            className="h-9 px-3 -mr-2 -mt-1 rounded-lg text-[13px] font-bold text-[#1a0f07] hover:bg-[#f4efe8] shrink-0"
           >
             {editing ? 'Đóng' : 'Sửa'}
           </button>
         </div>
         <div className="flex flex-wrap gap-1 mt-2">
-          <span className={`text-[10px] px-1.5 py-0.5 rounded border ${rank.cls}`}>{rank.label}</span>
-          {seg && <span className={`text-[10px] px-1.5 py-0.5 rounded border ${seg.cls}`}>{seg.label}</span>}
+          <span className={`text-xs font-semibold px-2 py-0.5 rounded-md border ${rank.cls}`}>{rank.label}</span>
+          {seg && seg.label !== rank.label && <span className={`text-xs font-semibold px-2 py-0.5 rounded-md border ${seg.cls}`}>{seg.label}</span>}
           {tags.map((t) => (
-            <span key={t} className="text-[10px] px-1.5 py-0.5 rounded border bg-white border-slate-200 text-slate-600">
+            <span key={t} className="text-xs px-1.5 py-0.5 rounded border bg-white border-slate-200 text-slate-600">
               #{t}
             </span>
           ))}
@@ -218,11 +219,11 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
           <input className={inputCls} placeholder="Thẻ (vd: sinh-nhat, cong-ty, an-kieng)" value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} />
           <textarea className={inputCls} rows={3} placeholder="Ghi chú (sở thích, dị ứng…)" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           <div className="flex gap-2">
-            <button disabled={saving} onClick={saveEdit} className="flex-1 py-1.5 rounded-lg bg-teal-600 text-white text-xs font-semibold disabled:opacity-50">
+            <button disabled={saving} onClick={saveEdit} className={`${btnPrimary} flex-1`}>
               Lưu
             </button>
             {contactId && (
-              <button disabled={saving} onClick={() => link({ action: 'link', customerId: null })} className="px-3 py-1.5 rounded-lg border border-slate-200 text-[11px] text-slate-600">
+              <button disabled={saving} onClick={() => link({ action: 'link', customerId: null })} className={btnSecondary}>
                 Gỡ liên kết
               </button>
             )}
@@ -230,25 +231,35 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="bg-amber-50 rounded-lg p-2">
-              <div className="text-sm font-bold text-amber-700">{c.Points}</div>
-              <div className="text-[10px] text-amber-700/80">điểm</div>
-            </div>
-            <div className="bg-emerald-50 rounded-lg p-2">
-              <div className="text-sm font-bold text-emerald-700">{c.OrderCount}</div>
-              <div className="text-[10px] text-emerald-700/80">đơn</div>
-            </div>
-            <div className="bg-slate-100 rounded-lg p-2">
-              <div className="text-[11px] font-bold text-slate-700">{vnd(c.TotalSpent)}</div>
-              <div className="text-[10px] text-slate-500">đã chi</div>
-            </div>
-          </div>
+          <dl className="flex justify-between gap-3 border-y border-[#e6dccf] py-3">
+            {(
+              [
+                ['Điểm', Number(c.Points) || 0],
+                ['Số đơn', Number(c.OrderCount) || 0],
+                ['Đã chi', vnd(c.TotalSpent)],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-xs text-[#7a6656]">{label}</dt>
+                <dd className="text-base font-extrabold text-[#1a0f07] tabular-nums whitespace-nowrap">{value}</dd>
+              </div>
+            ))}
+          </dl>
           {(c.Address || c.Birthday || c.Notes) && (
-            <div className="text-[11px] text-slate-600 space-y-1">
-              {c.Address && <div>📍 {c.Address}</div>}
-              {c.Birthday && <div>🎂 {new Date(c.Birthday).toLocaleDateString('vi-VN')}</div>}
-              {c.Notes && <div className="whitespace-pre-wrap bg-yellow-50 border border-yellow-100 rounded p-2">📝 {c.Notes}</div>}
+            <div className="text-[13px] text-[#43342a] space-y-1.5">
+              {c.Address && (
+                <div className="flex gap-2">
+                  <span className="shrink-0 mt-0.5 text-[#7a6656]"><Icon name="pin" size={15} /></span>
+                  {c.Address}
+                </div>
+              )}
+              {c.Birthday && (
+                <div className="flex gap-2">
+                  <span className="shrink-0 mt-0.5 text-[#7a6656]"><Icon name="cake" size={15} /></span>
+                  Sinh nhật {new Date(c.Birthday).toLocaleDateString('vi-VN')}
+                </div>
+              )}
+              {c.Notes && <div className="whitespace-pre-wrap bg-[#ffe7c7] text-[#4d2a0c] rounded-lg px-3 py-2">{c.Notes}</div>}
             </div>
           )}
         </>
@@ -256,18 +267,18 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
 
       <button
         onClick={() => onCreateOrder({ id: c.Id, name: c.Name, phone: c.Phone, address: c.Address || '', points: Number(c.Points) || 0 })}
-        className="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold"
+        className={`${btnPrimary} w-full`}
       >
-        🧾 Tạo đơn hàng
+        Tạo đơn cho khách này
       </button>
 
       {onOpenThread && (
         <div>
-          <div className="text-[11px] font-semibold text-slate-500 mb-1">Kênh chat đã liên kết</div>
+          <div className="text-sm font-extrabold text-[#1a0f07] mb-1.5">Kênh chat đã liên kết</div>
           {data.contacts?.length ? (
             <div className="space-y-1">
               {data.contacts.map((ct: any) => (
-                <div key={ct.Id} className="flex items-center justify-between gap-2 text-[11px]">
+                <div key={ct.Id} className="flex items-center justify-between gap-2 text-xs">
                   <span className={`px-1.5 py-0.5 rounded border truncate ${CHANNEL_META[ct.Channel as Channel]?.chip}`}>
                     {CHANNEL_META[ct.Channel as Channel]?.short}: {ct.DisplayName}
                   </span>
@@ -284,23 +295,23 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
                     }}
                     className="text-teal-700 hover:underline shrink-0"
                   >
-                    Mở chat →
+                    Mở chat
                   </button>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="text-[11px] text-slate-400">Chưa liên kết kênh chat nào.</div>
+            <div className="text-xs text-slate-500">Chưa liên kết kênh chat nào.</div>
           )}
         </div>
       )}
 
       {!onOpenThread && data.contacts?.length > 1 && (
         <div>
-          <div className="text-[11px] font-semibold text-slate-500 mb-1">Kênh liên hệ</div>
+          <div className="text-sm font-extrabold text-[#1a0f07] mb-1.5">Kênh liên hệ</div>
           <div className="flex flex-wrap gap-1">
             {data.contacts.map((ct: any) => (
-              <span key={ct.Id} className={`text-[10px] px-1.5 py-0.5 rounded border ${CHANNEL_META[ct.Channel as Channel]?.chip}`}>
+              <span key={ct.Id} className={`text-xs px-1.5 py-0.5 rounded border ${CHANNEL_META[ct.Channel as Channel]?.chip}`}>
                 {CHANNEL_META[ct.Channel as Channel]?.short}: {ct.DisplayName}
               </span>
             ))}
@@ -312,18 +323,19 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
         <PhoneOrdersSection threadId={threadId} refreshKey={refreshKey} />
       ) : (
       <div>
-        <div className="text-[11px] font-semibold text-slate-500 mb-1">Lịch sử đặt hàng</div>
+        <div className="text-sm font-extrabold text-[#1a0f07] mb-1.5">Lịch sử đặt hàng</div>
         {data.orders.length === 0 ? (
-          <div className="text-[11px] text-slate-400">Chưa có đơn nào.</div>
+          <div className="text-xs text-slate-500">Chưa có đơn nào.</div>
         ) : (
           <div className="space-y-1.5">
             {data.orders.slice(0, 12).map((o: any) => {
               const st = o.Source === 'chat' ? ORDER_STATUS_META[o.Status] : { label: o.Status === 'paid' ? 'Đã thanh toán' : o.Status, cls: 'bg-slate-50 text-slate-600 border-slate-200' };
               return (
-                <div key={o.Source + o.Id} className="border border-slate-100 rounded-lg px-2.5 py-1.5 text-[11px]">
+                <div key={o.Source + o.Id} className="border border-slate-100 rounded-lg px-2.5 py-1.5 text-xs">
                   <div className="flex justify-between gap-2">
                     <span className="font-semibold text-slate-700">
-                      {o.Source === 'pos' ? '🏪' : '💬'} {o.OrderCode}
+                      {o.OrderCode}
+                      <span className="font-normal text-[#7a6656]"> {o.Source === 'pos' ? 'tại quầy' : 'qua chat'}</span>
                     </span>
                     <span className="font-semibold">{vnd(o.Total)}</span>
                   </div>
@@ -333,7 +345,7 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
                   </div>
                   {o.TrelloUrl && (
                     <a href={o.TrelloUrl} target="_blank" rel="noreferrer" className="text-teal-700 hover:underline">
-                      Mở thẻ Trello ↗
+                      Mở thẻ Trello
                     </a>
                   )}
                 </div>
@@ -346,10 +358,10 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
 
       {data.pointLogs?.length > 0 && (
         <div>
-          <div className="text-[11px] font-semibold text-slate-500 mb-1">Biến động điểm</div>
+          <div className="text-sm font-extrabold text-[#1a0f07] mb-1.5">Biến động điểm</div>
           <div className="space-y-1">
             {data.pointLogs.slice(0, 8).map((p: any, i: number) => (
-              <div key={i} className="flex justify-between text-[11px] text-slate-600">
+              <div key={i} className="flex justify-between text-xs text-slate-600">
                 <span className="truncate pr-2">{p.Reason}</span>
                 <span className={p.PointDelta >= 0 ? 'text-emerald-600' : 'text-red-600'}>
                   {p.PointDelta >= 0 ? '+' : ''}

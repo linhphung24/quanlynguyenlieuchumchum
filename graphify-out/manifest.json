@@ -894,57 +894,57 @@
     "semantic_hash": ""
   },
   "src/components/chat/ChatCustomersPage.tsx": {
-    "mtime": 1796285772.6353102,
-    "seen": 1796285814.2198923,
-    "ast_hash": "eb07b00c7aae4ab4706b33713b4be6fe",
+    "mtime": 1797998994.3083456,
+    "seen": 1797999100.0069597,
+    "ast_hash": "50603b49b4a436a7ea5b7a865270a30c",
     "semantic_hash": ""
   },
   "src/components/chat/ChatInboxPage.tsx": {
-    "mtime": 1797778689.0182338,
-    "seen": 1797778945.8216798,
-    "ast_hash": "9bd383bc7d17c2be3d08357428cf1c09",
+    "mtime": 1797998937.947894,
+    "seen": 1797999100.0069597,
+    "ast_hash": "a23afb580a449eca528cba27fa3866e1",
     "semantic_hash": ""
   },
   "src/components/chat/ChatOrderModal.tsx": {
-    "mtime": 1797925389.7494826,
-    "seen": 1797925448.7340457,
-    "ast_hash": "37985391d25355e8cd72460e8b581361",
+    "mtime": 1797999038.136626,
+    "seen": 1797999100.0069597,
+    "ast_hash": "2479aaf253508ccc07cbfe5aba5c1837",
     "semantic_hash": ""
   },
   "src/components/chat/ChatOrdersPage.tsx": {
-    "mtime": 1797925404.5942647,
-    "seen": 1797925448.7340457,
-    "ast_hash": "20353fd233e746dd41dd6e19f46a0214",
+    "mtime": 1797998994.3078382,
+    "seen": 1797999100.0069597,
+    "ast_hash": "373ea0c7283169a98008c24d72e4cafa",
     "semantic_hash": ""
   },
   "src/components/chat/ChatSettingsPage.tsx": {
-    "mtime": 1797778759.9875515,
-    "seen": 1797778945.8216798,
-    "ast_hash": "bf7f1fee271f85eaac31114f9707143d",
+    "mtime": 1797998937.9488964,
+    "seen": 1797999100.0069597,
+    "ast_hash": "8bcfe95703cd2b0dcce64685ea10e40a",
     "semantic_hash": ""
   },
   "src/components/chat/CustomerPanel.tsx": {
-    "mtime": 1797586826.8579755,
-    "seen": 1797586852.219985,
-    "ast_hash": "20bcab15c1d51821e6fb74ae871e945c",
+    "mtime": 1797998937.947894,
+    "seen": 1797999100.0069597,
+    "ast_hash": "48b69a436e78c603394d62fb71c0ee1a",
     "semantic_hash": ""
   },
   "src/components/chat/PushBridge.tsx": {
-    "mtime": 1793807648.754757,
-    "seen": 1794793255.727389,
+    "mtime": 1797998705.9200225,
+    "seen": 1797999100.0069597,
     "ast_hash": "fb07d29f8529fcd06e4eb1ee8dd84703",
     "semantic_hash": ""
   },
   "src/components/chat/PushSettingsPopover.tsx": {
-    "mtime": 1795329273.1869087,
-    "seen": 1795329306.1805022,
-    "ast_hash": "e03bc1d3d4f0a36be61c166c317a14e1",
+    "mtime": 1797998937.9504004,
+    "seen": 1797999100.0069597,
+    "ast_hash": "66442a42bd02d97a1688e9cb14bb9383",
     "semantic_hash": ""
   },
   "src/components/chat/chatClient.ts": {
-    "mtime": 1797654236.8103287,
-    "seen": 1797654329.727602,
-    "ast_hash": "f19f9ef8cf4e6d3bd19e448dbb4ab928",
+    "mtime": 1797998811.378824,
+    "seen": 1797999100.0069597,
+    "ast_hash": "edcc6cdbd60735d63365dac4f158c18b",
     "semantic_hash": ""
   },
   "src/components/chat/pushClient.ts": {
@@ -1008,9 +1008,9 @@
     "semantic_hash": ""
   },
   "src/components/layout/Header.tsx": {
-    "mtime": 1797787470.4035974,
-    "seen": 1797787679.7016804,
-    "ast_hash": "3bf80e3792926b6b528f44ce8ac57128",
+    "mtime": 1797998994.3083456,
+    "seen": 1797999100.0159657,
+    "ast_hash": "b49b0208c03648392b1433a771cadd49",
     "semantic_hash": ""
   },
   "src/components/layout/Nav.tsx": {
@@ -1038,9 +1038,9 @@
     "semantic_hash": ""
   },
   "src/components/pos/PosCustomersPage.tsx": {
-    "mtime": 1797997159.463443,
-    "seen": 1797997529.2703779,
-    "ast_hash": "6ea36d28bee0bd2f098a8f779b0b9dfe",
+    "mtime": 1797998404.6985614,
+    "seen": 1797999100.017966,
+    "ast_hash": "cb57123bc1d3a8070385ecffc9e5bfe9",
     "semantic_hash": ""
   },
   "src/components/pos/PosMenuImportModal.tsx": {
@@ -1068,9 +1068,9 @@
     "semantic_hash": ""
   },
   "src/components/pos/PosPrintReceiptModal.tsx": {
-    "mtime": 1797654270.418419,
-    "seen": 1797654329.7366202,
-    "ast_hash": "2798122cee1c1d8e124dad4b963821b9",
+    "mtime": 1797998459.9301777,
+    "seen": 1797999100.019966,
+    "ast_hash": "f63e218e68742a1efb94ba72af36bd01",
     "semantic_hash": ""
   },
   "src/components/pos/PosQrPaymentModal.tsx": {
@@ -1218,9 +1218,9 @@
     "semantic_hash": ""
   },
   "src/components/shared/ui.tsx": {
-    "mtime": 1797997344.158411,
-    "seen": 1797997529.284459,
-    "ast_hash": "8cd97ad8bec3190b029b99377094bf66",
+    "mtime": 1797998811.3777192,
+    "seen": 1797999100.0284715,
+    "ast_hash": "6487f20bcb1f998c3216cfed0e280efa",
     "semantic_hash": ""
   },
   "src/components/stock-opening/StockOpeningImportModal.tsx": {
@@ -4950,9 +4950,9 @@
     "semantic_hash": ""
   },
   "src/components/chat/PhoneOrdersSection.tsx": {
-    "mtime": 1797925404.5952656,
-    "seen": 1797925448.7340457,
-    "ast_hash": "69ff1d88990049f93a27274cb76de809",
+    "mtime": 1797998811.3808243,
+    "seen": 1797999100.0069597,
+    "ast_hash": "38d830de8a3f8a38c67e2bac72735e21",
     "semantic_hash": ""
   },
   "src/lib/chat/phoneOrders.ts": {
@@ -4980,9 +4980,9 @@
     "semantic_hash": ""
   },
   "src/components/chat/AiSettingsCard.tsx": {
-    "mtime": 1797787609.928363,
-    "seen": 1797787679.6870956,
-    "ast_hash": "0833a21a841a95a3f4c154e3c9b1f61a",
+    "mtime": 1797998811.395908,
+    "seen": 1797999100.0069597,
+    "ast_hash": "29f4bec2a4289fc59f48fd91f9dbc48a",
     "semantic_hash": ""
   },
   "src/lib/ai/chatAssist.ts": {
