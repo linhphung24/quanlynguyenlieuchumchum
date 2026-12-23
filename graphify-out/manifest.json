@@ -222,9 +222,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1796985117.4639564,
-    "seen": 1796985505.6511185,
-    "ast_hash": "a0ef502bd23a72b3dc2d283815978bd2",
+    "mtime": 1797994541.1339579,
+    "seen": 1797997529.1762662,
+    "ast_hash": "d2f9c11cc4eac07b033ea698ae82c1b8",
     "semantic_hash": ""
   },
   "postcss.config.js": {
@@ -1032,15 +1032,15 @@
     "semantic_hash": ""
   },
   "src/components/pos/PosCashPaymentModal.tsx": {
-    "mtime": 1797394931.2397115,
-    "seen": 1797396064.0378237,
-    "ast_hash": "071473f94d0295e440db45d329bcc1a3",
+    "mtime": 1797997344.1594114,
+    "seen": 1797997529.2703779,
+    "ast_hash": "358ac6e3a31c86395e317a562420cc59",
     "semantic_hash": ""
   },
   "src/components/pos/PosCustomersPage.tsx": {
-    "mtime": 1796285556.9911695,
-    "seen": 1796285587.0699837,
-    "ast_hash": "f2ad87c4c106144ff6ab0afeb696631f",
+    "mtime": 1797997159.463443,
+    "seen": 1797997529.2703779,
+    "ast_hash": "6ea36d28bee0bd2f098a8f779b0b9dfe",
     "semantic_hash": ""
   },
   "src/components/pos/PosMenuImportModal.tsx": {
@@ -1056,9 +1056,9 @@
     "semantic_hash": ""
   },
   "src/components/pos/PosOrderDrawer.tsx": {
-    "mtime": 1797923074.2260084,
-    "seen": 1797923116.2152212,
-    "ast_hash": "6eefe79c6b2b9dcc9a1d111cb56c7082",
+    "mtime": 1797997488.3590958,
+    "seen": 1797997529.2713783,
+    "ast_hash": "3874fca5d3349472c8e92e0139a6d448",
     "semantic_hash": ""
   },
   "src/components/pos/PosPaymentSettingsPage.tsx": {
@@ -1074,9 +1074,9 @@
     "semantic_hash": ""
   },
   "src/components/pos/PosQrPaymentModal.tsx": {
-    "mtime": 1797146611.9700944,
-    "seen": 1797146685.0698988,
-    "ast_hash": "171448634cf3b1d58a3c95b60ee0e41b",
+    "mtime": 1797997159.4750028,
+    "seen": 1797997529.2723773,
+    "ast_hash": "5dde199bb1618b976be642d99029a18e",
     "semantic_hash": ""
   },
   "src/components/pos/PosReceiptTemplatePage.tsx": {
@@ -1086,15 +1086,15 @@
     "semantic_hash": ""
   },
   "src/components/pos/PosRevenueReportPage.tsx": {
-    "mtime": 1797161493.889462,
-    "seen": 1797162255.1584969,
-    "ast_hash": "e3d19ec7ceeb7447521e2bed97194eab",
+    "mtime": 1797997159.472993,
+    "seen": 1797997529.2723773,
+    "ast_hash": "d3fa15c4f9f657c865a5a3e9662f363a",
     "semantic_hash": ""
   },
   "src/components/pos/PosShiftsPage.tsx": {
-    "mtime": 1797654236.8178377,
-    "seen": 1797654329.7376218,
-    "ast_hash": "4019c08a1d7536f60ee0728ca6855991",
+    "mtime": 1797997201.5057971,
+    "seen": 1797997529.2723773,
+    "ast_hash": "6f868b7a316ed2abfd7e173c7d40214f",
     "semantic_hash": ""
   },
   "src/components/pos/PosTableSettingsPage.tsx": {
@@ -1104,9 +1104,9 @@
     "semantic_hash": ""
   },
   "src/components/pos/PosTablesPage.tsx": {
-    "mtime": 1797153682.8694217,
-    "seen": 1797154023.0072508,
-    "ast_hash": "aa42ab8bf8d41f0602b5917e9c327493",
+    "mtime": 1797997344.1594114,
+    "seen": 1797997529.2723773,
+    "ast_hash": "d43ac143a262270d3a4c7f3a36428a02",
     "semantic_hash": ""
   },
   "src/components/pos/sound.ts": {
@@ -1218,9 +1218,9 @@
     "semantic_hash": ""
   },
   "src/components/shared/ui.tsx": {
-    "mtime": 1797654220.7972484,
-    "seen": 1797654329.7441256,
-    "ast_hash": "5574bbc6c83e81b6a6e940e92b429569",
+    "mtime": 1797997344.158411,
+    "seen": 1797997529.284459,
+    "ast_hash": "8cd97ad8bec3190b029b99377094bf66",
     "semantic_hash": ""
   },
   "src/components/stock-opening/StockOpeningImportModal.tsx": {
@@ -2850,9 +2850,9 @@
     "semantic_hash": ""
   },
   "src/components/pos/posUi.ts": {
-    "mtime": 1797436833.9995706,
-    "seen": 1797437031.5459228,
-    "ast_hash": "67d763c27d24dac4b6108f670b544d25",
+    "mtime": 1797997093.8511283,
+    "seen": 1797997529.2738845,
+    "ast_hash": "fedd35678c50d30cb44d91f9e30041d7",
     "semantic_hash": ""
   },
   "src/lib/pos/orderLines.ts": {
@@ -5159,6 +5159,24 @@
     "ast_hash": "6dcff212c906b4717d81db032753dfe4",
     "semantic_hash": ""
   },
+  "e2e/smoke.spec.ts": {
+    "mtime": 1797994541.0907958,
+    "seen": 1797997529.1450112,
+    "ast_hash": "ca1f865e437cc1443334c31530ee5d1c",
+    "semantic_hash": ""
+  },
+  "playwright.config.ts": {
+    "mtime": 1797994541.0541723,
+    "seen": 1797997529.1762662,
+    "ast_hash": "9f3e4e1e2576fc974495eaa50d723682",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/specs/2026-12-23-pos-ban-hang-phuong-an-b-design.md": {
+    "mtime": 1797996035.6794963,
+    "seen": 1797997529.3538604,
+    "ast_hash": "99ba943a2b6a7697414d45a9e88643e7",
+    "semantic_hash": ""
+  },
   "desktop/pos/package-lock.json": {
     "mtime": 1797395027.119789,
     "seen": 1797396064.1180556,
@@ -5166,9 +5184,9 @@
     "semantic_hash": ""
   },
   "package-lock.json": {
-    "mtime": 1796985117.5834353,
-    "seen": 1796985505.7923145,
-    "ast_hash": "900447d91f036825e43e6cd66f51a837",
+    "mtime": 1797994446.7932596,
+    "seen": 1797997529.3864183,
+    "ast_hash": "4706c18e71fb5cae7a5be8d9adcec59f",
     "semantic_hash": ""
   },
   "tools/cham-cong-agent/package-lock.json": {

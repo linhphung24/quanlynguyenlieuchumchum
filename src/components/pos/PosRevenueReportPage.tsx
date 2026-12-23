@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useApp } from '@/contexts/AppContext';
-import { fmtPrice, fmtDate, toLocalDateStr } from '@/lib/utils';
+import { fmtPrice, fmtDate, toLocalDateStr, fmtVnd } from '@/lib/utils';
 import { PosOrder, PosReceiptTemplate } from '@/types';
 import PosPrintReceiptModal from './PosPrintReceiptModal';
 import DateInput from '@/components/shared/DateInput';
@@ -429,22 +429,22 @@ export default function PosRevenueReportPage() {
         <KpiGrid cols={4}>
           <Kpi
             label="Tổng doanh thu thực nhận"
-            value={`${fmtPrice(summary?.totalRevenue || 0)} đ`}
-            hint={`Đã giảm giá ${fmtPrice(summary?.totalDiscount || 0)} đ`}
+            value={`${fmtVnd(summary?.totalRevenue || 0)} đ`}
+            hint={`Đã giảm giá ${fmtVnd(summary?.totalDiscount || 0)} đ`}
           />
           <Kpi
             label="Đơn hoàn thành"
             value={summary?.completedOrdersCount || 0}
-            hint={`TB/đơn ${fmtPrice(summary?.averageOrderValue || 0)} đ`}
+            hint={`TB/đơn ${fmtVnd(summary?.averageOrderValue || 0)} đ`}
           />
           <Kpi
             label="Tiền mặt"
-            value={`${fmtPrice(summary?.cashRevenue || 0)} đ`}
+            value={`${fmtVnd(summary?.cashRevenue || 0)} đ`}
             hint={`${summary?.cashOrdersCount || 0} đơn · ${cashPercent}%`}
           />
           <Kpi
             label="Chuyển khoản VietQR"
-            value={`${fmtPrice(summary?.qrRevenue || 0)} đ`}
+            value={`${fmtVnd(summary?.qrRevenue || 0)} đ`}
             hint={`${summary?.qrOrdersCount || 0} đơn · ${qrPercent}%`}
           />
         </KpiGrid>
@@ -510,7 +510,7 @@ export default function PosRevenueReportPage() {
                 </div>
                 {hoveredBar && (
                   <div className="text-right">
-                    <div className="text-xs font-semibold font-mono text-slate-900">{fmtPrice(hoveredBar.revenue)} đ</div>
+                    <div className="text-xs font-semibold font-mono text-slate-900">{fmtVnd(hoveredBar.revenue)} đ</div>
                     <div className="text-[10px] text-slate-500">
                       {hoveredBar.orderCount} đơn ({hoveredBar.label})
                     </div>
@@ -594,7 +594,7 @@ export default function PosRevenueReportPage() {
                       <div className="flex justify-between text-xs mb-1">
                         <span className="text-slate-700">{r.label}</span>
                         <span className="font-mono text-slate-800">
-                          {fmtPrice(r.value)} đ <span className="text-slate-400">({r.pct}%)</span>
+                          {fmtVnd(r.value)} đ <span className="text-slate-400">({r.pct}%)</span>
                         </span>
                       </div>
                       <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -615,7 +615,7 @@ export default function PosRevenueReportPage() {
                         <tr key={r.label}>
                           <td className="py-1.5 text-slate-700">{r.label}</td>
                           <td className="py-1.5 text-right text-slate-500">{r.count} đơn</td>
-                          <td className="py-1.5 text-right font-mono text-slate-800">{fmtPrice(r.rev)} đ</td>
+                          <td className="py-1.5 text-right font-mono text-slate-800">{fmtVnd(r.rev)} đ</td>
                         </tr>
                       ))}
                     </tbody>
@@ -936,28 +936,28 @@ export default function PosRevenueReportPage() {
             <div className="space-y-1 text-xs">
               <div className="flex justify-between text-slate-600">
                 <span>Tiền hàng</span>
-                <span className="font-mono">{fmtPrice(selectedOrder.Subtotal)} đ</span>
+                <span className="font-mono">{fmtVnd(selectedOrder.Subtotal)} đ</span>
               </div>
               {selectedOrder.DiscountAmount > 0 && (
                 <div className="flex justify-between text-rose-600">
                   <span>Chiết khấu</span>
-                  <span className="font-mono">-{fmtPrice(selectedOrder.DiscountAmount)} đ</span>
+                  <span className="font-mono">-{fmtVnd(selectedOrder.DiscountAmount)} đ</span>
                 </div>
               )}
               {selectedOrder.VatAmount > 0 && (
                 <div className="flex justify-between text-slate-600">
                   <span>Thuế VAT</span>
-                  <span className="font-mono">+{fmtPrice(selectedOrder.VatAmount)} đ</span>
+                  <span className="font-mono">+{fmtVnd(selectedOrder.VatAmount)} đ</span>
                 </div>
               )}
               <div className="flex justify-between text-sm font-semibold text-slate-900 pt-1.5 border-t border-slate-200">
                 <span>Khách thanh toán</span>
-                <span className="font-mono">{fmtPrice(selectedOrder.FinalAmount)} đ</span>
+                <span className="font-mono">{fmtVnd(selectedOrder.FinalAmount)} đ</span>
               </div>
               {selectedOrder.PaymentMethod === 'cash' && (
                 <div className="flex justify-between text-[11px] text-slate-500 pt-1">
-                  <span>Tiền khách đưa: {fmtPrice(selectedOrder.CashReceived)} đ</span>
-                  <span>Tiền trả lại: {fmtPrice(selectedOrder.CashChange)} đ</span>
+                  <span>Tiền khách đưa: {fmtVnd(selectedOrder.CashReceived)} đ</span>
+                  <span>Tiền trả lại: {fmtVnd(selectedOrder.CashChange)} đ</span>
                 </div>
               )}
             </div>

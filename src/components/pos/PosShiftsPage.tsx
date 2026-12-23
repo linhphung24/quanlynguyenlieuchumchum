@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { toLocalDateStr, ceilMoney } from '@/lib/utils';
-import { Badge, Icon, Kpi, KpiGrid, Spinner, fmtMoney, pageCls, theadCls, SearchInput } from '@/components/shared/ui';
+import { Badge, Icon, Kpi, KpiGrid, Spinner, fmtMoney, pageCls, SearchInput } from '@/components/shared/ui';
 import EditPaidOrderModal from './EditPaidOrderModal';
 import { tBtnPrimary, tBtnSecondary, tChip, tIconBtn, tInput } from './posUi';
 import { canReviewSales } from '@/lib/constants';
@@ -31,7 +31,8 @@ const fmtTime = (v?: string | null) => {
 const signed = (n: number) => (n > 0 ? `+${fmtMoney(n)}` : fmtMoney(n));
 const METHOD_LABEL: Record<string, string> = { cash: 'Tiền mặt', qr_transfer: 'Chuyển khoản', card: 'Thẻ' };
 
-const thT = 'px-3 py-2.5 font-medium';
+const theadT = 'sticky top-0 z-10 bg-white text-slate-700 text-sm border-b-2 border-[#1a0f07]';
+const thT = 'px-3 py-2.5 font-semibold';
 const tdT = 'px-3 py-3';
 
 interface ShiftOrder {
@@ -91,7 +92,7 @@ interface ShiftReport {
 }
 
 function DiffBadge({ diff }: { diff: number | null | undefined }) {
-  if (diff === null || diff === undefined) return <span className="text-slate-400">—</span>;
+  if (diff === null || diff === undefined) return <span className="text-slate-600">—</span>;
   if (diff === 0) return <Badge tone="green">Khớp</Badge>;
   return diff > 0 ? <Badge tone="amber">Thừa {fmtMoney(diff)}</Badge> : <Badge tone="red">Thiếu {fmtMoney(-diff)}</Badge>;
 }
@@ -253,7 +254,7 @@ export default function PosShiftsPage() {
       type="button"
       onClick={() => setTab(id)}
       className={`min-h-11 px-4 text-sm font-semibold border-b-2 touch-manipulation ${
-        tab === id ? 'border-[#c8773a] text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'
+        tab === id ? 'border-[#1a0f07] text-slate-900' : 'border-transparent text-slate-600 hover:text-slate-800'
       }`}
     >
       {label}
@@ -279,9 +280,9 @@ export default function PosShiftsPage() {
           )}
           {tab === 'history' && (
             <>
-              <span className="text-sm text-slate-500">Từ</span>
+              <span className="text-sm text-slate-600">Từ</span>
               <DateInput value={historyFrom} onChange={(e) => setHistoryFrom(e.target.value)} className={tInput} />
-              <span className="text-sm text-slate-500">đến</span>
+              <span className="text-sm text-slate-600">đến</span>
               <DateInput value={historyTo} onChange={(e) => setHistoryTo(e.target.value)} className={tInput} />
             </>
           )}
@@ -317,7 +318,7 @@ export default function PosShiftsPage() {
           <div className="max-w-md mx-auto my-10 bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
             <div>
               <h3 className="text-base font-semibold text-slate-900">Chưa mở ca bán hàng</h3>
-              <p className="text-sm text-slate-500 mt-0.5">Đếm tiền mặt đang có trong két rồi mở ca mới.</p>
+              <p className="text-sm text-slate-600 mt-0.5">Đếm tiền mặt đang có trong két rồi mở ca mới.</p>
             </div>
 
             {paidOutside.count > 0 && (
@@ -339,16 +340,16 @@ export default function PosShiftsPage() {
                 step={1000}
                 value={openingCash || ''}
                 onChange={(e) => setOpeningCash(Math.max(0, Number(e.target.value) || 0))}
-                className={`${tInput} w-full font-mono text-lg`}
+                className={`${tInput} w-full tabular-nums text-lg`}
                 placeholder="0"
               />
               {lastClosingCash !== null && (
-                <p className="text-xs text-slate-400 mt-1">Tiền thực tế lúc chốt ca trước: {fmtMoney(lastClosingCash)}đ</p>
+                <p className="text-xs text-slate-600 mt-1">Tiền thực tế lúc chốt ca trước: {fmtMoney(lastClosingCash)}đ</p>
               )}
             </div>
             <div>
               <label className="block text-sm text-slate-600 mb-1">Thu ngân</label>
-              <input type="text" disabled value={user?.FullName || user?.Username || ''} className={`${tInput} w-full bg-slate-50 text-slate-500`} />
+              <input type="text" disabled value={user?.FullName || user?.Username || ''} className={`${tInput} w-full bg-slate-50 text-slate-600`} />
             </div>
             <div>
               <label className="block text-sm text-slate-600 mb-1">Ghi chú mở ca</label>
@@ -365,12 +366,14 @@ export default function PosShiftsPage() {
                 <Icon name="unlock" size={16} /> {opening ? 'Đang mở ca...' : 'Mở ca bán hàng'}
               </button>
             ) : (
-              <p className="text-xs text-slate-500 text-center">Tài khoản chỉ có quyền xem, không mở ca được.</p>
+              <p className="text-xs text-slate-600 text-center">Tài khoản chỉ có quyền xem, không mở ca được.</p>
             )}
           </div>
         ) : (
           /* ============ CA ĐANG MỞ ============ */
           <>
+            {/* Gợi ý trong ô tối thiểu 12px cho màn quầy */}
+            <div className="pt-3 [&_p:last-child]:text-xs">
             <KpiGrid cols={5}>
               <Kpi
                 label="Ca đang mở"
@@ -406,6 +409,7 @@ export default function PosShiftsPage() {
                 tone="text-[#a35f2c]"
               />
             </KpiGrid>
+            </div>
 
             {pendingOrders.length > 0 && (
               <div className="mx-4 mt-3 text-sm text-[#a35f2c] bg-[#fdf6ec] border border-[#ecd3b8] rounded-xl px-3 py-2">
@@ -425,8 +429,8 @@ export default function PosShiftsPage() {
                     {pendingOrders.map((o) => (
                       <li key={o.Id} className="flex items-center justify-between gap-3 bg-white/70 rounded-lg pl-3 pr-1 py-1">
                         <span className="min-w-0 truncate">
-                          {o.TableName || 'Mang về'} · {o.OrderCode} · <span className="font-mono">{fmtMoney(o.FinalAmount)}</span>
-                          {o.CreatedAt && <span className="text-slate-500"> · tạo {fmtDateTime(o.CreatedAt)}</span>}
+                          {o.TableName || 'Mang về'} · {o.OrderCode} · <span className="tabular-nums">{fmtMoney(o.FinalAmount)}</span>
+                          {o.CreatedAt && <span className="text-slate-600"> · tạo {fmtDateTime(o.CreatedAt)}</span>}
                         </span>
                         <button
                           type="button"
@@ -465,7 +469,7 @@ export default function PosShiftsPage() {
               {section === 'items' && (
                 <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                   <table className="w-full text-sm">
-                    <thead className={theadCls}>
+                    <thead className={theadT}>
                       <tr>
                         <th className={`${thT} text-left`}>Món</th>
                         <th className={`${thT} text-left`}>ĐVT</th>
@@ -476,7 +480,7 @@ export default function PosShiftsPage() {
                     <tbody className="divide-y divide-slate-100">
                       {itemStats.length === 0 ? (
                         <tr>
-                          <td colSpan={4} className="py-10 text-center text-slate-400">
+                          <td colSpan={4} className="py-10 text-center text-slate-600">
                             Chưa có đơn nào thanh toán trong ca
                           </td>
                         </tr>
@@ -484,16 +488,16 @@ export default function PosShiftsPage() {
                         itemStats.map((it, i) => (
                           <tr key={i}>
                             <td className={`${tdT} text-slate-800`}>{it.ProductName}</td>
-                            <td className={`${tdT} text-slate-500`}>{it.Unit}</td>
-                            <td className={`${tdT} text-right font-mono`}>{fmtMoney(it.TotalQty)}</td>
-                            <td className={`${tdT} text-right font-mono`}>{fmtMoney(it.TotalAmount)}</td>
+                            <td className={`${tdT} text-slate-600`}>{it.Unit}</td>
+                            <td className={`${tdT} text-right tabular-nums`}>{fmtMoney(it.TotalQty)}</td>
+                            <td className={`${tdT} text-right tabular-nums`}>{fmtMoney(it.TotalAmount)}</td>
                           </tr>
                         ))
                       )}
                     </tbody>
                   </table>
                   {itemStats.length > 0 && (
-                    <p className="px-3 py-2 text-xs text-slate-400 border-t border-slate-100">
+                    <p className="px-3 py-2 text-xs text-slate-600 border-t border-slate-100">
                       Thành tiền sau chiết khấu từng món, chưa trừ giảm giá cả đơn ({fmtMoney(shift.LiveDiscount)}đ).
                     </p>
                   )}
@@ -506,7 +510,7 @@ export default function PosShiftsPage() {
                     <tbody className="divide-y divide-slate-100">
                       {movements.length === 0 ? (
                         <tr>
-                          <td className="py-10 text-center text-slate-400">
+                          <td className="py-10 text-center text-slate-600">
                             Chưa có phiếu chi nào. Phiếu chi bán hàng lập trên app điện thoại (chụp ảnh hàng hóa + biên nhận).
                           </td>
                         </tr>
@@ -515,11 +519,11 @@ export default function PosShiftsPage() {
                           <tr key={`${m.Source || 'cash'}-${m.Id}`}>
                             <td className={tdT}>
                               <p className="text-slate-800">{m.Reason}</p>
-                              <p className="text-xs text-slate-400">
+                              <p className="text-xs text-slate-600">
                                 {fmtTime(m.CreatedAt)} · {m.CreatedBy}
                               </p>
                             </td>
-                            <td className={`${tdT} text-right font-mono whitespace-nowrap ${m.Type === 'in' ? 'text-emerald-700' : 'text-rose-700'}`}>
+                            <td className={`${tdT} text-right tabular-nums whitespace-nowrap ${m.Type === 'in' ? 'text-emerald-700' : 'text-rose-700'}`}>
                               {m.Type === 'in' ? '+' : '−'}
                               {fmtMoney(m.Amount)}
                             </td>
@@ -610,7 +614,7 @@ function OrdersTable({ orders, canEdit, onEdit }: { orders: ShiftOrder[]; canEdi
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className={theadCls}>
+          <thead className={theadT}>
             <tr>
               <th className={`${thT} text-left`}>Giờ</th>
               <th className={`${thT} text-left`}>Đơn</th>
@@ -624,8 +628,8 @@ function OrdersTable({ orders, canEdit, onEdit }: { orders: ShiftOrder[]; canEdi
               <tr key={o.Id} className="hover:bg-slate-50">
                 <td className={`${tdT} text-slate-600 whitespace-nowrap`}>{fmtTime(o.PaidAt)}</td>
                 <td className={tdT}>
-                  <p className="font-mono text-slate-800">{o.OrderCode}</p>
-                  <p className="text-xs text-slate-400">
+                  <p className="tabular-nums text-slate-800">{o.OrderCode}</p>
+                  <p className="text-xs text-slate-600">
                     {o.TableName || 'Mang về'}
                     {o.CustomerName ? ` · ${o.CustomerName}` : ''}
                     {o.EditCount > 0 && <span className="text-[#a35f2c]"> · đã sửa {o.EditCount} lần{o.LastEditedBy ? ` (${o.LastEditedBy})` : ''}</span>}
@@ -640,12 +644,12 @@ function OrdersTable({ orders, canEdit, onEdit }: { orders: ShiftOrder[]; canEdi
                       {o.ManualTransfer ? (
                         <span className="text-[#a35f2c]">Xác nhận tay — chưa có giao dịch ngân hàng</span>
                       ) : (
-                        <span className="text-slate-400">Tự xác nhận · {o.TransactionRef}</span>
+                        <span className="text-slate-600">Tự xác nhận · {o.TransactionRef}</span>
                       )}
                     </p>
                   )}
                 </td>
-                <td className={`${tdT} text-right font-mono font-semibold`}>{fmtMoney(o.FinalAmount)}</td>
+                <td className={`${tdT} text-right tabular-nums font-semibold`}>{fmtMoney(o.FinalAmount)}</td>
                 {canEdit && (
                   <td className={`${tdT} text-right`}>
                     <button type="button" className={tBtnSecondary} onClick={() => onEdit(o.Id)}>
@@ -657,7 +661,7 @@ function OrdersTable({ orders, canEdit, onEdit }: { orders: ShiftOrder[]; canEdi
             ))}
             {!shown.length && (
               <tr>
-                <td colSpan={5} className="py-10 text-center text-slate-400">
+                <td colSpan={5} className="py-10 text-center text-slate-600">
                   Không có đơn
                 </td>
               </tr>
@@ -669,7 +673,7 @@ function OrdersTable({ orders, canEdit, onEdit }: { orders: ShiftOrder[]; canEdi
                 <td className={tdT} colSpan={3}>
                   Cộng {shown.length} đơn
                 </td>
-                <td className={`${tdT} text-right font-mono`}>{fmtMoney(total)}</td>
+                <td className={`${tdT} text-right tabular-nums`}>{fmtMoney(total)}</td>
                 {canEdit && <td />}
               </tr>
             </tfoot>
@@ -704,7 +708,7 @@ function HistoryTable({ rows, loading, onView }: { rows: any[]; loading: boolean
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm bg-white">
-        <thead className={theadCls}>
+        <thead className={theadT}>
           <tr>
             <th className={`${thT} text-left`}>Mã ca</th>
             <th className={`${thT} text-left`}>Thu ngân</th>
@@ -720,31 +724,31 @@ function HistoryTable({ rows, loading, onView }: { rows: any[]; loading: boolean
         <tbody className="divide-y divide-slate-100">
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={9} className="py-10 text-center text-slate-400">
+              <td colSpan={9} className="py-10 text-center text-slate-600">
                 Không có ca nào đã chốt trong khoảng này
               </td>
             </tr>
           ) : (
             rows.map((r) => (
               <tr key={r.Id} className="hover:bg-slate-50 cursor-pointer" onDoubleClick={() => onView(r.Id)}>
-                <td className={`${tdT} font-mono text-slate-800`}>{r.ShiftCode}</td>
+                <td className={`${tdT} tabular-nums text-slate-800`}>{r.ShiftCode}</td>
                 <td className={tdT}>
                   <p className="text-slate-800">{r.CashierName}</p>
-                  {r.ClosedBy && r.ClosedBy !== r.CashierName && <p className="text-xs text-slate-400">Chốt bởi {r.ClosedBy}</p>}
+                  {r.ClosedBy && r.ClosedBy !== r.CashierName && <p className="text-xs text-slate-600">Chốt bởi {r.ClosedBy}</p>}
                 </td>
                 <td className={`${tdT} text-slate-600 text-xs`}>
                   <p>{fmtDateTime(r.OpenedAt)}</p>
                   <p>{fmtDateTime(r.ClosedAt)}</p>
                 </td>
-                <td className={`${tdT} text-right font-mono`}>{r.TotalOrders}</td>
-                <td className={`${tdT} text-right font-mono`}>{fmtMoney(r.TotalSales)}</td>
+                <td className={`${tdT} text-right tabular-nums`}>{r.TotalOrders}</td>
+                <td className={`${tdT} text-right tabular-nums`}>{fmtMoney(r.TotalSales)}</td>
                 <td className={`${tdT} text-right`}>
                   <DiffBadge diff={r.CashDifference === null ? null : Number(r.CashDifference)} />
                 </td>
-                <td className={`${tdT} text-right font-mono`}>{fmtMoney(r.TotalQRSales)}</td>
+                <td className={`${tdT} text-right tabular-nums`}>{fmtMoney(r.TotalQRSales)}</td>
                 <td className={`${tdT} text-right`}>
                   {r.TransferDifference === null ? (
-                    <span className="text-xs text-slate-400">Chưa đối soát</span>
+                    <span className="text-xs text-slate-600">Chưa đối soát</span>
                   ) : (
                     <DiffBadge diff={Number(r.TransferDifference)} />
                   )}
@@ -764,11 +768,11 @@ function HistoryTable({ rows, loading, onView }: { rows: any[]; loading: boolean
               <td className={tdT} colSpan={3}>
                 Cộng {rows.length} ca
               </td>
-              <td className={`${tdT} text-right font-mono`}>{totals.orders}</td>
-              <td className={`${tdT} text-right font-mono`}>{fmtMoney(totals.sales)}</td>
-              <td className={`${tdT} text-right font-mono ${totals.diff < 0 ? 'text-rose-700' : ''}`}>{signed(totals.diff)}</td>
+              <td className={`${tdT} text-right tabular-nums`}>{totals.orders}</td>
+              <td className={`${tdT} text-right tabular-nums`}>{fmtMoney(totals.sales)}</td>
+              <td className={`${tdT} text-right tabular-nums ${totals.diff < 0 ? 'text-rose-700' : ''}`}>{signed(totals.diff)}</td>
               <td />
-              <td className={`${tdT} text-right font-mono ${totals.trDiff < 0 ? 'text-rose-700' : ''}`}>{signed(totals.trDiff)}</td>
+              <td className={`${tdT} text-right tabular-nums ${totals.trDiff < 0 ? 'text-rose-700' : ''}`}>{signed(totals.trDiff)}</td>
               <td />
             </tr>
           </tfoot>
@@ -800,7 +804,7 @@ function TouchModal({
         <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-slate-900 truncate">{title}</h2>
-            {subtitle && <p className="text-xs text-slate-500 truncate">{subtitle}</p>}
+            {subtitle && <p className="text-xs text-slate-600 truncate">{subtitle}</p>}
           </div>
           <button type="button" onClick={onClose} className={`${tIconBtn} bg-slate-100 hover:bg-slate-200 text-slate-600`} title="Đóng">
             <Icon name="x" size={18} />
@@ -911,7 +915,7 @@ function CloseShiftModal({
             Huỷ
           </button>
           <button type="button" className={tBtnPrimary} onClick={submit} disabled={saving || blocked}>
-            <Icon name="lock" size={16} /> {saving ? 'Đang chốt...' : 'Chốt ca & in báo cáo'}
+            <Icon name="lock" size={16} /> {saving ? 'Đang chốt...' : 'Chốt ca, in báo cáo'}
           </button>
         </>
       }
@@ -927,7 +931,7 @@ function CloseShiftModal({
                     {o.TableName || 'Mang về'} · {o.OrderCode}
                   </span>
                   <span className="flex items-center gap-2">
-                    <span className="font-mono">{fmtMoney(o.FinalAmount)}</span>
+                    <span className="tabular-nums">{fmtMoney(o.FinalAmount)}</span>
                     {isAdmin && (
                       <button
                         type="button"
@@ -960,7 +964,7 @@ function CloseShiftModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {DENOMINATIONS.map((d) => (
               <div key={d} className="flex items-center justify-between gap-2 border border-slate-200 rounded-xl pl-3 pr-1 py-1">
-                <span className="font-mono text-sm text-slate-700 w-20">{fmtMoney(d)}</span>
+                <span className="tabular-nums text-sm text-slate-700 w-20">{fmtMoney(d)}</span>
                 <div className="flex items-center gap-1">
                   <button type="button" className={`${tIconBtn} bg-slate-100 text-slate-700`} onClick={() => step(d, -1)}>
                     −
@@ -972,9 +976,9 @@ function CloseShiftModal({
                     value={denoms[d] || ''}
                     placeholder="0"
                     onChange={(e) => setDenoms((p) => ({ ...p, [d]: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))}
-                    className={`${tInput} w-16 text-center font-mono px-1`}
+                    className={`${tInput} w-16 text-center tabular-nums px-1`}
                   />
-                  <button type="button" className={`${tIconBtn} bg-[#fdf6ec] text-[#a35f2c]`} onClick={() => step(d, 1)}>
+                  <button type="button" className={`${tIconBtn} bg-slate-100 text-slate-900`} onClick={() => step(d, 1)}>
                     +
                   </button>
                 </div>
@@ -1023,12 +1027,12 @@ function CloseShiftModal({
                   setSkipTransfer(false);
                 }}
                 placeholder={expectedTransfer ? String(expectedTransfer) : '0'}
-                className={`${tInput} w-44 text-right font-mono`}
+                className={`${tInput} w-44 text-right tabular-nums`}
               />
             </div>
             <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <span className="text-slate-600">Chênh lệch chuyển khoản</span>
-              {transferDiff === null ? <span className="text-xs text-slate-400">Chưa nhập</span> : <DiffBadge diff={transferDiff} />}
+              {transferDiff === null ? <span className="text-xs text-slate-600">Chưa nhập</span> : <DiffBadge diff={transferDiff} />}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -1063,17 +1067,17 @@ function CloseShiftModal({
                 <div key={o.Id} className="px-4 py-2 flex justify-between gap-3">
                   <span>
                     {fmtTime(o.PaidAt)} · {o.OrderCode} · {o.TableName || 'Mang về'}
-                    <span className={`block text-xs ${o.ManualTransfer ? 'text-[#a35f2c]' : 'text-slate-400'}`}>
+                    <span className={`block text-xs ${o.ManualTransfer ? 'text-[#a35f2c]' : 'text-slate-600'}`}>
                       {o.ManualTransfer ? 'Xác nhận tay' : `Tự xác nhận · ${o.TransactionRef}`}
                     </span>
                   </span>
-                  <span className="font-mono font-semibold">{fmtMoney(o.FinalAmount)}</span>
+                  <span className="tabular-nums font-semibold">{fmtMoney(o.FinalAmount)}</span>
                 </div>
               ))}
             </div>
           )}
           {transferDiff !== null && transferDiff !== 0 && (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               Lệch chuyển khoản thường do bấm nhầm Tiền mặt / Chuyển khoản. Sửa đơn ở tab “Đơn đã thanh toán” (sau khi chốt vẫn sửa được — quản lý) để
               số liệu ca tự tính lại.
             </p>
@@ -1104,7 +1108,7 @@ function Row({ label, value, strong, hint }: { label: string; value: string; str
         {label}
         {hint && <span className="block text-xs font-normal text-[#a35f2c]">{hint}</span>}
       </span>
-      <span className={`font-mono ${strong ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>{value}</span>
+      <span className={`tabular-nums ${strong ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>{value}</span>
     </div>
   );
 }
@@ -1276,7 +1280,7 @@ function ZReportModal({ report, onClose, onEditOrder }: { report: ShiftReport; o
             .map((l, i) => (
               <div key={i} className="px-4 py-2 flex justify-between gap-3">
                 <span className={l.strong ? 'font-semibold text-slate-800' : 'text-slate-600'}>{l.label}</span>
-                <span className={`font-mono text-right ${l.strong ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>{l.value}</span>
+                <span className={`tabular-nums text-right ${l.strong ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>{l.value}</span>
               </div>
             ))}
         </div>
@@ -1286,7 +1290,7 @@ function ZReportModal({ report, onClose, onEditOrder }: { report: ShiftReport; o
             <p className="font-semibold text-slate-700 mb-1">Bảng kê tiền mặt</p>
             <div className="grid grid-cols-2 gap-x-4 text-slate-600">
               {denomRows.map((x) => (
-                <div key={x.d} className="flex justify-between font-mono">
+                <div key={x.d} className="flex justify-between tabular-nums">
                   <span>
                     {fmtMoney(x.d)} × {x.n}
                   </span>
@@ -1303,9 +1307,9 @@ function ZReportModal({ report, onClose, onEditOrder }: { report: ShiftReport; o
             {report.movements.map((m) => (
               <div key={`${m.Source || 'cash'}-${m.Id}`} className="flex justify-between gap-3 text-slate-600">
                 <span>
-                  {m.Reason} <span className="text-slate-400">· {m.CreatedBy}</span>
+                  {m.Reason} <span className="text-slate-600">· {m.CreatedBy}</span>
                 </span>
-                <span className={`font-mono ${m.Type === 'in' ? 'text-emerald-700' : 'text-rose-700'}`}>
+                <span className={`tabular-nums ${m.Type === 'in' ? 'text-emerald-700' : 'text-rose-700'}`}>
                   {m.Type === 'in' ? '+' : '−'}
                   {fmtMoney(m.Amount)}
                 </span>
@@ -1331,14 +1335,14 @@ function ZReportModal({ report, onClose, onEditOrder }: { report: ShiftReport; o
                 {report.orders.map((o) => (
                   <div key={o.Id} className="px-3 py-2 flex items-center justify-between gap-2">
                     <span className="min-w-0">
-                      <span className="font-mono">{o.OrderCode}</span>
-                      <span className="block text-xs text-slate-400">
+                      <span className="tabular-nums">{o.OrderCode}</span>
+                      <span className="block text-xs text-slate-600">
                         {fmtTime(o.PaidAt)} · {METHOD_LABEL[o.PaymentMethod] || o.PaymentMethod}
                         {o.EditCount > 0 ? ' · đã sửa' : ''}
                       </span>
                     </span>
                     <span className="flex items-center gap-2">
-                      <span className="font-mono font-semibold">{fmtMoney(o.FinalAmount)}</span>
+                      <span className="tabular-nums font-semibold">{fmtMoney(o.FinalAmount)}</span>
                       {onEditOrder && (
                         <button type="button" className={tBtnSecondary} onClick={() => onEditOrder(o.Id)}>
                           Sửa
@@ -1352,7 +1356,7 @@ function ZReportModal({ report, onClose, onEditOrder }: { report: ShiftReport; o
           </div>
         )}
 
-        <p className="text-xs text-slate-400">{report.itemStats.length} món — chi tiết món và danh sách đơn in kèm trong biên bản A4.</p>
+        <p className="text-xs text-slate-600">{report.itemStats.length} món — chi tiết món và danh sách đơn in kèm trong biên bản A4.</p>
       </div>
     </TouchModal>
   );

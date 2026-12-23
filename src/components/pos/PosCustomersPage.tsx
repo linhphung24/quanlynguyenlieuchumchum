@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Customer, CustomerPointsLog, PosOrder } from '@/types';
-import { fmtPrice, fmtDate } from '@/lib/utils';
+import { fmtDate, fmtVnd } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
 import DateInput from '@/components/shared/DateInput';
 import {
@@ -404,7 +404,7 @@ export default function PosCustomersPage() {
                   <td className={`${tdCls} text-right font-mono font-semibold text-[#a35f2c]`}>
                     {c.Points.toLocaleString('vi-VN')}
                   </td>
-                  <td className={`${tdCls} text-right font-mono text-slate-800`}>{fmtPrice(c.TotalSpent)} đ</td>
+                  <td className={`${tdCls} text-right font-mono text-slate-800`}>{fmtVnd(c.TotalSpent)} đ</td>
                   <td className={`${tdCls} text-center text-slate-600`}>
                     {c.Birthday ? fmtDate(c.Birthday) : <span className="text-slate-300">-</span>}
                   </td>
@@ -683,7 +683,7 @@ export default function PosCustomersPage() {
         >
           <KpiGrid cols={3}>
             <Kpi label="Điểm hiện tại" value={viewingCustomer.Points.toLocaleString('vi-VN')} tone="text-[#a35f2c]" />
-            <Kpi label="Tổng chi tiêu" value={`${fmtPrice(viewingCustomer.TotalSpent)} đ`} />
+            <Kpi label="Tổng chi tiêu" value={`${fmtVnd(viewingCustomer.TotalSpent)} đ`} />
             <Kpi label="Ngày sinh" value={viewingCustomer.Birthday ? fmtDate(viewingCustomer.Birthday) : 'Chưa có'} />
           </KpiGrid>
 
@@ -722,8 +722,8 @@ export default function PosCustomersPage() {
                         )}
                       </div>
                       <div className="text-right whitespace-nowrap">
-                        <span className="font-semibold text-slate-900 block font-mono">{fmtPrice(ord.FinalAmount)} đ</span>
-                        {ord.PointsEarned && ord.PointsEarned > 0 && (
+                        <span className="font-semibold text-slate-900 block font-mono">{fmtVnd(ord.FinalAmount)} đ</span>
+                        {Number(ord.PointsEarned) > 0 && (
                           <span className="text-[11px] text-emerald-600 block">+{ord.PointsEarned} điểm</span>
                         )}
                       </div>

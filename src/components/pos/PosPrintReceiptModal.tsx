@@ -242,12 +242,12 @@ export default function PosPrintReceiptModal({
                   </span>
                 </div>
               )}
-              {((order.PointsEarned && order.PointsEarned > 0) || (order.PointsUsed && order.PointsUsed > 0)) && (
+              {(Number(order.PointsEarned) > 0 || Number(order.PointsUsed) > 0) && (
                 <div className="flex justify-between text-amber-700 font-semibold">
                   <span>Tích điểm:</span>
                   <span>
                     {order.PointsEarned && order.PointsEarned > 0 ? `+${order.PointsEarned} điểm ` : ''}
-                    {order.PointsUsed && order.PointsUsed > 0 ? `(Dùng -${order.PointsUsed}đ)` : ''}
+                    {order.PointsUsed && order.PointsUsed > 0 ? `(Dùng ${order.PointsUsed} điểm)` : ''}
                   </span>
                 </div>
               )}

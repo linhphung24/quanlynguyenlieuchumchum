@@ -11,7 +11,7 @@ import { Buyer, BuyerFields } from '@/components/einvoices/common';
 import { playBarcodeBeep, playBarcodeErrorBeep } from './sound';
 import { addUnitTag, parseUnitBarcode, unitBarcode, unitTagsIn } from '@/lib/production/unitCode';
 import { calcLine, normalizePercent, sumLines } from '@/lib/pos/orderLines';
-import { tBtnDanger, tBtnPrimary, tBtnSecondary, tChip, tIconBtn, tInput } from './posUi';
+import { tBtnPrimary, tBtnSecondary, tChip, tIconBtn, tInput } from './posUi';
 
 // Chiết khấu % nhanh cho từng món (chạm 1 lần)
 const PCT_CHIPS = [0, 5, 10, 15, 20, 30, 50, 100];
@@ -30,6 +30,8 @@ import {
   openCustomerDisplayWindow,
 } from '@/lib/customerDisplaySync';
 import { ceilMoney } from '@/lib/utils';
+import { normalizeProductName } from '@/lib/productMatch';
+import { useApp } from '@/contexts/AppContext';
 
 interface Props {
   table: PosTable | null;
@@ -48,6 +50,7 @@ export default function PosOrderDrawer({
   allTables,
   onUpdateLocalTable,
 }: Props) {
+  const { setActivePage, canAccess } = useApp();
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
   // Tồn kho THÀNH PHẨM còn bán được (dùng chung với cửa hàng online): tồn − đang giữ cho đơn web − hết hạn.
@@ -56,7 +59,6 @@ export default function PosOrderDrawer({
   // Ca bán hàng: null = đang kiểm tra. Chưa mở ca → chặn thêm món + thanh toán.
   const [shiftOpen, setShiftOpen] = useState<boolean | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('Tất cả');
-  const [searchQuery, setSearchQuery] = useState('');
 
   // Current Order State
   const [activeOrder, setActiveOrder] = useState<PosOrder | null>(table?.CurrentOrder || null);
@@ -103,6 +105,12 @@ export default function PosOrderDrawer({
   const [autoFocusScanner, setAutoFocusScanner] = useState(true);
   const [scanFeedback, setScanFeedback] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const barcodeInputRef = useRef<HTMLInputElement>(null);
+  /** Chuỗi phím đang bắn vào ô quét / tìm — để tách mã máy quét khỏi chữ gõ tay còn sót trong ô */
+  const scanBurstRef = useRef({ text: '', start: 0, last: 0 });
+  const productGridRef = useRef<HTMLDivElement>(null);
+  // "⋯" và phần nhập Khách / Ghi chú — chạm mới mở để giỏ có chỗ
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [infoPanel, setInfoPanel] = useState<'customer' | 'note' | null>(null);
   const scanFeedbackTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Move table state
@@ -360,19 +368,22 @@ export default function PosOrderDrawer({
     return ['Tất cả', ...cats];
   }, [products]);
 
-  // Filtered Products
+  // Lọc món: gõ không dấu cũng ra, khớp mọi từ. Đang tìm thì tìm trong MỌI danh mục
+  const searchIndex = useMemo(
+    () => new Map(products.map((p) => [p.Id, normalizeProductName(`${p.Name} ${p.Code || ''} ${p.Barcode || ''}`)])),
+    [products]
+  );
+  const searchTokens = useMemo(() => normalizeProductName(barcodeInput).split(' ').filter(Boolean), [barcodeInput]);
   const filteredProducts = useMemo(() => {
-    return products.filter((p) => {
-      const matchCat = selectedCategory === 'Tất cả' || p.Category === selectedCategory;
-      const q = searchQuery.toLowerCase().trim();
-      const matchSearch =
-        !q ||
-        p.Name.toLowerCase().includes(q) ||
-        (p.Code && p.Code.toLowerCase().includes(q)) ||
-        (p.Barcode && p.Barcode.toLowerCase().includes(q));
-      return matchCat && matchSearch;
-    });
-  }, [products, selectedCategory, searchQuery]);
+    if (searchTokens.length) {
+      const phrase = ` ${searchTokens.join(' ')}`;
+      const found = products.filter((p) => searchTokens.every((t) => searchIndex.get(p.Id)?.includes(t)));
+      // Khớp nguyên cụm lên trước ("banh bo" → Bánh Bò trước Bánh Bông Lan)
+      const rank = (p: Product) => (` ${searchIndex.get(p.Id)} `.includes(`${phrase} `) ? 0 : ` ${searchIndex.get(p.Id)}`.includes(phrase) ? 1 : 2);
+      return found.sort((a, b) => rank(a) - rank(b));
+    }
+    return products.filter((p) => selectedCategory === 'Tất cả' || p.Category === selectedCategory);
+  }, [products, selectedCategory, searchTokens, searchIndex]);
 
   // Item handlers
   /** `unitTag` = mã tem chiếc bánh vừa quét (U0000123) → ghi vào ghi chú dòng để trừ đúng chiếc khi thanh toán */
@@ -523,6 +534,39 @@ export default function PosOrderDrawer({
       }, 50);
     }
   }, [products, handleAddItem, handleUnitBarcode, autoFocusScanner, triggerScanFeedback]);
+
+  /**
+   * Enter trong ô "Quét mã hoặc gõ tên món":
+   *  - cả ô là mã món / mã vạch / tem bánh → xử lý như quét;
+   *  - máy quét vừa bắn vào (phím sát nhau) → chỉ lấy chuỗi vừa bắn, bỏ chữ cũ còn trong ô;
+   *  - chữ gõ tay → giữ kết quả lọc, không báo lỗi.
+   */
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    const burst = scanBurstRef.current;
+    const now = e.timeStamp;
+    if (e.key !== 'Enter') {
+      if (e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (now - burst.last > 100) {
+        burst.text = '';
+        burst.start = now;
+      }
+      burst.text += e.key;
+      burst.last = now;
+      return;
+    }
+    e.preventDefault();
+    const value = barcodeInput.trim();
+    const scanned = burst.text.trim();
+    const isScan = scanned.length >= 4 && now - burst.last <= 100 && (now - burst.start) / scanned.length <= 50;
+    scanBurstRef.current = { text: '', start: 0, last: 0 };
+    if (!value) return;
+    const v = value.toLowerCase();
+    const isKnownCode = products.some((p) => p.Barcode?.toLowerCase() === v || p.Code?.toLowerCase() === v);
+    if (isKnownCode) handleProcessBarcode(value);
+    else if (isScan) handleProcessBarcode(scanned);
+    else if (parseUnitBarcode(value) || /^\d{6,}$/.test(value)) handleProcessBarcode(value);
+  };
 
   // Global Keydown Listener for Hardware Barcode Scanners (USB/Bluetooth HID) & F2 hotkey
   useEffect(() => {
@@ -935,6 +979,10 @@ export default function PosOrderDrawer({
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (menuOpen) {
+          setMenuOpen(false);
+          return;
+        }
         if (!showQrModal && !showCashModal && !showPrintModal && !showMoveTableModal && !showQuickAddCustomerModal) {
           handleCloseDrawer();
         }
@@ -942,7 +990,7 @@ export default function PosOrderDrawer({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, showQrModal, showCashModal, showPrintModal, showMoveTableModal, showQuickAddCustomerModal, handleCloseDrawer]);
+  }, [isOpen, menuOpen, showQrModal, showCashModal, showPrintModal, showMoveTableModal, showQuickAddCustomerModal, handleCloseDrawer]);
 
   // Save / Sync Order with API
   const handleSaveOrder = async (): Promise<PosOrder | null> => {
@@ -1025,6 +1073,7 @@ export default function PosOrderDrawer({
       setCustomerName(newCust.Name);
       setShowQuickAddCustomerModal(false);
       setShowCustomerDropdown(false);
+      setInfoPanel(null);
       setCustomerSearch('');
       setQuickAddName('');
       setQuickAddPhone('');
@@ -1161,6 +1210,26 @@ export default function PosOrderDrawer({
 
   if (!isOpen) return null;
 
+  const totalQty = orderItems.reduce((a, i) => a + (Number(i.Quantity) || 0), 0);
+  const tableLabel = table ? (/^bàn/i.test(table.Name) ? table.Name : `Bàn ${table.Name}`) : 'Mang về';
+  const activeCategory = searchTokens.length ? 'Tất cả' : selectedCategory;
+  const pickCategory = (cat: string) => {
+    setSelectedCategory(cat);
+    setBarcodeInput('');
+    productGridRef.current?.scrollTo({ top: 0 });
+  };
+  const menuItemCls =
+    'w-full min-h-12 px-4 flex items-center gap-3 text-left text-sm font-semibold hover:bg-slate-50 active:bg-slate-100 touch-manipulation disabled:opacity-40 disabled:pointer-events-none';
+  const runMenu = (fn: () => void) => () => {
+    setMenuOpen(false);
+    fn();
+  };
+  /** Nút Khách / Ghi chú / Hóa đơn: có dữ liệu thì đổi nền và hiện tóm tắt */
+  const infoBtnCls = (filled: boolean, open: boolean) =>
+    `min-h-11 min-w-0 px-2 rounded-xl border text-sm font-semibold flex items-center justify-center gap-1.5 touch-manipulation transition-colors ${
+      filled ? 'bg-[#ffe7c7] border-[#e9c795] text-[#6b3a10]' : 'bg-white border-slate-300 text-slate-900 hover:bg-slate-50'
+    } ${open ? 'ring-2 ring-[#1a0f07]' : ''}`;
+
   return (
     <div
       className="fixed inset-0 z-40 bg-slate-900/40 flex justify-end"
@@ -1171,306 +1240,421 @@ export default function PosOrderDrawer({
       }}
     >
       <div
-        className="bg-white w-full max-w-6xl h-full shadow-xl flex flex-col md:flex-row overflow-hidden animate-in slide-in-from-right duration-200"
+        className="bg-white w-full max-w-7xl h-full shadow-xl flex flex-col md:flex-row overflow-hidden animate-in slide-in-from-right duration-200"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* ================= LEFT PANE: MENU PICKER ================= */}
-        <div className="flex-1 flex flex-col bg-slate-50 border-r border-slate-200 overflow-hidden">
-          {/* Header & Barcode Scanner Toolbar */}
-          <div className="p-3.5 short:p-2.5 bg-white border-b border-slate-200 flex flex-col gap-2.5 short:gap-2">
-            {/* Top Row: Title, Status, Action buttons */}
-            <div className="hidden xl:flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-semibold text-slate-900 text-base flex items-center gap-2">
-                  <span>{table ? `Bàn: ${table.Name}` : 'Đơn mang về'}</span>
-                  <span className="hidden xl:inline text-xs px-2 py-0.5 rounded bg-[#fdf6ec] text-[#a35f2c] font-medium">Thực đơn bán hàng</span>
-                </h2>
-              </div>
-
-              {/* Scanner status indicator & Camera button */}
-              <div className="flex items-center gap-2 text-xs">
-                <div
-                  className="flex items-center gap-1.5 px-2.5 min-h-9 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs font-medium cursor-pointer"
-                  onClick={() => barcodeInputRef.current?.focus()}
-                  title="Máy quét mã vạch USB/Bluetooth đã sẵn sàng. Nhấn F2 hoặc click để trỏ vào ô quét mã"
-                >
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span className="hidden xl:inline">Máy quét mã: sẵn sàng</span>
-                  <span className="xl:hidden">Máy quét</span>
-                  <span className="text-[10px] bg-white border border-slate-300 px-1 py-0.2 rounded font-mono text-slate-500 font-bold">F2</span>
-                </div>
-
+        {/* ================= MENU: ô quét / tìm + cột danh mục + món ================= */}
+        <div className="relative h-[42%] md:h-auto md:flex-1 min-w-0 flex flex-col bg-slate-50 border-r border-slate-200 overflow-hidden">
+          <div className="p-3 short:p-2.5 bg-white border-b border-slate-200 flex items-stretch gap-2">
+            <div className="relative flex-1 min-w-0">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+                <Icon name="scan" size={18} />
+              </span>
+              <input
+                ref={barcodeInputRef}
+                type="text"
+                aria-label="Quét mã hoặc gõ tên món"
+                placeholder="Quét mã hoặc gõ tên món"
+                title="Phím tắt: F2"
+                autoComplete="off"
+                value={barcodeInput}
+                onChange={(e) => setBarcodeInput(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
+                className={`${tInput} w-full pl-10 pr-12`}
+              />
+              {barcodeInput && (
                 <button
                   type="button"
-                  onClick={() => setShowCameraScanner(true)}
-                  className={tBtnSecondary}
-                  title="Quét mã vạch bằng Camera thiết bị"
+                  onClick={() => {
+                    setBarcodeInput('');
+                    barcodeInputRef.current?.focus();
+                  }}
+                  title="Xoá chữ đang tìm"
+                  aria-label="Xoá chữ đang tìm"
+                  className="absolute right-0 top-0 h-11 w-11 flex items-center justify-center text-slate-500 hover:text-slate-900"
                 >
-                  <Icon name="camera" size={18} />
-                  <span className="hidden sm:inline">Camera</span>
+                  <Icon name="x" size={16} />
                 </button>
-
-                <label className="hidden lg:flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={autoFocusScanner}
-                    onChange={(e) => setAutoFocusScanner(e.target.checked)}
-                    className="rounded accent-[#c8773a]"
-                  />
-                  <span>Giữ tiêu điểm</span>
-                </label>
-              </div>
+              )}
             </div>
+            <button
+              type="button"
+              onClick={() => setShowCameraScanner(true)}
+              className={`${tIconBtn} border border-slate-300 bg-white hover:bg-slate-50 text-slate-700`}
+              title="Quét mã vạch bằng camera"
+              aria-label="Quét mã vạch bằng camera"
+            >
+              <Icon name="camera" size={20} />
+            </button>
+          </div>
 
-            {/* Second Row: Barcode Dedicated Input + Search Filter */}
-            <div className="flex flex-col sm:flex-row items-stretch gap-2">
-              {/* Màn nhỏ: hàng tiêu đề / trạng thái máy quét ẩn (bàn đã hiện ở đầu giỏ) — giữ nút Camera ở đây */}
+          {/* Báo kết quả quét / hết hàng — nổi lên trên để danh sách món không bị xô lệch */}
+          {scanFeedback && (
+            <div
+              role="status"
+              className={`absolute z-20 left-3 right-3 top-[4.25rem] pl-4 pr-1 min-h-11 rounded-xl text-sm font-semibold flex items-center justify-between gap-2 shadow-lg ${
+                scanFeedback.type === 'success' ? 'bg-emerald-800 text-white' : 'bg-rose-800 text-white'
+              }`}
+            >
+              <span className="py-2">{scanFeedback.message}</span>
               <button
                 type="button"
-                onClick={() => setShowCameraScanner(true)}
-                className={`${tIconBtn} xl:hidden order-last border border-slate-300 bg-white hover:bg-slate-50 text-slate-600`}
-                title="Quét mã vạch bằng Camera thiết bị"
+                onClick={() => setScanFeedback(null)}
+                title="Ẩn"
+                aria-label="Ẩn thông báo"
+                className="h-11 w-11 shrink-0 flex items-center justify-center"
               >
-                <Icon name="camera" size={18} />
+                <Icon name="x" size={16} />
               </button>
-              {/* Barcode Dedicated Scanner Input */}
-              <div className="relative flex-1 sm:max-w-md">
-                <input
-                  ref={barcodeInputRef}
-                  type="text"
-                  placeholder="Quét mã vạch (F2)"
-                  value={barcodeInput}
-                  onChange={(e) => setBarcodeInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleProcessBarcode(barcodeInput);
-                    }
-                  }}
-                  className={`${tInput} w-full pl-9 pr-20 text-sm font-mono font-medium`}
-                />
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#c8773a] pointer-events-none">
-                  <Icon name="scan" size={16} />
-                </span>
-                {barcodeInput ? (
-                  <button
-                    type="button"
-                    onClick={() => handleProcessBarcode(barcodeInput)}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white rounded-lg text-xs font-semibold transition-colors"
-                  >
-                    Nhập
-                  </button>
-                ) : (
-                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-mono font-semibold pointer-events-none">
-                    Scanner
-                  </span>
-                )}
-              </div>
-
-              {/* Text Search by Name / Code */}
-              <div className="relative flex-1 sm:w-64">
-                <input
-                  type="text"
-                  placeholder="Tìm tên món bánh, nước..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className={`${tInput} w-full pl-9 pr-10 text-sm`}
-                />
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                  <Icon name="search" size={16} />
-                </span>
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    title="Xoá tìm kiếm"
-                    className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 flex items-center justify-center text-slate-400 hover:text-slate-600"
-                  >
-                    <Icon name="x" size={14} />
-                  </button>
-                )}
-              </div>
             </div>
+          )}
 
-            {/* Live Scan Feedback Banner */}
-            {scanFeedback && (
-              <div
-                className={`px-3 py-1 rounded-lg text-xs font-medium flex items-center justify-between ${
-                  scanFeedback.type === 'success'
-                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                    : 'bg-rose-50 text-rose-800 border border-rose-200'
-                }`}
-              >
-                <span>{scanFeedback.message}</span>
-                <button
-                  type="button"
-                  onClick={() => setScanFeedback(null)}
-                  title="Ẩn"
-                  className="h-8 w-8 flex items-center justify-center opacity-60 hover:opacity-100 ml-2"
-                >
-                  <Icon name="x" size={12} />
-                </button>
-              </div>
-            )}
-          </div>
+          <div className="flex-1 min-h-0 flex flex-col md:flex-row">
+            {/* Danh mục: cột dọc (màn ≥ 768px), hàng vuốt ngang trên điện thoại */}
+            <nav
+              aria-label="Danh mục món"
+              className="shrink-0 md:w-[7.5rem] xl:w-40 flex md:flex-col gap-1.5 p-2 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto no-scrollbar border-b md:border-b-0 md:border-r border-slate-200"
+            >
+              {categories.map((cat) => {
+                const on = activeCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => pickCategory(cat)}
+                    aria-pressed={on}
+                    title={cat}
+                    className={`shrink-0 min-h-12 px-3 md:px-2.5 py-1.5 rounded-xl text-sm leading-tight font-semibold text-left whitespace-nowrap md:whitespace-normal touch-manipulation transition-colors ${
+                      on ? 'bg-[#1a0f07] text-white' : 'text-slate-800 bg-white md:bg-transparent hover:bg-white active:bg-slate-200'
+                    }`}
+                  >
+                    <span className="md:line-clamp-2 break-words">{cat}</span>
+                  </button>
+                );
+              })}
+            </nav>
 
-          {/* Category Tabs */}
-          <div className="px-4 py-2 short:py-1.5 bg-white border-b border-slate-200 flex items-center gap-2 overflow-x-auto no-scrollbar">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`${tChip(selectedCategory === cat)} whitespace-nowrap`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-
-          {/* Product Grid */}
-          <div className="flex-1 overflow-y-auto p-4 short:p-3 custom-scrollbar">
-            {loadingProducts ? (
-              <div className="h-40 flex items-center justify-center text-slate-400 text-xs">
-                Đang tải thực đơn...
-              </div>
-            ) : filteredProducts.length === 0 ? (
-              <div className="h-40 flex flex-col items-center justify-center text-slate-400 text-xs">
-                <span>Không tìm thấy món nào phù hợp</span>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                {filteredProducts.map((p) => {
-                  const inBasketCount =
-                    orderItems.find((i) => i.ProductId === p.Id)?.Quantity || 0;
-                  const fg = fgStock[p.Id];
-                  const fgLeft = fg ? fg.available - inBasketCount : null;
-                  const soldOut = fgLeft !== null && fgLeft <= 0;
-                  return (
-                    <div
-                      key={p.Id}
-                      onClick={() => handleAddItem(p)}
-                      aria-disabled={soldOut || shiftOpen === false}
-                      className={`relative bg-white rounded-xl p-3 short:p-2.5 border transition-colors select-none touch-manipulation flex flex-col justify-between ${
-                        soldOut || shiftOpen === false
-                          ? 'cursor-not-allowed opacity-50'
-                          : 'cursor-pointer active:scale-[0.97] active:bg-[#fdf6ec] hover:border-[#e0b48c]'
-                      } ${inBasketCount > 0 ? 'border-[#c8773a] ring-2 ring-[#c8773a]/15' : 'border-slate-200'}`}
-                    >
-                      {inBasketCount > 0 && (
-                        <span className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-[#c8773a] text-white text-sm font-bold flex items-center justify-center shadow">
-                          {inBasketCount}
-                        </span>
-                      )}
-
-                      <div>
-                        <div className="hidden xl:flex w-full h-16 rounded-lg bg-[#fdf6ec] text-[#d9a77c] items-center justify-center mb-2">
-                          <Icon
-                            name={
-                              p.Category.includes('Nước') || p.Category.includes('uống') || p.Category.includes('Trà') ||
-                              p.Category.includes('Cà phê') || p.Category.includes('Cafe')
-                                ? 'coffee'
-                                : 'cake'
-                            }
-                            size={28}
-                          />
-                        </div>
-                        <h4 className="font-semibold text-sm text-slate-800 line-clamp-2 leading-snug min-h-[2.5rem]">
-                          {p.Name}
-                        </h4>
-                      </div>
-
-                      <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-1.5">
-                        {fg ? (
-                          <span
-                            title={`Tồn ${fg.onHand}${fg.reserved ? ` · giữ cho đơn đặt ${fg.reserved}` : ''} — dùng chung với web`}
-                            className={`text-[11px] font-semibold px-1.5 py-0.5 rounded whitespace-nowrap ${
-                              fgLeft! <= 0 ? 'bg-rose-600 text-white' : fgLeft! <= 2 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
-                            }`}
-                          >
-                            {fgLeft! <= 0 ? 'Hết' : `Còn ${fgLeft}`}
+            {/* Món */}
+            <div ref={productGridRef} className="flex-1 min-w-0 overflow-y-auto p-3 short:p-2.5 custom-scrollbar">
+              {loadingProducts ? (
+                <div className="h-40 flex items-center justify-center text-slate-500 text-sm">Đang tải thực đơn...</div>
+              ) : filteredProducts.length === 0 ? (
+                <div className="h-40 flex flex-col items-center justify-center gap-3 text-slate-600 text-sm text-center">
+                  <span>{barcodeInput ? `Không có món nào khớp "${barcodeInput}"` : 'Danh mục này chưa có món'}</span>
+                  {barcodeInput && (
+                    <button type="button" className={tBtnSecondary} onClick={() => setBarcodeInput('')}>
+                      Xem lại tất cả món
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                  {filteredProducts.map((p) => {
+                    const inBasketCount = orderItems.find((i) => i.ProductId === p.Id)?.Quantity || 0;
+                    const fg = fgStock[p.Id];
+                    const fgLeft = fg ? fg.available - inBasketCount : null;
+                    const soldOut = fgLeft !== null && fgLeft <= 0;
+                    const blocked = soldOut || shiftOpen === false;
+                    return (
+                      <button
+                        key={p.Id}
+                        type="button"
+                        // Không dùng `disabled`: chạm vào món hết hàng vẫn phải báo lý do
+                        onClick={() => handleAddItem(p)}
+                        aria-disabled={blocked}
+                        className={`relative min-h-[5.75rem] short:min-h-[5.25rem] rounded-xl p-3 short:p-2.5 text-left flex flex-col justify-between gap-2 select-none touch-manipulation transition-colors ${
+                          inBasketCount > 0 ? 'ring-2 ring-[#1a0f07]' : 'ring-1 ring-slate-200'
+                        } ${blocked ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'bg-white text-slate-900 hover:ring-slate-400 active:bg-[#ffe7c7]'}`}
+                      >
+                        <span className={`font-semibold text-sm leading-snug line-clamp-2 ${inBasketCount > 0 ? 'pr-8' : ''}`}>{p.Name}</span>
+                        {inBasketCount > 0 && (
+                          <span className="absolute top-1.5 right-1.5 min-w-7 h-7 px-1.5 rounded-lg bg-[#1a0f07] text-white text-sm font-bold tabular-nums flex items-center justify-center">
+                            {inBasketCount}
                           </span>
-                        ) : (
-                          <span className="text-[11px] text-slate-400 font-medium truncate">{p.Unit}</span>
                         )}
-                        <span className="text-sm font-bold text-[#a35f2c] font-mono whitespace-nowrap">
-                          {vnd(p.SellPrice || p.CostPrice || 0)}
+                        <span className="flex items-baseline justify-between gap-1.5">
+                          <span className="text-base font-bold tabular-nums whitespace-nowrap">{vnd(p.SellPrice || p.CostPrice || 0)}</span>
+                          {fg ? (
+                            <span
+                              title={`Tồn ${fg.onHand}${fg.reserved ? ` · giữ cho đơn đặt ${fg.reserved}` : ''} — dùng chung với web`}
+                              className={`text-xs font-bold whitespace-nowrap ${
+                                fgLeft! <= 0 ? 'text-rose-800' : fgLeft! <= 2 ? 'text-amber-800' : 'text-slate-600'
+                              }`}
+                            >
+                              {fgLeft! <= 0 ? 'Hết' : `Còn ${fgLeft}`}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-slate-600 truncate">{p.Unit}</span>
+                          )}
                         </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* ================= RIGHT PANE: BASKET & BILLING ================= */}
-        <div className="w-full md:w-[22rem] lg:w-[24rem] xl:w-[26rem] shrink-0 bg-white flex flex-col h-full border-t md:border-t-0 z-10">
-          {/* Basket Header */}
-          <div className="px-4 py-3 short:py-2 bg-white border-b border-slate-200 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 text-slate-900">
-                <span className="text-[#c8773a]">
-                  <Icon name="receipt" size={18} />
-                </span>
-                <h3 className="font-semibold text-base truncate">
-                  {table ? (/^bàn/i.test(table.Name) ? table.Name : `Bàn ${table.Name}`) : 'Đơn mang về'}
-                </h3>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                {orderItems.length} món · {orderItems.reduce((a, i) => a + (Number(i.Quantity) || 0), 0)} SL
+        {/* ================= GIỎ HÀNG ================= */}
+        <div className="w-full flex-1 md:flex-none min-h-0 md:h-full md:w-[21rem] lg:w-[22.5rem] xl:w-[26rem] shrink-0 bg-white flex flex-col border-t md:border-t-0 z-10">
+          {/* Tên bàn · ⋯ · đóng */}
+          <div className="px-3 py-2.5 short:py-2 flex items-center justify-between gap-2">
+            <div className="min-w-0 pl-1">
+              <h2 className="font-bold text-lg leading-tight text-slate-900 truncate">{tableLabel}</h2>
+              <p className="text-xs text-slate-600 tabular-nums">
+                {savingOrder ? 'Đang lưu đơn...' : orderItems.length ? `${orderItems.length} món, số lượng ${totalQty}` : 'Chưa chọn món'}
               </p>
             </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              {table && (table.CurrentOrderId || activeOrder?.Id || orderItems.length > 0) && (
-                <button
-                  type="button"
-                  onClick={handleCancelTableOrder}
-                  title="Hủy đơn và trả bàn về trạng thái trống"
-                  className={`${tBtnDanger} !px-0 w-11 xl:w-auto xl:!px-3`}
-                >
-                  <Icon name="trash" size={16} />
-                  <span className="hidden xl:inline">Huỷ bàn</span>
-                </button>
-              )}
-              {table && table.CurrentOrderId && (
-                <button
-                  type="button"
-                  onClick={() => setShowMoveTableModal(true)}
-                  title="Chuyển bàn / Gộp bàn"
-                  className={`${tBtnSecondary} !px-0 w-11 xl:w-auto xl:!px-3`}
-                >
-                  <Icon name="move" size={16} />
-                  <span className="hidden xl:inline">Đổi/Gộp</span>
-                </button>
-              )}
+            <div className="relative flex items-center gap-2 shrink-0">
               <button
+                type="button"
+                onClick={() => setMenuOpen((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                aria-label="Thao tác khác"
+                title="Lưu đơn, in tạm tính, đổi bàn, huỷ bàn..."
+                className={`${tIconBtn} border border-slate-300 bg-white hover:bg-slate-50 text-slate-900`}
+              >
+                <Icon name="dots" size={22} />
+              </button>
+              <button
+                type="button"
                 onClick={handleCloseDrawer}
                 title="Đóng"
-                className={`${tIconBtn} bg-slate-100 hover:bg-slate-200 text-slate-600`}
+                aria-label="Đóng"
+                className={`${tIconBtn} bg-slate-100 hover:bg-slate-200 text-slate-900`}
               >
                 <Icon name="x" size={20} />
               </button>
+
+              {menuOpen && (
+                <>
+                  <button type="button" aria-label="Đóng danh sách thao tác" className="fixed inset-0 z-40 cursor-default" onClick={() => setMenuOpen(false)} />
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full mt-1.5 z-50 w-72 max-h-[75vh] overflow-y-auto bg-white border border-slate-300 rounded-xl shadow-xl py-1 text-slate-900"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={menuItemCls}
+                      disabled={savingOrder || orderItems.length === 0}
+                      onClick={runMenu(async () => {
+                        if (await handleSaveOrder()) triggerScanFeedback('Đã lưu đơn', 'success');
+                      })}
+                    >
+                      <Icon name="save" size={18} /> Lưu đơn
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={menuItemCls}
+                      disabled={orderItems.length === 0}
+                      onClick={runMenu(() => setShowPrintModal(true))}
+                    >
+                      <Icon name="print" size={18} /> In tạm tính
+                    </button>
+                    {table && table.CurrentOrderId && (
+                      <button type="button" role="menuitem" className={menuItemCls} onClick={runMenu(() => setShowMoveTableModal(true))}>
+                        <Icon name="move" size={18} /> Đổi bàn, gộp bàn
+                      </button>
+                    )}
+                    <div className="my-1 border-t border-slate-200" />
+                    <button type="button" role="menuitemcheckbox" aria-checked={secondaryDisplayOn} className={menuItemCls} onClick={handleToggleSecondaryOption}>
+                      <Icon name="monitor" size={18} />
+                      <span className="flex-1">Màn hình khách</span>
+                      <span className="text-xs text-slate-600">{secondaryDisplayOn ? 'Đang bật' : 'Đang tắt'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={autoFocusScanner}
+                      className={menuItemCls}
+                      onClick={() => setAutoFocusScanner((v) => !v)}
+                    >
+                      <Icon name="scan" size={18} />
+                      <span className="flex-1">Tự chọn lại ô quét</span>
+                      <span className="text-xs text-slate-600">{autoFocusScanner ? 'Đang bật' : 'Đang tắt'}</span>
+                    </button>
+                    {(orderItems.length > 0 || (table && (table.CurrentOrderId || activeOrder?.Id))) && (
+                      <div className="my-1 border-t border-slate-200" />
+                    )}
+                    {orderItems.length > 0 && (
+                      <button type="button" role="menuitem" className={`${menuItemCls} text-rose-700`} onClick={runMenu(handleClearAllItems)}>
+                        <Icon name="x" size={18} /> Xoá hết món
+                      </button>
+                    )}
+                    {table && (table.CurrentOrderId || activeOrder?.Id || orderItems.length > 0) && (
+                      <button type="button" role="menuitem" className={`${menuItemCls} text-rose-700`} onClick={runMenu(handleCancelTableOrder)}>
+                        <Icon name="trash" size={18} /> Huỷ đơn, trả bàn trống
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
-          {/* Customer Selection & Loyalty Points Card */}
-          <div className="px-3.5 py-2.5 short:py-2 bg-slate-50 border-b border-slate-200 space-y-2 short:space-y-1.5">
-            {selectedCustomer ? (
-              <div className="p-2.5 rounded-xl bg-[#fdf6ec] border border-[#f0dcc6] space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-[#c8773a]">
-                      <Icon name="user" size={15} />
-                    </span>
-                    <span className="font-semibold text-sm text-slate-900 truncate">
-                      {selectedCustomer.Name}
-                    </span>
-                    <span className="text-xs font-mono text-slate-500">
-                      ({selectedCustomer.Phone})
-                    </span>
+          {/* Khách · Ghi chú · Hóa đơn — chạm mới mở */}
+          <div className="px-3 pb-2.5 short:pb-2 border-b border-slate-200 space-y-2">
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                aria-expanded={infoPanel === 'customer'}
+                onClick={() => setInfoPanel((v) => (v === 'customer' ? null : 'customer'))}
+                className={infoBtnCls(!!(selectedCustomer || customerName), infoPanel === 'customer')}
+                title={selectedCustomer?.Name || customerName || 'Chọn khách để tích điểm'}
+              >
+                <Icon name="user" size={16} />
+                <span className="truncate">{selectedCustomer?.Name || customerName || 'Khách'}</span>
+              </button>
+              <button
+                type="button"
+                aria-expanded={infoPanel === 'note'}
+                onClick={() => setInfoPanel((v) => (v === 'note' ? null : 'note'))}
+                className={infoBtnCls(!!orderNote.trim(), infoPanel === 'note')}
+                title={orderNote || 'Ghi chú đơn hàng'}
+              >
+                <Icon name="note" size={16} />
+                <span className="truncate">{orderNote.trim() || 'Ghi chú'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setBuyerDraft(einvoiceBuyer || { fullName: customerName || '' })}
+                className={infoBtnCls(!!einvoiceBuyer, false)}
+                title={einvoiceBuyer ? `${einvoiceBuyer.legalName} — MST ${einvoiceBuyer.taxCode}` : 'Hóa đơn công ty (nhập MST)'}
+              >
+                <Icon name="receipt" size={16} />
+                <span className="truncate">{einvoiceBuyer?.taxCode || 'Hóa đơn'}</span>
+              </button>
+            </div>
+
+            {infoPanel === 'customer' && (
+              <div className="relative flex items-center gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <input
+                    type="text"
+                    autoFocus
+                    aria-label="Tìm khách theo tên hoặc số điện thoại"
+                    placeholder="Tên hoặc SĐT khách"
+                    value={customerSearch}
+                    onChange={(e) => {
+                      setCustomerSearch(e.target.value);
+                      if (!selectedCustomer) setCustomerName(e.target.value);
+                      hasUserModifiedRef.current = true;
+                    }}
+                    onFocus={() => {
+                      if (customerMatches.length > 0) setShowCustomerDropdown(true);
+                    }}
+                    className={`${tInput} w-full`}
+                  />
+                  {searchingCustomers && (
+                    <span className="absolute right-3 top-1/2 -mt-2 w-4 h-4 border-2 border-slate-300 border-t-[#c8773a] rounded-full animate-spin" />
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickAddName(customerSearch.trim());
+                    setQuickAddPhone('');
+                    setShowQuickAddCustomerModal(true);
+                  }}
+                  title="Thêm khách hàng mới"
+                  className={`${tBtnSecondary} !px-3 whitespace-nowrap`}
+                >
+                  <Icon name="plus" size={16} /> Khách mới
+                </button>
+
+                {showCustomerDropdown && customerMatches.length > 0 && (
+                  <div className="absolute left-0 right-0 top-full mt-1 bg-white rounded-xl shadow-xl border border-slate-300 z-50 divide-y divide-slate-200 max-h-60 overflow-y-auto custom-scrollbar">
+                    {customerMatches.map((c) => (
+                      <button
+                        key={c.Id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCustomer(c);
+                          setCustomerName(c.Name);
+                          setUsePointsDiscount(false);
+                          setPointsToRedeem(0);
+                          setShowCustomerDropdown(false);
+                          setCustomerSearch('');
+                          setInfoPanel(null);
+                          hasUserModifiedRef.current = true;
+                        }}
+                        className="w-full min-h-14 px-3 py-2 text-left hover:bg-slate-50 active:bg-[#ffe7c7] flex items-center justify-between gap-3 text-sm"
+                      >
+                        <span className="min-w-0">
+                          <span className="block font-semibold text-slate-900 truncate">{c.Name}</span>
+                          <span className="block text-xs text-slate-600 tabular-nums">{c.Phone}</span>
+                        </span>
+                        <span className="shrink-0 font-semibold tabular-nums">{c.Points} điểm</span>
+                      </button>
+                    ))}
                   </div>
+                )}
+              </div>
+            )}
+
+            {infoPanel === 'note' && (
+              <textarea
+                rows={2}
+                autoFocus
+                aria-label="Ghi chú đơn hàng"
+                placeholder="Ví dụ: ít đường, lấy lúc 17h"
+                value={orderNote}
+                onChange={(e) => {
+                  hasUserModifiedRef.current = true;
+                  setOrderNote(e.target.value);
+                }}
+                className="block w-full px-3 py-2 rounded-xl border border-slate-300 text-base text-slate-900 bg-white placeholder:text-slate-500 resize-none focus:outline-none focus:border-[#c8773a] focus:ring-2 focus:ring-[#c8773a]/20"
+              />
+            )}
+
+            {/* Khách đã chọn: điểm + dùng điểm */}
+            {selectedCustomer && (
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <span className="min-w-0 pl-1 leading-tight tabular-nums whitespace-nowrap">
+                  <span className="block truncate font-semibold text-slate-900">
+                    {selectedCustomer.Points} điểm
+                    <span className="font-normal text-slate-600">
+                      , {selectedCustomer.Rank === 'diamond' ? 'Kim cương' : selectedCustomer.Rank === 'vip' ? 'VIP' : 'Thành viên'}
+                    </span>
+                  </span>
+                  <span className="block truncate text-xs text-emerald-800">Cộng {pointsEarned} điểm</span>
+                </span>
+                <span className="flex items-center gap-1.5 shrink-0">
+                  {usePointsDiscount && (
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      max={selectedCustomer.Points}
+                      aria-label="Số điểm muốn dùng"
+                      value={pointsToRedeem}
+                      onChange={(e) => {
+                        setPointsToRedeem(Math.min(selectedCustomer.Points, Math.max(0, parseInt(e.target.value, 10) || 0)));
+                        hasUserModifiedRef.current = true;
+                      }}
+                      className={`${tInput} w-16 !px-1 text-center font-bold tabular-nums`}
+                    />
+                  )}
+                  {selectedCustomer.Points >= 10 && (
+                    <button
+                      type="button"
+                      aria-pressed={usePointsDiscount}
+                      title="1 điểm giảm 1.000 đ"
+                      onClick={() => {
+                        const next = !usePointsDiscount;
+                        setUsePointsDiscount(next);
+                        setPointsToRedeem(next ? Math.min(selectedCustomer.Points, Math.floor(subtotal / 1000)) : 0);
+                        hasUserModifiedRef.current = true;
+                      }}
+                      className={`${tChip(usePointsDiscount)} !px-3`}
+                    >
+                      Dùng điểm
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -1480,267 +1664,89 @@ export default function PosOrderDrawer({
                       setPointsToRedeem(0);
                       hasUserModifiedRef.current = true;
                     }}
-                    title="Bỏ chọn khách (đổi về khách lẻ)"
-                    className="h-9 w-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                    title="Bỏ chọn khách"
+                    aria-label="Bỏ chọn khách"
+                    className={`${tIconBtn} text-slate-600 hover:bg-slate-100`}
                   >
                     <Icon name="x" size={16} />
                   </button>
-                </div>
-
-                <div className="flex items-center justify-between text-xs pt-1 border-t border-[#f0dcc6]">
-                  <div className="flex items-center gap-2">
-                    <span className="px-1.5 py-0.5 bg-white border border-[#f0dcc6] text-[#a35f2c] rounded font-semibold text-[10px] uppercase">
-                      {selectedCustomer.Rank === 'diamond' ? 'Kim cương' : selectedCustomer.Rank === 'vip' ? 'VIP' : 'Thành viên'}
-                    </span>
-                    <span className="font-bold text-[#a35f2c] font-mono">{selectedCustomer.Points} điểm</span>
-                  </div>
-
-                  <span className="text-emerald-700 font-semibold text-[10px]">
-                    +{pointsEarned} điểm đơn này
-                  </span>
-                </div>
-
-                {/* Points Redemption Option */}
-                {selectedCustomer.Points >= 10 && (
-                  <div className="pt-1.5 border-t border-[#f0dcc6] flex items-center justify-between text-xs">
-                    <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 font-medium">
-                      <input
-                        type="checkbox"
-                        checked={usePointsDiscount}
-                        onChange={(e) => {
-                          const checked = e.target.checked;
-                          setUsePointsDiscount(checked);
-                          if (checked) {
-                            const maxRedeem = Math.min(selectedCustomer.Points, Math.floor(subtotal / 1000));
-                            setPointsToRedeem(maxRedeem);
-                          } else {
-                            setPointsToRedeem(0);
-                          }
-                          hasUserModifiedRef.current = true;
-                        }}
-                        className="rounded accent-[#c8773a] w-5 h-5"
-                      />
-                      <span>Dùng điểm giảm giá:</span>
-                    </label>
-
-                    {usePointsDiscount ? (
-                      <div className="flex items-center gap-1">
-                        <input
-                          type="number"
-                          min="1"
-                          max={selectedCustomer.Points}
-                          value={pointsToRedeem}
-                          onChange={(e) => {
-                            const val = Math.min(
-                              selectedCustomer.Points,
-                              Math.max(0, parseInt(e.target.value, 10) || 0)
-                            );
-                            setPointsToRedeem(val);
-                            hasUserModifiedRef.current = true;
-                          }}
-                          className="w-20 h-10 px-2 text-right font-mono font-bold text-base rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-[#c8773a]"
-                        />
-                        <span className="font-bold text-rose-600 font-mono text-xs">
-                          -{vnd(pointsToRedeem * 1000)}
-                        </span>
-                      </div>
-                    ) : (
-                      <span className="text-[11px] text-slate-500">
-                        (1 điểm = 1.000đ)
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="relative">
-                <div className="flex items-center gap-1.5">
-                  <div className="relative flex-1">
-                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                      <Icon name="search" size={15} />
-                    </span>
-                    <input
-                      type="text"
-                      placeholder="Tìm khách theo Tên hoặc SĐT để tích điểm..."
-                      value={customerSearch}
-                      onChange={(e) => {
-                        setCustomerSearch(e.target.value);
-                        setCustomerName(e.target.value);
-                        hasUserModifiedRef.current = true;
-                      }}
-                      onFocus={() => {
-                        if (customerMatches.length > 0) setShowCustomerDropdown(true);
-                      }}
-                      className={`${tInput} w-full pl-8 pr-3 text-sm`}
-                    />
-                    {searchingCustomers && (
-                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border-2 border-slate-300 border-t-[#c8773a] rounded-full animate-spin" />
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuickAddName(customerSearch.trim());
-                      setQuickAddPhone('');
-                      setShowQuickAddCustomerModal(true);
-                    }}
-                    title="Thêm nhanh khách hàng mới vào hệ thống"
-                    className={`${tBtnSecondary} !px-3 whitespace-nowrap`}
-                  >
-                    <Icon name="plus" size={16} />
-                    <span>Khách mới</span>
-                  </button>
-                </div>
-
-                {/* Autocomplete Dropdown */}
-                {showCustomerDropdown && customerMatches.length > 0 && (
-                  <div className="absolute left-0 right-0 top-full mt-1 bg-white rounded-xl shadow-xl border border-slate-200 z-50 overflow-hidden divide-y divide-slate-100 max-h-48 overflow-y-auto custom-scrollbar">
-                    {customerMatches.map((c) => (
-                      <div
-                        key={c.Id}
-                        onClick={() => {
-                          setSelectedCustomer(c);
-                          setCustomerName(c.Name);
-                          setShowCustomerDropdown(false);
-                          setCustomerSearch('');
-                          hasUserModifiedRef.current = true;
-                        }}
-                        className="min-h-12 p-2.5 hover:bg-slate-50 active:bg-[#fdf6ec] cursor-pointer flex items-center justify-between text-sm transition-colors"
-                      >
-                        <div>
-                          <div className="font-bold text-slate-800 flex items-center gap-1.5">
-                            <span>{c.Name}</span>
-                            <span className="text-[10px] font-mono text-slate-500 font-normal">
-                              ({c.Phone})
-                            </span>
-                          </div>
-                          <span className="text-[10px] text-slate-400 block font-mono">
-                            Mã: {c.CustomerCode}
-                          </span>
-                        </div>
-                        <div className="text-right">
-                          <span className="font-bold font-mono text-[#a35f2c] block text-xs">{c.Points} điểm</span>
-                          <span className="text-[9px] uppercase font-bold text-slate-400">
-                            {c.Rank}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                </span>
               </div>
             )}
-
-            {/* Multiline Order Note Textarea */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px] text-slate-500 font-medium">
-                <span className="font-medium text-slate-600">Ghi chú đơn hàng</span>
-                {orderItems.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleClearAllItems}
-                    title="Xóa tất cả món đang chọn trên bàn"
-                    className="min-h-9 px-2 rounded-lg text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 flex items-center gap-1"
-                  >
-                    <Icon name="trash" size={13} />
-                    <span>Xoá hết món</span>
-                  </button>
-                )}
-              </div>
-              <textarea
-                rows={2}
-                placeholder="Ví dụ: Bánh dặn ít đường, dặn shipper giao lúc 17h, viết chữ Chúc Mừng Sinh Nhật..."
-                value={orderNote}
-                onChange={(e) => {
-                  hasUserModifiedRef.current = true;
-                  setOrderNote(e.target.value);
-                }}
-                className="w-full px-3 py-2 short:py-1.5 short:h-10 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#c8773a] focus:ring-2 focus:ring-[#c8773a]/20 bg-white placeholder:text-slate-400 text-slate-800 resize-y leading-relaxed"
-              />
-            </div>
           </div>
 
-          {/* Items List */}
-          <div className="flex-1 min-h-[7rem] overflow-y-auto p-3 short:p-2 space-y-2.5 short:space-y-2 custom-scrollbar">
+          {/* Món trong đơn */}
+          <div className="flex-1 min-h-[7rem] overflow-y-auto px-3 custom-scrollbar divide-y divide-slate-200">
             {orderItems.length === 0 ? (
-              <div className="h-48 flex flex-col items-center justify-center text-slate-400 text-xs text-center p-4">
-                <span className="mb-2 text-slate-300">
-                  <Icon name="bag" size={32} />
-                </span>
-                <span>Chưa có món nào trong đơn.</span>
-                <span className="text-[11px] text-slate-400 mt-1">
-                  Nhấp vào món ở cột trái để thêm vào đơn.
-                </span>
+              <div className="h-full min-h-[7rem] flex items-center justify-center text-slate-600 text-sm text-center px-6">
+                Quét mã hoặc chạm vào món để thêm vào đơn
               </div>
             ) : (
               orderItems.map((it, idx) => {
                 const pct = it.DiscountPercent ?? null;
                 const hasLegacy = !pct && (Number(it.Discount) || 0) > 0;
                 return (
-                  <div key={idx} className="p-2.5 rounded-xl border border-slate-200 bg-white space-y-2">
-                    {/* Tên · thành tiền */}
-                    <div className="flex items-start justify-between gap-2">
+                  <div key={idx} className="py-3 short:py-2.5 space-y-2">
+                    <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-semibold text-sm text-slate-800 leading-tight line-clamp-2">{it.ProductName}</p>
-                        <p className="text-xs text-slate-500 mt-0.5">
+                        <p className="font-semibold text-sm text-slate-900 leading-snug line-clamp-2">{it.ProductName}</p>
+                        <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
                           {vnd(it.Price)}/{it.Unit}
                         </p>
                       </div>
-                      <div className="text-right shrink-0">
-                        <p className="font-bold text-sm text-slate-900 font-mono">{vnd(it.Subtotal)}</p>
-                        {(Number(it.Discount) || 0) > 0 && (
-                          <p className="text-[11px] text-slate-400 font-mono line-through">{vnd(it.Quantity * it.Price)}</p>
-                        )}
+                      <div className="text-right shrink-0 tabular-nums">
+                        <p className="font-bold text-base leading-snug text-slate-900">{vnd(it.Subtotal)}</p>
+                        {(Number(it.Discount) || 0) > 0 && <p className="text-xs text-slate-600 line-through">{vnd(it.Quantity * it.Price)}</p>}
                       </div>
                     </div>
 
-                    {/* − SL + · CK % · Ghi chú · Bỏ món — các nút cùng cỡ 40px */}
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => handleUpdateQty(idx, -1)}
-                        className={`${tIconBtn} !h-10 !w-10 bg-slate-100 hover:bg-slate-200 text-slate-700`}
+                        aria-label={`Bớt 1 ${it.ProductName}`}
+                        className={`${tIconBtn} bg-slate-100 hover:bg-slate-200 text-slate-900`}
                       >
-                        −
+                        <Icon name="minus" size={18} />
                       </button>
-                      <span className="font-bold font-mono text-base text-slate-800 w-8 text-center">{it.Quantity}</span>
+                      <span className="font-bold tabular-nums text-lg text-slate-900 min-w-8 text-center">{it.Quantity}</span>
                       <button
                         type="button"
                         onClick={() => handleUpdateQty(idx, 1)}
-                        className={`${tIconBtn} !h-10 !w-10 bg-[#fdf6ec] hover:bg-[#f7e6d2] text-[#a35f2c]`}
+                        aria-label={`Thêm 1 ${it.ProductName}`}
+                        className={`${tIconBtn} bg-slate-100 hover:bg-slate-200 text-slate-900`}
                       >
-                        +
+                        <Icon name="plus" size={18} />
                       </button>
                       <button
                         type="button"
                         onClick={() => setPctOpenIdx((v) => (v === idx ? null : idx))}
-                        title="Chiết khấu % cho món này"
-                        className={`h-10 min-w-[3.5rem] px-2 ml-1 rounded-xl border text-sm font-semibold font-mono touch-manipulation ${
-                          pct || hasLegacy
-                            ? 'border-[#e0b48c] bg-[#fdf6ec] text-[#a35f2c]'
-                            : 'border-slate-300 bg-white text-slate-500'
+                        title="Giảm giá % cho món này"
+                        aria-expanded={pctOpenIdx === idx}
+                        className={`h-11 min-w-[3.5rem] px-2 ml-auto rounded-xl text-sm font-semibold tabular-nums touch-manipulation ${
+                          pct || hasLegacy ? 'bg-[#ffe7c7] text-[#6b3a10]' : 'text-slate-700 hover:bg-slate-100'
                         }`}
                       >
-                        {pct ? `−${pct}%` : hasLegacy ? `−${vnd(it.Discount)}` : 'CK %'}
+                        {pct ? `−${pct}%` : hasLegacy ? `−${vnd(it.Discount)}` : 'Giảm'}
                       </button>
                       <button
                         type="button"
                         onClick={() => setNoteOpenIdx((v) => (v === idx ? null : idx))}
                         title="Ghi chú món"
-                        className={`${tIconBtn} !h-10 !w-10 border ${
-                          it.Note ? 'border-[#e0b48c] bg-[#fdf6ec] text-[#a35f2c]' : 'border-slate-300 bg-white text-slate-500'
-                        }`}
+                        aria-label="Ghi chú món"
+                        aria-expanded={!!it.Note || noteOpenIdx === idx}
+                        className={`${tIconBtn} ${it.Note ? 'bg-[#ffe7c7] text-[#6b3a10]' : 'text-slate-700 hover:bg-slate-100'}`}
                       >
-                        <Icon name="note" size={16} />
+                        <Icon name="note" size={18} />
                       </button>
                       <button
                         type="button"
                         onClick={() => handleRemoveItem(idx)}
                         title="Bỏ món"
-                        className={`${tIconBtn} !h-10 !w-10 ml-auto text-slate-400 hover:text-rose-600 hover:bg-rose-50`}
+                        aria-label={`Bỏ ${it.ProductName}`}
+                        className={`${tIconBtn} text-slate-700 hover:text-rose-700 hover:bg-rose-50`}
                       >
-                        <Icon name="trash" size={16} />
+                        <Icon name="trash" size={18} />
                       </button>
                     </div>
 
@@ -1761,36 +1767,38 @@ export default function PosOrderDrawer({
                             </button>
                           ))}
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs text-slate-500">Khác:</span>
-                          <input
-                            type="number"
-                            inputMode="decimal"
-                            min={0}
-                            max={100}
-                            value={pct ?? ''}
-                            onChange={(e) => handleUpdatePct(idx, e.target.value)}
-                            placeholder="%"
-                            className="h-10 w-20 px-2 rounded-xl border border-slate-300 text-base text-center font-mono focus:outline-none focus:border-[#c8773a]"
-                          />
-                          <span className="text-xs text-slate-500">%</span>
-                          <button type="button" className={`${tBtnSecondary} !min-h-10 ml-auto`} onClick={() => setPctOpenIdx(null)}>
+                        <div className="flex items-center gap-2 text-sm text-slate-700">
+                          <label className="flex items-center gap-2">
+                            Mức khác
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min={0}
+                              max={100}
+                              value={pct ?? ''}
+                              onChange={(e) => handleUpdatePct(idx, e.target.value)}
+                              className={`${tInput} w-20 text-center tabular-nums`}
+                            />
+                            %
+                          </label>
+                          <button type="button" className={`${tBtnSecondary} ml-auto`} onClick={() => setPctOpenIdx(null)}>
                             Xong
                           </button>
                         </div>
                       </div>
                     )}
 
-                    {/* Note input — hiện khi đã có ghi chú hoặc bấm nút ghi chú */}
+                    {/* Hiện khi đã có ghi chú hoặc bấm nút ghi chú */}
                     {(it.Note || noteOpenIdx === idx) && (
-                    <input
-                      type="text"
-                      autoFocus={noteOpenIdx === idx && !it.Note}
-                      placeholder="Ghi chú món (ít đường, hâm nóng...)"
-                      value={it.Note || ''}
-                      onChange={(e) => handleUpdateNote(idx, e.target.value)}
-                      className="w-full h-10 px-3 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:bg-white focus:border-[#c8773a] text-slate-600"
-                    />
+                      <input
+                        type="text"
+                        autoFocus={noteOpenIdx === idx && !it.Note}
+                        aria-label={`Ghi chú ${it.ProductName}`}
+                        placeholder="Ví dụ: ít đường, hâm nóng"
+                        value={it.Note || ''}
+                        onChange={(e) => handleUpdateNote(idx, e.target.value)}
+                        className={`${tInput} w-full text-sm`}
+                      />
                     )}
                   </div>
                 );
@@ -1798,164 +1806,87 @@ export default function PosOrderDrawer({
             )}
           </div>
 
-          {/* Billing Summary */}
-          <div className="p-4 short:p-2.5 bg-slate-50 border-t border-slate-200 space-y-2 short:space-y-1.5 text-xs">
-            <div className="flex justify-between text-slate-600 text-sm">
-              <span>Tiền món:</span>
-              <span className="font-semibold font-mono">{vnd(grossAmount)}</span>
-            </div>
-
-            {lineDiscount > 0 && (
-              <div className="flex justify-between text-rose-600 text-sm">
-                <span>Chiết khấu món:</span>
-                <span className="font-semibold font-mono">−{vnd(lineDiscount)}</span>
+          {/* Tổng tiền + thanh toán */}
+          <div className="p-3 short:p-2.5 border-t-2 border-[#1a0f07] space-y-1.5 text-sm tabular-nums">
+            {(lineDiscount > 0 || discountAmount > 0 || pointsDiscount > 0) && (
+              <div className="flex justify-between text-slate-700">
+                <span>Tiền món</span>
+                <span className="font-semibold">{vnd(grossAmount)}</span>
               </div>
             )}
-
+            {lineDiscount > 0 && (
+              <div className="flex justify-between text-rose-700">
+                <span>Giảm giá món</span>
+                <span className="font-semibold">−{vnd(lineDiscount)}</span>
+              </div>
+            )}
             {/* Giảm giá cả đơn kiểu cũ (đơn tạo trước khi đổi sang chiết khấu % từng món) — chỉ hiện để bỏ */}
             {discountAmount > 0 && (
-              <div className="flex items-center justify-between text-rose-600 text-sm">
-                <span>Giảm giá đơn (cũ):</span>
+              <div className="flex items-center justify-between text-rose-700">
+                <span>Giảm giá đơn (cũ)</span>
                 <span className="flex items-center gap-2">
-                  <span className="font-semibold font-mono">−{vnd(discountAmount)}</span>
+                  <span className="font-semibold">−{vnd(discountAmount)}</span>
                   <button
                     type="button"
                     onClick={() => {
                       hasUserModifiedRef.current = true;
                       setDiscountAmount(0);
                     }}
-                    className="h-8 px-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-600"
+                    className="h-10 px-3 rounded-lg border border-slate-300 bg-white font-semibold text-slate-800"
                   >
                     Bỏ
                   </button>
                 </span>
               </div>
             )}
-
             {pointsDiscount > 0 && (
-              <div className="flex justify-between text-rose-600 text-sm">
-                <span>Dùng {pointsToRedeem} điểm:</span>
-                <span className="font-semibold font-mono">−{vnd(pointsDiscount)}</span>
+              <div className="flex justify-between text-rose-700">
+                <span>Dùng {pointsToRedeem} điểm</span>
+                <span className="font-semibold">−{vnd(pointsDiscount)}</span>
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-2 text-slate-600">
-              <span className="shrink-0">Hóa đơn công ty:</span>
-              {einvoiceBuyer ? (
-                <button
-                  type="button"
-                  onClick={() => setBuyerDraft(einvoiceBuyer)}
-                  className="min-w-0 truncate text-right text-[11px] font-semibold text-slate-800 hover:underline"
-                  title={`${einvoiceBuyer.legalName} — MST ${einvoiceBuyer.taxCode}`}
-                >
-                  {einvoiceBuyer.legalName} · {einvoiceBuyer.taxCode}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setBuyerDraft({ fullName: customerName || '' })}
-                  className="min-h-10 px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-sm text-slate-600 touch-manipulation"
-                >
-                  + Nhập MST
-                </button>
-              )}
-            </div>
-
-            <div className="flex justify-between items-baseline pt-2 short:pt-1.5 border-t border-slate-200">
+            <div className="flex justify-between items-baseline gap-3 px-1">
               <span className="font-semibold text-slate-800 text-base">Tổng cộng</span>
-              <span className="font-bold text-2xl short:text-xl text-slate-900 font-mono">
-                {vnd(finalAmount)}
-              </span>
+              <span className="font-extrabold text-[28px] leading-tight tracking-tight text-slate-900">{vnd(finalAmount)}</span>
             </div>
 
-            {/* Action Buttons */}
-            <div className="grid grid-cols-2 short:grid-cols-[1fr_1fr_auto] gap-2 pt-2 short:pt-1">
-              <button
-                type="button"
-                onClick={() => handleSaveOrder()}
-                disabled={savingOrder || orderItems.length === 0}
-                className={tBtnSecondary}
-              >
-                <Icon name="save" size={16} />
-                {savingOrder ? (
-                  'Đang lưu...'
-                ) : (
-                  <>
-                    <span className="xl:hidden">Lưu đơn</span>
-                    <span className="hidden xl:inline">Lưu / Tạm tính</span>
-                  </>
+            {shiftOpen === false ? (
+              <div className="rounded-xl bg-rose-50 p-2 pl-3 flex items-center justify-between gap-3 text-rose-800 font-semibold">
+                <span>Chưa mở ca nên chưa bán được</span>
+                {canAccess('pos-shifts') && (
+                  <button
+                    type="button"
+                    className={tBtnPrimary}
+                    onClick={async () => {
+                      await handleCloseDrawer();
+                      setActivePage('pos-shifts');
+                    }}
+                  >
+                    Mở ca
+                  </button>
                 )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowPrintModal(true)}
-                disabled={orderItems.length === 0}
-                className={tBtnSecondary}
-              >
-                <Icon name="print" size={16} />
-                <span className="xl:hidden">In tạm</span>
-                <span className="hidden xl:inline">In bill tạm</span>
-              </button>
-
-              {/* Màn thấp: gộp nút bật/tắt màn hình phụ vào hàng này để tiết kiệm chiều cao */}
-              <button
-                type="button"
-                onClick={handleToggleSecondaryOption}
-                className={`${tIconBtn} hidden short:flex relative border border-slate-300 bg-white hover:bg-slate-50 text-slate-600`}
-                title={`Màn hình phụ (2 màn): ${secondaryDisplayOn ? 'đang bật' : 'đang tắt'} — bấm để ${secondaryDisplayOn ? 'tắt' : 'bật'}`}
-              >
-                <Icon name="monitor" size={18} />
-                <span
-                  className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${secondaryDisplayOn ? 'bg-emerald-500' : 'bg-slate-300'}`}
-                />
-              </button>
-            </div>
-
-            {/* Secondary Display Toggle Option */}
-            <div className="flex short:hidden items-center justify-between px-1 pt-1.5 pb-0.5 text-[11px] text-slate-500">
-              <span className="flex items-center gap-1.5 font-medium">
-                <Icon name="monitor" size={14} />
-                <span>Màn hình phụ (2 màn)</span>
-              </span>
-              <button
-                type="button"
-                onClick={handleToggleSecondaryOption}
-                className="min-h-10 px-3 rounded-lg font-semibold text-xs flex items-center gap-1.5 border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 touch-manipulation"
-                title="Bật/Tắt tự động mở màn hình phụ khi ấn Tiền mặt hoặc Quét QR"
-              >
-                <span className={`w-2 h-2 rounded-full ${secondaryDisplayOn ? 'bg-emerald-500' : 'bg-slate-300'}`} />
-                <span>{secondaryDisplayOn ? 'Bật' : 'Tắt'}</span>
-              </button>
-            </div>
-
-            {shiftOpen === false && (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 font-medium">
-                Chưa mở ca bán hàng — không thể bán / thanh toán. Mở ca ở POS → Ca bán hàng.
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleOpenPayment('cash')}
+                  disabled={orderItems.length === 0 || savingOrder}
+                  className={`${tBtnPrimary} !px-2 min-h-14 short:min-h-12 text-base`}
+                >
+                  <Icon name="cash" size={20} /> Tiền mặt
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenPayment('qr')}
+                  disabled={orderItems.length === 0 || savingOrder}
+                  className={`${tBtnPrimary} !px-2 min-h-14 short:min-h-12 text-base`}
+                >
+                  <Icon name="qr" size={20} /> Chuyển khoản
+                </button>
               </div>
             )}
-
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => handleOpenPayment('cash')}
-                disabled={orderItems.length === 0 || shiftOpen === false}
-                className={`${tBtnPrimary} min-h-14 short:min-h-12 text-base`}
-              >
-                <Icon name="cash" size={20} />
-                <span>Tiền mặt</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleOpenPayment('qr')}
-                disabled={orderItems.length === 0 || shiftOpen === false}
-                className={`${tBtnPrimary} min-h-14 short:min-h-12 text-base`}
-              >
-                <Icon name="qr" size={20} />
-                <span>Chuyển khoản</span>
-              </button>
-            </div>
           </div>
         </div>
       </div>
@@ -2028,7 +1959,7 @@ export default function PosOrderDrawer({
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl border border-slate-200 space-y-4">
             <h3 className="font-semibold text-base text-slate-900">
-              Đổi bàn / Gộp bàn ({table?.Name})
+              Đổi bàn, gộp bàn ({table?.Name})
             </h3>
 
             <div className="flex gap-2">
@@ -2049,7 +1980,7 @@ export default function PosOrderDrawer({
             </div>
 
             <div>
-              <label className="block text-xs text-slate-500 mb-1">Chọn bàn đích</label>
+              <label className="block text-sm text-slate-700 mb-1">Chọn bàn đích</label>
               <select
                 value={targetTableId}
                 onChange={(e) => setTargetTableId(Number(e.target.value) || '')}
@@ -2098,7 +2029,7 @@ export default function PosOrderDrawer({
                 <span className="text-[#c8773a]">
                   <Icon name="user" size={18} />
                 </span>
-                <h3 className="font-semibold text-sm text-slate-900">Thêm nhanh khách hàng</h3>
+                <h3 className="font-semibold text-base text-slate-900">Thêm khách hàng</h3>
               </div>
               <button
                 type="button"
@@ -2112,7 +2043,7 @@ export default function PosOrderDrawer({
 
             <form onSubmit={handleQuickAddCustomer} className="space-y-3">
               <div>
-                <label className="block text-xs text-slate-500 mb-1">
+                <label className="block text-sm text-slate-700 mb-1">
                   Họ và tên khách hàng <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -2126,7 +2057,7 @@ export default function PosOrderDrawer({
               </div>
 
               <div>
-                <label className="block text-xs text-slate-500 mb-1">
+                <label className="block text-sm text-slate-700 mb-1">
                   Số điện thoại <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -2135,7 +2066,7 @@ export default function PosOrderDrawer({
                   placeholder="0912xxxxxx"
                   value={quickAddPhone}
                   onChange={(e) => setQuickAddPhone(e.target.value)}
-                  className={`${tInput} w-full h-12 font-mono`}
+                  className={`${tInput} w-full h-12 tabular-nums`}
                 />
               </div>
 
@@ -2152,7 +2083,7 @@ export default function PosOrderDrawer({
                   disabled={quickAddSaving}
                   className={tBtnPrimary}
                 >
-                  {quickAddSaving ? 'Đang lưu...' : 'Lưu & Chọn Ngay'}
+                  {quickAddSaving ? 'Đang lưu...' : 'Lưu và chọn khách'}
                 </button>
               </div>
             </form>
