@@ -7,7 +7,7 @@ import { safeHeaderValue, toLocalDateStr, ceilMoney } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
 import { DecimalInput } from '@/components/shared/DecimalInput';
 
-import { Icon } from '@/components/shared/ui';
+import { inputCls, fieldCls, labelCls, btnPrimary, btnSecondary, rowIconBtn, rowIconBtnDanger, Icon, Modal, fmtMoney } from '@/components/shared/ui';
 import DateInput from '@/components/shared/DateInput';
 interface InvoiceVoucherModalProps {
   isOpen: boolean;
@@ -647,470 +647,260 @@ export default function InvoiceVoucherModal({
 
   if (!isOpen) return null;
 
+  const needApproval = currentModule === 'warehouse' || !['admin', 'manager', 'ketoan', 'accountant'].includes((user?.Role || '').toLowerCase());
+  const supplierMissing = type === 'in' && partner.trim() !== '' && !supplierId;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-      <div className="bg-white border border-slate-200 text-slate-800 w-full max-w-5xl max-h-[92vh] flex flex-col rounded-lg shadow-xl overflow-hidden">
-        {/* Modal Header */}
-        <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">
-                {isEdit ? 'Sửa Chứng từ Kho' : 'Lập Chứng từ Kho Mới'}
-              </h2>
-              <p className="text-xs text-slate-500">
-                {type === 'in' ? 'Phiếu Nhập Kho (Mẫu 01-VT)' : 'Phiếu Xuất Kho (Mẫu 02-VT)'} • TT 99/2025/TT-BTC
-              </p>
-            </div>
+    <Modal
+      title={`${isEdit ? 'Sửa' : 'Lập'} phiếu ${type === 'in' ? 'nhập' : 'xuất'} kho`}
+      subtitle={needApproval ? 'Lưu xong phiếu chờ kế toán duyệt, duyệt rồi mới vào sổ kho' : `Mẫu ${type === 'in' ? '01' : '02'}-VT`}
+      onClose={onClose}
+      width="max-w-5xl"
+      footer={
+        <div className="w-full flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="min-w-0">
+            <p className="text-xl font-extrabold tabular-nums leading-tight">{fmtMoney(totalAmount)} ₫</p>
+            <p className="text-xs text-slate-600">{toVietnameseWords(totalAmount)}</p>
           </div>
-          <button
-            onClick={onClose}
-            title="Đóng"
-            className="h-7 w-7 shrink-0 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center"
-          >
-            <Icon name="x" />
-          </button>
+          <div className="flex items-center gap-2 ml-auto">
+            <button type="button" onClick={onClose} className={btnSecondary}>
+              Huỷ
+            </button>
+            <button type="button" disabled={saving} onClick={handleSave} className={btnPrimary}>
+              {saving ? 'Đang lưu...' : 'Lưu phiếu'}
+            </button>
+          </div>
         </div>
-
-        {/* Accounting approval notice */}
-        <div className="px-6 py-2 bg-[#fdf6ec] border-b border-[#e8c9a8] text-[#a35f2c] text-[11px] flex items-center gap-2">
-          <span>
-            Quy trình kho: Tất cả phiếu nhập/xuất kho lập từ bộ phận Kho đều ở trạng thái <strong>Chờ kế toán duyệt</strong> trước khi chính thức ghi nhận vào sổ kho và phân bổ lô FIFO.
-          </span>
-        </div>
-
-        {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
-          {/* Violations Warning Alert */}
-          {violations.length > 0 && (
-            <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs space-y-1">
-              <div className="font-bold flex items-center gap-1.5 text-red-800">
-                <span>Cảnh báo vi phạm dòng thời gian FIFO:</span>
-              </div>
+      }
+    >
+      <div className="p-4 md:p-5 space-y-5 text-[13px]">
+        {violations.length > 0 && (
+          <div role="alert" className="rounded-xl bg-[#fbd9d6] text-[#8c1d16] px-4 py-3">
+            <p className="font-bold">Kho không đủ hàng tại ngày xuất</p>
+            <ul className="mt-1 space-y-0.5 list-disc pl-5">
               {violations.map((v, i) => (
-                <p key={i} className="pl-5 list-disc">
-                  • {v}
-                </p>
+                <li key={i}>{v}</li>
               ))}
-            </div>
-          )}
-
-          {type === 'in' && !isEdit && aiRead && (
-            <div className="rounded-lg border border-dashed border-slate-300 p-3 space-y-2 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-slate-600">Có ảnh hóa đơn / phiếu giao hàng của nhà cung cấp? AI đọc và điền sẵn NCC, ngày, các dòng hàng — kiểm tra lại trước khi lưu.</span>
-                <label className={`px-3 py-2 rounded-lg border border-slate-300 font-semibold cursor-pointer hover:bg-slate-50 ${aiReading ? 'opacity-50 pointer-events-none' : ''}`}>
-                  {aiReading ? 'AI đang đọc ảnh…' : 'Đọc ảnh hóa đơn (AI)'}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = '';
-                      if (f) handleAiReadInvoice(f);
-                    }}
-                  />
-                </label>
-              </div>
-              {aiReview && (aiReview.notes.length > 0 || aiReview.lines.length > 0) && (
-                <div className="rounded-md bg-amber-50 text-amber-800 p-2.5 space-y-1.5">
-                  {aiReview.notes.map((n, i) => (
-                    <div key={i}>• {n}</div>
-                  ))}
-                  {aiReview.lines.map((l) => (
-                    <div key={l.index}>
-                      • Dòng {l.index + 1} &quot;{l.rawName}&quot;: {l.warning}
-                      {l.candidates.length > 0 && (
-                        <span className="ml-1">
-                          — chọn:{' '}
-                          {l.candidates.map((c) => (
-                            <button key={c.id} type="button" onClick={() => pickAiCandidate(l.index, c.id)} className="ml-1 underline font-semibold hover:text-amber-950">
-                              {c.name} ({c.unit})
-                            </button>
-                          ))}
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Master Form Section */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-slate-50/80 p-4 rounded-lg border border-slate-200">
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                Loại chứng từ
-              </label>
-              <select
-                disabled={isEdit}
-                value={type}
-                onChange={(e) => setType(e.target.value as 'in' | 'out')}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-              >
-                <option value="in">Nhập kho</option>
-                <option value="out">Xuất kho</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                Số chứng từ
-              </label>
-              <input
-                type="text"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:border-[#c8773a]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                Ngày hạch toán
-              </label>
-              <DateInput
-                value={invDate}
-                onChange={(e) => setInvDate(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                {type === 'in' ? 'Nhà cung cấp / Đối tác' : 'Người nhận / Bộ phận'}
-              </label>
-              <input
-                list="invoice-suppliers-datalist"
-                type="text"
-                value={partner}
-                onChange={(e) => setPartner(e.target.value)}
-                placeholder={type === 'in' ? 'Chọn hoặc nhập tên NCC' : 'Bếp bánh / Phân xưởng'}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-              />
-              <datalist id="invoice-suppliers-datalist">
-                {suppliers.map((s) => (
-                  <option key={s.Id} value={s.Name}>
-                    {s.Phone ? `SĐT: ${s.Phone}` : ''}
-                  </option>
-                ))}
-              </datalist>
-
-              {type === 'in' && partner.trim() !== '' && !supplierId && (
-                <div className="mt-1 text-[11px] text-rose-700">
-                  Chưa có trong danh mục Nhà cung cấp — chọn đúng tên trong danh sách gợi ý, nếu không phiếu không vào được Sổ công nợ.
-                </div>
-              )}
-              {type === 'in' && currentDebt !== null && (
-                <div className="flex items-center gap-1.5 mt-1 text-[11px]">
-                  <span className="text-slate-500">Công nợ hiện tại:</span>
-                  <span
-                    className={`font-mono font-bold ${
-                      currentDebt > 0
-                        ? 'text-rose-600'
-                        : currentDebt < 0
-                        ? 'text-[#c8773a]'
-                        : 'text-emerald-600'
-                    }`}
-                  >
-                    {ceilMoney(currentDebt).toLocaleString('vi-VN')} ₫
-                  </span>
-                  {currentDebt > 0 && (
-                    <span className="text-[10px] text-rose-500 font-semibold">(Chưa thanh toán)</span>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="md:col-span-3">
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                Diễn giải / Lý do
-              </label>
-              <input
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Nhập ghi chú hoặc lý do nhập/xuất"
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                URL Ảnh đính kèm
-              </label>
-              <input
-                type="text"
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="https://..."
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-              />
-            </div>
+            </ul>
           </div>
+        )}
 
-          {/* Quick BOM loading for Export */}
-          {type === 'out' && (
-            <div className="bg-[#fdf6ec] border border-[#e8c9a8] p-3 rounded-lg flex items-center gap-3 text-xs text-slate-800">
-              <span className="font-semibold text-[#a35f2c]">Xuất theo công thức bánh (BOM):</span>
-              <select
-                value={selectedRecipeId}
-                onChange={(e) => setSelectedRecipeId(Number(e.target.value))}
-                className="bg-white border border-[#e8c9a8] rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-              >
-                <option value={0}>-- Chọn công thức bánh --</option>
-                {recipes.map((r) => (
-                  <option key={r.Id} value={r.Id}>
-                    {r.Name}
-                  </option>
-                ))}
-              </select>
-              <div className="flex items-center gap-1.5">
-                <span className="text-slate-600">Số mẻ:</span>
-                <DecimalInput
-                  min={0.1}
-                  step={0.5}
-                  value={recipeYield}
-                  onChange={(val) => setRecipeYield(val || 1)}
-                  className="w-16 bg-white border border-[#e8c9a8] rounded-lg px-2 py-1.5 text-center text-xs text-slate-800"
+        {type === 'in' && !isEdit && aiRead && (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <label className={`${btnSecondary} cursor-pointer focus-within:ring-2 focus-within:ring-[#c8773a]/40 ${aiReading ? 'opacity-50 pointer-events-none' : ''}`}>
+                <Icon name="camera" /> {aiReading ? 'Đang đọc ảnh...' : 'Điền từ ảnh hoá đơn'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (f) handleAiReadInvoice(f);
+                  }}
                 />
-              </div>
-              <button
-                type="button"
-                onClick={handleApplyRecipe}
-                className="px-3 py-1.5 bg-[#c8773a] hover:bg-[#b0652d] text-white rounded-lg font-medium transition-colors"
-              >
-                Áp dụng định mức
+              </label>
+              <span className="text-slate-600">AI đọc nhà cung cấp, ngày và các dòng hàng. Kiểm tra lại trước khi lưu.</span>
+            </div>
+            {aiReview && (aiReview.notes.length > 0 || aiReview.lines.length > 0) && (
+              <ul className="rounded-xl bg-[#ffe7c7] text-[#6b3a10] py-3 pr-4 pl-8 space-y-1.5 list-disc">
+                {aiReview.notes.map((n, i) => (
+                  <li key={i}>{n}</li>
+                ))}
+                {aiReview.lines.map((l) => (
+                  <li key={l.index}>
+                    Dòng {l.index + 1} &quot;{l.rawName}&quot;: {l.warning}
+                    {l.candidates.length > 0 && (
+                      <span>
+                        . Chọn:
+                        {l.candidates.map((c) => (
+                          <button key={c.id} type="button" onClick={() => pickAiCandidate(l.index, c.id)} className="ml-2 underline font-semibold">
+                            {c.name} ({c.unit})
+                          </button>
+                        ))}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-3">
+          <div className="col-span-2">
+            <label className={labelCls} htmlFor="inv-partner">
+              {type === 'in' ? 'Nhà cung cấp *' : 'Người nhận / bộ phận'}
+            </label>
+            <input
+              id="inv-partner"
+              list="invoice-suppliers-datalist"
+              type="text"
+              value={partner}
+              onChange={(e) => setPartner(e.target.value)}
+              placeholder={type === 'in' ? 'Gõ để chọn trong danh mục' : 'VD: Bếp bánh'}
+              aria-invalid={supplierMissing}
+              className={`${fieldCls} ${supplierMissing ? '!border-[#c2362b]' : ''}`}
+            />
+            <datalist id="invoice-suppliers-datalist">
+              {suppliers.map((s) => (
+                <option key={s.Id} value={s.Name}>
+                  {s.Phone ? `SĐT: ${s.Phone}` : ''}
+                </option>
+              ))}
+            </datalist>
+            {supplierMissing && <p className="mt-1 text-xs text-[#8c1d16]">Chưa có trong danh mục Nhà cung cấp. Chọn đúng tên gợi ý, nếu không phiếu không vào được Sổ công nợ.</p>}
+            {type === 'in' && currentDebt !== null && (
+              <p className="mt-1 text-xs text-slate-600">
+                {currentDebt > 0 ? 'Đang nợ' : currentDebt < 0 ? 'Đã trả dư' : 'Không còn nợ'}
+                {currentDebt !== 0 && <b className={`ml-1 tabular-nums ${currentDebt > 0 ? 'text-[#8c1d16]' : 'text-[#1f5e3a]'}`}>{fmtMoney(Math.abs(currentDebt))} ₫</b>}
+              </p>
+            )}
+          </div>
+          <div>
+            <label className={labelCls}>Ngày hạch toán</label>
+            <DateInput value={invDate} onChange={(e) => setInvDate(e.target.value)} className={fieldCls} />
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="inv-code">Số phiếu</label>
+            <input id="inv-code" type="text" value={code} onChange={(e) => setCode(e.target.value)} className={`${fieldCls} tabular-nums`} />
+          </div>
+          <div className="col-span-2">
+            <label className={labelCls} htmlFor="inv-note">Diễn giải</label>
+            <input id="inv-note" type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Lý do nhập, xuất" className={fieldCls} />
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="inv-image">Link ảnh chứng từ</label>
+            <input id="inv-image" type="text" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://..." className={fieldCls} />
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="inv-type">Loại phiếu</label>
+            <select id="inv-type" disabled={isEdit} value={type} onChange={(e) => setType(e.target.value as 'in' | 'out')} className={fieldCls}>
+              <option value="in">Nhập kho</option>
+              <option value="out">Xuất kho</option>
+            </select>
+          </div>
+        </div>
+
+        {type === 'out' && recipes.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#f4efe8] px-4 py-3">
+            <span className="font-semibold">Lấy theo công thức</span>
+            <select value={selectedRecipeId} onChange={(e) => setSelectedRecipeId(Number(e.target.value))} className={`${inputCls} max-w-[16rem]`} aria-label="Công thức bánh">
+              <option value={0}>Chọn bánh</option>
+              {recipes.map((r) => (
+                <option key={r.Id} value={r.Id}>
+                  {r.Name}
+                </option>
+              ))}
+            </select>
+            <DecimalInput min={0.1} step={0.5} value={recipeYield} onChange={(val) => setRecipeYield(val || 1)} className={`${inputCls} w-20 text-right`} />
+            <span>mẻ</span>
+            <button type="button" onClick={handleApplyRecipe} className={btnSecondary}>
+              Điền nguyên liệu
+            </button>
+          </div>
+        )}
+
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 className="font-bold">
+              Hàng hoá
+              {unitReloadNotice && <span className="ml-3 font-normal text-[#1f5e3a]">{unitReloadNotice}</span>}
+            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              {type === 'out' && (
+                <button type="button" disabled={fetchingFifo} onClick={handleRefreshFifoPrices} className={btnSecondary} title="Lấy đơn giá của lô cũ nhất còn hàng cho mọi dòng">
+                  {fetchingFifo ? 'Đang lấy giá...' : 'Lấy giá theo lô'}
+                </button>
+              )}
+              <button type="button" disabled={reloadingUnits} onClick={handleReloadUnits} className={btnSecondary} title="Lấy lại đơn vị tính mới nhất từ danh mục cho mọi dòng">
+                {reloadingUnits ? 'Đang nạp...' : 'Nạp lại đơn vị tính'}
               </button>
             </div>
-          )}
+          </div>
 
-          {/* Detail Grid */}
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <div className="flex items-center gap-2">
-                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Chi tiết Hàng hóa & Nguyên vật liệu
-                </h3>
-                {unitReloadNotice && (
-                  <span className="text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-300 px-2.5 py-0.5 rounded-full font-medium flex items-center gap-1 animate-fade-in">
-                    <span>{unitReloadNotice}</span>
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={reloadingUnits}
-                  onClick={handleReloadUnits}
-                  className="h-7 px-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-50"
-                  title="Tải lại đơn vị tính mặc định mới nhất từ danh mục sản phẩm cho tất cả các dòng mà không cần xóa đi"
-                >
-                  <span className={reloadingUnits ? 'inline-block animate-spin' : ''}>
-                    <Icon name="refresh" size={12} />
-                  </span>
-                  <span>{reloadingUnits ? 'Đang nạp ĐVT...' : 'Reload ĐVT từ danh mục'}</span>
-                </button>
-                {type === 'out' && (
-                  <button
-                    type="button"
-                    disabled={fetchingFifo}
-                    onClick={handleRefreshFifoPrices}
-                    className="px-3 py-1 bg-[#fdf6ec] hover:bg-[#f7e9d7] text-[#a35f2c] border border-[#e8c9a8] rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors disabled:opacity-50"
-                    title="Truy vấn đơn giá của các lô cũ nhất còn tồn theo nguyên tắc FIFO cho tất cả các dòng"
-                  >
-                    <span>{fetchingFifo ? 'Đang lấy giá...' : 'Lấy giá xuất theo lô FIFO'}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={addRow}
-                  className="px-3 py-1 bg-white hover:bg-slate-50 text-[#a35f2c] border border-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1"
-                >
-                  <span>Thêm dòng</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="bg-slate-100 text-slate-600 border-b border-slate-200 font-semibold">
-                    <th className="p-2.5 w-10 text-center">#</th>
-                    <th className="p-2.5">Tên sản phẩm / Nguyên liệu</th>
-                    <th className="p-2.5 w-32 text-center" title="Đơn vị tính mặc định theo danh mục sản phẩm (nhấn để tải lại)">
-                      <div className="flex items-center justify-center gap-1">
-                        <span>ĐVT mặc định</span>
-                        <button
-                          type="button"
-                          disabled={reloadingUnits}
-                          onClick={handleReloadUnits}
-                          title="Tải lại ĐVT từ danh mục sản phẩm cho các dòng"
-                          className="text-slate-400 hover:text-[#c8773a] active:scale-95 transition-colors text-xs p-0.5 rounded hover:bg-slate-200"
-                        >
-                          <span className={reloadingUnits ? 'inline-block animate-spin' : ''}>
-                    <Icon name="refresh" size={12} />
-                  </span>
-                        </button>
-                      </div>
-                    </th>
-                    <th className="p-2.5 w-28 text-right">Số lượng</th>
-                    <th className="p-2.5 w-32 text-right">Đơn giá (₫)</th>
-                    <th className="p-2.5 w-36 text-right">Thành tiền (₫)</th>
-                    {type === 'in' && <th className="p-2.5 w-32">Hạn sử dụng</th>}
-                    <th className="p-2.5 w-10 text-center"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {details.map((d, index) => {
-                    const subtotal = Number(d.Amount || 0) * Number(d.Price || 0);
-                    return (
-                      <tr key={index} className="hover:bg-slate-50">
-                        <td className="p-2 text-center text-slate-400">{index + 1}</td>
-                        <td className="p-2">
-                          <input
-                            type="text"
-                            list="productList"
-                            autoComplete="off"
-                            value={d.ProductName}
-                            onChange={(e) => handleProductChange(index, e.target.value)}
-                            onBlur={() => handleProductBlur(index)}
-                            placeholder="Gõ hoặc chọn tên sản phẩm"
-                            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-                          />
-                          {type === 'out' && d.BatchInfo && (
-                            <div className="mt-1 flex items-center gap-1 text-[11px] text-[#a35f2c] bg-[#fdf6ec] px-2 py-0.5 rounded border border-[#e8c9a8] w-fit">
-                              <span className="font-mono font-medium">{d.BatchInfo}</span>
-                            </div>
-                          )}
-                        </td>
-                        <td className="p-2">
-                          <div className="relative flex items-center">
-                            <input
-                              type="text"
-                              readOnly
-                              tabIndex={-1}
-                              value={d.Unit || '—'}
-                              title={`Đơn vị tính mặc định: ${d.Unit || '—'} (Cố định theo danh mục sản phẩm)`}
-                              className="w-full bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5 pr-7 text-xs text-center text-slate-700 font-semibold cursor-not-allowed select-none focus:outline-none"
-                            />
-                            <button
-                              type="button"
-                              disabled={reloadingUnits || !d.ProductName}
-                              onClick={() => handleReloadRowUnit(index)}
-                              className="absolute right-1 text-slate-400 hover:text-[#c8773a] transition-colors p-1 rounded disabled:opacity-25"
-                              title="Tải lại ĐVT dòng này từ danh mục sản phẩm"
-                            >
-                              <Icon name="refresh" size={12} />
-                            </button>
-                          </div>
-                        </td>
-                        <td className="p-2 text-right">
-                          <DecimalInput
-                            min={0}
-                            value={d.Amount}
-                            onChange={(val) =>
-                              handleDetailChange(index, 'Amount', val)
-                            }
-                            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-right text-slate-800 font-medium"
-                            placeholder="0"
-                          />
-                        </td>
-                        <td className="p-2 text-right">
-                          <DecimalInput
-                            min={0}
-                            value={d.Price}
-                            onChange={(val) =>
-                              handleDetailChange(index, 'Price', val)
-                            }
-                            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-right text-slate-800"
-                            placeholder="0"
-                          />
-                        </td>
-                        <td className="p-2 text-right font-mono font-semibold text-slate-900">
-                          {ceilMoney(subtotal).toLocaleString('vi-VN')}
-                        </td>
-                        {type === 'in' && (
-                          <td className="p-2">
-                            <DateInput
-                              value={d.ExpDate || ''}
-                              onChange={(e) =>
-                                handleDetailChange(index, 'ExpDate', e.target.value || null)
-                              }
-                              className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs text-slate-800"
-                            />
-                          </td>
-                        )}
-                        <td className="p-2 text-center">
-                          <button
-                            type="button"
-                            onClick={() => removeRow(index)}
-                            title="Xoá dòng"
-                            className="p-1 rounded text-slate-400 hover:text-rose-700 hover:bg-rose-50"
-                          >
-                            <Icon name="trash" />
+          <div className="md:overflow-x-auto">
+            <table className={`block md:table w-full text-left ${type === 'in' ? 'md:min-w-[46rem]' : 'md:min-w-[40rem]'}`}>
+              <thead className="hidden md:table-header-group text-xs text-[#5b4a3b]">
+                <tr>
+                  <th className="pb-1 pr-2 font-semibold">Tên hàng</th>
+                  <th className="pb-1 pr-2 w-20 font-semibold" title="Theo danh mục kho">ĐVT</th>
+                  <th className="pb-1 pr-2 w-28 text-right font-semibold">Số lượng</th>
+                  <th className="pb-1 pr-2 w-32 text-right font-semibold">Đơn giá (₫)</th>
+                  <th className="pb-1 pr-2 w-32 text-right font-semibold">Thành tiền</th>
+                  {type === 'in' && <th className="pb-1 pr-2 w-36 font-semibold">Hạn dùng</th>}
+                  <th className="w-9" />
+                </tr>
+              </thead>
+              <tbody className="block md:table-row-group">
+                {details.map((d, index) => (
+                  <tr key={index} className="grid grid-cols-6 gap-x-2 md:table-row align-top py-3 border-t border-[#e6dccf] md:border-0">
+                    <td className="col-span-5 md:py-1 md:pr-2">
+                      <input
+                        type="text"
+                        list="productList"
+                        autoComplete="off"
+                        value={d.ProductName}
+                        onChange={(e) => handleProductChange(index, e.target.value)}
+                        onBlur={() => handleProductBlur(index)}
+                        placeholder="Gõ hoặc chọn tên hàng"
+                        aria-label={`Tên hàng dòng ${index + 1}`}
+                        className={fieldCls}
+                      />
+                      {type === 'out' && d.BatchInfo && <p className="mt-0.5 text-xs text-slate-600">{d.BatchInfo}</p>}
+                    </td>
+                    <td className="order-2 md:order-none col-span-2 pt-5 md:py-1 md:pr-2">
+                      <span className="h-9 flex items-center gap-0.5 font-semibold">
+                        <span className="truncate" title={d.Unit || undefined}>{d.Unit}</span>
+                        {d.ProductName && (
+                          <button type="button" disabled={reloadingUnits} onClick={() => handleReloadRowUnit(index)} className={rowIconBtn} title="Nạp lại đơn vị tính dòng này" aria-label="Nạp lại đơn vị tính dòng này">
+                            <Icon name="refresh" size={12} />
                           </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-
-              <datalist id="productList">
-                {productList.map((p) => (
-                  <option key={p.Id} value={p.Name}>
-                    {p.Code ? `[${p.Code}] ` : ''}{p.Name} (ĐVT: {p.Unit || 'kg'} | Tồn: {p.StockQty} {p.Unit || 'kg'})
-                  </option>
+                        )}
+                      </span>
+                    </td>
+                    <td className="order-2 md:order-none col-span-2 md:py-1 md:pr-2">
+                      <span className="md:hidden block pt-2 text-xs text-[#5b4a3b]">Số lượng</span>
+                      <DecimalInput min={0} value={d.Amount} onChange={(val) => handleDetailChange(index, 'Amount', val)} className={`${fieldCls} text-right font-semibold`} placeholder="0" />
+                    </td>
+                    <td className="order-2 md:order-none col-span-2 md:py-1 md:pr-2">
+                      <span className="md:hidden block pt-2 text-xs text-[#5b4a3b]">Đơn giá (₫)</span>
+                      <DecimalInput min={0} value={d.Price} onChange={(val) => handleDetailChange(index, 'Price', val)} className={`${fieldCls} text-right`} placeholder="0" />
+                    </td>
+                    <td className="order-4 md:order-none col-span-3 col-end-7 md:py-1 md:pr-2">
+                      <span className="md:hidden block pt-2 text-right text-xs text-[#5b4a3b]">Thành tiền</span>
+                      <span className="h-9 flex items-center justify-end tabular-nums font-semibold">{fmtMoney(Number(d.Amount || 0) * Number(d.Price || 0))}</span>
+                    </td>
+                    {type === 'in' && (
+                      <td className="order-3 md:order-none col-span-3 md:py-1 md:pr-2">
+                      <span className="md:hidden block pt-2 text-xs text-[#5b4a3b]">Hạn dùng</span>
+                        <DateInput value={d.ExpDate || ''} onChange={(e) => handleDetailChange(index, 'ExpDate', e.target.value || null)} className={fieldCls} />
+                      </td>
+                    )}
+                    <td className="order-1 md:order-none col-span-1 py-1.5 text-right">
+                      <button type="button" onClick={() => removeRow(index)} title="Bỏ dòng này" aria-label="Bỏ dòng này" className={rowIconBtnDanger}>
+                        <Icon name="x" />
+                      </button>
+                    </td>
+                  </tr>
                 ))}
-              </datalist>
-            </div>
+              </tbody>
+            </table>
           </div>
-
-          {/* Summary Row */}
-          <div className="bg-slate-50 border border-slate-200 p-4 rounded-lg flex flex-col md:flex-row justify-between items-center gap-4">
-            <div>
-              <span className="text-xs text-slate-500">Bằng chữ: </span>
-              <span className="text-xs font-semibold text-slate-700 italic">
-                {toVietnameseWords(totalAmount)}
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-xs text-slate-500 uppercase font-semibold">Tổng cộng:</span>
-              <span className="text-xl font-bold font-mono text-[#c8773a]">
-                {ceilMoney(totalAmount).toLocaleString('vi-VN')} ₫
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Modal Footer */}
-        <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-medium transition-colors"
-          >
-            Hủy bỏ
+          <button type="button" onClick={addRow} className={`${btnSecondary} mt-2`}>
+            <Icon name="plus" /> Thêm dòng
           </button>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={handleSave}
-            className="px-5 py-2 bg-[#c8773a] hover:bg-[#b0652d] text-white rounded-lg text-xs font-semibold shadow-lg transition-colors disabled:opacity-50 flex items-center gap-2"
-          >
-            {saving ? (
-              <>
-                <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                <span>Đang lưu...</span>
-              </>
-            ) : (
-              <span>Lưu chứng từ</span>
-            )}
-          </button>
+          <datalist id="productList">
+            {productList.map((p) => (
+              <option key={p.Id} value={p.Name}>
+                {p.Code ? `[${p.Code}] ` : ''}
+                {p.Name} (ĐVT: {p.Unit || 'kg'} | Tồn: {p.StockQty} {p.Unit || 'kg'})
+              </option>
+            ))}
+          </datalist>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

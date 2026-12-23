@@ -27,6 +27,7 @@ import {
   theadCls,
   toolbarCls,
 } from "@/components/shared/ui";
+import { ItemName, Segmented, Tabs } from "@/components/shared/controls";
 import { fmtShort } from "./taskTypes";
 import ProductionPlanTab from "./ProductionPlanTab";
 import FgOpeningTab from "./FgOpeningTab";
@@ -56,7 +57,15 @@ interface Movement {
   Name: string;
   Unit: string;
   Qty: number;
-  Kind: "opening" | "task_in" | "task_out" | "pos_sale" | "adjust" | "waste";
+  Kind:
+    | "opening"
+    | "task_in"
+    | "task_out"
+    | "pos_sale"
+    | "adjust"
+    | "waste"
+    | "transfer_in"
+    | "transfer_out";
   RefType: string | null;
   RefCode: string | null;
   StepKey: string | null;
@@ -127,6 +136,8 @@ const KIND_LABELS: Record<Movement["Kind"], string> = {
   pos_sale: "Bán tại quầy (POS)",
   adjust: "Kiểm kê",
   waste: "Huỷ hàng",
+  transfer_in: "Nhận chuyển kho",
+  transfer_out: "Chuyển sang kho khác",
 };
 const WASTE_REASONS = [
   "Hết hạn sử dụng",
@@ -153,7 +164,7 @@ function ExpiryBadge({ item }: { item?: ExpiryItem }) {
   if (item.NearQty > 0)
     return <Badge tone="amber">Sắp hết hạn {fmtQty(item.NearQty)}</Badge>;
   return item.NextLastDay ? (
-    <span className="text-[11px] text-slate-400">
+    <span className="text-xs text-slate-500">
       dùng đến {ddmm(item.NextLastDay)}
     </span>
   ) : null;
@@ -285,42 +296,25 @@ export default function FinishedGoodsPage() {
     };
   }, [rows, expiry]);
 
-  const tabBtn = (id: typeof tab, label: string, count?: number) => (
-    <button
-      type="button"
-      onClick={() => setTab(id)}
-      className={`h-8 px-3 text-xs font-medium border-b-2 flex items-center gap-1.5 ${
-        tab === id
-          ? "border-[#c8773a] text-slate-900"
-          : "border-transparent text-slate-500 hover:text-slate-800"
-      }`}
-    >
-      {label}
-      {!!count && (
-        <span className="px-1.5 rounded-full bg-rose-100 text-rose-700 text-[10px]">
-          {count}
-        </span>
-      )}
-    </button>
-  );
+  const tabs: [typeof tab, string][] = [
+    ["stock", "Tồn kho"],
+    [
+      "expiry",
+      stats.expiredItems ? `Hạn dùng (${stats.expiredItems} hết hạn)` : "Hạn dùng",
+    ],
+    ["waste", "Huỷ hàng"],
+    ["vouchers", "Lịch sử nhập hàng bán"],
+    ["plan", "Gợi ý sản xuất"],
+    ["opening", "Khai báo tồn đầu"],
+  ];
+  if (stores.length > 1) tabs.splice(4, 0, ["transfers", "Chuyển hàng"]);
 
   return (
     <div className={pageCls}>
+      <div className="shrink-0 bg-white border-b border-[#e6dccf] px-2 md:px-3">
+        <Tabs value={tab} onChange={setTab} options={tabs} />
+      </div>
       <div className={toolbarCls}>
-        <div className="flex items-center gap-1">
-          {tabBtn("stock", "Tồn kho")}
-          {tabBtn("opening", "Khai báo tồn đầu")}
-          {tabBtn("vouchers", "Lịch sử nhập hàng bán")}
-          {tabBtn("expiry", "Hạn dùng", stats.expiredItems)}
-          {tabBtn("waste", "Huỷ hàng")}
-          {tabBtn("plan", "Gợi ý sản xuất")}
-          {stores.length > 1 && tabBtn("transfers", "Chuyển hàng")}
-          {stores.length > 1 && (
-            <span className="ml-2 text-xs text-slate-500" title="Đổi kho ở ô chọn cửa hàng góc trên màn hình">
-              Kho: <b className="text-slate-800">{storeName}</b>
-            </span>
-          )}
-        </div>
         <div className="flex flex-wrap items-center gap-2">
           {tab === "stock" && (
             <>
@@ -339,10 +333,20 @@ export default function FinishedGoodsPage() {
               <SearchInput
                 value={search}
                 onChange={setSearch}
-                placeholder="Tìm mã, tên món..."
+                placeholder="Mã, tên món"
               />
             </>
           )}
+          {stores.length > 1 && (
+            <span
+              className="text-[13px] text-slate-600"
+              title="Đổi kho ở ô chọn cửa hàng góc trên màn hình"
+            >
+              Kho <b className="text-[#1a0f07]">{storeName}</b>
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           {canEdit && (
             <button
               className={btnSecondary}
@@ -350,7 +354,7 @@ export default function FinishedGoodsPage() {
             >
               <Icon name="settings" /> Cài đặt hạn dùng
               {expiry && (
-                <span className="text-slate-400">
+                <span className="text-slate-500">
                   ({expiry.settings.defaultDays} ngày)
                 </span>
               )}
@@ -363,17 +367,16 @@ export default function FinishedGoodsPage() {
       </div>
 
       {stats.expiredItems > 0 && tab !== "waste" && (
-        <div className="px-4 py-2 bg-rose-50 border-b border-rose-200 text-xs text-rose-800 flex flex-wrap items-center gap-2">
+        <div className="shrink-0 px-4 md:px-5 py-2 bg-[#fbd9d6] text-[13px] text-[#8c1d16] flex flex-wrap items-center gap-2 mb-3">
           <Icon name="alert" />
           <span>
-            <b>{stats.expiredItems}</b> món đã HẾT HẠN (
+            <b>{stats.expiredItems}</b> món đã hết hạn (
             {fmtQty(stats.expiredQty)} cái, giá vốn{" "}
-            {fmtMoney(stats.expiredValue)}đ) — đã tự ẩn khỏi web, cần mang đi
-            huỷ.
+            {fmtMoney(stats.expiredValue)} ₫). Web đã tự ẩn, cần mang đi huỷ.
           </span>
           {canEdit && (
             <button
-              className={`${btnPrimary} !h-7 ml-auto`}
+              className={`${btnPrimary} ml-auto`}
               onClick={() => setWasteConfirm("all")}
             >
               <Icon name="trash" /> Huỷ tất cả hàng hết hạn
@@ -412,11 +415,11 @@ export default function FinishedGoodsPage() {
               }
             />
             <Kpi
-              label={`Sắp hết hạn (≤ ${expiry?.settings.warnDays ?? 1} ngày)`}
+              label={`Sắp hết hạn`}
               value={stats.nearItems}
               hint={
                 stats.nearQty
-                  ? `${fmtQty(stats.nearQty)} cái — ưu tiên bán trước`
+                  ? `${fmtQty(stats.nearQty)} cái, nên bán trước`
                   : undefined
               }
               tone={stats.nearItems ? "text-[#a35f2c]" : "text-slate-900"}
@@ -434,34 +437,31 @@ export default function FinishedGoodsPage() {
             />
           </KpiGrid>
 
-          <div className="flex-1 flex flex-col lg:flex-row min-h-0">
-            <div className="flex-1 overflow-auto custom-scrollbar min-h-[240px]">
+          <div className="flex-none md:flex-1 flex flex-col xl:flex-row md:min-h-0 md:overflow-y-auto xl:overflow-visible">
+            <div className="flex-none xl:flex-1 overflow-x-auto xl:overflow-auto custom-scrollbar bg-white md:[&_tr>*:first-child]:pl-5">
               {loading && !rows.length ? (
                 <div className="py-16 text-xs">
                   <Spinner />
                 </div>
               ) : (
-                <table className="w-full text-xs">
+                <table className="w-full text-[13px]">
                   <thead className={theadCls}>
                     <tr>
                       <th className={`${thCls} text-left`}>Món</th>
-                      <th className={`${thCls} text-left hidden md:table-cell`}>
-                        ĐVT
-                      </th>
                       <th
-                        className={`${thCls} text-right hidden md:table-cell`}
+                        className={`${thCls} text-right whitespace-nowrap hidden 2xl:table-cell`}
                       >
                         Đã nhập
                       </th>
                       <th
-                        className={`${thCls} text-right hidden md:table-cell`}
+                        className={`${thCls} text-right whitespace-nowrap hidden 2xl:table-cell`}
                       >
                         Đã xuất
                       </th>
                       <th className={`${thCls} text-right`}>Tồn</th>
                       <th className={`${thCls} text-left`}>Hạn dùng</th>
                       <th
-                        className={`${thCls} text-right hidden md:table-cell`}
+                        className={`${thCls} text-right whitespace-nowrap hidden md:table-cell`}
                       >
                         Giá trị tồn
                       </th>
@@ -486,53 +486,54 @@ export default function FinishedGoodsPage() {
                           }
                         >
                           <td className={tdCls}>
-                            <div className="font-medium text-slate-800">
-                              {r.Name} {!r.IsActive && <Badge>Ngừng bán</Badge>}
-                            </div>
-                            <div className="text-[11px] text-slate-400">
-                              {r.Code}
-                              {r.Category ? ` · ${r.Category}` : ""}
-                            </div>
+                            <ItemName
+                              name={
+                                <>
+                                  {r.Name}{" "}
+                                  {!r.IsActive && <Badge>Ngừng bán</Badge>}
+                                </>
+                              }
+                              code={r.Code}
+                              sub={r.Category}
+                            />
                           </td>
                           <td
-                            className={`${tdCls} hidden md:table-cell text-slate-500`}
-                          >
-                            {r.Unit}
-                          </td>
-                          <td
-                            className={`${tdCls} text-right font-mono hidden md:table-cell text-slate-500`}
+                            className={`${tdCls} text-right tabular-nums hidden 2xl:table-cell text-slate-500`}
                           >
                             {r.InQty ? fmtQty(r.InQty) : ""}
                           </td>
                           <td
-                            className={`${tdCls} text-right font-mono hidden md:table-cell text-slate-500`}
+                            className={`${tdCls} text-right tabular-nums hidden 2xl:table-cell text-slate-500`}
                           >
                             {r.OutQty ? fmtQty(r.OutQty) : ""}
                           </td>
                           <td
-                            className={`${tdCls} text-right font-mono font-semibold ${
+                            className={`${tdCls} text-right tabular-nums whitespace-nowrap font-bold ${
                               r.Qty < 0
                                 ? "text-rose-700"
                                 : r.Qty > 0
                                   ? "text-slate-900"
-                                  : "text-slate-300"
+                                  : "text-slate-500"
                             }`}
                           >
-                            {fmtQty(r.Qty)}
+                            {fmtQty(r.Qty)}{" "}
+                            <span className="font-normal text-slate-600">
+                              {r.Unit}
+                            </span>
                           </td>
                           <td className={tdCls}>
-                            <div className="flex flex-col items-start gap-0.5">
+                            <div className="flex flex-col items-start gap-0.5 whitespace-nowrap">
                               <ExpiryBadge item={ex} />
                               {ex && (
-                                <span className="text-[10px] text-slate-400">
+                                <span className="text-xs text-slate-500">
                                   hạn {ex.EffectiveDays} ngày
-                                  {ex.ShelfLifeDays ? "" : " (mặc định)"}
+                                  {ex.ShelfLifeDays ? "" : ", mặc định"}
                                 </span>
                               )}
                             </div>
                           </td>
                           <td
-                            className={`${tdCls} text-right font-mono hidden md:table-cell`}
+                            className={`${tdCls} text-right tabular-nums hidden md:table-cell`}
                           >
                             {r.Qty > 0 && r.CostPrice
                               ? fmtMoney(r.Qty * r.CostPrice)
@@ -545,7 +546,7 @@ export default function FinishedGoodsPage() {
                             >
                               <div className="flex gap-1 justify-end">
                                 <button
-                                  className={`${btnSecondary} !h-7`}
+                                  className={btnSecondary}
                                   onClick={() =>
                                     setAdjusting({ row: r, mode: "count" })
                                   }
@@ -553,7 +554,7 @@ export default function FinishedGoodsPage() {
                                   Kiểm kê
                                 </button>
                                 <button
-                                  className={`${btnSecondary} !h-7`}
+                                  className={btnSecondary}
                                   disabled={r.Qty <= 0}
                                   onClick={() =>
                                     setAdjusting({ row: r, mode: "waste" })
@@ -571,7 +572,7 @@ export default function FinishedGoodsPage() {
                       <tr>
                         <td
                           colSpan={8}
-                          className="py-10 text-center text-slate-400"
+                          className="py-10 text-center text-slate-500"
                         >
                           Không có món
                         </td>
@@ -583,7 +584,7 @@ export default function FinishedGoodsPage() {
             </div>
 
             {/* Sổ phát sinh */}
-            <aside className="lg:w-[400px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-200 bg-white flex flex-col min-h-[220px] lg:min-h-0">
+            <aside className="xl:w-[340px] 2xl:w-[400px] shrink-0 border-t xl:border-t-0 xl:border-l border-slate-200 bg-white flex flex-col min-h-[220px] xl:min-h-0">
               <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h3 className="text-xs font-semibold text-slate-800 truncate">
@@ -591,7 +592,7 @@ export default function FinishedGoodsPage() {
                       ? `Thẻ kho: ${selected.Name}`
                       : "Phát sinh gần đây"}
                   </h3>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-xs text-slate-500">
                     {selected
                       ? "Bấm lại dòng để xem tất cả"
                       : "Chọn 1 món để xem thẻ kho"}
@@ -608,7 +609,7 @@ export default function FinishedGoodsPage() {
                     className="px-4 py-2 border-b border-slate-50 text-xs flex gap-3"
                   >
                     <span
-                      className={`w-14 shrink-0 text-right font-mono font-semibold ${m.Qty < 0 ? "text-rose-700" : "text-emerald-700"}`}
+                      className={`w-14 shrink-0 text-right tabular-nums font-semibold ${m.Qty < 0 ? "text-rose-700" : "text-emerald-700"}`}
                     >
                       {m.Qty > 0 ? "+" : ""}
                       {fmtQty(m.Qty)}
@@ -620,13 +621,13 @@ export default function FinishedGoodsPage() {
                         )}
                         {KIND_LABELS[m.Kind]}
                         {m.RefCode && (
-                          <span className="font-mono text-slate-400">
+                          <span className="tabular-nums text-slate-500">
                             {" "}
                             · {m.RefCode}
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-slate-400 truncate">
+                      <div className="text-xs text-slate-500 truncate">
                         {m.CreatedBy} · {fmtShort(m.CreatedAt)}
                         {m.Note ? ` · ${m.Note}` : ""}
                       </div>
@@ -634,7 +635,7 @@ export default function FinishedGoodsPage() {
                   </div>
                 ))}
                 {!moves.length && !movesLoading && (
-                  <p className="px-4 py-8 text-center text-xs text-slate-400">
+                  <p className="px-4 py-8 text-center text-xs text-slate-500">
                     Chưa có phát sinh
                   </p>
                 )}
@@ -789,7 +790,7 @@ function ExpiryTab({
           onClick={() => setStatus("ok")}
         />
       </KpiGrid>
-      <div className="px-4 py-2 bg-white border-b border-slate-200 flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+      <div className="shrink-0 px-4 md:px-5 py-2 bg-white border-b border-slate-200 flex flex-wrap items-center gap-3 text-xs text-slate-500">
         <SearchInput
           value={search}
           onChange={setSearch}
@@ -802,7 +803,7 @@ function ExpiryTab({
         </span>
       </div>
       <div className="flex-1 overflow-auto custom-scrollbar">
-        <table className="w-full text-xs">
+        <table className="w-full text-[13px]">
           <thead className={theadCls}>
             <tr>
               <th className={`${thCls} text-left`}>Món</th>
@@ -828,7 +829,7 @@ function ExpiryTab({
                 <td className={tdCls}>
                   <div className="font-medium text-slate-800">{l.Name}</div>
                   {l.Category && (
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-xs text-slate-500">
                       {l.Category}
                     </div>
                   )}
@@ -836,7 +837,7 @@ function ExpiryTab({
                 <td className={`${tdCls} text-slate-600`}>
                   {fmtShort(l.ProducedAt)}
                 </td>
-                <td className={`${tdCls} text-slate-600 font-mono`}>
+                <td className={`${tdCls} text-slate-600 tabular-nums`}>
                   {ddmm(l.LastDay)}
                 </td>
                 <td className={tdCls}>
@@ -852,17 +853,17 @@ function ExpiryTab({
                     {daysLeftLabel(l.DaysLeft)}
                   </Badge>
                 </td>
-                <td className={`${tdCls} text-right font-mono font-semibold`}>
+                <td className={`${tdCls} text-right tabular-nums font-semibold`}>
                   {fmtQty(l.Qty)}{" "}
-                  <span className="font-normal text-slate-400">{l.Unit}</span>
+                  <span className="font-normal text-slate-500">{l.Unit}</span>
                 </td>
                 <td
-                  className={`${tdCls} text-right font-mono hidden md:table-cell`}
+                  className={`${tdCls} text-right tabular-nums hidden md:table-cell`}
                 >
                   {l.CostPrice ? fmtMoney(l.Qty * l.CostPrice) : ""}
                 </td>
                 <td
-                  className={`${tdCls} text-slate-400 font-mono hidden md:table-cell`}
+                  className={`${tdCls} text-slate-500 tabular-nums hidden md:table-cell`}
                 >
                   {l.Source}
                 </td>
@@ -870,7 +871,7 @@ function ExpiryTab({
                   <td className={tdCls}>
                     {l.Status === "expired" && (
                       <button
-                        className={`${btnSecondary} !h-7`}
+                        className={btnSecondary}
                         onClick={() => onWaste([l.MenuItemId])}
                       >
                         Huỷ
@@ -882,7 +883,7 @@ function ExpiryTab({
             ))}
             {!lots.length && (
               <tr>
-                <td colSpan={8} className="py-10 text-center text-slate-400">
+                <td colSpan={8} className="py-10 text-center text-slate-500">
                   Không có lô hàng nào
                 </td>
               </tr>
@@ -894,11 +895,11 @@ function ExpiryTab({
                 <td className={tdCls} colSpan={4}>
                   Cộng {lots.length} lô
                 </td>
-                <td className={`${tdCls} text-right font-mono`}>
+                <td className={`${tdCls} text-right tabular-nums`}>
                   {fmtQty(totals.qty)}
                 </td>
                 <td
-                  className={`${tdCls} text-right font-mono hidden md:table-cell`}
+                  className={`${tdCls} text-right tabular-nums hidden md:table-cell`}
                 >
                   {fmtMoney(totals.value)}
                 </td>
@@ -991,35 +992,28 @@ function WasteTab({
 
   return (
     <>
-      <div className="px-4 py-2 bg-white border-b border-slate-200 flex flex-wrap items-center gap-2">
-        <div className="flex rounded-md border border-slate-300 overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setView("ledger")}
-            className={`px-3 h-8 text-xs ${view === "ledger" ? "bg-[#fdf6ec] text-[#a35f2c] font-semibold" : "bg-white text-slate-600 hover:bg-slate-50"}`}
-          >
-            Sổ huỷ theo món
-          </button>
-          <button
-            type="button"
-            onClick={() => setView("tasks")}
-            className={`px-3 h-8 text-xs border-l border-slate-300 ${view === "tasks" ? "bg-[#fdf6ec] text-[#a35f2c] font-semibold" : "bg-white text-slate-600 hover:bg-slate-50"}`}
-          >
-            Việc huỷ hàng (ảnh)
-          </button>
-        </div>
+      <div className="shrink-0 px-4 md:px-5 py-2 bg-white border-b border-slate-200 flex flex-wrap items-center gap-2">
+        <Segmented
+          label="Kiểu xem"
+          value={view}
+          onChange={setView}
+          options={[
+            ["ledger", "Theo món"],
+            ["tasks", "Theo việc, có ảnh"],
+          ]}
+        />
         {canEdit && view === "ledger" && (
           <button className={btnSecondary} onClick={onNew}>
             <Icon name="plus" /> Ghi huỷ hàng
           </button>
         )}
-        <span className="text-[11px] text-slate-500 ml-auto">Từ</span>
+        <span className="text-xs text-slate-500 ml-auto">Từ</span>
         <DateInput
           className={inputCls}
           value={from}
           onChange={(e) => setFrom(e.target.value)}
         />
-        <span className="text-[11px] text-slate-500">đến</span>
+        <span className="text-xs text-slate-500">đến</span>
         <DateInput
           className={inputCls}
           value={to}
@@ -1071,7 +1065,7 @@ function WasteTab({
                 <Spinner />
               </div>
             ) : (
-              <table className="w-full text-xs">
+              <table className="w-full text-[13px]">
                 <thead className={theadCls}>
                   <tr>
                     <th className={`${thCls} text-left`}>Thời gian</th>
@@ -1099,23 +1093,23 @@ function WasteTab({
                         {m.Name}
                       </td>
                       <td
-                        className={`${tdCls} text-right font-mono text-rose-700`}
+                        className={`${tdCls} text-right tabular-nums text-rose-700`}
                       >
                         {fmtQty(m.WasteQty)}{" "}
-                        <span className="text-slate-400">{m.Unit}</span>
+                        <span className="text-slate-500">{m.Unit}</span>
                       </td>
-                      <td className={`${tdCls} text-right font-mono`}>
+                      <td className={`${tdCls} text-right tabular-nums`}>
                         {m.Cost ? fmtMoney(m.Cost) : ""}
                       </td>
                       <td
-                        className={`${tdCls} text-right font-mono text-slate-500 hidden md:table-cell`}
+                        className={`${tdCls} text-right tabular-nums text-slate-500 hidden md:table-cell`}
                       >
                         {m.Sale ? fmtMoney(m.Sale) : ""}
                       </td>
                       <td className={`${tdCls} text-slate-600`}>
                         {m.Note || "—"}
                         {m.RefType === "task" && m.RefCode && (
-                          <span className="ml-1 font-mono text-[11px] text-slate-400">
+                          <span className="ml-1 tabular-nums text-xs text-slate-500">
                             · việc {m.RefCode}
                           </span>
                         )}
@@ -1131,7 +1125,7 @@ function WasteTab({
                     <tr>
                       <td
                         colSpan={7}
-                        className="py-10 text-center text-slate-400"
+                        className="py-10 text-center text-slate-500"
                       >
                         Không có lần huỷ hàng nào trong khoảng này
                       </td>
@@ -1144,14 +1138,14 @@ function WasteTab({
                       <td className={tdCls} colSpan={2}>
                         Cộng {withValue.length} lần
                       </td>
-                      <td className={`${tdCls} text-right font-mono`}>
+                      <td className={`${tdCls} text-right tabular-nums`}>
                         {fmtQty(totals.qty)}
                       </td>
-                      <td className={`${tdCls} text-right font-mono`}>
+                      <td className={`${tdCls} text-right tabular-nums`}>
                         {fmtMoney(totals.cost)}
                       </td>
                       <td
-                        className={`${tdCls} text-right font-mono hidden md:table-cell`}
+                        className={`${tdCls} text-right tabular-nums hidden md:table-cell`}
                       >
                         {fmtMoney(totals.sale)}
                       </td>
@@ -1284,7 +1278,7 @@ function WasteTasksView({
             <Spinner />
           </div>
         ) : (
-          <table className="w-full text-xs">
+          <table className="w-full text-[13px]">
             <thead className={theadCls}>
               <tr>
                 <th className={`${thCls} text-left`}>Việc</th>
@@ -1299,14 +1293,14 @@ function WasteTasksView({
               {shown.map((t) => (
                 <tr key={t.Id} className="border-b border-slate-100 align-top">
                   <td className={`${tdCls} whitespace-nowrap`}>
-                    <p className="font-mono text-slate-800">{t.Code}</p>
-                    <p className="text-slate-400">{fmtShort(t.CreatedAt)}</p>
-                    <p className="text-slate-400">{t.CreatedBy}</p>
+                    <p className="tabular-nums text-slate-800">{t.Code}</p>
+                    <p className="text-slate-500">{fmtShort(t.CreatedAt)}</p>
+                    <p className="text-slate-500">{t.CreatedBy}</p>
                   </td>
                   <td className={tdCls}>
                     {t.Items.map((i, k) => (
                       <p key={k} className="text-slate-800">
-                        <span className="font-mono text-rose-700">
+                        <span className="tabular-nums text-rose-700">
                           {fmtQty(i.qty)}
                         </span>{" "}
                         {i.unit || ""} {i.name}
@@ -1323,7 +1317,7 @@ function WasteTasksView({
                       </p>
                     )}
                   </td>
-                  <td className={`${tdCls} text-right font-mono`}>
+                  <td className={`${tdCls} text-right tabular-nums`}>
                     {fmtMoney(costOf(t))}
                   </td>
                   <td className={tdCls}>
@@ -1345,7 +1339,7 @@ function WasteTasksView({
                         </a>
                       ))}
                       {!t.Photos.length && (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-slate-500">—</span>
                       )}
                     </div>
                   </td>
@@ -1355,7 +1349,7 @@ function WasteTasksView({
                     ) : t.DisposedAt ? (
                       <>
                         <Badge tone="green">Đã huỷ</Badge>
-                        <p className="text-slate-400 mt-0.5">
+                        <p className="text-slate-500 mt-0.5">
                           {t.DisposedBy} · {fmtShort(t.DisposedAt)}
                         </p>
                       </>
@@ -1363,7 +1357,7 @@ function WasteTasksView({
                       <>
                         <Badge tone="amber">Chờ huỷ</Badge>
                         {t.AssignedGroupName && (
-                          <p className="text-slate-400 mt-0.5">
+                          <p className="text-slate-500 mt-0.5">
                             {t.AssignedGroupName}
                           </p>
                         )}
@@ -1374,7 +1368,7 @@ function WasteTasksView({
               ))}
               {!shown.length && (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-400">
+                  <td colSpan={6} className="py-10 text-center text-slate-500">
                     Không có việc huỷ hàng nào trong khoảng này
                   </td>
                 </tr>
@@ -1467,10 +1461,10 @@ function WasteExpiredModal({
                   className="px-3 py-1.5 flex justify-between gap-3"
                 >
                   <span className="text-slate-800">{i.Name}</span>
-                  <span className="font-mono text-rose-700">
+                  <span className="tabular-nums text-rose-700">
                     −{fmtQty(i.ExpiredQty)} {i.Unit}
                     {i.CostPrice ? (
-                      <span className="text-slate-400">
+                      <span className="text-slate-500">
                         {" "}
                         · {fmtMoney(i.ExpiredQty * i.CostPrice)}đ
                       </span>
@@ -1480,7 +1474,7 @@ function WasteExpiredModal({
               ))}
             </div>
             <p className="text-slate-600">
-              Tổng giá vốn huỷ: <b className="font-mono">{fmtMoney(total)}đ</b>.
+              Tổng giá vốn huỷ: <b className="tabular-nums">{fmtMoney(total)}đ</b>.
               Các chiếc bánh bày trên web đã hết hạn cũng được gỡ.
             </p>
           </>
@@ -1696,7 +1690,7 @@ function ExpirySettingsModal({
             <Icon name="save" /> {saving ? "Đang lưu..." : "Lưu cài đặt chung"}
           </button>
         </div>
-        <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-3 py-2">
+        <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-3 py-2">
           Mọi món tự dùng hạn <b>{d} ngày</b> — làm ngày 1 thì bán được đến hết
           ngày {d}, sang ngày {d + 1} là hết hạn. Cảnh báo “sắp hết hạn” khi còn
           ≤ {Number(warnDays) || 0} ngày. Chỉ cần đặt riêng cho món có hạn khác.
@@ -1727,7 +1721,7 @@ function ExpirySettingsModal({
               <Icon name="send" /> {sending ? "Đang gửi..." : "Gửi thử ngay"}
             </button>
           </div>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             Tin gồm: bánh đã hết hạn (cần huỷ), bánh hết hạn cuối hôm nay, bánh
             sắp hết hạn. Không có gì cần báo thì không gửi. Gửi qua kênh Zalo đã
             cấu hình ở Quản trị → Thông báo Zalo tồn kho. Đổi giờ / bật tắt xong
@@ -1735,7 +1729,7 @@ function ExpirySettingsModal({
           </p>
           {zaloStatus && (
             <p
-              className={`text-[11px] ${zaloStatus.ok ? "text-slate-500" : "text-rose-700"}`}
+              className={`text-xs ${zaloStatus.ok ? "text-slate-500" : "text-rose-700"}`}
             >
               Lần gần nhất {fmtShort(zaloStatus.at)}: {zaloStatus.message}
             </p>
@@ -1768,7 +1762,7 @@ function ExpirySettingsModal({
               {scanning ? "Đang quét..." : "Quét & tạo việc ngay"}
             </button>
           </div>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             Quét toàn bộ kho thành phẩm: bánh đã hết hạn + bánh có hôm nay là
             ngày bán cuối → 1 việc Hủy hàng (chụp ảnh → xác nhận đã hủy, lúc đó
             mới trừ kho và ghi sổ hủy). Món đã có việc hủy chưa xong thì không
@@ -1777,7 +1771,7 @@ function ExpirySettingsModal({
           </p>
           {wasteStatus && (
             <p
-              className={`text-[11px] ${wasteStatus.ok ? "text-slate-500" : "text-rose-700"}`}
+              className={`text-xs ${wasteStatus.ok ? "text-slate-500" : "text-rose-700"}`}
             >
               Lần gần nhất {fmtShort(wasteStatus.at)}: {wasteStatus.message}
             </p>
@@ -1812,7 +1806,7 @@ function ExpirySettingsModal({
             <button className={btnSecondary} onClick={saveBulk}>
               Áp dụng
             </button>
-            <span className="text-[10px] text-slate-400">
+            <span className="text-xs text-slate-500">
               (để trống = về mặc định)
             </span>
           </div>
@@ -1834,7 +1828,7 @@ function ExpirySettingsModal({
           </div>
 
           <div className="max-h-[45vh] overflow-y-auto custom-scrollbar border border-slate-200 rounded-md">
-            <table className="w-full text-xs">
+            <table className="w-full text-[13px]">
               <thead className={theadCls}>
                 <tr>
                   <th className={`${thCls} text-left`}>Món</th>
@@ -1869,7 +1863,7 @@ function ExpirySettingsModal({
                 ))}
                 {!shown.length && (
                   <tr>
-                    <td colSpan={3} className="py-6 text-center text-slate-400">
+                    <td colSpan={3} className="py-6 text-center text-slate-500">
                       Không có món
                     </td>
                   </tr>
@@ -1877,7 +1871,7 @@ function ExpirySettingsModal({
               </tbody>
             </table>
           </div>
-          <p className="text-[10px] text-slate-400">
+          <p className="text-xs text-slate-500">
             Ô trống = theo mặc định. Nhập xong bấm Enter hoặc bấm ra ngoài để
             lưu.
           </p>
@@ -2008,7 +2002,7 @@ function AdjustModal({
           </div>
           {qty !== "" && Number.isFinite(n) && row && (
             <p
-              className={`mt-1 text-[11px] ${delta < 0 ? "text-rose-700" : delta > 0 ? "text-emerald-700" : "text-slate-500"}`}
+              className={`mt-1 text-xs ${delta < 0 ? "text-rose-700" : delta > 0 ? "text-emerald-700" : "text-slate-500"}`}
             >
               {delta === 0
                 ? "Không chênh lệch"
@@ -2033,10 +2027,10 @@ function AdjustModal({
                   key={r}
                   type="button"
                   onClick={() => setNote(r)}
-                  className={`px-2 py-0.5 rounded border text-[10px] ${
+                  className={`h-9 px-3 rounded-lg border text-[13px] ${
                     note === r
-                      ? "border-[#c8773a] text-[#a35f2c] bg-[#fdf6ec]"
-                      : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                      ? "border-[#1a0f07] bg-[#1a0f07] text-white font-semibold"
+                      : "border-[#ddd0c1] hover:bg-[#f4efe8]"
                   }`}
                 >
                   {r}

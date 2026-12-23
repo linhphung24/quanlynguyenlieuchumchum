@@ -20,7 +20,7 @@ import { btnIcon,
   theadCls,
   toolbarCls,
 } from '@/components/shared/ui';
-import { Tabs } from './hrUi';
+import { Tabs } from '@/components/shared/controls';
 import { HrLocation, HrShift, METHOD_LABELS, PunchMethod, WEEKDAY_SHORT, fmtMinutes } from './hrTypes';
 import { HrHolidaysTab, HrPayslipSetupTab, HrRulesTab } from './HrRulesTabs';
 import { HrDevicesTab } from './HrDevicesTab';

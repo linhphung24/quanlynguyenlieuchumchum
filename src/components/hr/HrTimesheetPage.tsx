@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { Badge, Icon, Kpi, KpiGrid, Modal, SearchInput, Spinner, btnPrimary, pageCls, toolbarCls, inputCls } from '@/components/shared/ui';
-import { MonthNav, ToolMenu } from './hrUi';
+import { MonthNav, ToolMenu } from '@/components/shared/controls';
 import { fmtDate, todayStr, ceilMoney } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook } from '@/lib/excelReport';
 import HrImportPunchesModal from './HrImportPunchesModal';

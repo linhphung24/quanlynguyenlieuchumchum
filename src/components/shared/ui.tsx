@@ -31,7 +31,10 @@ export const rowIconBtn = 'p-1.5 rounded-md text-[#7a6656] hover:text-[#1a0f07] 
 export const rowIconBtnDanger = 'p-1.5 rounded-md text-[#7a6656] hover:text-[#8c1d16] hover:bg-[#fbd9d6] transition-colors';
 
 export const toolbarCls = 'px-4 md:px-5 py-3 bg-[#f4efe8] flex flex-wrap items-center justify-between gap-3';
-export const pageCls = `flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] ${INK} overflow-hidden`;
+export const pageCls = `flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] ${INK} overflow-y-auto md:overflow-hidden`;
+/** Khung cuộn của bảng: máy tính cuộn trong khung, điện thoại cả trang cùng cuộn. */
+export const tableWrapCls = 'flex-none md:flex-1 overflow-x-auto md:overflow-auto custom-scrollbar bg-white md:[&_tr>*:first-child]:pl-5';
+export const tfootCls = 'sticky bottom-0 bg-[#faf6f1] border-t border-[#ddd0c1]';
 export const theadCls = 'sticky top-0 bg-white text-[#5b4a3b] border-b-2 border-[#1a0f07] z-10 text-[11px] uppercase tracking-wide';
 export const thCls = 'px-3 py-2.5 font-bold';
 export const tdCls = 'px-3 py-2.5';

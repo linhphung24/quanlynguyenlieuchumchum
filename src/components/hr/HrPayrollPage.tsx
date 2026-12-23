@@ -24,7 +24,7 @@ import { btnIcon,
   theadCls,
   toolbarCls,
 } from '@/components/shared/ui';
-import { MonthNav, Tabs } from './hrUi';
+import { MonthNav, Tabs } from '@/components/shared/controls';
 import { fetchCompanyLines } from '@/lib/excelReport';
 import { exportPayrollExcel } from './payrollExcel';
 import {

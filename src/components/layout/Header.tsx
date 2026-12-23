@@ -11,12 +11,12 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
     subtitle: 'Bảng điều khiển dòng tiền, thu chi tiền mặt, tổng công nợ và giá trị tồn kho',
   },
   invoices: {
-    title: 'Chứng từ Kho',
-    subtitle: 'Quản lý phiếu nhập / xuất kho, phê duyệt và phân bổ FIFO (Mẫu 01-VT / 02-VT)',
+    title: 'Phiếu nhập, xuất kho',
+    subtitle: 'Lập, duyệt và in phiếu nhập, phiếu xuất kho',
   },
   batches: {
-    title: 'Quản lý Lô hàng FIFO',
-    subtitle: 'Theo dõi hạn sử dụng, số dư tồn theo từng lô và tính toán giá trị FIFO',
+    title: 'Lô hàng và hạn dùng',
+    subtitle: 'Lô nhập trước được xuất trước (FIFO)',
   },
   vouchers: {
     title: 'Phiếu Thu / Chi Tiền Mặt',
@@ -31,52 +31,56 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
     subtitle: 'Theo dõi tổng hợp và chi tiết công nợ phải trả (TK 331), đối soát tiền hàng và số dư đầu kỳ',
   },
   'stock-opening': {
-    title: 'Khai báo Tồn Đầu Kỳ',
-    subtitle: 'Khai báo tồn kho đầu kỳ, kiểm soát đếm đôi và đồng bộ lô',
+    title: 'Tồn đầu kỳ',
+    subtitle: 'Số lượng và đơn giá tồn khi bắt đầu kỳ',
   },
   reports: {
-    title: 'Báo cáo Tổng hợp Nhập - Xuất - Tồn',
-    subtitle: 'Bảng tổng hợp tồn kho, biến động nhập xuất và giá trị tồn theo kỳ',
+    title: 'Nhập - Xuất - Tồn',
+    subtitle: 'Bấm tên hàng để xem thẻ kho',
   },
   'report-stock-group': {
-    title: 'Báo cáo Tổng hợp Tồn kho theo Nhóm',
-    subtitle: 'Số lượng và giá trị tồn cuối kỳ gom theo danh mục, đơn vị tính hoặc nhà cung cấp',
+    title: 'Tồn kho theo nhóm',
+    subtitle: 'Gom theo danh mục, đơn vị tính hoặc nhà cung cấp',
   },
   'report-stock-expiry': {
-    title: 'Báo cáo Tồn kho theo Lô & Hạn sử dụng',
-    subtitle: 'Theo dõi lô đã hết hạn, sắp hết hạn để xuất trước (FEFO) và hạn chế hàng hủy',
+    title: 'Hạn dùng theo lô',
+    subtitle: 'Lô hết hạn trước xếp trên cùng',
   },
   'report-stock-aging': {
-    title: 'Báo cáo Tuổi Tồn kho',
-    subtitle: 'Phân tích hàng tồn lâu theo khoảng thời gian kể từ ngày nhập lô',
+    title: 'Tuổi tồn kho',
+    subtitle: 'Hàng nằm trong kho bao lâu kể từ ngày nhập',
   },
   'report-min-stock': {
-    title: 'Báo cáo Tồn dưới Định mức',
-    subtitle: 'Danh sách hàng hết / dưới định mức tối thiểu và dự toán tiền nhập bổ sung',
+    title: 'Hàng cần nhập thêm',
+    subtitle: 'Hàng đã hết hoặc dưới mức tồn tối thiểu',
   },
   'report-stock-reconcile': {
-    title: 'Đối chiếu Tồn kho',
-    subtitle: 'So sánh tồn theo lô FIFO, theo phiếu Nhập - Xuất và theo danh mục sản phẩm để tìm số liệu sai',
+    title: 'Đối chiếu tồn kho',
+    subtitle: 'Tìm mặt hàng có số liệu lệch nhau',
   },
   products: {
-    title: 'Danh mục Sản phẩm & Nguyên vật liệu',
-    subtitle: 'Quản lý danh sách nguyên vật liệu, định giá vốn và cảnh báo tồn tối thiểu',
+    title: 'Kho hàng và giá vốn',
+    subtitle: 'Danh mục nguyên vật liệu, tồn kho và mức tồn tối thiểu',
   },
   recipes: {
-    title: 'Công thức Bánh & Định mức (BOM)',
-    subtitle: 'Định mức nguyên vật liệu sản xuất cho từng dòng bánh',
+    title: 'Công thức bánh',
+    subtitle: 'Nguyên liệu và giá vốn của từng loại bánh',
   },
   calc: {
-    title: 'Máy tính Định mức Sản xuất',
-    subtitle: 'Tính toán tổng nguyên liệu cần chuẩn bị theo số lượng mẻ bánh sản xuất',
+    title: 'Tính nguyên liệu theo mẻ',
+    subtitle: 'Cần bao nhiêu nguyên liệu, kho có đủ không',
   },
   suppliers: {
-    title: 'Danh mục Nhà Cung Cấp',
-    subtitle: 'Danh bạ đối tác cung cấp nguyên vật liệu và liên hệ',
+    title: 'Nhà cung cấp',
+    subtitle: 'Liên hệ nơi cung cấp nguyên vật liệu',
+  },
+  'zalo-notification': {
+    title: 'Báo tồn kho qua Zalo',
+    subtitle: 'Tự nhắn khi hàng chạm mức tồn tối thiểu',
   },
   'company-info': {
-    title: 'Thông tin Doanh nghiệp',
-    subtitle: 'Cấu hình tên đơn vị, địa chỉ, mã số thuế hiển thị khi in chứng từ',
+    title: 'Thông tin đơn vị',
+    subtitle: 'Tên, địa chỉ, mã số thuế in trên phiếu',
   },
   users: {
     title: 'Quản lý Tài khoản Người dùng',
@@ -140,7 +144,7 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   },
   'fg-stock': {
     title: 'Kho thành phẩm',
-    subtitle: 'Tồn bánh đã làm theo món — tự tăng/giảm theo bước quy trình, kiểm kê và huỷ hàng',
+    subtitle: 'Bánh đã làm xong, còn trong tủ',
   },
   einvoices: {
     title: 'Hóa đơn điện tử',

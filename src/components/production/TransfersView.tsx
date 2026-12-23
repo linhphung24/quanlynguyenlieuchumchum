@@ -79,7 +79,7 @@ export default function TransfersView() {
     <div className="flex-1 flex flex-col overflow-hidden">
       <div className="px-4 py-2 bg-white border-b border-slate-200 flex flex-wrap items-center gap-2">
         <DateInput value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} />
-        <span className="text-slate-400">–</span>
+        <span className="text-slate-500">–</span>
         <DateInput value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} />
         <label className="flex items-center gap-1.5 text-xs text-slate-600 ml-2">
           <input type="checkbox" checked={allStores} onChange={(e) => setAllStores(e.target.checked)} className="accent-[#c8773a]" />
@@ -129,22 +129,22 @@ export default function TransfersView() {
                 const rec = r.ReceivedAt ? r.Items.reduce((a, i) => a + Number(i.receivedQty ?? 0), 0) : null;
                 return (
                   <tr key={r.Id} className="border-b border-slate-100 align-top">
-                    <td className={`${tdCls} font-mono text-xs`}>
+                    <td className={`${tdCls} tabular-nums text-xs`}>
                       {r.Code}
-                      <div className="text-slate-400 font-sans">{fmtDT(r.CreatedAt)}</div>
+                      <div className="text-slate-500 font-sans">{fmtDT(r.CreatedAt)}</div>
                     </td>
                     <td className={`${tdCls} text-xs`}>
                       {r.FromStoreName} → <b>{r.ToStoreName}</b>
                     </td>
                     <td className={`${tdCls} text-xs`}>
                       {r.Items.map((i) => `${fmtQty(Number(i.qty))} ${i.name}`).join(', ')}
-                      <div className="text-slate-400">
+                      <div className="text-slate-500">
                         Gửi {fmtQty(sent)}
                         {rec != null ? ` · nhận ${fmtQty(rec)}` : ''}
                       </div>
                     </td>
-                    <td className={`${tdCls} text-xs`}>{r.DispatchedAt ? `${r.DispatchedBy} · ${fmtDT(r.DispatchedAt)}` : <span className="text-slate-400">chưa xuất</span>}</td>
-                    <td className={`${tdCls} text-xs`}>{r.ReceivedAt ? `${r.ReceivedBy} · ${fmtDT(r.ReceivedAt)}` : <span className="text-slate-400">chưa nhận</span>}</td>
+                    <td className={`${tdCls} text-xs`}>{r.DispatchedAt ? `${r.DispatchedBy} · ${fmtDT(r.DispatchedAt)}` : <span className="text-slate-500">chưa xuất</span>}</td>
+                    <td className={`${tdCls} text-xs`}>{r.ReceivedAt ? `${r.ReceivedBy} · ${fmtDT(r.ReceivedAt)}` : <span className="text-slate-500">chưa nhận</span>}</td>
                     <td className={tdCls}>
                       {r.Discrepancy ? (
                         <Badge tone={r.Discrepancy.resolved ? 'neutral' : 'red'}>{r.Discrepancy.resolved ? 'Lệch · đã xử lý' : 'Báo lệch'}</Badge>
@@ -166,7 +166,7 @@ export default function TransfersView() {
               })}
               {!shown.length && (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-xs text-slate-400">
+                  <td colSpan={7} className="p-8 text-center text-xs text-slate-500">
                     Không có phiếu chuyển hàng nào. Tạo phiếu ở Công việc bếp → &quot;Chuyển hàng&quot; hoặc trên app điện thoại.
                   </td>
                 </tr>

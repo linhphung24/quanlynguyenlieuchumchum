@@ -3,12 +3,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Supplier } from '@/types';
 import { useApp } from '@/contexts/AppContext';
+import { pageCls, toolbarCls, tableWrapCls, fieldCls, textareaCls, labelCls, btnPrimary, btnSecondary, btnIcon, theadCls, thCls, tdCls, rowIconBtn, rowIconBtnDanger, Icon, Modal, SearchInput, Spinner } from '@/components/shared/ui';
 
-import { Icon, SearchInput } from '@/components/shared/ui';
 export default function SuppliersPage() {
   const { hasPermission, toast } = useApp();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
 
   // Modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -29,6 +30,8 @@ export default function SuppliersPage() {
       }
     } catch (err) {
       console.error(err);
+    } finally {
+      setLoading(false);
     }
   }, [search]);
 
@@ -94,176 +97,103 @@ export default function SuppliersPage() {
     }
   };
 
+  const none = <span className="text-slate-500">Chưa ghi</span>;
+
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden">
-      {/* Toolbar */}
-      <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={handleOpenAdd}
-            className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
-          >
-            <span>Thêm nhà cung cấp</span>
+    <div className={pageCls}>
+      <div className={toolbarCls}>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={handleOpenAdd} className={btnPrimary}>
+            <Icon name="plus" /> Thêm nhà cung cấp
           </button>
-
-          <SearchInput value={search} onChange={setSearch} placeholder="Tìm theo tên hoặc số điện thoại..." className="w-64" />
-
-          <button
-            onClick={loadSuppliers}
-            className="h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
-          >
-            <span>Nạp lại</span>
+          <button onClick={loadSuppliers} className={btnIcon} title="Nạp lại" aria-label="Nạp lại">
+            <Icon name="refresh" />
           </button>
         </div>
-
-        <div className="text-xs text-slate-500">
-          Tổng số NCC: <strong className="text-slate-800">{suppliers.length}</strong>
+        <div className="flex flex-wrap items-center gap-3 text-[13px] text-slate-600">
+          <span>{suppliers.length} nhà cung cấp</span>
+          <SearchInput value={search} onChange={setSearch} placeholder="Tìm tên hoặc số điện thoại" className="w-60" />
         </div>
       </div>
 
-      {/* Table */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar bg-white">
-        <div>
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="sticky top-0 bg-slate-50 text-slate-500 border-b border-slate-200 z-10 text-[11px] uppercase tracking-wide">
+      <div className={tableWrapCls}>
+        <table className="w-full text-left text-[13px] border-collapse">
+          <thead className={theadCls}>
+            <tr>
+              <th className={`${thCls} md:pl-5 md:w-[34%]`}>Nhà cung cấp</th>
+              <th className={`${thCls} w-40 hidden md:table-cell`}>Điện thoại</th>
+              <th className={`${thCls} hidden md:table-cell`}>Địa chỉ</th>
+              <th className={`${thCls} hidden lg:table-cell`}>Ghi chú</th>
+              <th className={`${thCls} w-20`} aria-label="Thao tác" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {suppliers.length === 0 ? (
               <tr>
-                <th className="px-3 py-2 font-medium w-12 text-center">#</th>
-                <th className="px-3 py-2 font-medium w-64">Tên nhà cung cấp</th>
-                <th className="px-3 py-2 font-medium w-36">Điện thoại</th>
-                <th className="px-3 py-2 font-medium">Địa chỉ</th>
-                <th className="px-3 py-2 font-medium w-64">Ghi chú</th>
-                <th className="px-3 py-2 font-medium w-24 text-center">Thao tác</th>
+                <td colSpan={5} className="p-8 text-center text-slate-500">
+                  {loading ? <Spinner /> : 'Không tìm thấy nhà cung cấp nào.'}
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {suppliers.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="p-8 text-center text-slate-400 italic">
-                    Không tìm thấy nhà cung cấp nào.
+            ) : (
+              suppliers.map((s) => (
+                <tr key={s.Id} onDoubleClick={() => handleOpenEdit(s)} className="hover:bg-slate-50">
+                  <td className={`${tdCls} md:pl-5`}>
+                    <span className="font-semibold">{s.Name}</span>
+                    <span className="block md:hidden text-xs text-slate-500">{[s.Phone, s.Address].filter(Boolean).join(' · ')}</span>
+                  </td>
+                  <td className={`${tdCls} tabular-nums hidden md:table-cell`}>{s.Phone || none}</td>
+                  <td className={`${tdCls} text-slate-600 hidden md:table-cell`}>{s.Address || none}</td>
+                  <td className={`${tdCls} text-slate-600 truncate max-w-xs hidden lg:table-cell`}>{s.Note}</td>
+                  <td className={`${tdCls} whitespace-nowrap text-right`}>
+                    <button onClick={() => handleOpenEdit(s)} className={rowIconBtn} title="Sửa" aria-label={`Sửa ${s.Name}`}>
+                      <Icon name="edit" />
+                    </button>
+                    <button onClick={() => handleDelete(s)} className={rowIconBtnDanger} title="Xoá" aria-label={`Xoá ${s.Name}`}>
+                      <Icon name="trash" />
+                    </button>
                   </td>
                 </tr>
-              ) : (
-                suppliers.map((s, idx) => (
-                  <tr key={s.Id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
-                    <td className="px-3 py-2 font-medium text-slate-800">{s.Name}</td>
-                    <td className="px-3 py-2 font-mono text-[#a35f2c] font-medium">{s.Phone || '—'}</td>
-                    <td className="px-3 py-2 text-slate-600">{s.Address || '—'}</td>
-                    <td className="px-3 py-2 text-slate-500 truncate max-w-xs">{s.Note || '—'}</td>
-                    <td className="px-3 py-2 text-center">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <button
-                          onClick={() => handleOpenEdit(s)}
-                          className="p-1 rounded text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
-                          title="Sửa"
-                        >
-                          <Icon name="edit" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(s)}
-                          className="p-1 rounded text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition-colors"
-                          title="Xóa"
-                        >
-                          <Icon name="trash" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
 
-      {/* Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="bg-white border border-slate-200 text-slate-800 w-full max-w-md rounded-lg shadow-xl overflow-hidden">
-            <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
-              <h2 className="text-sm font-semibold text-slate-900">
-                {editingSupplier ? 'Sửa Nhà Cung Cấp' : 'Thêm Nhà Cung Cấp'}
-              </h2>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="h-7 w-7 shrink-0 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center" title="Đóng"
-              >
-                <Icon name="x" />
+        <Modal
+          title={editingSupplier ? 'Sửa nhà cung cấp' : 'Thêm nhà cung cấp'}
+          onClose={() => setModalOpen(false)}
+          width="max-w-md"
+          footer={
+            <>
+              <button type="button" onClick={() => setModalOpen(false)} className={btnSecondary}>
+                Huỷ
               </button>
+              <button type="submit" form="supplier-form" className={btnPrimary}>
+                Lưu nhà cung cấp
+              </button>
+            </>
+          }
+        >
+          <form id="supplier-form" onSubmit={handleSave} className="p-5 space-y-4">
+            <div>
+              <label className={labelCls} htmlFor="sup-Name">Tên nhà cung cấp *</label>
+              <input id="sup-Name" type="text" required value={formData.Name || ''} onChange={(e) => setFormData({ ...formData, Name: e.target.value })} placeholder="VD: Công ty TNHH Nhất Hương" className={fieldCls} />
             </div>
-
-            <form onSubmit={handleSave} className="p-6 space-y-4">
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                  Tên nhà cung cấp *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.Name || ''}
-                  onChange={(e) => setFormData({ ...formData, Name: e.target.value })}
-                  placeholder="VD: Công ty TNHH Nhất Hương"
-                  className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                  Số điện thoại
-                </label>
-                <input
-                  type="text"
-                  value={formData.Phone || ''}
-                  onChange={(e) => setFormData({ ...formData, Phone: e.target.value })}
-                  placeholder="VD: 0988xxxxxx"
-                  className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                  Địa chỉ
-                </label>
-                <input
-                  type="text"
-                  value={formData.Address || ''}
-                  onChange={(e) => setFormData({ ...formData, Address: e.target.value })}
-                  placeholder="VD: Hà Nội"
-                  className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                  Ghi chú
-                </label>
-                <textarea
-                  rows={2}
-                  value={formData.Note || ''}
-                  onChange={(e) => setFormData({ ...formData, Note: e.target.value })}
-                  placeholder="Ghi chú thêm..."
-                  className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-                />
-              </div>
-
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium transition-colors"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
-                >
-                  Lưu nhà cung cấp
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div>
+              <label className={labelCls} htmlFor="sup-Phone">Số điện thoại</label>
+              <input id="sup-Phone" type="text" value={formData.Phone || ''} onChange={(e) => setFormData({ ...formData, Phone: e.target.value })} placeholder="VD: 0988xxxxxx" className={fieldCls} />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="sup-Address">Địa chỉ</label>
+              <input id="sup-Address" type="text" value={formData.Address || ''} onChange={(e) => setFormData({ ...formData, Address: e.target.value })} placeholder="VD: Hà Nội" className={fieldCls} />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="sup-Note">Ghi chú</label>
+              <textarea id="sup-Note" rows={3} value={formData.Note || ''} onChange={(e) => setFormData({ ...formData, Note: e.target.value })} className={textareaCls} />
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

@@ -130,7 +130,7 @@ export default function ProductionPlanTab() {
             <Spinner />
           </div>
         ) : (
-          <table className="w-full text-xs">
+          <table className="w-full text-[13px]">
             <thead className={theadCls}>
               <tr>
                 <th className={thCls + ' text-left'}>Món</th>
@@ -148,14 +148,14 @@ export default function ProductionPlanTab() {
                 <tr key={r.menuItemId} className="border-b border-slate-100">
                   <td className="px-3 py-2">
                     <div className="font-semibold">{r.name}</div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-xs text-slate-500">
                       {r.category}
                       {r.soldDays < 5 && <span className="text-amber-700"> · ít dữ liệu ({r.soldDays} ngày có bán)</span>}
                     </div>
                   </td>
                   <td className="px-3 py-2 text-right">
                     {r.sameWeekdayAvg === null ? '—' : n1(r.sameWeekdayAvg)}
-                    <span className="text-[10px] text-slate-400"> ({r.sameWeekdayDays})</span>
+                    <span className="text-xs text-slate-500"> ({r.sameWeekdayDays})</span>
                   </td>
                   <td className="px-3 py-2 text-right">{n1(r.recentAvg)}</td>
                   <td className={`px-3 py-2 text-right ${r.wasteRate >= 0.2 ? 'text-rose-700 font-semibold' : ''}`}>{Math.round(r.wasteRate * 100)}%</td>
@@ -175,7 +175,7 @@ export default function ProductionPlanTab() {
               ))}
               {!rows.length && (
                 <tr>
-                  <td colSpan={8} className="px-3 py-8 text-center text-slate-400">
+                  <td colSpan={8} className="px-3 py-8 text-center text-slate-500">
                     {plan?.rows.length ? 'Không có món nào cần làm thêm — bỏ tick "Chỉ món nên làm" để xem tất cả' : 'Chưa có món nào theo dõi tồn kho thành phẩm'}
                   </td>
                 </tr>

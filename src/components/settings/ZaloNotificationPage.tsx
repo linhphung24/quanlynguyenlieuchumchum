@@ -4,27 +4,8 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { ZaloNotificationConfig, LowStockProductItem } from '@/types';
 import { safeHeaderValue } from '@/lib/utils';
-import {
-  pageCls,
-  toolbarCls,
-  inputCls,
-  fieldCls,
-  labelCls,
-  btnPrimary,
-  btnSecondary,
-  btnIcon,
-  theadCls,
-  thCls,
-  Divider,
-  KpiGrid,
-  Kpi,
-  Badge,
-  Spinner,
-  SearchInput,
-  Modal,
-  Icon,
-  fmtQty,
-} from '@/components/shared/ui';
+import { pageCls, toolbarCls, inputCls, fieldCls, labelCls, btnPrimary, btnSecondary, btnIcon, theadCls, thCls, Divider, KpiGrid, Kpi, Badge, Spinner, SearchInput, Modal, Icon, fmtQty, tableWrapCls, tfootCls, textareaCls, tdCls } from '@/components/shared/ui';
+import { ItemName, Tabs } from '@/components/shared/controls';
 
 type Method = 'bot' | 'oa' | 'webhook';
 
@@ -337,7 +318,7 @@ export default function ZaloNotificationPage() {
             {saving ? <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Icon name="save" />}
             Lưu cấu hình
           </button>
-          {dirty && <span className="text-[11px] text-[#a35f2c]">Có thay đổi chưa lưu</span>}
+          {dirty && <span className="text-xs text-[#a35f2c]">Có thay đổi chưa lưu</span>}
           <Divider />
           <button onClick={handleSendNow} disabled={sendingNow || saving} className={btnSecondary} title="Quét kho và gửi ngay qua Zalo">
             {sendingNow ? <span className="w-3.5 h-3.5 border-2 border-slate-300 border-t-[#c8773a] rounded-full animate-spin" /> : <Icon name="send" />}
@@ -359,13 +340,13 @@ export default function ZaloNotificationPage() {
 
       {/* KPI */}
       <KpiGrid>
-        <div className="bg-white px-4 py-2.5 flex items-start justify-between gap-3">
+        <div className="bg-white rounded-2xl px-4 py-3 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] text-slate-500">Gửi tự động</p>
-            <p className={`text-lg font-semibold leading-tight ${isEnabled ? 'text-slate-900' : 'text-slate-400'}`}>
+            <p className="text-xs font-semibold text-[#5b4a3b]">Gửi tự động</p>
+            <p className={`text-xl md:text-[28px] font-extrabold leading-tight ${isEnabled ? '' : 'text-slate-500'}`}>
               {isEnabled ? `${sendTimes.length} lần/ngày` : 'Đang tắt'}
             </p>
-            <p className="text-[10px] text-slate-400 truncate">{nextSend ? `Lần tới: ${nextSend}` : 'Bật để gửi theo lịch'}</p>
+            <p className="text-xs text-slate-500 truncate">{nextSend ? `Lần tới: ${nextSend}` : 'Bật để gửi theo lịch'}</p>
           </div>
           <Switch checked={isEnabled} onChange={edit(setIsEnabled)} title="Bật/tắt gửi tự động theo lịch" />
         </div>
@@ -378,7 +359,7 @@ export default function ZaloNotificationPage() {
             </>
           }
           hint="Hàng chạm min đang bật cảnh báo"
-          tone={alertProducts.length > 0 ? 'text-[#c8773a]' : 'text-slate-400'}
+          variant={alertProducts.length > 0 ? 'warn' : 'plain'}
           onClick={() => {
             setMainTab('products');
             setProductView('low-stock');
@@ -386,7 +367,7 @@ export default function ZaloNotificationPage() {
         />
         <Kpi
           label="Kênh gửi"
-          value={<span className="text-sm">{METHOD_LABELS[method].label}</span>}
+          value={<span className="text-lg">{METHOD_LABELS[method].label}</span>}
           hint={channelReady ? 'Đã đủ thông tin kết nối' : 'Chưa đủ thông tin kết nối'}
           tone={channelReady ? 'text-slate-900' : 'text-rose-700'}
           onClick={() => setMainTab('config')}
@@ -394,7 +375,7 @@ export default function ZaloNotificationPage() {
         <Kpi
           label="Lần gửi gần nhất"
           value={
-            <span className="text-sm">
+            <span className="text-lg">
               {lastSentAt
                 ? `${new Date(lastSentAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} ${new Date(lastSentAt).toLocaleDateString('vi-VN')}`
                 : 'Chưa gửi'}
@@ -406,15 +387,15 @@ export default function ZaloNotificationPage() {
       </KpiGrid>
 
       {/* Tab */}
-      <div className="bg-white border-b border-slate-200 px-4 flex items-center gap-5 text-xs">
-        <TabButton active={mainTab === 'products'} onClick={() => setMainTab('products')}>
-          Sản phẩm theo dõi
-          <span className="ml-1.5 text-slate-400 normal-case">{selectedProductIds.length}</span>
-        </TabButton>
-        <TabButton active={mainTab === 'config'} onClick={() => setMainTab('config')}>
-          Lịch gửi & kênh gửi
-          {!channelReady && <span className="ml-1.5 inline-block w-1.5 h-1.5 rounded-full bg-rose-500 align-middle" />}
-        </TabButton>
+      <div className="shrink-0 bg-white border-b border-[#e6dccf] px-2 md:px-3">
+        <Tabs
+          value={mainTab}
+          onChange={setMainTab}
+          options={[
+            ['products', `Hàng theo dõi (${selectedProductIds.length})`],
+            ['config', channelReady ? 'Lịch và kênh gửi' : 'Lịch và kênh gửi (thiếu kết nối)'],
+          ]}
+        />
       </div>
 
       {mainTab === 'products' ? (
@@ -449,15 +430,12 @@ export default function ZaloNotificationPage() {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto custom-scrollbar bg-white">
-            <table className="w-full text-left text-xs border-collapse">
+          <div className={tableWrapCls}>
+            <table className="w-full text-left text-[13px] border-collapse">
               <thead className={theadCls}>
                 <tr>
                   <th className={`${thCls} w-20 text-center`}>Báo Zalo</th>
-                  <th className={`${thCls} w-10 text-center`}>#</th>
-                  <th className={`${thCls} w-24`}>Mã SP</th>
                   <th className={thCls}>Tên hàng</th>
-                  <th className={`${thCls} w-14 text-center`}>ĐVT</th>
                   <th className={`${thCls} w-24 text-right`}>Tồn</th>
                   <th className={`${thCls} w-24 text-right`}>Tối thiểu</th>
                   <th className={`${thCls} w-24 text-right`}>Thiếu</th>
@@ -467,32 +445,28 @@ export default function ZaloNotificationPage() {
               <tbody className="divide-y divide-slate-100">
                 {displayProducts.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="p-8 text-center text-slate-400">
+                    <td colSpan={6} className="p-8 text-center text-slate-500">
                       {productView === 'low-stock' ? 'Không có mặt hàng nào chạm mức tồn tối thiểu.' : 'Không tìm thấy mặt hàng phù hợp.'}
                     </td>
                   </tr>
                 ) : (
-                  displayProducts.map((p, idx) => {
+                  displayProducts.map((p) => {
                     const on = selectedSet.has(p.Id);
                     const isZero = p.StockQty <= 0;
                     const isLow = p.MinStock > 0 && p.StockQty <= p.MinStock;
                     return (
                       <tr key={p.Id} className="hover:bg-slate-50">
                         <td className="px-3 py-1.5 text-center">
-                          <Switch checked={on} onChange={() => toggleProduct(p)} title={on ? 'Đang bật — bấm để tắt' : 'Đang tắt — bấm để bật'} />
+                          <Switch checked={on} onChange={() => toggleProduct(p)} title={on ? 'Đang bật, bấm để tắt' : 'Đang tắt, bấm để bật'} />
                         </td>
-                        <td className="px-3 py-1.5 text-center text-slate-400">{idx + 1}</td>
-                        <td className="px-3 py-1.5 font-mono text-slate-500">{p.Code || '—'}</td>
-                        <td className="px-3 py-1.5">
-                          <div className={`font-medium ${on ? 'text-slate-800' : 'text-slate-400'}`}>{p.Name}</div>
-                          {p.Category && <div className="text-[11px] text-slate-400">{p.Category}</div>}
+                        <td className={tdCls}>
+                          <ItemName name={p.Name} code={p.Code} sub={p.Category} muted={!on} />
                         </td>
-                        <td className="px-3 py-1.5 text-center text-slate-600">{p.Unit}</td>
-                        <td className={`px-3 py-1.5 text-right font-mono font-semibold ${isZero ? 'text-rose-700' : isLow ? 'text-[#c8773a]' : 'text-slate-900'}`}>
-                          {fmtQty(p.StockQty)}
+                        <td className={`px-3 py-1.5 text-right tabular-nums font-semibold ${isZero ? 'text-rose-700' : isLow ? 'text-[#6b3a10]' : ''}`}>
+                          {fmtQty(p.StockQty)} <span className="font-normal text-slate-600">{p.Unit}</span>
                         </td>
-                        <td className="px-3 py-1.5 text-right font-mono text-slate-500">{p.MinStock ? fmtQty(p.MinStock) : <span className="text-slate-300">—</span>}</td>
-                        <td className="px-3 py-1.5 text-right font-mono text-[#c8773a]">{p.DeficitQty > 0 ? fmtQty(p.DeficitQty) : <span className="text-slate-300">—</span>}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums text-slate-500">{p.MinStock ? fmtQty(p.MinStock) : ''}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{p.DeficitQty > 0 ? fmtQty(p.DeficitQty) : ''}</td>
                         <td className="px-3 py-1.5 text-center">
                           {isZero ? <Badge tone="red">Hết hàng</Badge> : isLow ? <Badge tone="amber">Chạm min</Badge> : <Badge tone="neutral">Đủ hàng</Badge>}
                         </td>
@@ -502,11 +476,10 @@ export default function ZaloNotificationPage() {
                 )}
               </tbody>
               {displayProducts.length > 0 && (
-                <tfoot className="sticky bottom-0 bg-slate-50 border-t border-slate-200">
+                <tfoot className={tfootCls}>
                   <tr>
-                    <td colSpan={9} className="px-3 py-2 text-[11px] text-slate-500">
-                      Đang bật {displayOnCount}/{displayProducts.length} dòng hiển thị · bấm công tắc là lưu ngay, không cần bấm Lưu cấu hình ·
-                      cùng công tắc &quot;Báo Zalo&quot; ở Kho hàng &amp; Giá vốn
+                    <td colSpan={6} className="px-3 py-2 text-xs text-slate-500">
+                      Đang bật {displayOnCount}/{displayProducts.length} dòng. Công tắc lưu ngay khi bấm, không cần bấm Lưu cấu hình.
                     </td>
                   </tr>
                 </tfoot>
@@ -523,9 +496,9 @@ export default function ZaloNotificationPage() {
                 <div className="flex flex-wrap gap-1.5">
                   {sendTimes.length === 0 && <span className="text-xs text-rose-700">Chưa có giờ gửi nào</span>}
                   {sendTimes.map((t) => (
-                    <span key={t} className="inline-flex items-center gap-1 h-7 pl-2.5 pr-1 rounded-md border border-[#e8c9a8] bg-[#fdf6ec] text-xs font-mono font-semibold text-slate-800">
+                    <span key={t} className="inline-flex items-center gap-1 h-7 pl-2.5 pr-1 rounded-md border border-[#e8c9a8] bg-[#fdf6ec] text-xs tabular-nums font-semibold text-slate-800">
                       {t}
-                      <button onClick={() => removeTime(t)} title={`Bỏ ${t}`} className="p-0.5 rounded text-slate-400 hover:text-rose-700 hover:bg-white">
+                      <button onClick={() => removeTime(t)} title={`Bỏ ${t}`} className="p-0.5 rounded text-slate-500 hover:text-rose-700 hover:bg-white">
                         <Icon name="x" size={12} />
                       </button>
                     </span>
@@ -533,23 +506,23 @@ export default function ZaloNotificationPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 mt-3">
-                  <input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} className={`${inputCls} w-28 font-mono`} />
+                  <input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} className={`${inputCls} w-28 tabular-nums`} />
                   <button onClick={() => addTime(newTime)} disabled={sendTimes.length >= MAX_SEND_TIMES} className={btnSecondary}>
                     <Icon name="plus" />
                     Thêm giờ
                   </button>
-                  <span className="text-[11px] text-slate-400">Gợi ý:</span>
+                  <span className="text-xs text-slate-500">Gợi ý:</span>
                   {PRESET_TIMES.filter((t) => !sendTimes.includes(t)).map((t) => (
                     <button
                       key={t}
                       onClick={() => addTime(t)}
-                      className="h-7 px-2 rounded-md border border-dashed border-slate-300 text-[11px] font-mono text-slate-500 hover:border-[#c8773a] hover:text-[#c8773a]"
+                      className="h-7 px-2 rounded-md border border-dashed border-slate-300 text-xs tabular-nums text-slate-500 hover:border-[#c8773a] hover:text-[#c8773a]"
                     >
                       + {t}
                     </button>
                   ))}
                 </div>
-                <p className="text-[11px] text-slate-400 mt-2">
+                <p className="text-xs text-slate-500 mt-2">
                   Tối đa {MAX_SEND_TIMES} lần/ngày. Mỗi mốc chỉ gửi 1 lần; nếu server tắt đúng giờ gửi thì bỏ qua mốc đó sau 30 phút.
                   {nextSend && <span className="text-slate-600"> Lần gửi tới: {nextSend}.</span>}
                 </p>
@@ -567,7 +540,7 @@ export default function ZaloNotificationPage() {
                       }`}
                     >
                       <div className="text-xs font-semibold text-slate-800">{METHOD_LABELS[m].label}</div>
-                      <div className="text-[10px] text-slate-500">{METHOD_LABELS[m].hint}</div>
+                      <div className="text-xs text-slate-500">{METHOD_LABELS[m].hint}</div>
                     </button>
                   ))}
                 </div>
@@ -575,7 +548,7 @@ export default function ZaloNotificationPage() {
                 <div className="mt-3 space-y-3">
                   {method === 'bot' && (
                     <>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-xs text-slate-500">
                         Dán Bot Token → nhắn 1 tin bất kỳ (vd &quot;hi&quot;) cho Bot trên Zalo → bấm <b>Tự tìm Chat ID</b>.
                       </p>
                       <div>
@@ -588,7 +561,7 @@ export default function ZaloNotificationPage() {
                             value={botToken}
                             onChange={(e) => edit(setBotToken)(e.target.value)}
                             placeholder="VD: 2466435176472872598:eqSUAYzNQ..."
-                            className={`${fieldCls} font-mono`}
+                            className={`${fieldCls} tabular-nums`}
                           />
                           <button type="button" onClick={() => setShowToken(!showToken)} className={btnIcon} title={showToken ? 'Ẩn' : 'Hiện'}>
                             <Icon name="eye" />
@@ -605,7 +578,7 @@ export default function ZaloNotificationPage() {
                             value={chatId}
                             onChange={(e) => edit(setChatId)(e.target.value)}
                             placeholder="VD: zgr-936d0ee3ac8c45d21c9d"
-                            className={`${fieldCls} font-mono`}
+                            className={`${fieldCls} tabular-nums`}
                           />
                           <button onClick={handleAutoDetectChatId} disabled={detectingChatId || !botToken.trim()} className={`${btnSecondary} whitespace-nowrap`}>
                             {detectingChatId ? 'Đang tìm...' : 'Tự tìm Chat ID'}
@@ -626,14 +599,14 @@ export default function ZaloNotificationPage() {
                           value={oaAccessToken}
                           onChange={(e) => edit(setOaAccessToken)(e.target.value)}
                           placeholder="Dán Access Token của Zalo Official Account..."
-                          className="w-full bg-white border border-slate-300 rounded-md px-2.5 py-1.5 text-xs font-mono text-slate-800 focus:outline-none focus:border-[#c8773a]"
+                          className={textareaCls}
                         />
                       </div>
                       <div>
                         <label className={labelCls}>
                           User ID người nhận <span className="text-rose-600">*</span>
                         </label>
-                        <input type="text" value={oaUserId} onChange={(e) => edit(setOaUserId)(e.target.value)} placeholder="VD: 5546879812345678" className={`${fieldCls} font-mono`} />
+                        <input type="text" value={oaUserId} onChange={(e) => edit(setOaUserId)(e.target.value)} placeholder="VD: 5546879812345678" className={`${fieldCls} tabular-nums`} />
                       </div>
                     </>
                   )}
@@ -648,7 +621,7 @@ export default function ZaloNotificationPage() {
                         value={webhookUrl}
                         onChange={(e) => edit(setWebhookUrl)(e.target.value)}
                         placeholder="https://your-webhook-service.com/api/zalo"
-                        className={`${fieldCls} font-mono`}
+                        className={`${fieldCls} tabular-nums`}
                       />
                     </div>
                   )}
@@ -705,26 +678,13 @@ function Switch({ checked, onChange, title }: { checked: boolean; onChange: (v: 
   );
 }
 
-function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`py-2.5 border-b-2 -mb-px text-[11px] uppercase tracking-wide transition-colors ${
-        active ? 'border-[#c8773a] text-slate-900 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="bg-white border border-slate-200 rounded-lg">
       <div className="px-4 py-2.5 border-b border-slate-100">
         <h3 className="text-xs font-semibold text-slate-900">{title}</h3>
-        {hint && <p className="text-[11px] text-slate-500">{hint}</p>}
+        {hint && <p className="text-xs text-slate-500">{hint}</p>}
       </div>
       <div className="p-4">{children}</div>
     </section>
@@ -734,8 +694,8 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 // Mô phỏng nội dung tin — nội dung thật do formatZaloLowStockMessages (server) tạo
 function MessagePreview({ items, limit, time }: { items: LowStockProductItem[]; limit: number; time?: string }) {
   return (
-    <div className="rounded-md bg-slate-50 border border-slate-200 p-3 text-[11px] leading-relaxed text-slate-700">
-      <div className="text-[10px] text-slate-400 text-center mb-2">Hôm nay {time || ''}</div>
+    <div className="rounded-md bg-slate-50 border border-slate-200 p-3 text-xs leading-relaxed text-slate-700">
+      <div className="text-xs text-slate-500 text-center mb-2">Hôm nay {time || ''}</div>
       <div className="bg-white border border-slate-200 rounded-md p-3">
         <div className="font-semibold text-slate-900 border-b border-slate-100 pb-1.5 mb-1.5">
           [CHUM CHUM BAKERY] {items.length > 0 ? 'CẢNH BÁO TỒN KHO TỐI THIỂU' : 'BÁO CÁO TỒN KHO'}
@@ -751,17 +711,17 @@ function MessagePreview({ items, limit, time }: { items: LowStockProductItem[]; 
                   <span className="font-medium text-slate-800">
                     {i + 1}. {p.Name}
                   </span>
-                  <div className="text-[10px] text-slate-500">
+                  <div className="text-xs text-slate-500">
                     Tồn {fmtQty(p.StockQty)} / tối thiểu {fmtQty(p.MinStock)} {p.Unit}
                     {p.DeficitQty > 0 && <span className="text-[#c8773a]"> · thiếu {fmtQty(p.DeficitQty)}</span>}
                   </div>
                 </li>
               ))}
             </ol>
-            {items.length > limit && <p className="text-[10px] text-slate-400 mt-1.5">... và {items.length - limit} mặt hàng khác</p>}
+            {items.length > limit && <p className="text-xs text-slate-500 mt-1.5">... và {items.length - limit} mặt hàng khác</p>}
           </>
         )}
-        <p className="mt-2 pt-1.5 border-t border-slate-100 text-[10px] text-slate-500">Xem chi tiết: kho.chumchumbakery.com</p>
+        <p className="mt-2 pt-1.5 border-t border-slate-100 text-xs text-slate-500">Xem chi tiết: kho.chumchumbakery.com</p>
       </div>
     </div>
   );

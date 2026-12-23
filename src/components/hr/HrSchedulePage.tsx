@@ -6,7 +6,7 @@ import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import DateInput from '@/components/shared/DateInput';
 import { Badge, Icon, Modal, SearchInput, Spinner, btnPrimary, btnSecondary, fieldCls, inputCls, labelCls, pageCls, toolbarCls } from '@/components/shared/ui';
-import { FilterMenu, MonthNav, Segmented, StepNav, ToolMenu } from './hrUi';
+import { FilterMenu, MonthNav, Segmented, StepNav, ToolMenu } from '@/components/shared/controls';
 import { todayStr } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook } from '@/lib/excelReport';
 import {

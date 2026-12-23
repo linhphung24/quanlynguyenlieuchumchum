@@ -149,7 +149,7 @@ export default function RemapProductModal({ orphanName, orphanQty, orphanUnit, o
       />
       <span className="flex-1">
         <span className="font-medium">{p.Name}</span>
-        <span className="ml-2 font-mono text-[11px] text-slate-500">{p.Code || '—'} · {p.Unit}</span>
+        <span className="ml-2 tabular-nums text-xs text-slate-500">{p.Code || '—'} · {p.Unit}</span>
       </span>
       {extra}
     </label>
@@ -167,9 +167,9 @@ export default function RemapProductModal({ orphanName, orphanQty, orphanUnit, o
 
         <div className="p-5 space-y-4 overflow-y-auto">
           <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-            <div className="text-[11px] text-slate-500">Tên đang lưu (không có trong danh mục)</div>
+            <div className="text-xs text-slate-500">Tên đang lưu (không có trong danh mục)</div>
             <div className="font-semibold text-slate-900">{orphanName}</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
+            <div className="text-xs text-slate-500 mt-0.5">
               Chưa gán mã: {qty(orphanQty)} {orphanUnit} · {ceilMoney(orphanValue).toLocaleString('vi-VN')} ₫
             </div>
           </div>
@@ -186,28 +186,28 @@ export default function RemapProductModal({ orphanName, orphanQty, orphanUnit, o
                 option(
                   p,
                   <span className="text-right max-w-[45%]">
-                    <span className={`block text-[10px] font-semibold ${p.confidence >= 80 ? 'text-emerald-700' : p.confidence >= 50 ? 'text-amber-700' : 'text-slate-500'}`}>
+                    <span className={`block text-xs font-semibold ${p.confidence >= 80 ? 'text-emerald-700' : p.confidence >= 50 ? 'text-amber-700' : 'text-slate-500'}`}>
                       {p.confidence}% chắc
                     </span>
-                    <span className="block text-[10px] text-slate-500">{p.reason}</span>
+                    <span className="block text-xs text-slate-500">{p.reason}</span>
                   </span>
                 )
               )}
-              {aiNote && <div className="text-[11px] text-slate-600">{aiNote}</div>}
-              {aiPicks && <div className="text-[11px] text-[#a35f2c]">AI có thể nhầm — kiểm tra đúng hàng, đúng đơn vị trước khi gán.</div>}
+              {aiNote && <div className="text-xs text-slate-600">{aiNote}</div>}
+              {aiPicks && <div className="text-xs text-[#a35f2c]">AI có thể nhầm — kiểm tra đúng hàng, đúng đơn vị trước khi gán.</div>}
             </div>
           )}
 
           <div className="space-y-1.5">
             <div className="font-semibold text-slate-700">Gợi ý gần giống</div>
             {suggestions.length === 0 ? (
-              <div className="text-slate-400">Không có sản phẩm nào gần giống.</div>
+              <div className="text-slate-500">Không có sản phẩm nào gần giống.</div>
             ) : (
               suggestions.map((s) =>
-                option(s, <span className="text-[10px] text-slate-500">{Math.round(s.Score * 100)}% giống</span>)
+                option(s, <span className="text-xs text-slate-500">{Math.round(s.Score * 100)}% giống</span>)
               )
             )}
-            <div className="text-[11px] text-[#a35f2c]">Gợi ý chỉ dựa trên chữ trùng nhau — hãy kiểm tra đúng hàng trước khi gán.</div>
+            <div className="text-xs text-[#a35f2c]">Gợi ý chỉ dựa trên chữ trùng nhau — hãy kiểm tra đúng hàng trước khi gán.</div>
           </div>
 
           <div className="space-y-1.5">
@@ -219,10 +219,10 @@ export default function RemapProductModal({ orphanName, orphanQty, orphanUnit, o
               className={fieldCls}
             />
             {searchResults.filter((p) => !suggestions.some((s) => s.Id === p.Id)).map((p) => option(p))}
-            <div className="text-[11px] text-slate-500">
+            <div className="text-xs text-slate-500">
               Hàng chưa có trong danh mục?{' '}
               <button onClick={() => setActivePage('products')} className="text-[#c8773a] hover:underline">
-                Thêm ở Danh mục SP/NVL
+                Thêm ở Kho hàng & Giá vốn
               </button>{' '}
               rồi quay lại gán.
             </div>
@@ -252,7 +252,7 @@ export default function RemapProductModal({ orphanName, orphanQty, orphanUnit, o
                     <input type="radio" checked={mode === k} onChange={() => setMode(k)} className="mt-0.5 accent-[#c8773a]" />
                     <span>
                       <span className="font-medium">{label}</span>
-                      <span className="block text-[11px] text-slate-500">{hint}</span>
+                      <span className="block text-xs text-slate-500">{hint}</span>
                     </span>
                   </label>
                 ))}
@@ -262,7 +262,7 @@ export default function RemapProductModal({ orphanName, orphanQty, orphanUnit, o
         </div>
 
         <div className="px-5 py-3 border-t border-slate-200 flex items-center justify-between gap-3">
-          <span className="text-[11px] text-slate-500">Sẽ sửa khai báo tồn đầu kỳ + chứng từ có tên này, rồi tạo lại lô FIFO.</span>
+          <span className="text-xs text-slate-500">Sẽ sửa khai báo tồn đầu kỳ + chứng từ có tên này, rồi tạo lại lô FIFO.</span>
           <div className="flex gap-2">
             <button onClick={onClose} className={btnSecondary}>
               Huỷ

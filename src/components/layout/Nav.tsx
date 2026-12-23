@@ -26,7 +26,7 @@ export default function Nav() {
         { id: 'invoices', label: 'Phiếu Nhập / Xuất kho', icon: 'receipt' },
         { id: 'batches', label: 'Lô hàng FIFO & HSD', icon: 'tag' },
         { id: 'stock-opening', label: 'Kiểm kê & Tồn đầu kỳ', icon: 'clipboard' },
-        { id: 'reports', label: 'Báo cáo Thẻ kho & Tồn', icon: 'chart' },
+        { id: 'reports', label: 'Nhập - Xuất - Tồn', icon: 'chart' },
       ],
     },
     {
@@ -45,7 +45,7 @@ export default function Nav() {
     {
       title: 'Danh mục Kho',
       items: [
-        { id: 'products', label: 'Danh mục SP / NVL', icon: 'box' },
+        { id: 'products', label: 'Kho hàng & Giá vốn', icon: 'box' },
         { id: 'suppliers', label: 'Nhà cung cấp', icon: 'truck' },
         { id: 'company-info', label: 'Thông tin đơn vị', icon: 'building' },
         { id: 'zalo-notification', label: 'Thông báo Zalo tồn kho', icon: 'bell' },

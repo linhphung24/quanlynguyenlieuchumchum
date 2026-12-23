@@ -24,7 +24,7 @@ import {
   theadCls,
   toolbarCls,
 } from '@/components/shared/ui';
-import { Tabs } from './hrUi';
+import { Tabs } from '@/components/shared/controls';
 import { fmtDate, todayStr } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook } from '@/lib/excelReport';
 import { AttendanceDay, METHOD_LABELS, Punch, fmtMinutes, fmtTime } from './hrTypes';

@@ -273,7 +273,7 @@ export default function FgOpeningTab({
       )}
 
       <div className="flex-1 overflow-auto">
-        <table className="w-full text-xs">
+        <table className="w-full text-[13px]">
           <thead className={theadCls}>
             <tr>
               <th className={`${thCls} text-left`}>Mã</th>
@@ -291,13 +291,13 @@ export default function FgOpeningTab({
               const diff = q !== null && !bad ? q - r.Qty : 0;
               return (
                 <tr key={r.MenuItemId} className={q !== null && diff !== 0 ? 'bg-[#fdf6ec]' : ''}>
-                  <td className={`${tdCls} font-mono text-slate-500`}>{r.Code}</td>
+                  <td className={`${tdCls} tabular-nums text-slate-500`}>{r.Code}</td>
                   <td className={tdCls}>
                     {r.Name}
-                    {r.Category && <span className="block text-[11px] text-slate-400">{r.Category}</span>}
+                    {r.Category && <span className="block text-xs text-slate-500">{r.Category}</span>}
                   </td>
                   <td className={tdCls}>{r.Unit}</td>
-                  <td className={`${tdCls} text-right font-mono ${r.Qty < 0 ? 'text-rose-600' : ''}`}>{fmtQty(r.Qty)}</td>
+                  <td className={`${tdCls} text-right tabular-nums ${r.Qty < 0 ? 'text-rose-600' : ''}`}>{fmtQty(r.Qty)}</td>
                   <td className={`${tdCls} text-right`}>
                     <input
                       type="number"
@@ -308,10 +308,10 @@ export default function FgOpeningTab({
                       value={values[r.MenuItemId] ?? ''}
                       placeholder={fmtQty(r.Qty)}
                       onChange={(e) => setValues((v) => ({ ...v, [r.MenuItemId]: e.target.value }))}
-                      className={`${inputCls} w-28 text-right font-mono ${bad ? '!border-rose-500' : ''}`}
+                      className={`${inputCls} w-28 text-right tabular-nums ${bad ? '!border-rose-500' : ''}`}
                     />
                   </td>
-                  <td className={`${tdCls} text-right font-mono`}>
+                  <td className={`${tdCls} text-right tabular-nums`}>
                     {q === null || bad ? (
                       bad ? (
                         <Badge tone="red">Sai số</Badge>
@@ -319,7 +319,7 @@ export default function FgOpeningTab({
                         ''
                       )
                     ) : diff === 0 ? (
-                      <span className="text-slate-400">không đổi</span>
+                      <span className="text-slate-500">không đổi</span>
                     ) : (
                       <span className={diff > 0 ? 'text-emerald-700' : 'text-rose-700'}>
                         {diff > 0 ? '+' : ''}
@@ -332,7 +332,7 @@ export default function FgOpeningTab({
             })}
             {!shown.length && (
               <tr>
-                <td colSpan={6} className="py-10 text-center text-slate-400">
+                <td colSpan={6} className="py-10 text-center text-slate-500">
                   Không có món phù hợp
                 </td>
               </tr>
@@ -362,14 +362,14 @@ export default function FgOpeningTab({
               {changes.map((c) => (
                 <div key={c.r.MenuItemId} className="px-3 py-1.5 flex justify-between gap-3">
                   <span>{c.r.Name}</span>
-                  <span className="font-mono">
+                  <span className="tabular-nums">
                     {fmtQty(c.r.Qty)} → <b>{fmtQty(c.qty)}</b>
                   </span>
                 </div>
               ))}
             </div>
             <div>
-              <label className="block text-[11px] text-slate-500 mb-1">Ghi chú (tuỳ chọn)</label>
+              <label className="block text-xs text-slate-500 mb-1">Ghi chú (tuỳ chọn)</label>
               <input
                 className={`${inputCls} w-full`}
                 value={note}

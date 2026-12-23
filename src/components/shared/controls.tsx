@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon, IconName, btnIcon, btnSecondary, inputCls } from '@/components/shared/ui';
-import { monthLabel, shiftMonth, thisMonth } from './hrTypes';
+import { monthLabel, shiftMonth, thisMonth } from '@/components/hr/hrTypes';
 
 /** Đóng khi bấm ra ngoài hoặc Esc. */
 function useDismiss(open: boolean, close: () => void) {
@@ -23,6 +23,17 @@ function useDismiss(open: boolean, close: () => void) {
     };
   }, [open]);
   return ref;
+}
+
+/** Điện thoại: đẩy khung thả xuống (rộng 18rem) sang trái vừa đủ để không tràn mép phải. */
+function useMenuShift(open: boolean, ref: React.RefObject<HTMLDivElement>) {
+  const [left, setLeft] = useState<number>();
+  useLayoutEffect(() => {
+    if (!open || !ref.current) return;
+    const width = Math.min(288, window.innerWidth - 32);
+    setLeft(window.innerWidth < 768 ? Math.min(0, window.innerWidth - 16 - width - ref.current.getBoundingClientRect().left) : undefined);
+  }, [open, ref]);
+  return left === undefined ? undefined : { left };
 }
 
 /** Nút lùi / tới quanh nhãn kỳ (tháng, tuần). */
@@ -112,6 +123,7 @@ export interface ToolItem {
 export function ToolMenu({ items, label = 'Công cụ' }: { items: ToolItem[]; label?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
+  const shift = useMenuShift(open, ref);
   const shown = items.filter((i) => !i.hidden);
   if (!shown.length) return null;
   return (
@@ -120,7 +132,7 @@ export function ToolMenu({ items, label = 'Công cụ' }: { items: ToolItem[]; l
         {label} <Icon name="chevronDown" />
       </button>
       {open && (
-        <div role="menu" className="absolute left-0 md:left-auto md:right-0 top-full mt-1 z-40 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-[#e6dccf] shadow-lg py-1">
+        <div role="menu" style={shift} className="absolute left-0 md:left-auto md:right-0 top-full mt-1 z-40 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-[#e6dccf] shadow-lg py-1">
           {shown.map((i) => (
             <button
               key={i.label}
@@ -151,19 +163,78 @@ export function ToolMenu({ items, label = 'Công cụ' }: { items: ToolItem[]; l
 export function FilterMenu({ count, onClear, children }: { count: number; onClear: () => void; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
+  const shift = useMenuShift(open, ref);
   return (
     <div ref={ref} className="relative">
       <button className={`${btnSecondary} ${count ? '!bg-[#ffe7c7] !border-[#e5b87f]' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         <Icon name="filter" /> Bộ lọc{count ? ` (${count})` : ''}
       </button>
       {open && (
-        <div className="absolute left-0 md:left-auto md:right-0 top-full mt-1 z-40 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-[#e6dccf] shadow-lg p-4 space-y-3">
+        <div style={shift} className="absolute left-0 md:left-auto md:right-0 top-full mt-1 z-40 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-[#e6dccf] shadow-lg p-4 space-y-3">
           {children}
           <button className={`${btnSecondary} w-full`} onClick={onClear} disabled={!count}>
             Bỏ hết bộ lọc
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Ô tên hàng: tên dòng trên, mã · danh mục dòng dưới (thay cho cột mã riêng làm hẹp cột tên). */
+export function ItemName({ name, code, sub, muted, onClick, title }: { name: React.ReactNode; code?: string | null; sub?: React.ReactNode; muted?: boolean; onClick?: () => void; title?: string }) {
+  const cls = `block text-left font-semibold ${muted ? 'text-slate-500' : 'text-[#1a0f07]'}`;
+  return (
+    <div className="min-w-[11rem]">
+      {onClick ? (
+        <button type="button" onClick={onClick} title={title} className={`${cls} hover:underline`}>
+          {name}
+        </button>
+      ) : (
+        <span className={cls}>{name}</span>
+      )}
+      {(code || sub) && (
+        <span className="block text-xs text-slate-500">
+          {code}
+          {code && sub ? ' · ' : ''}
+          {sub}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Phân trang dưới bảng. */
+export function Pager({ page, totalPages, pageSize, onPage, onPageSize, children }: { page: number; totalPages: number; pageSize: number; onPage: (p: number) => void; onPageSize: (n: number) => void; children: React.ReactNode }) {
+  return (
+    <div className="shrink-0 bg-white border-t border-[#e6dccf] px-4 md:px-5 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13px] text-slate-600">
+      <span>{children}</span>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2">
+          Dòng mỗi trang
+          <select className={inputCls} value={pageSize} onChange={(e) => onPageSize(Number(e.target.value))}>
+            {[25, 50, 100, 200].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+            <option value={99999}>Tất cả</option>
+          </select>
+        </label>
+        <div className="flex items-center gap-1.5">
+          <button className={btnIcon} disabled={page <= 1} onClick={() => onPage(page - 1)} title="Trang trước" aria-label="Trang trước">
+            <span className="rotate-180">
+              <Icon name="chevronRight" />
+            </span>
+          </button>
+          <span className="px-1 tabular-nums whitespace-nowrap">
+            Trang {page} / {totalPages}
+          </span>
+          <button className={btnIcon} disabled={page >= totalPages} onClick={() => onPage(page + 1)} title="Trang sau" aria-label="Trang sau">
+            <Icon name="chevronRight" />
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

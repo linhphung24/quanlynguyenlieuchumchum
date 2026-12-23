@@ -281,7 +281,7 @@ export default function FgVouchersView() {
             <Spinner />
           </div>
         ) : (
-          <table className="w-full text-xs">
+          <table className="w-full text-[13px]">
             <thead className={theadCls}>
               <tr>
                 <th className={`${thCls} text-left`}>Ngày</th>
@@ -303,7 +303,7 @@ export default function FgVouchersView() {
                   onClick={() => setSelected(v)}
                 >
                   <td className={`${tdCls} whitespace-nowrap`}>{fmtVnDateTime(v.VoucherDate)}</td>
-                  <td className={`${tdCls} font-mono`}>
+                  <td className={`${tdCls} tabular-nums`}>
                     {v.Code}
                     {v.Status === 'cancelled' && (
                       <span className="ml-1">
@@ -313,7 +313,7 @@ export default function FgVouchersView() {
                   </td>
                   <td className={tdCls}>
                     {KIND_LABEL[v.TaskKind] || v.TaskKind}
-                    <span className="block text-[11px] text-slate-400 font-mono">
+                    <span className="block text-xs text-slate-500 tabular-nums">
                       {v.TaskCode}
                       {v.OrderCode ? ` · ${v.OrderCode}` : ''}
                     </span>
@@ -322,8 +322,8 @@ export default function FgVouchersView() {
                   <td className={`${tdCls} max-w-xs`}>
                     <span className="line-clamp-2">{v.Lines.map((l) => `${l.name} × ${fmtQty(l.qty)}`).join(', ')}</span>
                   </td>
-                  <td className={`${tdCls} text-right font-mono`}>{fmtQty(v.TotalQty)}</td>
-                  <td className={`${tdCls} text-right font-mono`}>{fmtMoney(v.TotalAmount)}</td>
+                  <td className={`${tdCls} text-right tabular-nums`}>{fmtQty(v.TotalQty)}</td>
+                  <td className={`${tdCls} text-right tabular-nums`}>{fmtMoney(v.TotalAmount)}</td>
                   <td className={tdCls}>{v.CompletedBy || v.CreatedBy}</td>
                   <td className={`${tdCls} text-right`}>
                     <button
@@ -341,7 +341,7 @@ export default function FgVouchersView() {
               ))}
               {!shown.length && (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400">
+                  <td colSpan={9} className="py-12 text-center text-slate-500">
                     Chưa có phiếu nào trong kỳ. Phiếu tự lập khi công việc bếp hoàn thành bước cuối của quy trình.
                   </td>
                 </tr>
@@ -353,10 +353,10 @@ export default function FgVouchersView() {
                   <td className={tdCls} colSpan={5}>
                     Cộng {shown.filter((v) => v.Status === 'active').length} phiếu
                   </td>
-                  <td className={`${tdCls} text-right font-mono`}>
+                  <td className={`${tdCls} text-right tabular-nums`}>
                     {fmtQty(shown.filter((v) => v.Status === 'active').reduce((s, v) => s + v.TotalQty, 0))}
                   </td>
-                  <td className={`${tdCls} text-right font-mono`}>
+                  <td className={`${tdCls} text-right tabular-nums`}>
                     {fmtMoney(shown.filter((v) => v.Status === 'active').reduce((s, v) => s + v.TotalAmount, 0))}
                   </td>
                   <td colSpan={2} />
@@ -406,7 +406,7 @@ export default function FgVouchersView() {
               <span className="text-slate-500">Hoàn thành bởi</span>
               <span>{selected.CompletedBy || selected.CreatedBy}</span>
             </div>
-            <table className="w-full text-xs border border-slate-200">
+            <table className="w-full text-[13px] border border-slate-200">
               <thead className="bg-slate-50 text-slate-500">
                 <tr>
                   <th className={`${thCls} text-left`}>Tên hàng</th>
@@ -421,12 +421,12 @@ export default function FgVouchersView() {
                   <tr key={i}>
                     <td className={tdCls}>
                       {l.name}
-                      {!l.menuItemId && <span className="block text-[11px] text-amber-700">Không có trong Menu bán</span>}
+                      {!l.menuItemId && <span className="block text-xs text-amber-700">Không có trong Menu bán</span>}
                     </td>
                     <td className={tdCls}>{l.unit}</td>
-                    <td className={`${tdCls} text-right font-mono`}>{fmtQty(l.qty)}</td>
-                    <td className={`${tdCls} text-right font-mono`}>{fmtMoney(l.price)}</td>
-                    <td className={`${tdCls} text-right font-mono`}>{fmtMoney(l.amount)}</td>
+                    <td className={`${tdCls} text-right tabular-nums`}>{fmtQty(l.qty)}</td>
+                    <td className={`${tdCls} text-right tabular-nums`}>{fmtMoney(l.price)}</td>
+                    <td className={`${tdCls} text-right tabular-nums`}>{fmtMoney(l.amount)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -435,9 +435,9 @@ export default function FgVouchersView() {
                   <td className={tdCls} colSpan={2}>
                     Cộng
                   </td>
-                  <td className={`${tdCls} text-right font-mono`}>{fmtQty(selected.TotalQty)}</td>
+                  <td className={`${tdCls} text-right tabular-nums`}>{fmtQty(selected.TotalQty)}</td>
                   <td />
-                  <td className={`${tdCls} text-right font-mono`}>{fmtMoney(selected.TotalAmount)}</td>
+                  <td className={`${tdCls} text-right tabular-nums`}>{fmtMoney(selected.TotalAmount)}</td>
                 </tr>
               </tfoot>
             </table>
