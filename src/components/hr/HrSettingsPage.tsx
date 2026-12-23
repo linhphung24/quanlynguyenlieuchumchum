@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
-import {
+import { btnIcon, 
   Badge,
   Icon,
   Modal,
@@ -20,6 +20,7 @@ import {
   theadCls,
   toolbarCls,
 } from '@/components/shared/ui';
+import { Tabs } from './hrUi';
 import { HrLocation, HrShift, METHOD_LABELS, PunchMethod, WEEKDAY_SHORT, fmtMinutes } from './hrTypes';
 import { HrHolidaysTab, HrPayslipSetupTab, HrRulesTab } from './HrRulesTabs';
 import { HrDevicesTab } from './HrDevicesTab';
@@ -151,32 +152,22 @@ export default function HrSettingsPage() {
   return (
     <div className={pageCls}>
       <div className={toolbarCls}>
-        <div className="flex items-center gap-1 text-xs">
-          {(['shifts', 'locations', 'devices', 'phones', 'holidays', 'rules', 'payslip'] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={`px-3 py-1.5 border-b-2 ${tab === t ? 'border-[#c8773a] text-slate-900 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
-            >
-              {t === 'shifts'
-                ? `Ca làm việc${shifts ? ` (${shifts.filter((s) => s.IsActive).length})` : ''}`
-                : t === 'locations'
-                  ? `Địa điểm chấm công${locations ? ` (${locations.filter((l) => l.IsActive).length})` : ''}`
-                  : t === 'devices'
-                    ? 'Máy chấm công'
-                    : t === 'phones'
-                    ? 'Điện thoại chấm công'
-                    : t === 'holidays'
-                    ? 'Ngày lễ'
-                    : t === 'rules'
-                      ? 'Quy định công & thưởng phạt'
-                      : 'Thiết lập phiếu lương'}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          options={[
+            ['shifts', `Ca làm${shifts ? ` (${shifts.filter((s) => s.IsActive).length})` : ''}`],
+            ['locations', `Địa điểm${locations ? ` (${locations.filter((l) => l.IsActive).length})` : ''}`],
+            ['devices', 'Máy chấm công'],
+            ['phones', 'Điện thoại'],
+            ['holidays', 'Ngày lễ'],
+            ['rules', 'Công và thưởng phạt'],
+            ['payslip', 'Phiếu lương'],
+          ]}
+        />
         <div className={`flex items-center gap-2 ${tab === 'devices' || tab === 'phones' || tab === 'holidays' || tab === 'rules' || tab === 'payslip' ? 'hidden' : ''}`}>
-          <button className={btnSecondary} onClick={load}>
-            <Icon name="refresh" /> Nạp lại
+          <button className={btnIcon} onClick={load} title="Nạp lại" aria-label="Nạp lại">
+            <Icon name="refresh" />
           </button>
           {canEdit && tab === 'shifts' && (
             <button className={btnPrimary} onClick={() => setEditShift({ ...EMPTY_SHIFT })}>
@@ -203,7 +194,7 @@ export default function HrSettingsPage() {
               <Spinner />
             </div>
           ) : (
-            <table className="w-full text-xs">
+            <table className="w-full min-w-[56rem] text-[13px]">
               <thead className={theadCls}>
                 <tr className="text-left">
                   <th className={thCls}>Mã</th>
@@ -221,18 +212,18 @@ export default function HrSettingsPage() {
               <tbody className="divide-y divide-slate-100">
                 {shifts.length === 0 && (
                   <tr>
-                    <td colSpan={10} className="p-8 text-center text-slate-400">
+                    <td colSpan={10} className="p-8 text-center text-slate-500">
                       Chưa có ca nào. Thêm ca hành chính, ca xưởng, ca bán hàng và ca part-time tính giờ.
                     </td>
                   </tr>
                 )}
                 {shifts.map((s) => (
                   <tr key={s.Id} className={`hover:bg-slate-50 ${s.IsActive ? '' : 'opacity-50'}`} onDoubleClick={() => canEdit && setEditShift(s)}>
-                    <td className={`${tdCls} font-mono font-semibold`}>{s.Code}</td>
+                    <td className={`${tdCls} tabular-nums font-semibold`}>{s.Code}</td>
                     <td className={tdCls}>
                       {s.Name}
                       {s.NoPunch && (
-                        <span className="ml-1.5">
+                        <span className="inline-block sm:ml-1.5">
                           <Badge tone="amber">Không cần chấm công</Badge>
                         </span>
                       )}
@@ -243,14 +234,14 @@ export default function HrSettingsPage() {
                     <td className={`${tdCls} text-right`}>
                       {s.Kind !== 'fixed' ? '' : s.BreakStart && s.BreakEnd ? (
                         <span title="Được chấm ra / vào lại giữa ca">
-                          {s.BreakStart}–{s.BreakEnd} <span className="text-slate-400">({s.BreakMinutes}p)</span>
+                          {s.BreakStart}–{s.BreakEnd} <span className="text-slate-500">({s.BreakMinutes}p)</span>
                         </span>
                       ) : (
                         `${s.BreakMinutes} phút`
                       )}
                     </td>
                     <td className={`${tdCls} text-right`}>{s.Kind === 'fixed' ? fmtMinutes(minutesOf(s)) : ''}</td>
-                    <td className={`${tdCls} text-right font-mono`}>{s.Kind === 'fixed' ? s.WorkUnits : ''}</td>
+                    <td className={`${tdCls} text-right tabular-nums`}>{s.Kind === 'fixed' ? s.WorkUnits : ''}</td>
                     <td className={tdCls}>{s.Kind === 'fixed' ? `${s.LateGraceMin}p / ${s.EarlyGraceMin}p · vào sớm ≤ ${s.CheckinBeforeMin}p` : ''}</td>
                     <td className={tdCls}>{s.WeekDays.length === 7 ? 'Cả tuần' : s.WeekDays.map((d) => WEEKDAY_SHORT[d]).join(', ')}</td>
                     <td className={tdCls}>{s.IsActive ? <Badge tone="green">Đang dùng</Badge> : <Badge>Ngừng dùng</Badge>}</td>
@@ -278,7 +269,7 @@ export default function HrSettingsPage() {
               <Spinner />
             </div>
           ) : (
-            <table className="w-full text-xs">
+            <table className="w-full min-w-[56rem] text-[13px]">
               <thead className={theadCls}>
                 <tr className="text-left">
                   <th className={thCls}>Địa điểm</th>
@@ -293,7 +284,7 @@ export default function HrSettingsPage() {
               <tbody className="divide-y divide-slate-100">
                 {locations.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="p-8 text-center text-slate-400">
+                    <td colSpan={7} className="p-8 text-center text-slate-500">
                       Chưa có địa điểm. Thêm tiệm / xưởng với toạ độ, Wi-Fi hoặc mã QR để nhân viên chấm công.
                     </td>
                   </tr>
@@ -302,7 +293,7 @@ export default function HrSettingsPage() {
                   <tr key={l.Id} className={`hover:bg-slate-50 ${l.IsActive ? '' : 'opacity-50'}`} onDoubleClick={() => canEdit && setEditLoc(l)}>
                     <td className={tdCls}>
                       <div className="font-semibold text-slate-900">{l.Name}</div>
-                      {l.Address && <div className="text-[11px] text-slate-500">{l.Address}</div>}
+                      {l.Address && <div className="text-xs text-slate-500">{l.Address}</div>}
                     </td>
                     <td className={`${tdCls} space-x-1`}>
                       {l.Methods.map((m) => (
@@ -317,16 +308,16 @@ export default function HrSettingsPage() {
                           href={`https://www.google.com/maps?q=${l.Lat},${l.Lng}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[#a35f2c] hover:underline font-mono"
+                          className="text-[#a35f2c] hover:underline tabular-nums"
                         >
                           {l.Lat.toFixed(5)}, {l.Lng.toFixed(5)}
                         </a>
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-slate-500">—</span>
                       )}
                       <span className="text-slate-500"> · {l.RadiusM} m</span>
                     </td>
-                    <td className={tdCls}>{l.Wifi.length ? l.Wifi.map((w) => w.ssid || w.bssid).join(', ') : <span className="text-slate-400">—</span>}</td>
+                    <td className={tdCls}>{l.Wifi.length ? l.Wifi.map((w) => w.ssid || w.bssid).join(', ') : <span className="text-slate-500">—</span>}</td>
                     <td className={tdCls}>{l.RequireSelfie ? 'Bắt buộc' : 'Không'}</td>
                     <td className={tdCls}>{l.IsActive ? <Badge tone="green">Đang dùng</Badge> : <Badge>Ngừng dùng</Badge>}</td>
                     <td className={`${tdCls} text-right whitespace-nowrap`}>
@@ -420,7 +411,7 @@ function ShiftModal({ value, onClose, onSaved }: { value: Partial<HrShift>; onCl
       }
     >
       <div className="p-5">
-        <div className="space-y-3 text-xs">
+        <div className="space-y-3 text-[13px]">
           {!f.Id && (
             <div>
               <p className={labelCls}>Mẫu nhanh</p>
@@ -513,12 +504,12 @@ function ShiftModal({ value, onClose, onSaved }: { value: Partial<HrShift>; onCl
                     )}
                   </div>
                 </div>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Không bắt buộc. Khai báo khung nghỉ thì nhân viên được chấm ra / vào lại giữa ca: ra trước giờ nghỉ mới tính về sớm, vào lại
                   tính muộn so với giờ hết nghỉ. Người không chấm giữa ca vẫn đủ công.
                 </p>
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 Giờ chuẩn: <b>{fmtMinutes(minutesOf(f))}</b>
                 {f.StartTime && f.EndTime && f.EndTime <= f.StartTime && ' · ca qua nửa đêm (giờ ra tính sang hôm sau)'}
               </p>
@@ -560,7 +551,7 @@ function ShiftModal({ value, onClose, onSaved }: { value: Partial<HrShift>; onCl
                     key={d}
                     type="button"
                     onClick={() => set('WeekDays', on ? (f.WeekDays || []).filter((x) => x !== d) : [...(f.WeekDays || []), d].sort())}
-                    className={`w-10 py-1.5 rounded border text-xs ${on ? 'bg-[#c8773a] border-[#c8773a] text-white' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                    className={`w-10 h-9 rounded-lg border text-[13px] font-semibold ${on ? 'bg-[#1a0f07] border-[#1a0f07] text-white' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
                   >
                     {WEEKDAY_SHORT[d]}
                   </button>
@@ -573,7 +564,7 @@ function ShiftModal({ value, onClose, onSaved }: { value: Partial<HrShift>; onCl
               <input type="checkbox" checked={!!f.NoPunch} onChange={(e) => set('NoPunch', e.target.checked)} className="accent-[#c8773a] mt-0.5" />
               <span>
                 Không cần chấm công
-                <span className="block text-[11px] text-slate-400">
+                <span className="block text-xs text-slate-500">
                   Ngày áp dụng ca (xếp lịch hoặc ca mặc định của nhân viên) tự tính đủ số công khi hết ca — không vắng, không muộn / sớm.
                   Ngày lễ, ngày nghỉ cả ngày có đơn không tính.
                 </span>
@@ -661,7 +652,7 @@ function LocationModal({ value, onClose, onSaved }: { value: Partial<HrLocation>
       }
     >
       <div className="p-5">
-        <div className="space-y-3 text-xs">
+        <div className="space-y-3 text-[13px]">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelCls}>Tên địa điểm *</label>
@@ -735,7 +726,7 @@ function LocationModal({ value, onClose, onSaved }: { value: Partial<HrLocation>
                   </a>
                 )}
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 Mẹo: trên Google Maps nhấn giữ đúng vị trí tiệm → copy toạ độ → dán vào ô Vĩ độ (tự tách 2 ô). Bán kính nên 50–150 m; GPS trong nhà thường lệch
                 20–50 m.
               </p>
@@ -744,7 +735,7 @@ function LocationModal({ value, onClose, onSaved }: { value: Partial<HrLocation>
 
           {methods.includes('wifi') && (
             <div className="border border-slate-200 rounded-md p-3 space-y-2">
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 Tên Wi-Fi (SSID) dễ bị đặt trùng ở nơi khác — nên nhập thêm địa chỉ bộ phát (BSSID, dạng aa:bb:cc:dd:ee:ff, xem trên app ở màn Chấm công khi
                 đang bắt Wi-Fi tiệm). iPhone chưa đọc được Wi-Fi → nhân viên dùng iPhone chấm bằng GPS hoặc QR.
               </p>
@@ -762,7 +753,7 @@ function LocationModal({ value, onClose, onSaved }: { value: Partial<HrLocation>
                     }
                   />
                   <input
-                    className={`${fieldCls} font-mono`}
+                    className={`${fieldCls} tabular-nums`}
                     placeholder="BSSID (tuỳ chọn)"
                     value={w.bssid}
                     onChange={(e) =>
@@ -793,14 +784,14 @@ function LocationModal({ value, onClose, onSaved }: { value: Partial<HrLocation>
           )}
 
           {methods.includes('qr') && (
-            <p className="text-[11px] text-slate-500 border border-slate-200 rounded-md p-3">
+            <p className="text-xs text-slate-500 border border-slate-200 rounded-md p-3">
               Sau khi lưu, bấm biểu tượng QR ở danh sách để mở màn hình mã QR trên máy tính / máy POS tại quầy (cần đăng nhập tài khoản có quyền Nhân sự). Mã
               đổi mỗi 20 giây nên ảnh chụp gửi người khác không dùng được.
             </p>
           )}
 
           {methods.includes('photo') && (
-            <p className="text-[11px] text-slate-500 border border-slate-200 rounded-md p-3">
+            <p className="text-xs text-slate-500 border border-slate-200 rounded-md p-3">
               Nhân viên không ở trong vùng GPS / Wi-Fi (đi giao hàng, đi chợ, GPS lệch...) vẫn chấm được bằng cách chụp ảnh khuôn mặt. Lượt chấm ghi cách chấm
               &quot;Chụp ảnh&quot; kèm khoảng cách tới tiệm (nếu điện thoại lấy được vị trí) — xem lại ảnh ở trang Chấm công, sai thì huỷ lượt. Chỉ bật cách
               này mà không bật GPS / Wi-Fi / QR = mọi lượt chấm đều bằng ảnh.

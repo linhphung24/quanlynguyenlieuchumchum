@@ -24,7 +24,7 @@ export function WorkStatusCell({ e }: { e: Pick<Emp, 'StartDate' | 'EndDate'> })
   return (
     <div>
       <Badge tone={WORK_STATUS_TONE[st]}>{WORK_STATUS_LABELS[st]}</Badge>
-      <div className="text-[11px] text-slate-500 mt-0.5 whitespace-nowrap">
+      <div className="text-xs text-slate-500 mt-0.5 whitespace-nowrap">
         {st === 'resigned' || st === 'leaving'
           ? `Nghỉ việc sau ${fmtDate(e.EndDate!)}`
           : e.StartDate
@@ -127,7 +127,7 @@ export default function HrStatusModal({ emp, onClose, onSaved }: { emp: Emp; onC
               className={`flex-1 rounded border px-3 py-2 text-left ${action === a ? 'border-[#c8773a] bg-[#fdf6ec]' : 'border-slate-200 hover:bg-slate-50'}`}
             >
               <div className="font-semibold text-slate-900">{a === 'working' ? workingLabel : hasEnd ? 'Đổi ngày nghỉ việc' : 'Nghỉ việc'}</div>
-              <div className="text-[11px] text-slate-500">{a === 'working' ? 'Đi làm từ ngày…' : 'Ngày làm việc cuối cùng'}</div>
+              <div className="text-xs text-slate-500">{a === 'working' ? 'Đi làm từ ngày…' : 'Ngày làm việc cuối cùng'}</div>
             </button>
           ))}
         </div>
@@ -146,18 +146,18 @@ export default function HrStatusModal({ emp, onClose, onSaved }: { emp: Emp; onC
           <>
             <div className="flex flex-wrap gap-1">
               {RESIGN_REASONS.map((r) => (
-                <button key={r} type="button" className="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] hover:bg-slate-50" onClick={() => setReason(r)}>
+                <button key={r} type="button" className="rounded-full border border-slate-200 px-2 py-0.5 text-xs hover:bg-slate-50" onClick={() => setReason(r)}>
                   {r}
                 </button>
               ))}
             </div>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs text-slate-500">
               Sau ngày này nhân viên không chấm công / gửi đơn được, không được nhắc chấm công và không tính lương các tháng sau. Tài khoản đăng nhập vẫn giữ — khoá ở Quản trị → Người dùng nếu cần.
             </p>
           </>
         )}
         {action === 'working' && hasEnd && (
-          <p className="text-[11px] text-slate-500">Đi làm lại: xoá ngày nghỉ việc và đặt ngày vào làm = ngày đi làm lại (phép năm tính lại từ ngày này).</p>
+          <p className="text-xs text-slate-500">Đi làm lại: xoá ngày nghỉ việc và đặt ngày vào làm = ngày đi làm lại (phép năm tính lại từ ngày này).</p>
         )}
 
         <div>
@@ -165,7 +165,7 @@ export default function HrStatusModal({ emp, onClose, onSaved }: { emp: Emp; onC
           {!history ? (
             <Spinner />
           ) : history.length === 0 ? (
-            <p className="text-slate-400">Chưa có thay đổi nào.</p>
+            <p className="text-slate-500">Chưa có thay đổi nào.</p>
           ) : (
             <ul className="divide-y divide-slate-100 border border-slate-200 rounded max-h-56 overflow-auto">
               {history.map((h) => (
@@ -174,7 +174,7 @@ export default function HrStatusModal({ emp, onClose, onSaved }: { emp: Emp; onC
                     <span className="font-semibold text-slate-900">
                       {h.KindLabel} · {fmtDate(h.EffectiveDate)}
                     </span>
-                    <span className="text-[11px] text-slate-400 whitespace-nowrap">
+                    <span className="text-xs text-slate-500 whitespace-nowrap">
                       {h.CreatedBy} · {new Date(h.CreatedAt).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>

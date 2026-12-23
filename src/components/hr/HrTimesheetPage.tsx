@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
-import { Badge, Icon, Kpi, KpiGrid, Modal, SearchInput, Spinner, btnPrimary, btnSecondary, pageCls, toolbarCls } from '@/components/shared/ui';
+import { Badge, Icon, Kpi, KpiGrid, Modal, SearchInput, Spinner, btnPrimary, pageCls, toolbarCls, inputCls } from '@/components/shared/ui';
+import { MonthNav, ToolMenu } from './hrUi';
 import { fmtDate, todayStr, ceilMoney } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook } from '@/lib/excelReport';
 import HrImportPunchesModal from './HrImportPunchesModal';
@@ -18,7 +19,6 @@ import {
   WEEKDAY_SHORT,
   fmtMinutes,
   monthLabel,
-  shiftMonth,
   thisMonth,
   weekdayNum,
 } from './hrTypes';
@@ -40,12 +40,12 @@ const n2 = (n: number) => (Math.round(n * 100) / 100).toLocaleString('vi-VN');
 
 /** Kiểu xem bảng công (giống HappyTime). */
 type ViewMode = 'units' | 'hours' | 'detail' | 'unitsReq' | 'hoursReq';
-const VIEWS: { id: ViewMode; icon: 'grid' | 'clock' | 'eye' | 'list' | 'history'; label: string }[] = [
-  { id: 'units', icon: 'grid', label: 'Bảng công (số công)' },
-  { id: 'hours', icon: 'clock', label: 'Bảng công số giờ làm việc' },
-  { id: 'detail', icon: 'eye', label: 'Bảng công chi tiết (giờ vào - ra)' },
-  { id: 'unitsReq', icon: 'list', label: 'Bảng công tổng hợp (kèm ký hiệu đơn từ)' },
-  { id: 'hoursReq', icon: 'history', label: 'Bảng công số giờ (kèm ký hiệu đơn từ)' },
+const VIEWS: { id: ViewMode; label: string }[] = [
+  { id: 'units', label: 'Số công' },
+  { id: 'hours', label: 'Số giờ làm' },
+  { id: 'detail', label: 'Giờ vào - ra' },
+  { id: 'unitsReq', label: 'Số công + ký hiệu đơn' },
+  { id: 'hoursReq', label: 'Số giờ + ký hiệu đơn' },
 ];
 const VIEW_KEY = 'hr_ts_view';
 
@@ -54,7 +54,7 @@ type Tone = 'ok' | 'late' | 'none' | 'request' | 'holiday' | 'error' | 'both' | 
 const TONE_CLS: Record<Tone, string> = {
   ok: 'bg-emerald-50 text-emerald-800',
   late: 'bg-orange-100 text-orange-800',
-  none: 'bg-slate-50 text-slate-400',
+  none: 'bg-slate-50 text-slate-500',
   request: 'bg-blue-50 text-blue-800',
   holiday: 'bg-cyan-50 text-cyan-800',
   error: 'bg-rose-100 text-rose-700 font-semibold',
@@ -154,12 +154,16 @@ export default function HrTimesheetPage() {
   const today = todayStr();
   const isHoursView = view === 'hours' || view === 'hoursReq';
 
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setTs(null);
     try {
-      setTs(await api<Timesheet>(`/api/hr/timesheet?month=${month}`));
+      const r = await api<Timesheet>(`/api/hr/timesheet?month=${month}`);
+      // Đổi tháng nhanh: bỏ kết quả của tháng cũ về sau
+      if (seq === loadSeq.current) setTs(r);
     } catch (e) {
-      toast((e as Error).message, 'error');
+      if (seq === loadSeq.current) toast((e as Error).message, 'error');
     }
   }, [api, toast, month]);
 
@@ -308,62 +312,33 @@ export default function HrTimesheetPage() {
   return (
     <div className={pageCls}>
       <div className={toolbarCls}>
-        <div className="flex items-center gap-2 text-xs">
-          <button className={btnSecondary} onClick={() => setMonth(shiftMonth(month, -1))} title="Tháng trước">
-            <Icon name="chevronDown" />
-          </button>
-          <input
-            type="month"
-            className="h-8 border border-slate-300 rounded px-2 text-xs"
-            value={month}
-            onChange={(e) => e.target.value && setMonth(e.target.value)}
-          />
-          <button className={btnSecondary} onClick={() => setMonth(shiftMonth(month, 1))} title="Tháng sau">
-            <Icon name="chevronRight" />
-          </button>
+        <div className="flex items-center gap-2">
+          <MonthNav value={month} onChange={setMonth} />
           {ts && (ts.locked ? <Badge tone="amber">Đã khoá</Badge> : <Badge>Chưa khoá</Badge>)}
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <SearchInput value={q} onChange={setQ} placeholder="Tìm tên, mã nhân viên" className="w-48" />
-          <div className="flex items-center gap-1 text-[11px] text-slate-500">
-            <span className="hidden xl:inline">Kiểu xem:</span>
-            <div className="flex rounded-md border border-slate-300 overflow-hidden">
-              {VIEWS.map((v) => (
-                <button
-                  key={v.id}
-                  title={v.label}
-                  onClick={() => setView(v.id)}
-                  className={`h-8 w-8 flex items-center justify-center border-r last:border-r-0 border-slate-200 ${
-                    view === v.id ? 'bg-[#c8773a] text-white' : 'bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <Icon name={v.icon} />
-                </button>
-              ))}
-            </div>
-          </div>
-          {canEdit && (
-            <button className={btnSecondary} onClick={() => setImportOpen(true)} title="Tải lên dữ liệu chấm công từ file Excel">
-              <Icon name="upload" /> Tải lên dữ liệu
-            </button>
-          )}
-          {canEdit && (
-            <button
-              className={btnSecondary}
-              onClick={() => setReassignOpen(true)}
-              title="Tính lại ca + đi muộn / về sớm cho lượt chấm đã có theo ca mặc định và lịch xếp ca hiện tại"
-            >
-              <Icon name="clock" /> Gắn lại ca
-            </button>
-          )}
-          <button className={btnSecondary} onClick={load} title="Nạp lại">
-            <Icon name="refresh" />
-          </button>
-          {canEdit && ts && (
-            <button className={btnSecondary} onClick={toggleLock}>
-              <Icon name={ts.locked ? 'unlock' : 'lock'} /> {ts.locked ? 'Mở khoá' : 'Khoá bảng công'}
-            </button>
-          )}
+          <SearchInput value={q} onChange={setQ} placeholder="Tìm tên, mã nhân viên" className="w-52" />
+          <select className={inputCls} value={view} onChange={(e) => setView(e.target.value as ViewMode)} aria-label="Kiểu xem">
+            {VIEWS.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.label}
+              </option>
+            ))}
+          </select>
+          <ToolMenu
+            items={[
+              { icon: 'upload', label: 'Tải lên dữ liệu chấm công', hint: 'Nhập giờ vào, giờ ra từ file Excel', onClick: () => setImportOpen(true), hidden: !canEdit },
+              { icon: 'clock', label: 'Gắn lại ca', hint: 'Tính lại ca, đi muộn, về sớm cho lượt chấm đã có', onClick: () => setReassignOpen(true), hidden: !canEdit },
+              {
+                icon: ts?.locked ? 'unlock' : 'lock',
+                label: ts?.locked ? 'Mở khoá bảng công' : 'Khoá bảng công',
+                hint: ts?.locked ? 'Cho phép sửa công tháng này' : 'Không cho chấm bù, duyệt đơn, xếp ca tháng này',
+                onClick: toggleLock,
+                hidden: !canEdit || !ts,
+              },
+              { icon: 'refresh', label: 'Nạp lại', onClick: load },
+            ]}
+          />
           <button className={btnPrimary} onClick={exportExcel} disabled={!ts}>
             <Icon name="export" /> Xuất Excel
           </button>
@@ -390,20 +365,19 @@ export default function HrTimesheetPage() {
         <Kpi
           label="Thiếu giờ ra"
           value={ts ? sum('missingOut') : '—'}
-          hint="không tính công tới khi có đơn quên chấm"
+          hint="chưa được tính công"
           tone={sum('missingOut') ? 'text-[#a35f2c]' : undefined}
           active={filter === 'missing'}
           onClick={() => setFilter(filter === 'missing' ? 'all' : 'missing')}
         />
       </KpiGrid>
-      <p className="px-4 py-1.5 text-[11px] text-slate-500 bg-white border-b border-slate-100">
-        <b className="text-slate-700">{VIEWS.find((v) => v.id === view)?.label}</b>
+      <p className="px-4 py-1.5 text-xs text-slate-500 bg-white border-b border-slate-100">
         {view === 'unitsReq' || view === 'hoursReq' ? (
           <>
-            {' '}· <b>P</b> phép · <b>KP</b> không lương · <b>CT</b> công tác · <b>L</b> lễ · <b>V</b> vắng · <b>?</b> thiếu giờ ra · <b>!</b> thiếu ca đã xếp
+            <b>P</b> phép · <b>KP</b> không lương · <b>CT</b> công tác · <b>L</b> lễ · <b>V</b> vắng · <b>?</b> thiếu giờ ra · <b>!</b> thiếu ca đã xếp ·{' '}
           </>
         ) : null}
-        {' '}· Rê chuột vào ô để xem chi tiết, bấm tên để xem tổng hợp.
+        Rê chuột vào ô để xem chi tiết, bấm tên để xem tổng hợp cả tháng.
       </p>
       <div className="flex-1 overflow-auto bg-white">
         {!ts ? (
@@ -411,8 +385,8 @@ export default function HrTimesheetPage() {
             <Spinner />
           </div>
         ) : (
-          <table className="text-[11px] border-collapse">
-            <thead className="sticky top-0 z-20 bg-slate-50 text-slate-500 text-[10px]">
+          <table className="text-[13px] border-collapse">
+            <thead className="sticky top-0 z-20 bg-slate-50 text-slate-500 text-xs">
               <tr>
                 <th className="sticky left-0 z-30 bg-slate-50 px-3 py-1.5 text-left font-medium border-b border-r border-slate-200 min-w-[170px]">Nhân viên</th>
                 {ts.dates.map((d) => {
@@ -422,8 +396,8 @@ export default function HrTimesheetPage() {
                     <th
                       key={d}
                       title={hol?.Name}
-                      className={`px-0.5 py-1 font-medium border-b border-slate-200 text-center ${view === 'detail' ? 'min-w-[92px]' : 'min-w-[38px]'} ${
-                        hol ? 'text-rose-600' : wd === 7 ? 'text-slate-400' : ''
+                      className={`px-0.5 py-1 font-medium border-b border-slate-200 text-center ${view === 'detail' ? 'min-w-[104px]' : 'min-w-[40px]'} ${
+                        hol ? 'text-rose-600' : wd === 7 ? 'text-slate-500' : ''
                       }`}
                     >
                       <div>{d.slice(8)}</div>
@@ -444,7 +418,7 @@ export default function HrTimesheetPage() {
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={ts.dates.length + 10} className="p-8 text-center text-slate-400">
+                  <td colSpan={ts.dates.length + 10} className="p-8 text-center text-slate-500">
                     Không có dữ liệu.
                   </td>
                 </tr>
@@ -455,10 +429,10 @@ export default function HrTimesheetPage() {
                     <button className="text-left" onClick={() => setDetail(r)}>
                       <div className="font-semibold text-slate-900 hover:text-[#a35f2c]">
                         {r.Name}
-                        {r.EmployeeCode && <span className="ml-1.5 text-[10px] font-normal text-[#a35f2c]">{r.EmployeeCode}</span>}
+                        {r.EmployeeCode && <span className="ml-1.5 text-xs font-normal text-[#a35f2c]">{r.EmployeeCode}</span>}
                       </div>
-                      <div className="text-[10px] text-slate-400">
-                        {r.Department || '—'} · {EMPLOYMENT_LABELS[r.EmploymentType as EmploymentType] || r.EmploymentType}
+                      <div className="text-xs text-slate-500">
+                        {[r.Department, EMPLOYMENT_LABELS[r.EmploymentType as EmploymentType] || r.EmploymentType].filter(Boolean).join(' · ')}
                       </div>
                     </button>
                   </td>
@@ -466,28 +440,28 @@ export default function HrTimesheetPage() {
                     <td
                       key={d.date}
                       title={d.date > today ? undefined : dayTitle(d)}
-                      className={`px-1 py-1.5 text-center border-b border-r border-white font-mono whitespace-nowrap ${TONE_CLS[toneOf(d, today)]}`}
+                      className={`px-1 py-1.5 text-center border-b border-r border-white tabular-nums whitespace-nowrap ${TONE_CLS[toneOf(d, today)]}`}
                     >
                       {cellText(d, view, today)}
                     </td>
                   ))}
-                  <td className="px-2 py-1 text-right border-b border-l border-slate-100 font-mono font-semibold bg-[#fdf6ec] text-[#a35f2c]">
+                  <td className="px-2 py-1 text-right border-b border-l border-slate-100 tabular-nums font-semibold bg-[#fdf6ec] text-[#a35f2c]">
                     {isHoursView ? n2(r.totals.hours) : n2(r.totals.units)}
                   </td>
-                  <td className="px-2 py-1 text-right border-b border-l border-slate-100 font-mono">
+                  <td className="px-2 py-1 text-right border-b border-l border-slate-100 tabular-nums">
                     {isHoursView ? (r.totals.units ? n2(r.totals.units) : '') : r.totals.hours ? n2(r.totals.hours) : ''}
                   </td>
-                  <td className="px-2 py-1 text-right border-b border-l border-slate-100 font-mono">{r.totals.paidLeave || ''}</td>
-                  <td className="px-2 py-1 text-right border-b border-l border-slate-100 font-mono">{r.totals.unpaidLeave || ''}</td>
-                  <td className="px-2 py-1 text-right border-b border-l border-slate-100 font-mono">{r.totals.business || ''}</td>
-                  <td className="px-2 py-1 text-right border-b border-l border-slate-100 font-mono">{r.totals.holidayPaidDays || ''}</td>
-                  <td className={`px-2 py-1 text-right border-b border-l border-slate-100 font-mono ${r.totals.lateCount ? 'text-rose-700' : ''}`}>
+                  <td className="px-2 py-1 text-right border-b border-l border-slate-100 tabular-nums">{r.totals.paidLeave || ''}</td>
+                  <td className="px-2 py-1 text-right border-b border-l border-slate-100 tabular-nums">{r.totals.unpaidLeave || ''}</td>
+                  <td className="px-2 py-1 text-right border-b border-l border-slate-100 tabular-nums">{r.totals.business || ''}</td>
+                  <td className="px-2 py-1 text-right border-b border-l border-slate-100 tabular-nums">{r.totals.holidayPaidDays || ''}</td>
+                  <td className={`px-2 py-1 text-right border-b border-l border-slate-100 tabular-nums ${r.totals.lateCount ? 'text-rose-700' : ''}`}>
                     {r.totals.lateCount || ''}
                   </td>
-                  <td className={`px-2 py-1 text-right border-b border-l border-slate-100 font-mono ${r.totals.earlyCount ? 'text-rose-700' : ''}`}>
+                  <td className={`px-2 py-1 text-right border-b border-l border-slate-100 tabular-nums ${r.totals.earlyCount ? 'text-rose-700' : ''}`}>
                     {r.totals.earlyCount || ''}
                   </td>
-                  <td className={`px-2 py-1 text-right border-b border-l border-slate-100 font-mono ${r.totals.absent ? 'text-rose-700' : ''}`}>
+                  <td className={`px-2 py-1 text-right border-b border-l border-slate-100 tabular-nums ${r.totals.absent ? 'text-rose-700' : ''}`}>
                     {r.totals.absent || ''}
                   </td>
                 </tr>
@@ -496,7 +470,7 @@ export default function HrTimesheetPage() {
           </table>
         )}
       </div>
-      <div className="px-4 py-1.5 border-t border-slate-200 bg-white flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
+      <div className="px-4 py-1.5 border-t border-slate-200 bg-white flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
         {LEGEND.map((l) => (
           <span key={l.tone} className="flex items-center gap-1.5">
             <span className={`inline-block w-3 h-3 rounded-sm border border-slate-200 ${TONE_CLS[l.tone]}`} />
@@ -533,7 +507,7 @@ function RowDetail({ row, rules, month, onClose }: { row: TsRow; rules: HrRules;
   const line = (label: string, value: React.ReactNode) => (
     <div className="flex justify-between py-1 border-b border-slate-100">
       <span className="text-slate-500">{label}</span>
-      <span className="font-mono">{value}</span>
+      <span className="tabular-nums">{value}</span>
     </div>
   );
   const issues = row.days.filter((d) => d.lateMinutes || d.earlyMinutes || d.absent || d.missingOut || d.missingShifts?.length);
@@ -575,7 +549,7 @@ function RowDetail({ row, rules, month, onClose }: { row: TsRow; rules: HrRules;
               <div className="max-h-56 overflow-auto divide-y divide-slate-100">
                 {issues.map((d) => (
                   <div key={d.date} className="py-1 flex gap-3">
-                    <span className="font-mono w-20">{fmtDate(d.date)}</span>
+                    <span className="tabular-nums w-20">{fmtDate(d.date)}</span>
                     <span className="flex-1">
                       {[
                         d.lateMinutes ? `muộn ${d.lateMinutes}'${d.lateExcused ? ' (có đơn)' : ''}` : '',

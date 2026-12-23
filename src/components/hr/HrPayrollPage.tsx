@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
-import {
+import { btnIcon, 
   Badge,
   Icon,
   Kpi,
@@ -24,6 +24,7 @@ import {
   theadCls,
   toolbarCls,
 } from '@/components/shared/ui';
+import { MonthNav, Tabs } from './hrUi';
 import { fetchCompanyLines } from '@/lib/excelReport';
 import { exportPayrollExcel } from './payrollExcel';
 import {
@@ -74,12 +75,16 @@ export default function HrPayrollPage() {
   const [paying, setPaying] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setData(null);
     try {
-      setData(await api<PayrollData>(`/api/hr/payroll?month=${month}`));
+      const r = await api<PayrollData>(`/api/hr/payroll?month=${month}`);
+      // Đổi tháng nhanh: bỏ kết quả của tháng cũ về sau
+      if (seq === loadSeq.current) setData(r);
     } catch (e) {
-      toast((e as Error).message, 'error');
+      if (seq === loadSeq.current) toast((e as Error).message, 'error');
     }
   }, [api, toast, month]);
 
@@ -96,6 +101,8 @@ export default function HrPayrollPage() {
   const feedback = rows.filter((r) => r.EmployeeStatus === 'feedback').length;
   const confirmed = rows.filter((r) => r.EmployeeStatus === 'confirmed').length;
   const warnings = rows.filter((r) => r.Detail.warnings?.length).length;
+
+  const sums = bucket(shown.flatMap((r) => r.Detail.lines));
 
   const act = async (action: string, extra: Record<string, unknown> = {}, ok?: string) => {
     setBusy(true);
@@ -151,47 +158,33 @@ export default function HrPayrollPage() {
   return (
     <div className={pageCls}>
       <div className={toolbarCls}>
-        <div className="flex items-center gap-2 text-xs">
-          <button className={btnSecondary} onClick={() => setMonth(shiftMonth(month, -1))} title="Tháng trước">
-            <Icon name="chevronDown" />
-          </button>
-          <input
-            type="month"
-            className="h-8 border border-slate-300 rounded px-2 text-xs"
-            value={month}
-            onChange={(e) => e.target.value && setMonth(e.target.value)}
-          />
-          <button className={btnSecondary} onClick={() => setMonth(shiftMonth(month, 1))} title="Tháng sau">
-            <Icon name="chevronRight" />
-          </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <MonthNav value={month} onChange={setMonth} />
           {data &&
             (status ? (
               <Badge tone={status === 'draft' ? 'neutral' : status === 'published' ? 'amber' : 'green'}>{STATUS_LABEL[status]}</Badge>
             ) : (
-              <Badge>Chưa tính — đang xem tính thử</Badge>
+              <Badge title="Số liệu tính thử theo bảng công hiện tại, chưa lưu">Tính thử, chưa lưu</Badge>
             ))}
-          <div className="flex items-center gap-1 ml-3">
-            {(['slips', 'adj'] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`px-3 py-1.5 border-b-2 ${tab === t ? 'border-[#c8773a] text-slate-900 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
-              >
-                {t === 'slips' ? 'Bảng lương' : `Thưởng / khấu trừ / tạm ứng${data ? ` (${data.adjustments.length})` : ''}`}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            options={[
+              ['slips', 'Phiếu lương'],
+              ['adj', `Thưởng, khấu trừ, tạm ứng${data ? ` (${data.adjustments.length})` : ''}`],
+            ]}
+          />
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <SearchInput value={q} onChange={setQ} placeholder="Tìm nhân viên" className="w-40" />
-          <button className={btnSecondary} onClick={load} disabled={busy}>
+          <button className={btnIcon} onClick={load} disabled={busy} title="Nạp lại" aria-label="Nạp lại">
             <Icon name="refresh" />
           </button>
           <button className={btnSecondary} onClick={exportExcel} disabled={!data || !rows.length}>
-            <Icon name="export" /> Excel
+            <Icon name="export" /> Xuất Excel
           </button>
           {rights?.create && (!status || status === 'draft') && (
-            <button className={btnSecondary} onClick={compute} disabled={busy || !data}>
+            <button className={status ? btnSecondary : btnPrimary} onClick={compute} disabled={busy || !data}>
               <Icon name="calc" /> {status ? 'Tính lại' : 'Tính & lưu nháp'}
             </button>
           )}
@@ -220,8 +213,8 @@ export default function HrPayrollPage() {
           tone={warnings ? 'text-[#a35f2c]' : undefined}
         />
         <Kpi label="Tổng thu nhập" value={fmtMoney(total('Gross'))} />
-        <Kpi label="Tổng khấu trừ" value={fmtMoney(total('Deductions'))} tone="text-rose-700" />
-        <Kpi label="Thực lĩnh" value={fmtMoney(total('Net'))} tone="text-emerald-700" />
+        <Kpi label="Tổng khấu trừ" value={fmtMoney(total('Deductions'))} />
+        <Kpi label="Thực lĩnh" value={fmtMoney(total('Net'))} variant="good" />
         <Kpi
           label="Nhân viên xác nhận"
           value={status && status !== 'draft' ? `${confirmed}/${rows.length}` : '—'}
@@ -236,7 +229,7 @@ export default function HrPayrollPage() {
             <Spinner />
           </div>
         ) : tab === 'slips' ? (
-          <table className="w-full text-xs">
+          <table className="w-full min-w-[56rem] text-[13px]">
             <thead className={theadCls}>
               <tr className="text-left">
                 <th className={thCls}>Nhân viên</th>
@@ -252,7 +245,7 @@ export default function HrPayrollPage() {
             <tbody className="divide-y divide-slate-100">
               {shown.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-slate-400">
+                  <td colSpan={8} className="p-8 text-center text-slate-500">
                     Chưa có nhân viên nào được thiết lập chấm công trong tháng này.
                   </td>
                 </tr>
@@ -267,17 +260,17 @@ export default function HrPayrollPage() {
                   >
                     <td className={tdCls}>
                       <div className="font-semibold text-slate-900">{r.UserName}</div>
-                      <div className="text-[10px] text-slate-400">{r.Detail.department || '—'}</div>
+                      {r.Detail.department && <div className="text-xs text-slate-500">{r.Detail.department}</div>}
                     </td>
-                    <td className={`${tdCls} font-mono`}>
+                    <td className={`${tdCls} tabular-nums`}>
                       {workText(r.Detail)}
-                      {r.Detail.otHours ? <span className="text-slate-400"> +{r.Detail.otHours}h TC</span> : null}
+                      {r.Detail.otHours ? <span className="text-slate-500"> +{r.Detail.otHours}h TC</span> : null}
                     </td>
-                    <td className={`${tdCls} text-right font-mono`}>{fmtMoney(b.main + b.ot)}</td>
-                    <td className={`${tdCls} text-right font-mono`}>{fmtMoney(b.allowance + b.bonus)}</td>
-                    <td className={`${tdCls} text-right font-mono ${b.fine ? 'text-rose-700' : ''}`}>{b.fine ? fmtMoney(b.fine) : ''}</td>
-                    <td className={`${tdCls} text-right font-mono`}>{b.insurance + b.other ? fmtMoney(b.insurance + b.other) : ''}</td>
-                    <td className={`${tdCls} text-right font-mono font-semibold ${r.Net < 0 ? 'text-rose-700' : 'text-slate-900'}`}>{fmtMoney(r.Net)}</td>
+                    <td className={`${tdCls} text-right tabular-nums`}>{fmtMoney(b.main + b.ot)}</td>
+                    <td className={`${tdCls} text-right tabular-nums`}>{fmtMoney(b.allowance + b.bonus)}</td>
+                    <td className={`${tdCls} text-right tabular-nums ${b.fine ? 'text-rose-700' : ''}`}>{b.fine ? fmtMoney(b.fine) : ''}</td>
+                    <td className={`${tdCls} text-right tabular-nums`}>{b.insurance + b.other ? fmtMoney(b.insurance + b.other) : ''}</td>
+                    <td className={`${tdCls} text-right tabular-nums font-semibold ${r.Net < 0 ? 'text-rose-700' : 'text-slate-900'}`}>{fmtMoney(r.Net)}</td>
                     <td className={tdCls}>
                       {r.EmployeeStatus === 'confirmed' && <Badge tone="green">Đã xác nhận</Badge>}
                       {r.EmployeeStatus === 'feedback' && (
@@ -285,7 +278,7 @@ export default function HrPayrollPage() {
                           Phản hồi
                         </Badge>
                       )}
-                      {r.Detail.warnings?.length > 0 && <div className="text-[10px] text-[#a35f2c]">{r.Detail.warnings.join(' · ')}</div>}
+                      {r.Detail.warnings?.length > 0 && <div className="text-xs text-[#a35f2c]">{r.Detail.warnings.join(' · ')}</div>}
                     </td>
                   </tr>
                 );
@@ -294,10 +287,14 @@ export default function HrPayrollPage() {
             {shown.length > 0 && (
               <tfoot className="bg-slate-50 font-semibold border-t border-slate-200">
                 <tr>
-                  <td className={tdCls} colSpan={6}>
+                  <td className={tdCls} colSpan={2}>
                     Cộng {shown.length} người
                   </td>
-                  <td className={`${tdCls} text-right font-mono`}>{fmtMoney(shown.reduce((a, r) => a + r.Net, 0))}</td>
+                  <td className={`${tdCls} text-right tabular-nums`}>{fmtMoney(sums.main + sums.ot)}</td>
+                  <td className={`${tdCls} text-right tabular-nums`}>{fmtMoney(sums.allowance + sums.bonus)}</td>
+                  <td className={`${tdCls} text-right tabular-nums`}>{sums.fine ? fmtMoney(sums.fine) : ''}</td>
+                  <td className={`${tdCls} text-right tabular-nums`}>{sums.insurance + sums.other ? fmtMoney(sums.insurance + sums.other) : ''}</td>
+                  <td className={`${tdCls} text-right tabular-nums`}>{fmtMoney(shown.reduce((a, r) => a + r.Net, 0))}</td>
                   <td />
                 </tr>
               </tfoot>
@@ -306,7 +303,7 @@ export default function HrPayrollPage() {
         ) : (
           <div>
             <div className="px-4 py-2 flex items-center justify-between border-b border-slate-100">
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 Khoản cộng / trừ nhập tay cho tháng {monthLabel(month)}. Sửa được khi bảng lương chưa công bố; bấm &quot;Tính lại&quot; để áp vào bảng lương.
               </p>
               {rights?.create && (!status || status === 'draft') && (
@@ -315,7 +312,7 @@ export default function HrPayrollPage() {
                 </button>
               )}
             </div>
-            <table className="w-full text-xs">
+            <table className="w-full min-w-[56rem] text-[13px]">
               <thead className={theadCls}>
                 <tr className="text-left">
                   <th className={thCls}>Nhân viên</th>
@@ -329,7 +326,7 @@ export default function HrPayrollPage() {
               <tbody className="divide-y divide-slate-100">
                 {data.adjustments.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="p-8 text-center text-slate-400">
+                    <td colSpan={6} className="p-8 text-center text-slate-500">
                       Chưa có khoản nào.
                     </td>
                   </tr>
@@ -341,7 +338,7 @@ export default function HrPayrollPage() {
                       <Badge tone={a.Kind === 'bonus' || a.Kind === 'supplement' ? 'green' : a.Kind === 'advance' ? 'amber' : 'red'}>{ADJ_KIND_LABELS[a.Kind]}</Badge>
                     </td>
                     <td className={tdCls}>{a.Note}</td>
-                    <td className={`${tdCls} text-right font-mono`}>{fmtMoney(a.Amount)}</td>
+                    <td className={`${tdCls} text-right tabular-nums`}>{fmtMoney(a.Amount)}</td>
                     <td className={`${tdCls} text-slate-500`}>{a.CreatedBy}</td>
                     <td className={`${tdCls} text-right`}>
                       {rights?.create && (!status || status === 'draft') && (
@@ -478,13 +475,13 @@ function AdjustmentModal({
               ))}
             </select>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {(Object.keys(ADJ_KIND_LABELS) as AdjKind[]).map((k) => (
               <button
                 key={k}
                 type="button"
                 onClick={() => setKind(k)}
-                className={`flex-1 h-8 rounded border text-xs ${kind === k ? 'border-[#c8773a] bg-[#fdf6ec] font-semibold' : 'border-slate-300'}`}
+                className={`h-9 px-3 rounded-lg border text-[13px] font-semibold ${kind === k ? 'border-[#1a0f07] bg-[#1a0f07] text-white' : 'border-[#ddd0c1] text-[#5b4a3b] hover:bg-[#f4efe8]'}`}
               >
                 {ADJ_KIND_LABELS[k]}
               </button>
@@ -494,7 +491,7 @@ function AdjustmentModal({
             <div>
               <label className={labelCls}>Số tiền *</label>
               <input
-                className={`${fieldCls} text-right font-mono`}
+                className={`${fieldCls} text-right tabular-nums`}
                 inputMode="numeric"
                 value={amount ? Number(amount.replace(/\D/g, '')).toLocaleString('vi-VN') : ''}
                 onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))}

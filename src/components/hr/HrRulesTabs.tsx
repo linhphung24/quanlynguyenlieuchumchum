@@ -122,7 +122,7 @@ export function HrHolidaysTab({ canEdit }: { canEdit: boolean }) {
           </div>
         )}
       </div>
-      <p className="px-4 py-2 text-[11px] text-slate-500 border-b border-slate-100">
+      <p className="px-4 py-2 text-xs text-slate-500 border-b border-slate-100">
         Tết Nguyên đán và Giỗ Tổ Hùng Vương theo âm lịch — thêm tay từng năm. Mỗi ngày nghỉ Tết là 1 dòng. &quot;Có lương&quot;: nhân viên lương tháng không đi
         làm vẫn được tính công ngày đó. &quot;Có thưởng&quot;: cộng thưởng ngày lễ vào bảng lương tháng.
       </p>
@@ -131,7 +131,7 @@ export function HrHolidaysTab({ canEdit }: { canEdit: boolean }) {
           <Spinner />
         </div>
       ) : (
-        <table className="w-full text-xs">
+        <table className="w-full text-[13px]">
           <thead className={theadCls}>
             <tr className="text-left">
               <th className={thCls}>Ngày</th>
@@ -145,14 +145,14 @@ export function HrHolidaysTab({ canEdit }: { canEdit: boolean }) {
           <tbody className="divide-y divide-slate-100">
             {list.length === 0 && (
               <tr>
-                <td colSpan={6} className="p-8 text-center text-slate-400">
+                <td colSpan={6} className="p-8 text-center text-slate-500">
                   Chưa có ngày lễ nào trong năm {year}.
                 </td>
               </tr>
             )}
             {list.map((h) => (
               <tr key={h.Id} className="hover:bg-slate-50">
-                <td className={`${tdCls} font-mono`}>{fmtDate(h.Date)}</td>
+                <td className={`${tdCls} tabular-nums`}>{fmtDate(h.Date)}</td>
                 <td className={tdCls}>{weekdayText(h.Date)}</td>
                 <td className={`${tdCls} font-semibold text-slate-900`}>{h.Name}</td>
                 <td className={tdCls}>{h.Paid ? <Badge tone="green">Có lương</Badge> : <Badge>Không</Badge>}</td>
@@ -290,14 +290,14 @@ export function HrRulesTab({ canEdit }: { canEdit: boolean }) {
         <input
           type="number"
           step={step}
-          className={`${inputCls} w-36 text-right font-mono`}
+          className={`${inputCls} w-36 text-right tabular-nums`}
           value={Number(f[k])}
           disabled={!canEdit}
           onChange={(e) => set(k, Number(e.target.value) as never)}
         />
         <span className="text-xs text-slate-500">{suffix}</span>
       </div>
-      {hint && <p className="text-[10px] text-slate-400 mt-0.5">{hint}</p>}
+      {hint && <p className="text-xs text-slate-500 mt-0.5">{hint}</p>}
     </div>
   );
   const types = (k: 'bonusEmploymentTypes' | 'leaveEmploymentTypes') => (
@@ -348,7 +348,7 @@ export function HrRulesTab({ canEdit }: { canEdit: boolean }) {
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           {num('lateFine', 'Phạt mỗi lần đi muộn', 'đ', 'Tính theo lượt vào muộn quá thời gian cho phép của ca')}
           {num('earlyFine', 'Phạt mỗi lần về sớm', 'đ')}
-          <p className="text-[11px] text-slate-500 self-end">
+          <p className="text-xs text-slate-500 self-end">
             Có đơn &quot;Xin đi muộn / về sớm&quot; được duyệt cho ngày đó thì không phạt. Đi muộn không trừ công.
           </p>
         </div>,
@@ -377,14 +377,14 @@ export function HrRulesTab({ canEdit }: { canEdit: boolean }) {
             <label className={labelCls}>Loại hợp đồng có phép năm</label>
             {types('leaveEmploymentTypes')}
           </div>
-          <p className="text-[11px] text-slate-500">Năm đầu tính theo số tháng làm việc (vào làm tháng 7 → 6/12 × 12 = 6 ngày).</p>
+          <p className="text-xs text-slate-500">Năm đầu tính theo số tháng làm việc (vào làm tháng 7 → 6/12 × 12 = 6 ngày).</p>
         </div>,
       )}
       {section(
         'Làm nối ca trong ngày',
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           {num('shiftToleranceMin', 'Ca sau vẫn tính đủ công nếu thiếu không quá', 'phút')}
-          <p className="text-[11px] text-slate-500 md:col-span-2 self-end">
+          <p className="text-xs text-slate-500 md:col-span-2 self-end">
             Vd xếp ca 5 (6:30–14:30) + ca 6 (14:30–22:00), chỉ chấm vào 6:30 và ra 21:45 → đủ 2 công, về sớm 15 phút. Ra trước 21:30 → chỉ
             tính ca 5. Nhân viên chấm ra 14:30 rồi vào lại vẫn tính đúng (vào ca 6 muộn bị tính đi muộn).
           </p>
@@ -414,9 +414,9 @@ export function HrRulesTab({ canEdit }: { canEdit: boolean }) {
                 <option value="up">Làm tròn lên</option>
               </select>
             </div>
-            <p className="text-[10px] text-slate-400 mt-0.5">Ví dụ 15 phút, xuống: 4 giờ 52 phút → 4 giờ 45 phút</p>
+            <p className="text-xs text-slate-500 mt-0.5">Ví dụ 15 phút, xuống: 4 giờ 52 phút → 4 giờ 45 phút</p>
           </div>
-          <p className="text-[11px] text-slate-500 self-end">Công chuẩn, hệ số tăng ca, bảo hiểm: xem tab Thiết lập phiếu lương.</p>
+          <p className="text-xs text-slate-500 self-end">Công chuẩn, hệ số tăng ca, bảo hiểm: xem tab Thiết lập phiếu lương.</p>
         </div>,
       )}
       {section(
@@ -450,7 +450,7 @@ export function HrRulesTab({ canEdit }: { canEdit: boolean }) {
               </select>
             </div>
           </div>
-          <p className="text-[11px] text-slate-500 -mt-1">
+          <p className="text-xs text-slate-500 -mt-1">
             Gần giờ hết ca, hệ thống đánh thức app (thông báo ngầm) để điện thoại tự đọc Wi-Fi gửi về. Chỉ tự chấm ra khi máy còn bắt Wi-Fi cửa hàng
             (khai báo Wi-Fi ở tab Địa điểm chấm công). Không chứng minh được → không chấm hộ. Còn ở cửa hàng lúc bắt đầu kiểm tra nhưng tới giờ hết ca đã ra
             khỏi Wi-Fi → chấm ra lúc lần cuối còn ở cửa hàng (tính về sớm). Ở lại làm thêm rồi chấm về trong 4 giờ → thay bằng giờ chấm thật.
@@ -580,7 +580,7 @@ function HrZaloGroupSection({ canEdit }: { canEdit: boolean }) {
               </option>
             ))}
           </select>
-          <p className="text-[10px] text-slate-400 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5">
             {groups.length
               ? 'Danh sách nhóm của các tài khoản Zalo cá nhân đã kết nối ở Chat. Tin gửi đi cũng hiện trong Hộp thư.'
               : 'Chưa có nhóm nào trong Hộp thư. Kết nối Zalo cá nhân "Chum Chum" ở Cài đặt kênh chat, nhắn 1 tin trong nhóm (hoặc bấm Đồng bộ) rồi tải lại trang.'}
@@ -620,7 +620,7 @@ function HrZaloGroupSection({ canEdit }: { canEdit: boolean }) {
         )}
         {dirty && <span className="text-xs text-[#a35f2c]">Có thay đổi chưa lưu</span>}
         {status && (
-          <span className={`text-[11px] ${status.ok ? 'text-slate-500' : 'text-rose-700'}`}>
+          <span className={`text-xs ${status.ok ? 'text-slate-500' : 'text-rose-700'}`}>
             Lần gửi gần nhất {new Date(status.at).toLocaleString('vi-VN')}: {status.message}
           </span>
         )}
@@ -674,13 +674,13 @@ export function HrPayslipSetupTab({ canEdit }: { canEdit: boolean }) {
         {input}
         <span className="text-xs text-slate-500">{suffix}</span>
       </div>
-      {hint && <p className="text-[10px] text-slate-400 mt-0.5">{hint}</p>}
+      {hint && <p className="text-xs text-slate-500 mt-0.5">{hint}</p>}
     </div>
   );
   const num = (k: keyof HrRules, label: string, suffix: string, hint?: string, step = 1) =>
     field(
       label,
-      <input type="number" step={step} className={`${inputCls} w-28 text-right font-mono`} value={Number(f[k])} disabled={!canEdit} onChange={(e) => set(k, Number(e.target.value) as never)} />,
+      <input type="number" step={step} className={`${inputCls} w-28 text-right tabular-nums`} value={Number(f[k])} disabled={!canEdit} onChange={(e) => set(k, Number(e.target.value) as never)} />,
       suffix,
       hint,
     );
@@ -691,7 +691,7 @@ export function HrPayslipSetupTab({ canEdit }: { canEdit: boolean }) {
       <input
         type="number"
         step={10}
-        className={`${inputCls} w-28 text-right font-mono`}
+        className={`${inputCls} w-28 text-right tabular-nums`}
         value={Math.round(f[k] * 100)}
         disabled={!canEdit}
         onChange={(e) => set(k, Number(e.target.value) / 100)}
@@ -708,7 +708,7 @@ export function HrPayslipSetupTab({ canEdit }: { canEdit: boolean }) {
       <input type="checkbox" className="mt-0.5" disabled={!canEdit} checked={f[k]} onChange={(e) => set(k, e.target.checked)} />
       <span>
         {label}
-        {hint && <span className="block text-[10px] text-slate-400">{hint}</span>}
+        {hint && <span className="block text-xs text-slate-500">{hint}</span>}
       </span>
     </label>
   );
@@ -750,7 +750,7 @@ export function HrPayslipSetupTab({ canEdit }: { canEdit: boolean }) {
               'Ăn ca + tăng ca cũng chia theo ngày công (giống file Excel lương cũ)',
               'Lương ngày công = Lương gross × công thực tế ÷ công chuẩn. Bỏ chọn = ăn ca, tăng ca trả đủ (không chia 2 lần)',
             )}
-            <p className="text-[11px] text-slate-500">Phụ cấp theo ngày (ăn ca...) nhân số ngày đi làm thực tế — khai báo ở hồ sơ từng nhân viên, mục Lương & phụ cấp.</p>
+            <p className="text-xs text-slate-500">Phụ cấp theo ngày (ăn ca...) nhân số ngày đi làm thực tế — khai báo ở hồ sơ từng nhân viên, mục Lương & phụ cấp.</p>
           </div>,
         )}
         {section(
@@ -765,7 +765,7 @@ export function HrPayslipSetupTab({ canEdit }: { canEdit: boolean }) {
           'Giảm trừ',
           <div className="grid grid-cols-2 gap-4">
             {num('insuranceRate', 'BHXH + BHYT + BHTN người lao động', '%', '10,5% × lương đóng BHXH (hồ sơ nhân viên). 0 = không trừ', 0.1)}
-            <p className="text-[11px] text-slate-500 self-end">
+            <p className="text-xs text-slate-500 self-end">
               Phạt vi phạm, tạm ứng, lương bổ sung, thưởng: nhập từng người ở Bảng lương → Điều chỉnh. Phạt đi muộn / về sớm theo tab Quy định.
             </p>
           </div>,
@@ -801,9 +801,9 @@ export function HrPayslipSetupTab({ canEdit }: { canEdit: boolean }) {
                   </label>
                 ))}
               </div>
-              <p className="text-[10px] text-slate-400 mt-0.5">Người có cam kết thu nhập chưa đến mức chịu thuế → nhập tay Thuế TNCN = 0 ở Bảng lương.</p>
+              <p className="text-xs text-slate-500 mt-0.5">Người có cam kết thu nhập chưa đến mức chịu thuế → nhập tay Thuế TNCN = 0 ở Bảng lương.</p>
             </div>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs text-slate-500">
               Thu nhập tính thuế = Lương ngày công (+ lương ngày lễ, thưởng, lương bổ sung) − ăn ca (tối đa mức miễn) − phụ cấp tích miễn thuế ở hồ sơ − phần tăng ca / ngày
               lễ cao hơn ngày thường − BHXH − giảm trừ gia cảnh.
             </p>
@@ -842,7 +842,7 @@ export function HrPayslipSetupTab({ canEdit }: { canEdit: boolean }) {
       </div>
       <div className="p-4">
         <p className="text-xs font-semibold text-slate-900 uppercase tracking-wide mb-1">Xem trước phiếu mẫu</p>
-        <p className="text-[11px] text-slate-500 mb-3">
+        <p className="text-xs text-slate-500 mb-3">
           Lương 5.400.000 (đóng BHXH) · phụ cấp cố định 1.600.000 · ăn ca 35.000 / ngày · 25 công · 1 ngày lễ · tăng ca 24,5 giờ thường + 3,5 giờ lễ
         </p>
         {preview ? <PayslipView d={preview} /> : <Spinner />}

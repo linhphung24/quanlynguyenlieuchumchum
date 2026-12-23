@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { shiftsOverlapTime } from '@/lib/hr/shiftOverlap';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import DateInput from '@/components/shared/DateInput';
-import { Badge, Icon, Modal, SearchInput, Spinner, btnPrimary, btnSecondary, pageCls, toolbarCls } from '@/components/shared/ui';
+import { Badge, Icon, Modal, SearchInput, Spinner, btnPrimary, btnSecondary, fieldCls, inputCls, labelCls, pageCls, toolbarCls } from '@/components/shared/ui';
+import { FilterMenu, MonthNav, Segmented, StepNav, ToolMenu } from './hrUi';
 import { todayStr } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook } from '@/lib/excelReport';
 import {
@@ -38,7 +39,7 @@ type Apply = 'day' | 'week' | 'weekday' | 'month';
 const stripVn = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
 
 /** Bảng màu ca (trầm, hợp tông tiệm) — ca chưa đặt màu riêng lấy theo thứ tự. */
-const SHIFT_PALETTE = ['#c8773a', '#0f766e', '#a16207', '#be123c', '#15803d', '#7c2d12', '#0e7490', '#4d7c0f', '#9f1239', '#57534e'];
+const SHIFT_PALETTE = ['#a35f2c', '#0f766e', '#a16207', '#be123c', '#15803d', '#7c2d12', '#0e7490', '#4d7c0f', '#9f1239', '#57534e'];
 
 const monthDates = (month: string) => {
   const [y, m] = month.split('-').map(Number);
@@ -86,11 +87,15 @@ export default function HrSchedulePage() {
   const from = dates[0];
   const to = dates[dates.length - 1];
 
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
-      setData(await api(`/api/hr/schedules?from=${from}&to=${to}`));
+      const r = await api(`/api/hr/schedules?from=${from}&to=${to}`);
+      // Đổi kỳ nhanh: bỏ kết quả của kỳ cũ về sau
+      if (seq === loadSeq.current) setData(r);
     } catch (e) {
-      toast((e as Error).message, 'error');
+      if (seq === loadSeq.current) toast((e as Error).message, 'error');
     }
   }, [api, toast, from, to]);
 
@@ -239,102 +244,103 @@ export default function HrSchedulePage() {
   const isNow = mode === 'month' ? month === thisMonth() : monday === mondayOf(today);
 
   const activeShifts = (data?.shifts || []).filter((x) => x.IsActive);
-  const selectCls = 'h-8 border border-slate-300 rounded px-2 text-xs bg-white';
 
   return (
     <div className={pageCls}>
       <div className={toolbarCls}>
-        <div className="flex items-center gap-2 text-xs flex-wrap">
-          <div className="flex rounded border border-slate-300 overflow-hidden">
-            {(['month', 'week'] as ViewMode[]).map((m) => (
-              <button
-                key={m}
-                onClick={() => setMode(m)}
-                className={`h-8 px-3 text-xs ${mode === m ? 'bg-[#c8773a] text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
-              >
-                {m === 'month' ? 'Tháng' : 'Tuần'}
-              </button>
-            ))}
-          </div>
-          <button className={btnSecondary} onClick={prev} title={mode === 'month' ? 'Tháng trước' : 'Tuần trước'}>
-            <span className="inline-block rotate-180">
-              <Icon name="chevronRight" />
-            </span>
-          </button>
-          <span className="font-semibold text-slate-900 min-w-[150px] text-center">
-            {mode === 'month'
-              ? `Tháng ${monthLabel(month)}`
-              : `${from.slice(8)}/${from.slice(5, 7)} – ${to.slice(8)}/${to.slice(5, 7)}/${to.slice(0, 4)}`}
-          </span>
-          <button className={btnSecondary} onClick={next} title={mode === 'month' ? 'Tháng sau' : 'Tuần sau'}>
-            <Icon name="chevronRight" />
-          </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Segmented value={mode} onChange={setMode} label="Xem theo" options={[['month', 'Tháng'], ['week', 'Tuần']]} />
+          {mode === 'month' ? (
+            <MonthNav value={month} onChange={setMonth} />
+          ) : (
+            <StepNav onPrev={prev} onNext={next} prevLabel="Tuần trước" nextLabel="Tuần sau">
+              <span className="px-1 text-[13px] font-bold tabular-nums whitespace-nowrap">
+                {`${from.slice(8)}/${from.slice(5, 7)} – ${to.slice(8)}/${to.slice(5, 7)}/${to.slice(0, 4)}`}
+              </span>
+            </StepNav>
+          )}
           {!isNow && (
             <button className={btnSecondary} onClick={goNow}>
-              {mode === 'month' ? 'Kì công tháng này' : 'Tuần này'}
+              {mode === 'month' ? 'Tháng này' : 'Tuần này'}
             </button>
           )}
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <SearchInput value={q} onChange={setQ} placeholder="Tìm tên, mã nhân viên" className="w-48" />
-          <select className={selectCls} value={status} onChange={(e) => setStatus(e.target.value as 'working' | 'all')}>
-            <option value="working">Đang làm việc</option>
-            <option value="all">Tất cả trạng thái</option>
-          </select>
-          <select className={selectCls} value={assigned} onChange={(e) => setAssigned(e.target.value as '' | 'yes' | 'no')} title="Có ca mặc định hoặc đã được xếp ca trong kỳ">
-            <option value="">Đã / chưa gán ca</option>
-            <option value="yes">Đã gán ca</option>
-            <option value="no">Chưa gán ca</option>
-          </select>
-          {groups.length > 0 && (
-            <select className={selectCls} value={grp} onChange={(e) => setGrp(e.target.value)}>
-              <option value="">Mọi tổ / nhóm</option>
-              {groups.map((g) => (
-                <option key={g}>{g}</option>
-              ))}
-            </select>
-          )}
-          <select className={selectCls} value={dept} onChange={(e) => setDept(e.target.value)}>
-            <option value="">Mọi bộ phận</option>
-            {depts.map((d) => (
-              <option key={d}>{d}</option>
-            ))}
-          </select>
-          <select className={selectCls} value={shiftFilter} onChange={(e) => setShiftFilter(Number(e.target.value))}>
-            <option value={0}>Mọi ca</option>
-            {activeShifts.map((x) => (
-              <option key={x.Id} value={x.Id}>
-                {x.Name} ({timeText(x)})
-              </option>
-            ))}
-          </select>
-          <button className={btnSecondary} onClick={exportExcel} disabled={!data} title="Xuất Excel">
-            <Icon name="download" /> Xuất Excel
-          </button>
+          <SearchInput value={q} onChange={setQ} placeholder="Tìm tên, mã nhân viên" className="w-52" />
+          <FilterMenu
+            count={[status !== 'working', assigned, grp, dept, shiftFilter].filter(Boolean).length}
+            onClear={() => {
+              setStatus('working');
+              setAssigned('');
+              setGrp('');
+              setDept('');
+              setShiftFilter(0);
+            }}
+          >
+            <label className="block">
+              <span className={labelCls}>Trạng thái</span>
+              <select className={fieldCls} value={status} onChange={(e) => setStatus(e.target.value as 'working' | 'all')}>
+                <option value="working">Đang làm việc</option>
+                <option value="all">Tất cả, gồm người đã nghỉ</option>
+              </select>
+            </label>
+            <label className="block" title="Có ca mặc định hoặc đã được xếp ca trong kỳ đang xem">
+              <span className={labelCls}>Gán ca</span>
+              <select className={fieldCls} value={assigned} onChange={(e) => setAssigned(e.target.value as '' | 'yes' | 'no')}>
+                <option value="">Đã và chưa gán ca</option>
+                <option value="yes">Đã gán ca</option>
+                <option value="no">Chưa gán ca</option>
+              </select>
+            </label>
+            {groups.length > 0 && (
+              <label className="block">
+                <span className={labelCls}>Tổ / nhóm</span>
+                <select className={fieldCls} value={grp} onChange={(e) => setGrp(e.target.value)}>
+                  <option value="">Mọi tổ / nhóm</option>
+                  {groups.map((g) => (
+                    <option key={g}>{g}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className="block">
+              <span className={labelCls}>Bộ phận</span>
+              <select className={fieldCls} value={dept} onChange={(e) => setDept(e.target.value)}>
+                <option value="">Mọi bộ phận</option>
+                {depts.map((d) => (
+                  <option key={d}>{d}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className={labelCls}>Ca</span>
+              <select className={fieldCls} value={shiftFilter} onChange={(e) => setShiftFilter(Number(e.target.value))}>
+                <option value={0}>Mọi ca</option>
+                {activeShifts.map((x) => (
+                  <option key={x.Id} value={x.Id}>
+                    {x.Name} ({timeText(x)})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </FilterMenu>
+          <ToolMenu
+            items={[
+              { icon: 'copy', label: 'Chép tuần trước', hint: 'Lấy lịch tuần trước cho tuần đang xem', onClick: copyPrevWeek, disabled: busy || !data, hidden: !canEdit || mode !== 'week' },
+              { icon: 'calendar', label: 'Điền ca mặc định', hint: `Xếp theo ca mặc định của từng người, ${rangeText}`, onClick: fillDefaults, disabled: busy || !data, hidden: !canEdit },
+              { icon: 'x', label: 'Bỏ xếp ca', hint: `Xoá lịch đã xếp, ${rangeText}`, onClick: clearRange, disabled: busy || !data, hidden: !canEdit },
+              { icon: 'export', label: 'Xuất Excel', onClick: exportExcel, disabled: !data },
+            ]}
+          />
           {canEdit && (
-            <>
-              <button className={btnSecondary} onClick={clearRange} disabled={busy || !data} title={`Bỏ xếp ca ${rangeText}`}>
-                <Icon name="x" /> Bỏ xếp
-              </button>
-              <button className={btnSecondary} onClick={fillDefaults} disabled={busy || !data} title={`Điền ca mặc định ${rangeText}`}>
-                <Icon name="calendar" /> Điền ca mặc định
-              </button>
-              {mode === 'week' && (
-                <button className={btnSecondary} onClick={copyPrevWeek} disabled={busy || !data}>
-                  <Icon name="copy" /> Chép tuần trước
-                </button>
-              )}
-              <button className={btnPrimary} onClick={() => setBulkOpen(true)} disabled={busy || !data}>
-                <Icon name="plus" /> Phân ca
-              </button>
-            </>
+            <button className={btnPrimary} onClick={() => setBulkOpen(true)} disabled={busy || !data}>
+              <Icon name="plus" /> Phân ca
+            </button>
           )}
         </div>
       </div>
-      <p className="px-4 py-1.5 text-[11px] text-slate-500 bg-white border-b border-slate-100">
-        Ô đã xếp (thẻ màu đậm) → chỉ chấm được vào ca đã xếp, không chấm thì tính <b>Vắng</b>. Ô chưa xếp (viền đứt) → theo ca mặc định của nhân viên.
-        Ca có dấu <b>✓</b> = không cần chấm công (tự tính công).
-        {canEdit && ' Bấm vào ô để sửa ca.'}
+      <p className="px-4 md:px-5 pb-2.5 text-xs text-[#5b4a3b]">
+        Thẻ đậm là ca đã xếp, không chấm thì tính vắng. Thẻ viền đứt là ca mặc định.{canEdit && ' Bấm vào ô để sửa ca.'}
       </p>
 
       <div className="flex-1 overflow-auto bg-white">
@@ -343,10 +349,10 @@ export default function HrSchedulePage() {
             <Spinner />
           </div>
         ) : (
-          <table className="text-xs border-separate border-spacing-0">
+          <table className="text-[13px] border-separate border-spacing-0">
             <thead className="sticky top-0 z-20">
               <tr>
-                <th className="sticky left-0 z-30 bg-slate-50 border-b border-r border-slate-200 px-3 py-2 text-left text-[11px] font-semibold text-slate-600 min-w-[200px]">
+                <th className="sticky left-0 z-30 bg-slate-50 border-b border-r border-slate-200 px-3 py-2 text-left text-xs font-semibold text-slate-600 min-w-[200px]">
                   Nhân viên ({employees.length})
                 </th>
                 {dates.map((d) => {
@@ -357,12 +363,12 @@ export default function HrSchedulePage() {
                       key={d}
                       title={hol?.Name}
                       className={`border-b border-r border-slate-200 px-1 py-1.5 text-center font-semibold min-w-[104px] ${
-                        d === today ? 'bg-[#c8773a] text-white' : hol ? 'bg-rose-50 text-rose-700' : wd === 7 ? 'bg-slate-100 text-slate-700' : 'bg-slate-50 text-slate-600'
+                        d === today ? 'bg-[#1a0f07] text-white' : hol ? 'bg-rose-50 text-rose-700' : wd === 7 ? 'bg-slate-100 text-slate-700' : 'bg-slate-50 text-slate-600'
                       }`}
                     >
-                      <div className="text-[10px] font-normal">{WEEKDAY_SHORT[wd]}</div>
+                      <div className="text-xs font-normal">{WEEKDAY_SHORT[wd]}</div>
                       <div>{d.slice(8)}</div>
-                      {hol && <div className="text-[9px] font-normal truncate max-w-[100px] mx-auto">{hol.Name}</div>}
+                      {hol && <div className="text-xs font-normal truncate max-w-[100px] mx-auto">{hol.Name}</div>}
                     </th>
                   );
                 })}
@@ -371,7 +377,7 @@ export default function HrSchedulePage() {
             <tbody>
               {employees.length === 0 && (
                 <tr>
-                  <td colSpan={dates.length + 1} className="p-8 text-center text-slate-400">
+                  <td colSpan={dates.length + 1} className="p-8 text-center text-slate-500">
                     Không có nhân viên phù hợp (chỉ hiện người đã bật chấm công).
                   </td>
                 </tr>
@@ -380,7 +386,7 @@ export default function HrSchedulePage() {
                 <tr key={emp.UserId} className="group">
                   <td className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 border-b border-r border-slate-200 px-3 py-1.5">
                     <div className="font-semibold text-slate-900 truncate max-w-[200px]">{emp.Name}</div>
-                    <div className="text-[10px] text-slate-400 truncate max-w-[200px]">
+                    <div className="text-xs text-slate-500 truncate max-w-[200px]">
                       {[emp.EmployeeCode, emp.Department].filter(Boolean).join(' · ') || '—'}
                       {workStatusOf(emp) === 'resigned' && ' · đã nghỉ việc'}
                     </div>
@@ -398,7 +404,7 @@ export default function HrSchedulePage() {
                         }`}
                       >
                         {leave && (
-                          <div className="text-[10px] text-[#a35f2c] font-medium mb-0.5 truncate" title={leave.TypeLabel}>
+                          <div className="text-xs text-[#a35f2c] font-medium mb-0.5 truncate" title={leave.TypeLabel}>
                             {leave.TypeLabel}
                             {leave.HalfDay ? ' (½)' : ''}
                           </div>
@@ -410,18 +416,18 @@ export default function HrSchedulePage() {
                               <span
                                 key={sh.Id}
                                 title={`${shiftLabel(sh)}${sh.NoPunch ? ' · không cần chấm công' : ''}${scheduled ? '' : ' · ca mặc định (chưa xếp)'}`}
-                                className={`px-1 py-0.5 rounded text-[10px] text-center whitespace-nowrap border ${
+                                className={`px-1 py-0.5 rounded text-xs text-center whitespace-nowrap border ${
                                   scheduled ? 'font-semibold text-white' : 'border-dashed bg-white'
                                 }`}
                                 style={scheduled ? { background: c, borderColor: c } : { borderColor: c, color: c }}
                               >
                                 {timeText(sh)}
-                                {sh.NoPunch && ' ✓'}
+                                
                               </span>
                             );
                           })}
                           {!list.length && (
-                            <span className={`text-[10px] text-center ${scheduled ? 'font-semibold text-slate-500' : 'text-slate-300'}`}>
+                            <span className={`text-xs text-center ${scheduled ? 'font-semibold text-slate-500' : 'text-slate-300'}`}>
                               {scheduled ? 'Nghỉ' : '—'}
                             </span>
                           )}
@@ -437,12 +443,12 @@ export default function HrSchedulePage() {
       </div>
 
       {data && activeShifts.length > 0 && (
-        <div className="px-4 py-2 bg-white border-t border-slate-200 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
+        <div className="px-4 py-2 bg-white border-t border-slate-200 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
           {activeShifts.map((x) => (
             <span key={x.Id} className="flex items-center gap-1.5">
               <span className="w-3 h-3 rounded" style={{ background: colorOf(x) }} />
               {x.Name} · {timeText(x)}
-              {x.NoPunch && <span className="text-slate-400">(không cần chấm công)</span>}
+              {x.NoPunch && <span className="text-slate-500">(không cần chấm công)</span>}
             </span>
           ))}
         </div>
@@ -515,7 +521,7 @@ function ShiftChecklist({
     <div className="border border-slate-200 rounded">
       <div className="p-2 border-b border-slate-100">
         <input
-          className="w-full h-8 border border-slate-300 rounded px-2 text-xs"
+          className={fieldCls}
           placeholder="Tìm ca theo tên, mã, giờ"
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -523,7 +529,7 @@ function ShiftChecklist({
         />
       </div>
       <div className="max-h-72 overflow-auto divide-y divide-slate-50">
-        {list.length === 0 && <p className="p-3 text-center text-slate-400 text-xs">Không có ca phù hợp</p>}
+        {list.length === 0 && <p className="p-3 text-center text-slate-500 text-xs">Không có ca phù hợp</p>}
         {list.map((x) => {
           const on = ids.includes(x.Id);
           // 1 người không được có 2 ca trùng giờ cùng ngày
@@ -545,9 +551,9 @@ function ShiftChecklist({
               <span className="flex-1 min-w-0">
                 <span className="font-semibold text-slate-800">{timeText(x)}</span>
                 <span className="text-slate-500"> · {x.Name}</span>
-                {x.Kind === 'fixed' && x.BreakStart && x.BreakEnd && <span className="text-slate-400"> · nghỉ {x.BreakStart}–{x.BreakEnd}</span>}
+                {x.Kind === 'fixed' && x.BreakStart && x.BreakEnd && <span className="text-slate-500"> · nghỉ {x.BreakStart}–{x.BreakEnd}</span>}
               </span>
-              {clash && <span className="text-[10px] text-rose-700 whitespace-nowrap">trùng giờ</span>}
+              {clash && <span className="text-xs text-rose-700 whitespace-nowrap">trùng giờ</span>}
               {x.NoPunch && <Badge tone="amber">Không cần chấm công</Badge>}
               {highlight?.includes(x.Id) && <Badge>Mặc định</Badge>}
             </label>
@@ -611,7 +617,7 @@ function EditCellModal({
         </>
       }
     >
-      <div className="p-5 space-y-3 text-xs">
+      <div className="p-5 space-y-3 text-[13px]">
         <div className="flex items-center justify-between">
           <p className="text-slate-500">Chọn 1 hoặc nhiều ca (vd làm nối ca sáng + chiều).</p>
           {canAddShift && (
@@ -621,11 +627,11 @@ function EditCellModal({
           )}
         </div>
         <ShiftChecklist shifts={shifts} ids={ids} setIds={setIds} colorOf={colorOf} highlight={defaults} />
-        <p className="text-[11px] text-slate-500">
+        <p className="text-xs text-slate-500">
           Không chọn ca nào và bấm Lưu = xếp <b>ngày nghỉ</b>: nhân viên vẫn chấm được (tính giờ ngoài ca) nhưng không bị tính vắng.
         </p>
         <div>
-          <p className="text-[11px] text-slate-500 mb-1">Áp dụng cho</p>
+          <p className="text-xs text-slate-500 mb-1">Áp dụng cho</p>
           <div className="flex flex-wrap gap-3">
             {(
               [
@@ -716,20 +722,20 @@ function BulkAssignModal({
         </>
       }
     >
-      <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+      <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-[13px]">
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-[11px] text-slate-500 mb-1">Từ ngày</label>
-              <DateInput value={from} onChange={(e) => setFrom(e.target.value)} className="w-full h-8 border border-slate-300 rounded px-2 text-xs" />
+              <label className={labelCls}>Từ ngày</label>
+              <DateInput value={from} onChange={(e) => setFrom(e.target.value)} className={fieldCls} />
             </div>
             <div>
-              <label className="block text-[11px] text-slate-500 mb-1">Đến ngày</label>
-              <DateInput value={to} onChange={(e) => setTo(e.target.value)} className="w-full h-8 border border-slate-300 rounded px-2 text-xs" />
+              <label className={labelCls}>Đến ngày</label>
+              <DateInput value={to} onChange={(e) => setTo(e.target.value)} className={fieldCls} />
             </div>
           </div>
           <div>
-            <label className="block text-[11px] text-slate-500 mb-1">Thứ trong tuần</label>
+            <label className={labelCls}>Thứ trong tuần</label>
             <div className="flex gap-1">
               {[1, 2, 3, 4, 5, 6, 7].map((d) => {
                 const on = days.includes(d);
@@ -738,7 +744,7 @@ function BulkAssignModal({
                     key={d}
                     type="button"
                     onClick={() => setDays(on ? days.filter((x) => x !== d) : [...days, d])}
-                    className={`w-9 py-1.5 rounded border text-xs ${on ? 'bg-[#c8773a] border-[#c8773a] text-white' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                    className={`w-10 h-9 rounded-lg border text-[13px] font-semibold ${on ? 'bg-[#1a0f07] border-[#1a0f07] text-white' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
                   >
                     {WEEKDAY_SHORT[d]}
                   </button>
@@ -747,13 +753,13 @@ function BulkAssignModal({
             </div>
           </div>
           <div>
-            <label className="block text-[11px] text-slate-500 mb-1">Ca làm việc (không chọn = ngày nghỉ)</label>
+            <label className={labelCls}>Ca làm việc (không chọn = ngày nghỉ)</label>
             <ShiftChecklist shifts={shifts} ids={ids} setIds={setIds} colorOf={colorOf} />
           </div>
         </div>
         <div className="flex flex-col min-h-0">
           <div className="flex items-center justify-between mb-1">
-            <label className="text-[11px] text-slate-500">
+            <label className="text-xs text-slate-500">
               Nhân viên ({users.length}/{employees.length})
             </label>
             <div className="flex gap-2">
@@ -767,7 +773,7 @@ function BulkAssignModal({
           </div>
           {groups.length > 0 && (
             <div className="mb-2">
-              <div className="text-[11px] text-slate-500 mb-1">Phân ca theo tổ / nhóm — bấm để chọn đúng các thành viên của tổ:</div>
+              <div className="text-xs text-slate-500 mb-1">Phân ca theo tổ / nhóm — bấm để chọn đúng các thành viên của tổ:</div>
               <div className="flex flex-wrap gap-1">
                 {groups.map(([g, members]) => {
                   const all = members.every((u) => users.includes(u)) && users.length === members.length;
@@ -779,7 +785,7 @@ function BulkAssignModal({
                         setUsers(members);
                         setGrp(g);
                       }}
-                      className={`px-2 py-1 rounded border text-[11px] ${all ? 'bg-[#1a0f07] border-[#1a0f07] text-white' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}`}
+                      className={`px-2 py-1 rounded border text-xs ${all ? 'bg-[#1a0f07] border-[#1a0f07] text-white' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}`}
                     >
                       {g} ({members.length})
                     </button>
@@ -790,14 +796,14 @@ function BulkAssignModal({
           )}
           <div className="flex gap-1 mb-1">
             {groups.length > 0 && (
-              <select className="h-8 border border-slate-300 rounded px-1 text-xs" value={grp} onChange={(e) => setGrp(e.target.value)}>
+              <select className={`${inputCls} max-w-[10rem]`} value={grp} onChange={(e) => setGrp(e.target.value)}>
                 <option value="">Mọi tổ</option>
                 {groups.map(([g]) => (
                   <option key={g}>{g}</option>
                 ))}
               </select>
             )}
-            <input className="flex-1 h-8 border border-slate-300 rounded px-2 text-xs" placeholder="Tìm nhân viên" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className={fieldCls} placeholder="Tìm nhân viên" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <div className="border border-slate-200 rounded max-h-[420px] overflow-auto divide-y divide-slate-50">
             {shown.map((e) => (
@@ -808,8 +814,10 @@ function BulkAssignModal({
                   checked={users.includes(e.UserId)}
                   onChange={(ev) => setUsers(ev.target.checked ? [...users, e.UserId] : users.filter((u) => u !== e.UserId))}
                 />
-                <span className="flex-1 truncate">{e.Name}</span>
-                <span className="text-[10px] text-slate-400">{[e.EmployeeCode, (e.Groups || []).join(', ') || e.Department].filter(Boolean).join(' · ')}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="block">{e.Name}</span>
+                  <span className="block truncate text-xs text-slate-500">{[e.EmployeeCode, (e.Groups || []).join(', ') || e.Department].filter(Boolean).join(' · ')}</span>
+                </span>
               </label>
             ))}
           </div>

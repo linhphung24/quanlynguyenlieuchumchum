@@ -175,7 +175,7 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
     subtitle: 'Nhân viên, chấm công hôm nay, đơn chờ duyệt, hợp đồng sắp hết hạn, sinh nhật, bảng lương',
   },
   'hr-schedule': {
-    title: 'Xếp ca theo tuần',
+    title: 'Xếp ca',
     subtitle: 'Ai làm ca nào ngày nào — chép tuần trước, điền ca mặc định; ngày đã xếp mà không chấm tính vắng',
   },
   'hr-requests': {

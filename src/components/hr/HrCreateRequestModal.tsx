@@ -126,7 +126,7 @@ export default function HrCreateRequestModal({ onClose, onSaved }: { onClose: ()
 
   const timeInput = (value: string, set: (v: string) => void, placeholder = 'HH:mm') => (
     <input
-      className={`${fieldCls} font-mono`}
+      className={`${fieldCls} tabular-nums`}
       value={value}
       placeholder={placeholder}
       maxLength={5}
@@ -190,7 +190,7 @@ export default function HrCreateRequestModal({ onClose, onSaved }: { onClose: ()
             </div>
           </div>
 
-          {emp?.EndDate && <p className="text-[11px] text-[#a35f2c]">Nhân viên nghỉ việc sau ngày {fmtDate(emp.EndDate)} — không tạo đơn cho ngày sau đó.</p>}
+          {emp?.EndDate && <p className="text-xs text-[#a35f2c]">Nhân viên nghỉ việc sau ngày {fmtDate(emp.EndDate)} — không tạo đơn cho ngày sau đó.</p>}
 
           {isDay ? (
             <div className="grid grid-cols-3 gap-3 items-end">
@@ -280,7 +280,7 @@ export default function HrCreateRequestModal({ onClose, onSaved }: { onClose: ()
           )}
 
           {type === 'leave' && userId > 0 && balance && (
-            <p className={`text-[11px] ${balance.eligible ? 'text-slate-600' : 'text-rose-700'}`}>
+            <p className={`text-xs ${balance.eligible ? 'text-slate-600' : 'text-rose-700'}`}>
               {balance.eligible
                 ? `Phép năm: được ${balance.entitlement} ngày · đã dùng ${balance.used} · đang chờ ${balance.pending} · còn ${balance.remaining} (${balance.note})`
                 : balance.note || 'Nhân viên không có phép năm — chọn Nghỉ không lương'}

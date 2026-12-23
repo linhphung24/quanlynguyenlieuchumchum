@@ -39,7 +39,7 @@ function Change({ a, b }: { a: number; b: number }) {
   if (a === b) return <span className="text-slate-500">{b}</span>;
   return (
     <span>
-      <span className="text-slate-400 line-through mr-1">{a}</span>
+      <span className="text-slate-500 line-through mr-1">{a}</span>
       <b className={b > a ? 'text-rose-700' : 'text-emerald-700'}>{b}</b>
     </span>
   );

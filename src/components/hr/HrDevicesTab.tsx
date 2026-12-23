@@ -164,7 +164,7 @@ export function HrDevicesTab({ canEdit }: { canEdit: boolean }) {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-200">
-        <p className="text-[11px] text-slate-500 max-w-3xl">
+        <p className="text-xs text-slate-500 max-w-3xl">
           Máy chấm công vân tay gửi dữ liệu qua app Windows <b>ChumChum Chấm Công</b> cài trên 1 máy tính cùng mạng với máy vân tay. Mỗi mã chấm công
           trên máy cần gắn với 1 nhân viên; lượt chấm được ghi công, gắn ca và tính muộn / sớm như chấm trên điện thoại.
         </p>
@@ -202,7 +202,7 @@ export function HrDevicesTab({ canEdit }: { canEdit: boolean }) {
                       <h3 className="text-sm font-semibold text-slate-900 truncate">{d.Name}</h3>
                       {!d.IsActive && <Badge>Ngừng dùng</Badge>}
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 mt-0.5">
                       {online ? 'Đang kết nối' : d.LastSeenAt ? `Mất kết nối từ ${fmtDT(d.LastSeenAt)}` : 'Chưa kết nối lần nào'}
                       {d.LocationName ? ` · ${d.LocationName}` : ''} · nhận dữ liệu từ {d.ImportFrom.split('-').reverse().join('/')}
                     </p>
@@ -221,7 +221,7 @@ export function HrDevicesTab({ canEdit }: { canEdit: boolean }) {
                     </div>
                   )}
                 </div>
-                <div className="px-4 py-3 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-slate-600">
+                <div className="px-4 py-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-600">
                   <span>Kiểu máy: <b className="text-slate-800">{d.Model || '—'}</b></span>
                   <span>Số serial: <b className="text-slate-800">{d.Serial || '—'}</b></span>
                   <span>Địa chỉ máy: <b className="text-slate-800">{d.DeviceIp || '—'}</b></span>
@@ -345,7 +345,7 @@ function DeviceModal({
         <div>
           <label className={labelCls}>Ghi công từ ngày</label>
           <DateInput className={fieldCls} value={f.ImportFrom || ''} onChange={(e) => set('ImportFrom', e.target.value)} />
-          <p className="text-[10px] text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             Lượt chấm trên máy trước ngày này chỉ được lưu lại, KHÔNG ghi vào bảng công (tránh trùng với dữ liệu đang chấm ở HappyTime). Lùi ngày về trước
             thì các lượt cũ sẽ được ghi công.
           </p>
@@ -376,7 +376,7 @@ function KeyModal({ name, keyText, onClose }: { name: string; keyText: string; o
         </button>
       }
     >
-      <div className="p-5 space-y-3 text-xs text-slate-700">
+      <div className="p-5 space-y-3 text-[13px] text-slate-700">
         <div>
           <label className={labelCls}>Địa chỉ máy chủ</label>
           <div className="flex gap-2">
@@ -395,7 +395,7 @@ function KeyModal({ name, keyText, onClose }: { name: string; keyText: string; o
             </button>
           </div>
         </div>
-        <ol className="list-decimal pl-5 space-y-1 text-[11px] text-slate-600">
+        <ol className="list-decimal pl-5 space-y-1 text-xs text-slate-600">
           <li>Trên máy tính ở tiệm (cùng mạng với máy vân tay), mở app ChumChum Chấm Công (trang http://localhost:8820).</li>
           <li>Vào Cài đặt → dán Địa chỉ máy chủ và Khoá kết nối ở trên, nhập IP + cổng của máy vân tay → Lưu.</li>
           <li>Bấm Kiểm tra kết nối, rồi Đồng bộ ngay. Sau đó app tự đồng bộ theo chu kỳ.</li>
@@ -467,7 +467,7 @@ function DeviceUsersModal({ device, canEdit, onClose }: { device: HrDevice; canE
         <label className="flex items-center gap-1.5 text-xs text-slate-600">
           <input type="checkbox" checked={onlyUnmapped} onChange={(e) => setOnlyUnmapped(e.target.checked)} /> Chỉ mã chưa gắn ({unmappedCount})
         </label>
-        <p className="text-[10px] text-slate-400 flex-1 text-right">Bấm ô Nhân viên rồi gõ tên / mã NV để tìm. Danh sách = người đã thiết lập chấm công, trừ tài khoản đánh dấu "không phải nhân sự"</p>
+        <p className="text-xs text-slate-500 flex-1 text-right">Bấm ô Nhân viên rồi gõ tên / mã NV để tìm. Danh sách = người đã thiết lập chấm công, trừ tài khoản đánh dấu "không phải nhân sự"</p>
       </div>
       {!rows ? (
         <div className="p-8 flex justify-center">
@@ -475,7 +475,7 @@ function DeviceUsersModal({ device, canEdit, onClose }: { device: HrDevice; canE
         </div>
       ) : (
         <div className="overflow-auto">
-          <table className="w-full text-xs">
+          <table className="w-full text-[13px]">
             <thead className={theadCls}>
               <tr>
                 <th className={`${thCls} text-left w-10`} title="Thứ tự trên máy vân tay (như app ChumChum Chấm Công)">STT</th>
@@ -491,16 +491,16 @@ function DeviceUsersModal({ device, canEdit, onClose }: { device: HrDevice; canE
             <tbody>
               {shown.map((r) => (
                 <tr key={r.DeviceUserId} className="border-b border-slate-100">
-                  <td className={`${tdCls} text-slate-400`}>{r.SortNo ?? ''}</td>
-                  <td className={`${tdCls} font-mono font-semibold`}>{r.DeviceUserId}</td>
+                  <td className={`${tdCls} text-slate-500`}>{r.SortNo ?? ''}</td>
+                  <td className={`${tdCls} tabular-nums font-semibold`}>{r.DeviceUserId}</td>
                   <td className={tdCls}>
                     {r.DeviceName || '—'}
-                    {!r.OnDevice && <span className="text-[10px] text-slate-400"> (đã xoá khỏi máy)</span>}
+                    {!r.OnDevice && <span className="text-xs text-slate-500"> (đã xoá khỏi máy)</span>}
                   </td>
-                  <td className={`${tdCls} font-mono text-slate-500`}>{r.CardNo || ''}</td>
+                  <td className={`${tdCls} tabular-nums text-slate-500`}>{r.CardNo || ''}</td>
                   <td className={`${tdCls} text-slate-500`}>{fmtWall(r.LastPunch)}</td>
-                  <td className={`${tdCls} text-right font-mono`}>{r.Imported || ''}</td>
-                  <td className={`${tdCls} text-right font-mono ${r.Unmapped ? 'text-[#a35f2c] font-semibold' : ''}`}>{r.Unmapped || ''}</td>
+                  <td className={`${tdCls} text-right tabular-nums`}>{r.Imported || ''}</td>
+                  <td className={`${tdCls} text-right tabular-nums ${r.Unmapped ? 'text-[#a35f2c] font-semibold' : ''}`}>{r.Unmapped || ''}</td>
                   <td className={tdCls}>
                     {canEdit ? (
                       <StaffPicker
@@ -511,15 +511,15 @@ function DeviceUsersModal({ device, canEdit, onClose }: { device: HrDevice; canE
                         onChange={(userId) => map(r.DeviceUserId, userId, r.UserId)}
                       />
                     ) : (
-                      r.EmployeeName || <span className="text-slate-400">Chưa gắn</span>
+                      r.EmployeeName || <span className="text-slate-500">Chưa gắn</span>
                     )}
-                    {r.UserId && !r.EmployeeEnabled && <p className="text-[10px] text-rose-600 mt-0.5">Nhân viên chưa bật chấm công — lượt chấm sẽ bị bỏ qua</p>}
+                    {r.UserId && !r.EmployeeEnabled && <p className="text-xs text-rose-600 mt-0.5">Nhân viên chưa bật chấm công — lượt chấm sẽ bị bỏ qua</p>}
                   </td>
                 </tr>
               ))}
               {!shown.length && (
                 <tr>
-                  <td colSpan={8} className="p-6 text-center text-slate-400">
+                  <td colSpan={8} className="p-6 text-center text-slate-500">
                     {rows.length ? 'Không có mã phù hợp' : 'App chưa gửi danh sách mã chấm công — bấm Đồng bộ ngay trên app'}
                   </td>
                 </tr>
@@ -656,11 +656,11 @@ function StaffPicker({
               className={`w-full text-left px-3 py-1.5 ${i === hi ? 'bg-[#fdf6ec]' : ''} ${s.UserId === value ? 'font-semibold text-[#a35f2c]' : 'text-slate-700'}`}
             >
               {label(s)}
-              {s.AttendanceCode && s.AttendanceCode !== code && <span className="text-slate-400"> — đang gắn mã {s.AttendanceCode}</span>}
+              {s.AttendanceCode && s.AttendanceCode !== code && <span className="text-slate-500"> — đang gắn mã {s.AttendanceCode}</span>}
               {!s.Enabled && <span className="text-rose-500"> — chưa bật chấm công</span>}
             </button>
           ))}
-          {!options.length && <p className="px-3 py-2 text-slate-400">Không tìm thấy nhân viên</p>}
+          {!options.length && <p className="px-3 py-2 text-slate-500">Không tìm thấy nhân viên</p>}
         </div>
       )}
     </div>
@@ -721,7 +721,7 @@ function DeviceLogsModal({ device, onClose }: { device: HrDevice; onClose: () =>
         </div>
       ) : (
         <div className="overflow-auto">
-          <table className="w-full text-xs">
+          <table className="w-full text-[13px]">
             <thead className={theadCls}>
               <tr>
                 <th className={`${thCls} text-left`}>Giờ chấm</th>
@@ -736,9 +736,9 @@ function DeviceLogsModal({ device, onClose }: { device: HrDevice; onClose: () =>
                 const s = STATUS[l.Status] || { label: l.Status, tone: 'neutral' as BadgeTone };
                 return (
                   <tr key={l.Id} className="border-b border-slate-100">
-                    <td className={`${tdCls} font-mono`}>{fmtWall(l.LocalTime)}</td>
-                    <td className={`${tdCls} font-mono font-semibold`}>{l.DeviceUserId}</td>
-                    <td className={tdCls}>{l.EmployeeName || <span className="text-slate-400">—</span>}</td>
+                    <td className={`${tdCls} tabular-nums`}>{fmtWall(l.LocalTime)}</td>
+                    <td className={`${tdCls} tabular-nums font-semibold`}>{l.DeviceUserId}</td>
+                    <td className={tdCls}>{l.EmployeeName || <span className="text-slate-500">—</span>}</td>
                     <td className={tdCls}>
                       <Badge tone={s.tone}>{s.label}</Badge>
                     </td>
@@ -748,7 +748,7 @@ function DeviceLogsModal({ device, onClose }: { device: HrDevice; onClose: () =>
               })}
               {!logs.length && (
                 <tr>
-                  <td colSpan={5} className="p-6 text-center text-slate-400">
+                  <td colSpan={5} className="p-6 text-center text-slate-500">
                     Chưa có lượt chấm
                   </td>
                 </tr>

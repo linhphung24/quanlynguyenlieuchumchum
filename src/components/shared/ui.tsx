@@ -15,7 +15,7 @@ export const fieldCls =
   'w-full h-9 bg-white border border-[#ddd0c1] rounded-lg px-3 text-[13px] text-[#1a0f07] placeholder-[#a8968a] focus:outline-none focus:border-[#c8773a] focus:ring-2 focus:ring-[#c8773a]/20 disabled:bg-[#f7f2ec] disabled:text-[#7a6656]';
 export const textareaCls =
   'w-full bg-white border border-[#ddd0c1] rounded-lg px-3 py-2 text-[13px] text-[#1a0f07] placeholder-[#a8968a] focus:outline-none focus:border-[#c8773a] focus:ring-2 focus:ring-[#c8773a]/20';
-export const labelCls = 'block text-[11px] font-semibold text-[#5b4a3b] mb-1';
+export const labelCls = 'block text-xs font-semibold text-[#5b4a3b] mb-1';
 export const btnPrimary =
   'h-9 px-4 bg-[#1a0f07] hover:bg-[#3a2616] text-white text-[13px] font-bold rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
 /** Nút nhấn mạnh màu cam — dùng cho hành động "tiền / duyệt" nổi bật nhất trang (tối đa 1). */
@@ -47,7 +47,7 @@ export function Divider() {
 }
 
 export function KpiGrid({ children, cols = 4 }: { children: React.ReactNode; cols?: 2 | 3 | 4 | 5 | 6 }) {
-  const colCls = { 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4', 5: 'md:grid-cols-5', 6: 'md:grid-cols-3 lg:grid-cols-6' }[cols];
+  const colCls = { 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4', 5: 'md:grid-cols-3 xl:grid-cols-5', 6: 'md:grid-cols-3 lg:grid-cols-6' }[cols];
   return <div className={`grid grid-cols-2 ${colCls} gap-3 px-4 md:px-5 pb-3 bg-[#f4efe8]`}>{children}</div>;
 }
 
@@ -86,6 +86,8 @@ export function Kpi({
   active?: boolean;
   onClick?: () => void;
 }) {
+  // Số dài (tiền từ 9 chữ số) thu nhỏ để không tràn khỏi ô khi màn hẹp
+  const size = typeof value === 'string' && value.length >= 10 ? 'text-xl md:text-lg xl:text-2xl 2xl:text-[28px]' : 'text-2xl md:text-[28px]';
   const v = KPI_VARIANTS[variant ?? variantFromTone(tone)];
   // Lớp ép kiểu '!' trong tone cũ (vd '!text-sm' cho giá trị dài) vẫn áp cho dòng số
   const force = (tone || '').split(/\s+/).filter((c) => c.startsWith('!')).join(' ');
@@ -95,11 +97,11 @@ export function Kpi({
         {label}
         {onClick && <span aria-hidden> →</span>}
       </p>
-      <p className={`mt-0.5 text-2xl md:text-[28px] font-extrabold tracking-tight leading-tight tabular-nums ${v.value} ${force}`}>{value}</p>
-      {hint && <p className={`text-[11px] mt-0.5 opacity-80 ${v.label}`}>{hint}</p>}
+      <p className={`mt-0.5 ${size} font-extrabold tracking-tight leading-tight tabular-nums ${v.value} ${force}`}>{value}</p>
+      {hint && <p className={`text-xs mt-0.5 opacity-90 ${v.label}`}>{hint}</p>}
     </>
   );
-  const base = `text-left rounded-2xl px-4 py-3.5 min-w-0 ${v.box}`;
+  const base = `flex flex-col justify-start text-left rounded-2xl px-4 py-3.5 min-w-0 ${v.box}`;
   if (!onClick) return <div className={base}>{body}</div>;
   return (
     <button
@@ -124,7 +126,7 @@ const BADGE_TONES: Record<BadgeTone, string> = {
 
 export function Badge({ tone = 'neutral', children, title }: { tone?: BadgeTone; children: React.ReactNode; title?: string }) {
   return (
-    <span title={title} className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${BADGE_TONES[tone]}`}>
+    <span title={title} className={`inline-block px-2 py-0.5 rounded-md text-xs font-bold whitespace-nowrap ${BADGE_TONES[tone]}`}>
       {children}
     </span>
   );
