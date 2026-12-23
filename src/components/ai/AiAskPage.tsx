@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
-import { Icon, btnPrimary, btnSecondary, cardCls, pageCls, textareaCls, toolbarCls } from '@/components/shared/ui';
+import { Icon, btnPrimary, btnSecondary, textareaCls, toolbarCls } from '@/components/shared/ui';
 
 interface Turn {
   role: 'user' | 'assistant';
@@ -87,77 +87,75 @@ export default function AiAskPage() {
   };
 
   return (
-    <div className={pageCls}>
-      <div className={toolbarCls}>
-        <div className="text-[12px] text-[#5b4a3b]">
-          AI chỉ đọc số liệu qua các báo cáo có sẵn, không sửa dữ liệu. Kiểm tra lại số quan trọng ở báo cáo gốc.
-        </div>
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] text-[#1a0f07] overflow-hidden">
+      <div className={`${toolbarCls} shrink-0`}>
+        <p className="text-[13px] text-[#5b4a3b] flex-1 min-w-[14rem]">AI chỉ đọc số liệu, không sửa gì. Số quan trọng nên xem lại ở báo cáo gốc.</p>
         <button className={btnSecondary} onClick={reset} disabled={busy || !turns.length}>
           <Icon name="refresh" /> Cuộc hỏi mới
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 md:px-5 pb-4">
-        <div className={`${cardCls} max-w-4xl mx-auto p-4 md:p-5 space-y-4 min-h-full`}>
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar bg-white">
+        <div className="max-w-3xl mx-auto px-4 md:px-5 py-5 space-y-4 text-[13px]">
           {enabled === false && (
-            <div className="rounded-xl bg-[#ffe7c7] text-[#6b3a10] text-[13px] px-4 py-3">
-              Trợ lý AI chưa bật. Quản lý vào Chat → Cài đặt kênh chat → Trợ lý AI để nhập khoá và bật.
+            <div className="rounded-xl bg-[#ffe7c7] text-[#6b3a10] px-4 py-3">
+              Trợ lý AI chưa bật. Quản lý vào phân hệ Chat, trang Cài đặt kênh chat, mục Trợ lý AI để nhập khoá và bật.
             </div>
           )}
           {!turns.length && (
-            <div className="space-y-3">
-              <p className="text-[13px] text-[#5b4a3b]">Gợi ý câu hỏi:</p>
-              <div className="flex flex-wrap gap-2">
+            <div>
+              <h2 className="text-[15px] font-extrabold mb-1">Hỏi thử</h2>
+              <ul className="divide-y divide-slate-100">
                 {EXAMPLES.map((e) => (
-                  <button
-                    key={e}
-                    onClick={() => ask(e)}
-                    disabled={busy || enabled === false}
-                    className="text-left text-[13px] px-3 py-2 rounded-xl border border-[#ddd0c1] hover:border-[#c8773a] hover:bg-[#fdf6ec] disabled:opacity-50"
-                  >
-                    {e}
-                  </button>
+                  <li key={e}>
+                    <button
+                      onClick={() => ask(e)}
+                      disabled={busy || enabled === false}
+                      className="w-full flex items-center justify-between gap-3 text-left py-2.5 font-semibold hover:text-[#8a4a17] disabled:text-slate-500 disabled:pointer-events-none"
+                    >
+                      {e}
+                      <Icon name="chevronRight" />
+                    </button>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           )}
           {turns.map((t, i) =>
             t.role === 'user' ? (
               <div key={i} className="flex justify-end">
-                <div className="max-w-[85%] rounded-2xl rounded-br-md bg-[#1a0f07] text-white text-[13px] px-4 py-2.5 whitespace-pre-wrap">{t.content}</div>
+                <div className="max-w-[85%] rounded-2xl rounded-br-md bg-[#eed3b8] px-4 py-2.5 whitespace-pre-wrap">{t.content}</div>
               </div>
             ) : (
               <div key={i} className="flex justify-start">
-                <div className={`max-w-[90%] rounded-2xl rounded-bl-md text-[13px] px-4 py-3 ${t.error ? 'bg-[#fbd9d6] text-[#8c1d16]' : 'bg-[#f4efe8] text-[#1a0f07]'}`}>
+                <div className={`max-w-[90%] rounded-2xl rounded-bl-md px-4 py-3 ${t.error ? 'bg-[#fbd9d6] text-[#8c1d16]' : 'bg-[#f4efe8]'}`}>
                   <div className="whitespace-pre-wrap leading-relaxed">{t.content}</div>
                   {!!t.tools?.length && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
+                    <p className="mt-2 text-xs text-[#5b4a3b]">
+                      Lấy từ:{' '}
                       {t.tools.map((x, j) => (
-                        <span
-                          key={j}
-                          title={JSON.stringify(x.args)}
-                          className={`text-[11px] px-2 py-0.5 rounded-full border ${x.error ? 'border-[#e8b4ae] text-[#8c1d16]' : 'border-[#ddd0c1] text-[#7a6656]'}`}
-                        >
-                          Đã tra: {TOOL_LABELS[x.name] || x.name}
+                        <span key={j} title={JSON.stringify(x.args)} className={x.error ? 'text-[#8c1d16]' : ''}>
+                          {j > 0 && ', '}
+                          {TOOL_LABELS[x.name] || x.name}
                           {x.args?.from || x.args?.to ? ` ${dmy(x.args.from)}–${dmy(x.args.to)}` : ''}
                           {x.error ? ' (lỗi)' : ''}
                         </span>
                       ))}
-                    </div>
+                    </p>
                   )}
                 </div>
               </div>
             )
           )}
-          {busy && <div className="text-[12px] text-[#7a6656]">AI đang tra số liệu…</div>}
+          {busy && <p className="text-[#5b4a3b]">Đang tra số liệu...</p>}
           <div ref={endRef} />
         </div>
       </div>
 
-      <div className="px-4 md:px-5 pb-4">
-        <div className="max-w-4xl mx-auto flex gap-2 items-end">
+      <div className="shrink-0 px-4 md:px-5 py-3 border-t border-[#ddd0c1]">
+        <div className="max-w-3xl mx-auto flex gap-2 items-end">
           <textarea
-            className={textareaCls + ' flex-1'}
+            className={`${textareaCls} flex-1 resize-none`}
             rows={2}
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -167,7 +165,8 @@ export default function AiAskPage() {
                 ask();
               }
             }}
-            placeholder="VD: Doanh thu hôm qua của từng cửa hàng? (Enter để gửi, Shift+Enter xuống dòng)"
+            placeholder="VD: Doanh thu hôm qua của từng cửa hàng?"
+            aria-label="Câu hỏi"
             disabled={enabled === false}
           />
           <button className={btnPrimary} onClick={() => ask()} disabled={busy || !q.trim() || enabled === false}>

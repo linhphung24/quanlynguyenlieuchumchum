@@ -7,8 +7,8 @@ import { Icon, IconName } from '@/components/shared/ui';
 import DesktopWindowControls from './DesktopWindowControls';
 const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   'accounting-dashboard': {
-    title: 'Tổng quan Tài chính & Kế toán',
-    subtitle: 'Bảng điều khiển dòng tiền, thu chi tiền mặt, tổng công nợ và giá trị tồn kho',
+    title: 'Tổng quan tài chính',
+    subtitle: 'Tiền mặt, công nợ và giá trị kho theo kỳ',
   },
   invoices: {
     title: 'Phiếu nhập, xuất kho',
@@ -19,16 +19,16 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
     subtitle: 'Lô nhập trước được xuất trước (FIFO)',
   },
   vouchers: {
-    title: 'Phiếu Thu / Chi Tiền Mặt',
-    subtitle: 'Quản lý sổ quỹ tiền mặt và định khoản kép (Mẫu 01-TT / 02-TT TT 132/2018/TT-BTC)',
+    title: 'Phiếu thu chi tiền mặt',
+    subtitle: 'Lập, sửa, in phiếu thu và phiếu chi',
   },
   'cash-report': {
-    title: 'Báo Cáo Sổ Quỹ Tiền Mặt',
-    subtitle: 'Tổng hợp thu chi và số dư tồn quỹ tiền mặt theo kỳ (Mẫu số S11-DN TT 132/2018/TT-BTC)',
+    title: 'Sổ quỹ tiền mặt',
+    subtitle: 'Từng phiếu thu chi và tồn quỹ sau mỗi phiếu',
   },
   debts: {
-    title: 'Báo Cáo Công Nợ Khách Hàng Đầu Vào & Nhà Cung Cấp',
-    subtitle: 'Theo dõi tổng hợp và chi tiết công nợ phải trả (TK 331), đối soát tiền hàng và số dư đầu kỳ',
+    title: 'Sổ công nợ nhà cung cấp',
+    subtitle: 'Tiền nhập hàng, đã trả và còn nợ (TK 331)',
   },
   'stock-opening': {
     title: 'Tồn đầu kỳ',
@@ -148,19 +148,19 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   },
   einvoices: {
     title: 'Hóa đơn điện tử',
-    subtitle: 'Hóa đơn bán hàng phát hành qua MISA meInvoice — đơn POS phát hành sau khi duyệt, xuất cho đơn chat / đơn sỉ, hóa đơn thay thế',
+    subtitle: 'Hóa đơn bán hàng phát hành qua MISA meInvoice',
   },
   'ai-ask': {
-    title: 'Hỏi đáp số liệu (AI)',
-    subtitle: 'Hỏi bằng tiếng Việt — AI tra các báo cáo có sẵn (doanh thu quầy, món bán chạy, hủy hàng, tồn kho, nhập hàng, đơn online, việc bếp) rồi trả lời',
+    title: 'Hỏi đáp số liệu',
+    subtitle: 'Hỏi về doanh thu, tồn kho, nhập hàng bằng câu thường',
   },
   'expense-review': {
     title: 'Duyệt phiếu chi bán hàng',
-    subtitle: 'Phiếu chi thu ngân lập trên app (ảnh hàng hóa + biên nhận), đã tính vào chi két lúc chốt ca — duyệt để ghi phiếu chi vào sổ quỹ',
+    subtitle: 'Phiếu chi thu ngân lập trên app, kèm ảnh',
   },
   'sales-review': {
-    title: 'Duyệt đơn bán & Hóa đơn điện tử',
-    subtitle: 'Hóa đơn bán lẻ tự xuất khi thanh toán — duyệt hóa đơn công ty khách yêu cầu và đơn phát hành lỗi (Quản lý / Kế toán / Thủ kho)',
+    title: 'Duyệt đơn bán và hóa đơn',
+    subtitle: 'Hóa đơn công ty khách yêu cầu và đơn phát hành lỗi',
   },
   'hr-attendance': {
     title: 'Chấm công hằng ngày',

@@ -77,9 +77,9 @@ export default function Nav() {
     {
       title: 'Kế toán Tiền mặt & Công nợ',
       items: [
-        { id: 'vouchers', label: 'Thu chi tiền mặt (PT/PC)', icon: 'cash' },
+        { id: 'vouchers', label: 'Phiếu thu chi', icon: 'cash' },
         { id: 'expense-review', label: 'Duyệt phiếu chi bán hàng', icon: 'check' },
-        { id: 'debts', label: 'Sổ công nợ NCC đầu vào (TK 331)', icon: 'card' },
+        { id: 'debts', label: 'Sổ công nợ NCC', icon: 'card' },
       ],
     },
     {

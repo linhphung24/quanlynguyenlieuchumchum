@@ -4,479 +4,367 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { CashVoucher, CashVoucherDetail, CompanyInfo } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import { getAccountName } from '@/lib/accounts';
-import { toLocalDateStr, fmtDate, ceilMoney } from '@/lib/utils';
+import { fmtDate } from '@/lib/utils';
 import CashVoucherModal from './CashVoucherModal';
 import VoucherPrintModal from './VoucherPrintModal';
-import DateInput from '@/components/shared/DateInput';
-import * as ui from '@/components/shared/ui';
-import { SearchInput } from '@/components/shared/ui';
 import SupplierPicker from '@/components/shared/SupplierPicker';
+import { FilterMenu, ToolMenu } from '@/components/shared/controls';
+import { PeriodPicker, usePeriod } from '@/components/shared/period';
+import {
+  Icon,
+  Kpi,
+  KpiGrid,
+  SearchInput,
+  Spinner,
+  btnIcon,
+  btnPrimary,
+  btnSecondary,
+  fmtMoney,
+  inputCls,
+  labelCls,
+  pageCls,
+  selectedRowCls,
+  tdCls,
+  tfootCls,
+  thCls,
+  theadCls,
+  toolbarCls,
+} from '@/components/shared/ui';
 
 export default function CashVouchersPage() {
   const { toast, setActivePage } = useApp();
+  const period = usePeriod('this_month');
+  const { from, to } = period;
 
-  // Data states
   const [vouchers, setVouchers] = useState<CashVoucher[]>([]);
-  const [selectedVoucher, setSelectedVoucher] = useState<CashVoucher | null>(null);
-  const [selectedDetails, setSelectedDetails] = useState<CashVoucherDetail[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState<CashVoucher | null>(null);
+  const [details, setDetails] = useState<CashVoucherDetail[]>([]);
+  // Id phiếu của `details`: tránh hiện / in định khoản của phiếu vừa chọn trước đó
+  const [detailsOf, setDetailsOf] = useState<number | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false); // điện thoại: mở phiếu toàn màn
   const [companyInfo, setCompanyInfo] = useState<CompanyInfo | null>(null);
 
-  // Filters
-  const [period, setPeriod] = useState<string>('this_month');
-  const [fromDate, setFromDate] = useState<string>('');
-  const [toDate, setToDate] = useState<string>('');
-  const [filterType, setFilterType] = useState<string>('');
-  const [keyword, setKeyword] = useState<string>('');
+  const [filterType, setFilterType] = useState('');
+  const [keyword, setKeyword] = useState('');
   const [supplierFilter, setSupplierFilter] = useState<number | null>(null);
 
-  // Modals
-  const [modalOpen, setModalOpen] = useState(false);
-  const [modalType, setModalType] = useState<'thu' | 'chi'>('chi');
-  const [editingVoucher, setEditingVoucher] = useState<CashVoucher | null>(null);
-  const [printModalOpen, setPrintModalOpen] = useState(false);
-
-  // Initialize dates
-  useEffect(() => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = now.getMonth();
-
-    if (period === 'today') {
-      const today = toLocalDateStr(now);
-      setFromDate(today);
-      setToDate(today);
-    } else if (period === 'this_month') {
-      const start = toLocalDateStr(new Date(y, m, 1));
-      const end = toLocalDateStr(new Date(y, m + 1, 0));
-      setFromDate(start);
-      setToDate(end);
-    } else if (period === 'last_month') {
-      const start = toLocalDateStr(new Date(y, m - 1, 1));
-      const end = toLocalDateStr(new Date(y, m, 0));
-      setFromDate(start);
-      setToDate(end);
-    } else if (period === 'this_year') {
-      const start = toLocalDateStr(new Date(y, 0, 1));
-      const end = toLocalDateStr(new Date(y, 11, 31));
-      setFromDate(start);
-      setToDate(end);
-    }
-  }, [period]);
+  const [modal, setModal] = useState<{ type: 'thu' | 'chi'; voucher: CashVoucher | null } | null>(null);
+  const [printOpen, setPrintOpen] = useState(false);
 
   const loadVouchers = useCallback(async () => {
+    setLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (fromDate) params.set('fromDate', fromDate);
-      if (toDate) params.set('toDate', toDate);
+      const params = new URLSearchParams({ fromDate: from, toDate: to });
       if (keyword) params.set('keyword', keyword);
       if (supplierFilter) params.set('supplierId', String(supplierFilter));
       if (filterType) params.set('type', filterType);
-
-      const res = await fetch(`/api/cash-vouchers?${params.toString()}`);
+      const res = await fetch(`/api/cash-vouchers?${params}`);
       const data = await res.json();
-      if (data.vouchers) {
-        setVouchers(data.vouchers);
-        if (data.vouchers.length > 0) {
-          const existing = data.vouchers.find((v: CashVoucher) => v.Id === selectedVoucher?.Id);
-          setSelectedVoucher(existing || data.vouchers[0]);
-        } else {
-          setSelectedVoucher(null);
-          setSelectedDetails([]);
-        }
-      }
-    } catch (err) {
-      console.error(err);
+      if (!res.ok) throw new Error(data.error || 'Không tải được phiếu thu chi');
+      const list: CashVoucher[] = data.vouchers || [];
+      setVouchers(list);
+      setSelected((cur) => list.find((v) => v.Id === cur?.Id) || list[0] || null);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setLoading(false);
     }
-  }, [fromDate, toDate, keyword, supplierFilter, filterType, selectedVoucher?.Id]);
+  }, [from, to, keyword, supplierFilter, filterType, toast]);
 
-  // Load details when voucher selected
   useEffect(() => {
-    if (!selectedVoucher) {
-      setSelectedDetails([]);
-      return;
-    }
-    fetch(`/api/cash-vouchers/${selectedVoucher.Id}`)
+    loadVouchers();
+  }, [loadVouchers]);
+
+  useEffect(() => {
+    if (!selected) return;
+    let alive = true;
+    fetch(`/api/cash-vouchers/${selected.Id}`)
       .then((res) => res.json())
       .then((data) => {
-        setSelectedDetails(data.details || []);
+        if (!alive) return;
+        setDetails(data.details || []);
+        setDetailsOf(selected.Id);
       })
       .catch((err) => console.error(err));
-  }, [selectedVoucher]);
+    return () => {
+      alive = false;
+    };
+  }, [selected]);
 
-  // Load company info
   useEffect(() => {
     fetch('/api/company-info')
       .then((res) => res.json())
-      .then((d) => setCompanyInfo(d.info || null));
+      .then((d) => setCompanyInfo(d.info || null))
+      .catch((err) => console.error(err));
   }, []);
 
-  useEffect(() => {
-    if (fromDate && toDate) {
-      loadVouchers();
-    }
-  }, [fromDate, toDate, loadVouchers]);
-
-  // Summary Totals
   const totals = useMemo(() => {
-    let totalThu = 0;
-    let totalChi = 0;
+    let thu = 0;
+    let chi = 0;
     for (const v of vouchers) {
-      if (v.Type === 'thu') totalThu += v.Amount;
-      else totalChi += v.Amount;
+      if (v.Type === 'thu') thu += v.Amount;
+      else chi += v.Amount;
     }
-    return {
-      count: vouchers.length,
-      totalThu,
-      totalChi,
-      balance: totalThu - totalChi,
-    };
+    return { thu, chi, net: thu - chi };
   }, [vouchers]);
 
   const handleDelete = async () => {
-    if (!selectedVoucher) return;
-    const ok = confirm(`Bạn có chắc chắn muốn xóa phiếu ${selectedVoucher.Code}?`);
-    if (!ok) return;
-
+    if (!selected || !confirm(`Xoá phiếu ${selected.Code}? Sổ quỹ và công nợ sẽ tính lại.`)) return;
     try {
-      const res = await fetch(`/api/cash-vouchers/${selectedVoucher.Id}`, { method: 'DELETE' });
-      if (res.ok) {
-        toast('Đã xóa phiếu thu chi thành công', 'success');
-        loadVouchers();
-      } else {
+      const res = await fetch(`/api/cash-vouchers/${selected.Id}`, { method: 'DELETE' });
+      if (!res.ok) {
         const d = await res.json();
-        alert(d.error || 'Lỗi khi xóa phiếu');
+        throw new Error(d.error || 'Không xoá được phiếu');
       }
-    } catch (err: any) {
-      alert(err.message);
+      toast(`Đã xoá phiếu ${selected.Code}`, 'success');
+      setSheetOpen(false);
+      loadVouchers();
+    } catch (e) {
+      toast((e as Error).message, 'error');
     }
   };
 
-  const fmt = (n: number) => ceilMoney(n).toLocaleString('vi-VN');
-
-  const openEdit = (v: CashVoucher) => {
-    setEditingVoucher(v);
-    setModalType(v.Type);
-    setModalOpen(true);
-  };
+  const openEdit = (v: CashVoucher) => setModal({ type: v.Type, voucher: v });
+  const detailsReady = !!selected && detailsOf === selected.Id;
+  const lines = detailsReady ? details : [];
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] text-[#1a0f07] overflow-hidden print:h-auto print:overflow-visible print:bg-white print:p-0 print:m-0 print:block">
-      <div className="print:hidden no-print flex flex-col flex-1 min-h-0 overflow-hidden">
-        {/* Toolbar */}
-        <div className={ui.toolbarCls}>
+    <div className={`${pageCls} print:h-auto print:overflow-visible print:bg-white print:p-0 print:m-0 print:block`}>
+      <div className="print:hidden no-print flex flex-col flex-none md:flex-1 md:min-h-0">
+        <div className={toolbarCls}>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => {
-                setEditingVoucher(null);
-                setModalType('thu');
-                setModalOpen(true);
-              }}
-              className={btnPrimary}
-            >
-              <Icon name="plus" />
-              Phiếu thu
+            <button onClick={() => setModal({ type: 'thu', voucher: null })} className={btnPrimary}>
+              <Icon name="plus" /> Phiếu thu
             </button>
-            <button
-              onClick={() => {
-                setEditingVoucher(null);
-                setModalType('chi');
-                setModalOpen(true);
-              }}
-              className={btnPrimary}
-            >
-              <Icon name="minus" />
-              Phiếu chi
-            </button>
-            <button disabled={!selectedVoucher} onClick={() => selectedVoucher && openEdit(selectedVoucher)} className={btnSecondary}>
-              <Icon name="edit" />
-              Sửa
-            </button>
-            <button
-              disabled={!selectedVoucher}
-              onClick={handleDelete}
-              className={`${btnSecondary} hover:text-rose-700 hover:border-rose-300`}
-            >
-              <Icon name="trash" />
-              Xoá
-            </button>
-
-            <div className="h-5 w-px bg-slate-200 mx-1" />
-
-            <button disabled={!selectedVoucher} onClick={() => setPrintModalOpen(true)} className={btnSecondary}>
-              <Icon name="print" />
-              In phiếu
+            <button onClick={() => setModal({ type: 'chi', voucher: null })} className={btnPrimary}>
+              <Icon name="minus" /> Phiếu chi
             </button>
             <button onClick={() => setActivePage('cash-report')} className={btnSecondary}>
-              <Icon name="book" />
-              Sổ quỹ
+              <Icon name="book" /> Sổ quỹ
             </button>
-            <button onClick={loadVouchers} title="Nạp lại" className={btnIcon}>
+            <button onClick={loadVouchers} title="Nạp lại" aria-label="Nạp lại" className={btnIcon}>
               <Icon name="refresh" />
             </button>
           </div>
-
-          {/* Bộ lọc */}
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <select value={period} onChange={(e) => setPeriod(e.target.value)} className={inputCls}>
-              <option value="today">Hôm nay</option>
-              <option value="this_month">Tháng này</option>
-              <option value="last_month">Tháng trước</option>
-              <option value="this_year">Năm nay</option>
-              <option value="custom">Tùy chọn...</option>
+          <div className="flex flex-wrap items-center gap-2">
+            <PeriodPicker period={period} />
+            <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className={inputCls} aria-label="Loại phiếu">
+              <option value="">Thu và chi</option>
+              <option value="thu">Chỉ phiếu thu</option>
+              <option value="chi">Chỉ phiếu chi</option>
             </select>
-
-            {period === 'custom' && (
-              <div className="flex items-center gap-1">
-                <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={inputCls} />
-                <span className="text-slate-400">–</span>
-                <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} className={inputCls} />
+            <FilterMenu count={supplierFilter ? 1 : 0} onClear={() => setSupplierFilter(null)}>
+              <div>
+                <label className={labelCls}>Nhà cung cấp</label>
+                <SupplierPicker value={supplierFilter} onChange={(id) => setSupplierFilter(id)} className="w-full" />
               </div>
-            )}
-
-            <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className={inputCls}>
-              <option value="">Tất cả loại phiếu</option>
-              <option value="thu">Phiếu thu (PT)</option>
-              <option value="chi">Phiếu chi (PC)</option>
-            </select>
-
-            <SupplierPicker value={supplierFilter} onChange={(id) => setSupplierFilter(id)} className="w-56" />
-            <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm số phiếu, đối tượng, lý do..." className="w-56" />
+            </FilterMenu>
+            <SearchInput value={keyword} onChange={setKeyword} placeholder="Số phiếu, đối tượng, lý do" className="w-52" />
           </div>
         </div>
 
-        {/* KPI */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 px-4 md:px-5 pb-3">
-          <Kpi
-            label="Kỳ đang xem"
-            value={fromDate && toDate ? `${fmtDate(fromDate)} – ${fmtDate(toDate)}` : '—'}
-            hint={`${totals.count} phiếu`}
-            tone="text-slate-900 !text-sm py-0.5"
-          />
-          <Kpi label="Tổng thu" value={`${fmt(totals.totalThu)} ₫`} hint="Phiếu thu (PT)" tone="text-emerald-700" />
-          <Kpi label="Tổng chi" value={`${fmt(totals.totalChi)} ₫`} hint="Phiếu chi (PC)" tone="text-rose-700" />
-          <Kpi
-            label="Chênh lệch thu − chi"
-            value={`${fmt(totals.balance)} ₫`}
-            hint="Tồn quỹ đầy đủ xem ở Sổ quỹ"
-            tone={totals.balance < 0 ? 'text-rose-700' : 'text-slate-900'}
-          />
-        </div>
+        <KpiGrid cols={3}>
+          <Kpi label="Tổng thu" value={`${fmtMoney(totals.thu)} ₫`} hint={period.label} variant={totals.thu ? 'good' : 'plain'} />
+          <Kpi label="Tổng chi" value={`${fmtMoney(totals.chi)} ₫`} hint={period.label} />
+          <Kpi label="Thu trừ chi" value={`${fmtMoney(totals.net)} ₫`} hint="Chưa cộng tồn quỹ đầu kỳ" />
+        </KpiGrid>
 
-        <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          {/* Danh sách phiếu */}
-          <div className="flex-[58] overflow-y-auto border-b border-slate-200 custom-scrollbar bg-white">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead className="sticky top-0 bg-white text-[#5b4a3b] border-b-2 border-[#1a0f07] z-10 text-[11px] uppercase tracking-wide font-bold">
+        <div className="flex-none md:flex-1 flex flex-col md:min-h-0">
+          <div className="flex-none md:flex-[60] md:min-h-0 md:overflow-y-auto custom-scrollbar bg-white">
+            <table className="w-full text-left text-[13px] border-collapse">
+              <thead className={theadCls}>
                 <tr>
-                  <th className="px-3 py-2 w-10 text-center font-medium">#</th>
-                  <th className="px-3 py-2 w-24 font-medium">Ngày lập</th>
-                  <th className="px-3 py-2 w-28 font-medium">Số phiếu</th>
-                  <th className="px-3 py-2 font-medium">Đối tượng</th>
-                  <th className="px-3 py-2 font-medium">Lý do thu / chi</th>
-                  <th className="px-3 py-2 w-32 text-right font-medium">Thu</th>
-                  <th className="px-3 py-2 w-32 text-right font-medium">Chi</th>
-                  <th className="px-3 py-2 w-28 font-medium">Hình thức</th>
-                  <th className="px-3 py-2 w-28 font-medium">Người lập</th>
+                  <th className={`${thCls} md:pl-5 w-28 hidden md:table-cell`}>Ngày</th>
+                  <th className={`${thCls} md:w-28`}>Số phiếu</th>
+                  <th className={`${thCls} hidden md:table-cell`}>Đối tượng</th>
+                  <th className={`${thCls} hidden lg:table-cell`}>Lý do</th>
+                  <th className={`${thCls} w-32 text-right hidden md:table-cell`}>Thu</th>
+                  <th className={`${thCls} w-32 text-right hidden md:table-cell`}>Chi</th>
+                  <th className={`${thCls} w-36 text-right md:hidden`}>Số tiền</th>
+                  <th className={`${thCls} w-32 hidden xl:table-cell`}>Hình thức</th>
+                  <th className={`${thCls} w-36 hidden xl:table-cell`}>Người lập</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {vouchers.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="p-8 text-center text-slate-400">
-                      Không có phiếu thu chi nào trong kỳ lọc.
+                    <td colSpan={9} className="p-8 text-center text-slate-500">
+                      {loading ? <Spinner /> : 'Không có phiếu nào khớp bộ lọc.'}
                     </td>
                   </tr>
                 ) : (
-                  vouchers.map((v, idx) => {
-                    const isSelected = selectedVoucher?.Id === v.Id;
+                  vouchers.map((v) => {
+                    const isSelected = selected?.Id === v.Id;
                     const isThu = v.Type === 'thu';
                     const person = v.Receiver && v.Receiver !== v.Partner ? v.Receiver : '';
                     return (
                       <tr
                         key={v.Id}
-                        onClick={() => setSelectedVoucher(v)}
+                        onClick={() => {
+                          setSelected(v);
+                          setSheetOpen(true);
+                        }}
                         onDoubleClick={() => openEdit(v)}
-                        className={`cursor-pointer transition-colors ${
-                          isSelected ? 'bg-[#fdf6ec] shadow-[inset_3px_0_0_#c8773a]' : 'hover:bg-slate-50'
-                        }`}
+                        aria-selected={isSelected}
+                        className={`cursor-pointer align-top ${isSelected ? selectedRowCls : 'hover:bg-slate-50'}`}
                       >
-                        <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
-                        <td className="px-3 py-2 text-slate-600">{v.VoucherDate ? fmtDate(v.VoucherDate) : ''}</td>
-                        <td className="px-3 py-2 font-mono font-medium text-slate-800">{v.Code}</td>
-                        <td className="px-3 py-2">
-                          <div className="font-medium text-slate-800 truncate max-w-xs">{v.Partner || '—'}</div>
+                        <td className={`${tdCls} md:pl-5 hidden md:table-cell text-slate-600 tabular-nums`}>{v.VoucherDate ? fmtDate(v.VoucherDate) : ''}</td>
+                        <td className={tdCls}>
+                          <span className="font-semibold tabular-nums whitespace-nowrap">{v.Code}</span>
+                          <span className="block md:hidden text-xs text-slate-500 mt-0.5">
+                            {v.VoucherDate ? fmtDate(v.VoucherDate) : ''} · {v.Partner || 'Chưa ghi đối tượng'}
+                          </span>
+                          {v.Reason && <span className="block md:hidden text-xs text-slate-600 mt-0.5">{v.Reason}</span>}
+                        </td>
+                        <td className={`${tdCls} hidden md:table-cell max-w-[18rem]`}>
+                          <span className="block truncate font-medium">{v.Partner || <span className="font-normal text-slate-500">Chưa ghi</span>}</span>
                           {person && (
-                            <div className="text-[11px] text-slate-400 truncate max-w-xs">
+                            <span className="block text-xs text-slate-500 truncate">
                               {isThu ? 'Người nộp' : 'Người nhận'}: {person}
-                            </div>
+                            </span>
                           )}
+                          {v.Reason && <span className="block lg:hidden text-xs text-slate-600 truncate">{v.Reason}</span>}
                         </td>
-                        <td className="px-3 py-2 text-slate-600 truncate max-w-sm">{v.Reason || '—'}</td>
-                        <td className="px-3 py-2 text-right font-mono text-emerald-700">
-                          {isThu ? fmt(v.Amount) : <span className="text-slate-300">—</span>}
+                        <td className={`${tdCls} hidden lg:table-cell max-w-[22rem] truncate text-slate-600`}>{v.Reason}</td>
+                        <td className={`${tdCls} hidden md:table-cell text-right tabular-nums font-semibold text-emerald-700`}>{isThu ? fmtMoney(v.Amount) : ''}</td>
+                        <td className={`${tdCls} hidden md:table-cell text-right tabular-nums font-semibold`}>{isThu ? '' : fmtMoney(v.Amount)}</td>
+                        <td className={`${tdCls} md:hidden text-right tabular-nums font-semibold whitespace-nowrap ${isThu ? 'text-emerald-700' : ''}`}>
+                          {isThu ? '+' : '−'}
+                          {fmtMoney(v.Amount)}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono text-rose-700">
-                          {!isThu ? fmt(v.Amount) : <span className="text-slate-300">—</span>}
-                        </td>
-                        <td className="px-3 py-2 truncate text-slate-500">{v.PaymentMethod}</td>
-                        <td className="px-3 py-2 truncate text-slate-500">{v.CreatedBy || '—'}</td>
+                        <td className={`${tdCls} hidden xl:table-cell text-slate-600`}>{v.PaymentMethod}</td>
+                        <td className={`${tdCls} hidden xl:table-cell max-w-[9rem] truncate text-slate-600`}>{v.CreatedBy}</td>
                       </tr>
                     );
                   })
                 )}
               </tbody>
               {vouchers.length > 0 && (
-                <tfoot className="sticky bottom-0 bg-slate-50 border-t border-slate-200">
-                  <tr>
-                    <td colSpan={5} className="px-3 py-2 text-right text-[11px] uppercase tracking-wide text-slate-500">
-                      Cộng {totals.count} phiếu
+                <tfoot className={tfootCls}>
+                  <tr className="font-semibold">
+                    <td className={`${tdCls} md:hidden`}>{vouchers.length} phiếu</td>
+                    <td className={`${tdCls} md:hidden text-right tabular-nums whitespace-nowrap`}>{fmtMoney(totals.net)}</td>
+                    <td colSpan={3} className={`${tdCls} md:pl-5 hidden md:table-cell`}>
+                      {vouchers.length} phiếu
                     </td>
-                    <td className="px-3 py-2 text-right font-mono font-semibold text-emerald-700">{fmt(totals.totalThu)}</td>
-                    <td className="px-3 py-2 text-right font-mono font-semibold text-rose-700">{fmt(totals.totalChi)}</td>
-                    <td colSpan={2} />
+                    <td className="hidden lg:table-cell" />
+                    <td className={`${tdCls} hidden md:table-cell text-right tabular-nums text-emerald-700`}>{fmtMoney(totals.thu)}</td>
+                    <td className={`${tdCls} hidden md:table-cell text-right tabular-nums`}>{fmtMoney(totals.chi)}</td>
+                    <td colSpan={2} className="hidden xl:table-cell" />
                   </tr>
                 </tfoot>
               )}
             </table>
           </div>
 
-          {/* Định khoản của phiếu đang chọn */}
-          <div className="flex-[42] flex flex-col bg-white overflow-hidden">
-            <div className="flex items-center justify-between gap-3 px-4 py-2 border-b border-slate-200">
-              <div className="flex items-baseline gap-2 min-w-0">
-                <span className="text-[11px] uppercase tracking-wide text-slate-500">Định khoản</span>
-                <span className="text-sm font-semibold text-slate-900 truncate">
-                  {selectedVoucher ? `${selectedVoucher.Code} · ${selectedVoucher.Partner || '—'}` : 'Chưa chọn phiếu'}
-                </span>
-              </div>
-              {selectedVoucher && (
-                <div className="flex items-center gap-4 text-xs text-slate-500 whitespace-nowrap">
-                  <span>
-                    Ngày: <strong className="text-slate-800">{selectedVoucher.VoucherDate ? fmtDate(selectedVoucher.VoucherDate) : ''}</strong>
-                  </span>
-                  <span>
-                    Số tiền:{' '}
-                    <strong className={`font-mono ${selectedVoucher.Type === 'thu' ? 'text-emerald-700' : 'text-rose-700'}`}>
-                      {fmt(selectedVoucher.Amount)} ₫
-                    </strong>
-                  </span>
+          {/* Phiếu đang chọn: nửa dưới trên máy tính, toàn màn trên điện thoại */}
+          <section
+            aria-label="Phiếu đang chọn"
+            className={`${sheetOpen && selected ? 'flex fixed inset-0 z-40' : 'hidden'} md:static md:z-auto md:flex md:flex-[40] flex-col min-h-0 bg-white md:border-t-2 md:border-[#1a0f07]`}
+          >
+            {!selected ? (
+              <p className="m-auto p-6 text-[13px] text-slate-500">Chọn một phiếu ở trên để xem định khoản.</p>
+            ) : (
+              <>
+                <div className="relative z-20 shrink-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 md:px-5 py-2.5 border-b border-[#efe6db]">
+                  <div className="min-w-0 flex items-start gap-2">
+                    <button className={`${btnIcon} md:hidden`} onClick={() => setSheetOpen(false)} title="Về danh sách" aria-label="Về danh sách">
+                      <span className="rotate-180">
+                        <Icon name="chevronRight" />
+                      </span>
+                    </button>
+                    <div className="min-w-0">
+                      <h2 className="text-[15px] font-extrabold tabular-nums">
+                        {selected.Code} · {fmtMoney(selected.Amount)} ₫
+                      </h2>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        {[
+                          selected.Type === 'thu' ? 'Phiếu thu' : 'Phiếu chi',
+                          selected.Partner,
+                          selected.VoucherDate && fmtDate(selected.VoucherDate),
+                          selected.PaymentMethod,
+                          selected.CreatedBy && `lập bởi ${selected.CreatedBy}`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button onClick={() => openEdit(selected)} className={btnSecondary}>
+                      <Icon name="edit" /> Sửa
+                    </button>
+                    <button disabled={!detailsReady} onClick={() => setPrintOpen(true)} className={btnSecondary}>
+                      <Icon name="print" /> In
+                    </button>
+                    <ToolMenu label="Khác" items={[{ icon: 'trash', label: 'Xoá phiếu', hint: 'Xoá hẳn, sổ quỹ và công nợ tính lại', onClick: handleDelete }]} />
+                  </div>
                 </div>
-              )}
-            </div>
 
-            <div className="flex-1 overflow-y-auto custom-scrollbar">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="sticky top-0 bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] uppercase tracking-wide">
-                  <tr>
-                    <th className="px-3 py-2 w-8 text-center font-medium">#</th>
-                    <th className="px-3 py-2 font-medium">Diễn giải</th>
-                    <th className="px-3 py-2 w-64 font-medium">TK Nợ</th>
-                    <th className="px-3 py-2 w-64 font-medium">TK Có</th>
-                    <th className="px-3 py-2 w-36 text-right font-medium">Số tiền</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {selectedDetails.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="p-6 text-center text-slate-400">
-                        {selectedVoucher ? 'Phiếu không có dòng định khoản.' : 'Chọn một phiếu ở bảng trên để xem định khoản.'}
-                      </td>
-                    </tr>
-                  ) : (
-                    selectedDetails.map((d, i) => (
-                      <tr key={i} className="hover:bg-slate-50">
-                        <td className="px-3 py-2 text-center text-slate-400">{i + 1}</td>
-                        <td className="px-3 py-2 text-slate-700">{d.Description}</td>
-                        <td className="px-3 py-2">
-                          <AccountCell code={d.DebitAccount} />
-                        </td>
-                        <td className="px-3 py-2">
-                          <AccountCell code={d.CreditAccount} />
-                        </td>
-                        <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900">{fmt(Number(d.Amount))}</td>
+                <div className="flex-1 min-h-0 overflow-auto custom-scrollbar">
+                  <table className="w-full text-left text-[13px] border-collapse">
+                    <thead className="sticky top-0 z-10 bg-white text-[#5b4a3b] text-xs border-b border-[#ddd0c1]">
+                      <tr>
+                        <th className="px-3 md:px-5 py-2 font-semibold">Diễn giải</th>
+                        <th className="px-3 py-2 w-60 font-semibold hidden md:table-cell">TK Nợ</th>
+                        <th className="px-3 py-2 w-60 font-semibold hidden md:table-cell">TK Có</th>
+                        <th className="px-3 md:px-5 py-2 w-36 text-right font-semibold">Số tiền</th>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {lines.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="p-6 text-center text-slate-500">
+                            {detailsReady ? 'Phiếu không có dòng định khoản.' : <Spinner />}
+                          </td>
+                        </tr>
+                      ) : (
+                        lines.map((d, i) => (
+                          <tr key={i} className="align-top">
+                            <td className="px-3 md:px-5 py-2">
+                              {d.Description}
+                              <span className="block md:hidden text-xs text-slate-500 mt-0.5">
+                                Nợ {d.DebitAccount || '?'} / Có {d.CreditAccount || '?'}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 hidden md:table-cell">
+                              <AccountCell code={d.DebitAccount} />
+                            </td>
+                            <td className="px-3 py-2 hidden md:table-cell">
+                              <AccountCell code={d.CreditAccount} />
+                            </td>
+                            <td className="px-3 md:px-5 py-2 text-right tabular-nums font-semibold">{fmtMoney(Number(d.Amount))}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                  {selected.Reason && <p className="px-3 md:px-5 py-2.5 text-[13px] text-slate-600">Lý do: {selected.Reason}</p>}
+                </div>
+              </>
+            )}
+          </section>
         </div>
       </div>
 
-      {/* Modals */}
-      {modalOpen && (
-        <CashVoucherModal
-          isOpen={modalOpen}
-          onClose={() => setModalOpen(false)}
-          onSaved={loadVouchers}
-          initialType={modalType}
-          editingVoucher={editingVoucher}
-        />
+      {modal && (
+        <CashVoucherModal isOpen onClose={() => setModal(null)} onSaved={loadVouchers} initialType={modal.type} editingVoucher={modal.voucher} />
       )}
-
-      {printModalOpen && selectedVoucher && (
-        <VoucherPrintModal
-          isOpen={printModalOpen}
-          onClose={() => setPrintModalOpen(false)}
-          voucher={selectedVoucher}
-          details={selectedDetails}
-          companyInfo={companyInfo}
-        />
+      {printOpen && selected && (
+        <VoucherPrintModal isOpen onClose={() => setPrintOpen(false)} voucher={selected} details={lines} companyInfo={companyInfo} />
       )}
     </div>
   );
 }
 
-const inputCls = ui.inputCls;
-const btnPrimary = ui.btnPrimary;
-const btnSecondary = ui.btnSecondary;
-const btnIcon = ui.btnIcon;
-
-function Kpi({ label, value, hint, tone }: { label: string; value: React.ReactNode; hint: string; tone: string }) {
-  return <ui.Kpi label={label} value={value} hint={hint} tone={tone} />;
-}
-
 function AccountCell({ code }: { code?: string }) {
-  if (!code) return <span className="text-slate-300">—</span>;
+  if (!code) return <span className="text-slate-500">Chưa ghi</span>;
   const name = getAccountName(code);
   return (
-    <span className="text-slate-700">
-      <span className="font-mono font-semibold text-slate-900">{code}</span>
-      {name && <span className="text-slate-500"> · {name}</span>}
+    <span className="text-slate-600">
+      <span className="font-semibold text-[#1a0f07]">{code}</span>
+      {name && ` ${name}`}
     </span>
-  );
-}
-
-// Icon đơn sắc (stroke = currentColor), không dùng thư viện ngoài
-const ICON_PATHS = {
-  plus: ['M12 5v14', 'M5 12h14'],
-  minus: ['M5 12h14'],
-  edit: ['M4 20h4L19 9l-4-4L4 16z', 'M13 7l4 4'],
-  trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13'],
-  print: ['M7 9V3h10v6', 'M7 17H4v-7h16v7h-3', 'M7 14h10v7H7z'],
-  book: ['M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z', 'M4 17a3 3 0 0 1 3-3h11'],
-  download: ['M12 3v12', 'M7 10l5 5 5-5', 'M4 15v5h16v-5'],
-  refresh: ['M20 11a8 8 0 1 0-2.3 5.7', 'M20 4v7h-7'],
-  search: ['M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', 'M20 20l-4-4'],
-};
-
-function Icon({ name }: { name: keyof typeof ICON_PATHS }) {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {ICON_PATHS[name].map((d) => (
-        <path key={d} d={d} />
-      ))}
-    </svg>
   );
 }

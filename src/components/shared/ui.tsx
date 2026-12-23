@@ -17,14 +17,14 @@ export const textareaCls =
   'w-full bg-white border border-[#ddd0c1] rounded-lg px-3 py-2 text-[13px] text-[#1a0f07] placeholder-[#a8968a] focus:outline-none focus:border-[#c8773a] focus:ring-2 focus:ring-[#c8773a]/20';
 export const labelCls = 'block text-xs font-semibold text-[#5b4a3b] mb-1';
 export const btnPrimary =
-  'h-9 px-4 bg-[#1a0f07] hover:bg-[#3a2616] text-white text-[13px] font-bold rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
+  'h-9 px-4 bg-[#1a0f07] hover:bg-[#3a2616] text-white text-[13px] font-bold whitespace-nowrap rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
 /** Nút nhấn mạnh màu cam — dùng cho hành động "tiền / duyệt" nổi bật nhất trang (tối đa 1). */
 export const btnAccent =
-  'h-9 px-4 bg-[#c8773a] hover:bg-[#b0652d] text-white text-[13px] font-bold rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
+  'h-9 px-4 bg-[#c8773a] hover:bg-[#b0652d] text-white text-[13px] font-bold whitespace-nowrap rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
 export const btnSecondary =
-  'h-9 px-3.5 bg-white hover:bg-[#f7f2ec] text-[#1a0f07] border border-[#d6c7b6] text-[13px] font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
+  'h-9 px-3.5 bg-white hover:bg-[#f7f2ec] text-[#1a0f07] border border-[#d6c7b6] text-[13px] font-semibold whitespace-nowrap rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
 export const btnDanger =
-  'h-9 px-3.5 bg-white hover:bg-[#fbd9d6] text-[#1a0f07] hover:text-[#8c1d16] border border-[#d6c7b6] hover:border-[#f0aaa4] text-[13px] font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
+  'h-9 px-3.5 bg-white hover:bg-[#fbd9d6] text-[#1a0f07] hover:text-[#8c1d16] border border-[#d6c7b6] hover:border-[#f0aaa4] text-[13px] font-semibold whitespace-nowrap rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
 export const btnIcon =
   'h-9 w-9 shrink-0 bg-white hover:bg-[#f7f2ec] text-[#5b4a3b] border border-[#d6c7b6] rounded-lg flex items-center justify-center transition-colors disabled:opacity-40';
 export const rowIconBtn = 'p-1.5 rounded-md text-[#7a6656] hover:text-[#1a0f07] hover:bg-[#f4efe8] transition-colors';
@@ -90,7 +90,8 @@ export function Kpi({
   onClick?: () => void;
 }) {
   // Số dài (tiền từ 9 chữ số) thu nhỏ để không tràn khỏi ô khi màn hẹp
-  const size = typeof value === 'string' && value.length >= 10 ? 'text-xl md:text-lg xl:text-2xl 2xl:text-[28px]' : 'text-2xl md:text-[28px]';
+  const len = typeof value === 'string' ? value.length : 0;
+  const size = len >= 15 ? 'text-[17px] md:text-lg xl:text-2xl 2xl:text-[28px]' : len >= 10 ? 'text-xl md:text-lg xl:text-2xl 2xl:text-[28px]' : 'text-2xl md:text-[28px]';
   const v = KPI_VARIANTS[variant ?? variantFromTone(tone)];
   // Lớp ép kiểu '!' trong tone cũ (vd '!text-sm' cho giá trị dài) vẫn áp cho dòng số
   const force = (tone || '').split(/\s+/).filter((c) => c.startsWith('!')).join(' ');
@@ -266,7 +267,7 @@ export function Modal({
           </button>
         </div>
         <div className="flex-1 overflow-y-auto custom-scrollbar">{children}</div>
-        {footer && <div className="px-5 py-3 border-t border-[#efe6db] bg-[#faf6f1] flex items-center justify-end gap-2">{footer}</div>}
+        {footer && <div className="px-5 py-3 border-t border-[#efe6db] bg-[#faf6f1] flex flex-wrap items-center justify-end gap-2">{footer}</div>}
       </div>
     </div>
   );

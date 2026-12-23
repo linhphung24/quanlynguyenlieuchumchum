@@ -12,13 +12,13 @@ interface Preview {
 
 export function PreviewTable({ preview, vatRate }: { preview: Preview; vatRate: number }) {
   return (
-    <table className="w-full text-xs">
-      <thead className="text-[10px] uppercase text-slate-500 border-b border-slate-200">
+    <table className="w-full text-[13px]">
+      <thead className="text-xs text-[#5b4a3b] border-b border-[#ddd0c1]">
         <tr>
           <th className="text-left py-1.5">Hàng hóa</th>
           <th className="text-right py-1.5">SL</th>
-          <th className="text-right py-1.5">Trước thuế</th>
-          <th className="text-right py-1.5">Thuế {vatRate}%</th>
+          <th className="text-right py-1.5 hidden sm:table-cell">Trước thuế</th>
+          <th className="text-right py-1.5 hidden sm:table-cell">Thuế {vatRate}%</th>
           <th className="text-right py-1.5">Thành tiền</th>
         </tr>
       </thead>
@@ -26,12 +26,12 @@ export function PreviewTable({ preview, vatRate }: { preview: Preview; vatRate: 
         {preview.details.map((d, i) => (
           <tr key={i} className="border-b border-slate-100">
             <td className="py-1.5 pr-2">{d.ItemName}</td>
-            <td className="py-1.5 text-right font-mono whitespace-nowrap">
+            <td className="py-1.5 text-right tabular-nums whitespace-nowrap">
               {d.Quantity} {d.UnitName}
             </td>
-            <td className="py-1.5 text-right font-mono">{fmtMoney(d.AmountWithoutVATOC)}</td>
-            <td className="py-1.5 text-right font-mono">{fmtMoney(d.VATAmountOC)}</td>
-            <td className="py-1.5 text-right font-mono">{fmtMoney(d.AmountWithoutVATOC + d.VATAmountOC)}</td>
+            <td className="py-1.5 text-right tabular-nums hidden sm:table-cell">{fmtMoney(d.AmountWithoutVATOC)}</td>
+            <td className="py-1.5 text-right tabular-nums hidden sm:table-cell">{fmtMoney(d.VATAmountOC)}</td>
+            <td className="py-1.5 text-right tabular-nums">{fmtMoney(d.AmountWithoutVATOC + d.VATAmountOC)}</td>
           </tr>
         ))}
       </tbody>
@@ -40,9 +40,9 @@ export function PreviewTable({ preview, vatRate }: { preview: Preview; vatRate: 
           <td className="py-1.5" colSpan={2}>
             Cộng{preview.totals.TotalDiscountAmountOC > 0 ? ` (đã trừ chiết khấu ${fmtMoney(preview.totals.TotalDiscountAmountOC)})` : ''}
           </td>
-          <td className="py-1.5 text-right font-mono">{fmtMoney(preview.totals.TotalAmountWithoutVATOC)}</td>
-          <td className="py-1.5 text-right font-mono">{fmtMoney(preview.totals.TotalVATAmountOC)}</td>
-          <td className="py-1.5 text-right font-mono">{fmtMoney(preview.totals.TotalAmountOC)}</td>
+          <td className="py-1.5 text-right tabular-nums hidden sm:table-cell">{fmtMoney(preview.totals.TotalAmountWithoutVATOC)}</td>
+          <td className="py-1.5 text-right tabular-nums hidden sm:table-cell">{fmtMoney(preview.totals.TotalVATAmountOC)}</td>
+          <td className="py-1.5 text-right tabular-nums">{fmtMoney(preview.totals.TotalAmountOC)}</td>
         </tr>
       </tfoot>
     </table>
@@ -51,7 +51,7 @@ export function PreviewTable({ preview, vatRate }: { preview: Preview; vatRate: 
 
 function InvoiceSummary({ inv }: { inv: EInvoice }) {
   return (
-    <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs space-y-1">
+    <div className="rounded-lg bg-[#f4efe8] px-3 py-2 text-[13px] space-y-1">
       <div className="flex items-center justify-between gap-2">
         <span className="font-semibold text-slate-800">{invNumber(inv)}</span>
         <StatusBadge inv={inv} />
@@ -61,8 +61,8 @@ function InvoiceSummary({ inv }: { inv: EInvoice }) {
         {inv.BuyerTaxCode ? ` · MST ${inv.BuyerTaxCode}` : ''}
       </div>
       <div className="text-slate-600">
-        Tổng {fmtMoney(inv.TotalAmount)} đ (thuế {fmtMoney(inv.VatAmount)} đ)
-        {inv.IsSandbox ? <span className="ml-2 text-[#a35f2c]">· sandbox (không gửi thuế)</span> : null}
+        Tổng {fmtMoney(inv.TotalAmount)} ₫ (thuế {fmtMoney(inv.VatAmount)} ₫)
+        {inv.IsSandbox ? <span className="ml-1">· bản thử, không gửi thuế</span> : null}
       </div>
       {inv.Status === 'error' && <div className="text-rose-700">{inv.ErrorMessage}</div>}
     </div>
@@ -94,7 +94,7 @@ export function ReplaceInvoiceModal({ invoice, onClose, onDone }: { invoice: EIn
   return (
     <Modal
       title="Xuất hóa đơn thay thế"
-      subtitle={`Thay cho ${invNumber(invoice)}${invoice.SourceCode ? ` — đơn ${invoice.SourceCode}` : ''}`}
+      subtitle={`Thay cho ${invNumber(invoice)}${invoice.SourceCode ? `, đơn ${invoice.SourceCode}` : ''}`}
       onClose={onClose}
       width="max-w-xl"
       footer={
@@ -110,8 +110,8 @@ export function ReplaceInvoiceModal({ invoice, onClose, onDone }: { invoice: EIn
     >
       <div className="p-5 space-y-4">
         <InvoiceSummary inv={invoice} />
-        <p className="text-[11px] text-slate-500">
-          Theo quy định, hóa đơn đã phát hành không sửa được — phải lập hóa đơn thay thế cùng hàng hóa, số tiền; chỉ đổi thông tin người mua.
+        <p className="text-xs text-slate-600">
+          Hóa đơn đã phát hành không sửa được. Hóa đơn thay thế giữ nguyên hàng hóa và số tiền, chỉ đổi thông tin người mua.
         </p>
         <BuyerFields value={buyer} onChange={setBuyer} />
         <div>
@@ -246,24 +246,24 @@ export default function IssueEInvoiceModal({
         ) : !data ? null : (
           <>
             {!data.enabled && (
-              <div className="rounded-md border border-[#e8c9a8] bg-[#fdf6ec] px-3 py-2 text-xs text-[#a35f2c]">
-                Chưa bật hóa đơn điện tử. Vào Kế toán → Hóa đơn điện tử → Cấu hình.
+              <div className="rounded-lg bg-[#ffe7c7] px-3 py-2 text-[13px] text-[#6b3a10]">
+                Chưa bật hóa đơn điện tử. Vào Kế toán, trang Hóa đơn điện tử, bấm Cấu hình.
               </div>
             )}
             {current && <InvoiceSummary inv={current} />}
-            {data.sourceError && <div className="text-xs text-rose-700">{data.sourceError}</div>}
+            {data.sourceError && <div className="text-[13px] text-rose-700">{data.sourceError}</div>}
             {canIssue && (
               <>
                 <div>
-                  <p className="text-xs font-semibold text-slate-700 mb-2">Người mua</p>
+                  <h3 className="text-[13px] font-extrabold mb-2">Người mua</h3>
                   <BuyerFields value={buyer} onChange={setBuyer} />
-                  <p className="text-[11px] text-slate-400 mt-1.5">Khách lẻ không lấy hóa đơn công ty: để trống mã số thuế.</p>
+                  <p className="text-xs text-slate-600 mt-1.5">Khách lẻ không lấy hóa đơn công ty: để trống mã số thuế.</p>
                 </div>
               </>
             )}
             {data.preview && (
               <div>
-                <p className="text-xs font-semibold text-slate-700 mb-1">Hàng hóa (giá đã gồm thuế GTGT {data.vatRate}%)</p>
+                <h3 className="text-[13px] font-extrabold mb-1">Hàng hóa (giá đã gồm thuế GTGT {data.vatRate}%)</h3>
                 <PreviewTable preview={data.preview} vatRate={data.vatRate} />
               </div>
             )}

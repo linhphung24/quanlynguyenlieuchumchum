@@ -44,7 +44,7 @@ export default function EInvoiceSettingsModal({ onClose, onSaved }: { onClose: (
       const d = await einvoiceApi<TestResult & { connection: any }>('/api/einvoices/settings', { method: 'POST', body: { action: 'test' } });
       setTest(d);
       setConn(d.connection);
-      toast(`Kết nối meInvoice thành công — ${d.templates.length} mẫu hóa đơn`, 'success');
+      toast(`Kết nối meInvoice thành công, có ${d.templates.length} mẫu hóa đơn`, 'success');
     } catch (e) {
       toast((e as Error).message, 'error');
     } finally {
@@ -75,7 +75,7 @@ export default function EInvoiceSettingsModal({ onClose, onSaved }: { onClose: (
   return (
     <Modal
       title="Cấu hình hóa đơn điện tử"
-      subtitle="MISA meInvoice — ký số từ xa MISA eSign"
+      subtitle="MISA meInvoice"
       onClose={onClose}
       width="max-w-xl"
       footer={
@@ -96,18 +96,18 @@ export default function EInvoiceSettingsModal({ onClose, onSaved }: { onClose: (
           <Spinner />
         </div>
       ) : (
-        <div className="p-5 space-y-5 text-xs">
+        <div className="p-5 space-y-5 text-[13px]">
           <section className="space-y-2">
-            <p className="font-semibold text-slate-700">Kết nối</p>
+            <h3 className="font-extrabold">Kết nối</h3>
             {conn?.configured ? (
-              <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 space-y-0.5">
+              <div className="rounded-lg bg-[#f4efe8] px-3 py-2 space-y-0.5">
                 <div>
                   MST: <b>{conn.taxCode}</b> · tài khoản {conn.username}
                 </div>
-                {conn.sandbox && <div className="text-[#a35f2c]">Đang dùng tài khoản THỬ (sandbox) của MISA — hóa đơn không gửi cơ quan thuế.</div>}
+                {conn.sandbox && <div className="text-[#6b3a10] font-semibold">Đang dùng tài khoản thử của MISA, hóa đơn không gửi cơ quan thuế.</div>}
               </div>
             ) : (
-              <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700">
+              <div className="rounded-lg bg-[#fbd9d6] px-3 py-2 text-[#8c1d16]">
                 Máy chủ chưa có biến môi trường MEINVOICE_CLIENT_ID / _CLIENT_SECRET / _TAXCODE / _USERNAME / _PASSWORD trong .env.local.
               </div>
             )}
@@ -122,7 +122,7 @@ export default function EInvoiceSettingsModal({ onClose, onSaved }: { onClose: (
                 {test.certificates.length ? (
                   test.certificates.map((c) => `${c.name} (hết hạn ${new Date(c.expires).toLocaleDateString('vi-VN')})`).join('; ')
                 ) : (
-                  <span className="text-rose-700">chưa có — chỉ phát hành được hóa đơn máy tính tiền (kiểu ký 5)</span>
+                  <span className="text-rose-700">chưa có, chỉ phát hành được hóa đơn máy tính tiền (kiểu ký 5)</span>
                 )}
               </div>
             )}
@@ -133,27 +133,27 @@ export default function EInvoiceSettingsModal({ onClose, onSaved }: { onClose: (
               <label className={labelCls}>Ký hiệu hóa đơn</label>
               {test?.templates.length ? (
                 <select className={fieldCls} value={s.invSeries} onChange={(e) => pickSeries(e.target.value)} disabled={!canEdit}>
-                  <option value="">— Chọn —</option>
+                  <option value="">Chọn ký hiệu</option>
                   {test.templates.map((t) => (
                     <option key={t.InvSeries} value={t.InvSeries}>
-                      {t.InvSeries} — {t.TemplateName}
+                      {t.InvSeries} · {t.TemplateName}
                     </option>
                   ))}
                 </select>
               ) : (
-                <input className={fieldCls} value={s.invSeries} onChange={(e) => set('invSeries', e.target.value.toUpperCase())} placeholder="vd 1C26MAA (bấm Kiểm tra kết nối để chọn)" disabled={!canEdit} />
+                <input className={fieldCls} value={s.invSeries} onChange={(e) => set('invSeries', e.target.value.toUpperCase())} placeholder="VD: 1C26MAA" disabled={!canEdit} />
               )}
-              <p className="text-[10px] text-slate-400 mt-1">Ký tự thứ 5: M = hóa đơn máy tính tiền, T = hóa đơn thường. Năm trong ký hiệu MISA tự đổi theo ngày hóa đơn.</p>
+              <p className="text-xs text-slate-600 mt-1">Ký tự thứ 5 là M: hóa đơn máy tính tiền, là T: hóa đơn thường. Năm trong ký hiệu tự đổi theo ngày hóa đơn.</p>
             </div>
             <div>
               <label className={labelCls}>Kiểu ký</label>
               <select className={fieldCls} value={s.signType} onChange={(e) => set('signType', Number(e.target.value))} disabled={!canEdit}>
-                <option value={5}>5 — Hóa đơn máy tính tiền (không ký số)</option>
-                <option value={2}>2 — Ký số từ xa (MISA eSign / HSM)</option>
+                <option value={5}>Hóa đơn máy tính tiền, không ký số (5)</option>
+                <option value={2}>Ký số từ xa MISA eSign (2)</option>
               </select>
             </div>
             <div>
-              <label className={labelCls}>Thuế suất GTGT (giá bán đã gồm thuế)</label>
+              <label className={labelCls}>Thuế GTGT (đã gồm trong giá)</label>
               <select className={fieldCls} value={s.vatRate} onChange={(e) => set('vatRate', Number(e.target.value))} disabled={!canEdit}>
                 {[8, 10, 5, 0].map((r) => (
                   <option key={r} value={r}>
@@ -169,17 +169,17 @@ export default function EInvoiceSettingsModal({ onClose, onSaved }: { onClose: (
           </section>
 
           <section className="space-y-2">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={s.enabled} onChange={(e) => set('enabled', e.target.checked)} disabled={!canEdit} />
+            <label className="flex items-start gap-2">
+              <input type="checkbox" className="mt-0.5 w-4 h-4 shrink-0 accent-[#1a0f07]" checked={s.enabled} onChange={(e) => set('enabled', e.target.checked)} disabled={!canEdit} />
               <span>Bật hóa đơn điện tử</span>
             </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={s.autoPos} onChange={(e) => set('autoPos', e.target.checked)} disabled={!canEdit} />
-              <span>Tự phát hành hóa đơn máy tính tiền khi thanh toán đơn POS (tiền mặt, thẻ, chuyển khoản)</span>
+            <label className="flex items-start gap-2">
+              <input type="checkbox" className="mt-0.5 w-4 h-4 shrink-0 accent-[#1a0f07]" checked={s.autoPos} onChange={(e) => set('autoPos', e.target.checked)} disabled={!canEdit} />
+              <span>Tự xuất hóa đơn bán lẻ ngay khi thanh toán tại quầy</span>
             </label>
-            <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-3 py-2">
-              Hóa đơn bán lẻ phát hành ngay khi thanh toán. Hóa đơn <b>công ty</b> (thu ngân nhập MST trước khi thanh toán, hoặc khách quét QR trên bill) chờ
-              Quản lý / Kế toán / Thủ kho duyệt ở trang <b>Duyệt đơn bán &amp; HĐĐT</b> — nên duyệt trong ngày bán.
+            <p className="text-xs text-slate-600">
+              Hóa đơn công ty (khách cho mã số thuế) không tự xuất mà chờ Quản lý, Kế toán hoặc Thủ kho duyệt ở trang Duyệt đơn bán &amp; HĐĐT, nên duyệt trong
+              ngày bán.
             </p>
           </section>
         </div>

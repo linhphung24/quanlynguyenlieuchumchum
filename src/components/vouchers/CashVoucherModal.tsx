@@ -3,13 +3,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { CashVoucher, CashVoucherDetail, Supplier } from '@/types';
 import { toVietnameseWords } from '@/lib/amountInWords';
-import { safeHeaderValue, toLocalDateStr, ceilMoney } from '@/lib/utils';
+import { safeHeaderValue, toLocalDateStr } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
 import { ACCOUNT_LIST } from '@/lib/accounts';
 import { DecimalInput } from '@/components/shared/DecimalInput';
-
-import { Icon } from '@/components/shared/ui';
 import DateInput from '@/components/shared/DateInput';
+import { Icon, Modal, btnPrimary, btnSecondary, fieldCls, fmtMoney, labelCls, rowIconBtnDanger } from '@/components/shared/ui';
+
 interface CashVoucherModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -25,7 +25,7 @@ export default function CashVoucherModal({
   initialType = 'chi',
   editingVoucher = null,
 }: CashVoucherModalProps) {
-  const { user } = useApp();
+  const { user, toast } = useApp();
   // Id = 0 là phiếu mới được điền sẵn (vd "Trả tiền NCC" ở Sổ công nợ), không phải sửa phiếu có sẵn.
   // Trước đây coi là sửa → PUT /api/cash-vouchers/0 → phiếu không được lưu mà vẫn báo thành công.
   const isEdit = !!editingVoucher?.Id;
@@ -200,7 +200,7 @@ export default function CashVoucherModal({
   const handleSave = async () => {
     const validDetails = details.filter((d) => Number(d.Amount) > 0);
     if (validDetails.length === 0) {
-      alert('Vui lòng nhập ít nhất 1 dòng hạch toán có số tiền > 0.');
+      toast('Nhập số tiền cho ít nhất 1 dòng', 'error');
       return;
     }
 
@@ -254,14 +254,14 @@ export default function CashVoucherModal({
 
       if (!res.ok) {
         const d = await res.json();
-        alert(d.error || 'Lỗi khi lưu phiếu thu/chi');
+        toast(d.error || 'Không lưu được phiếu', 'error');
         return;
       }
 
       onSaved();
       onClose();
     } catch (err: any) {
-      alert(err.message || 'Lỗi kết nối máy chủ');
+      toast(err.message || 'Không kết nối được máy chủ', 'error');
     } finally {
       setSaving(false);
     }
@@ -269,341 +269,192 @@ export default function CashVoucherModal({
 
   if (!isOpen) return null;
 
+  const isThu = type === 'thu';
+  const name = isThu ? 'phiếu thu' : 'phiếu chi';
+  // Phiếu chi TK 331 mà tên không khớp danh mục NCC sẽ nằm ngoài Sổ công nợ
+  const outsideDebt = suppliers.length > 0 && !!partner.trim() && !supplierId && details.some((d) => (isThu ? d.CreditAccount : d.DebitAccount) === '331');
+
+  const accountSelect = (index: number, field: 'DebitAccount' | 'CreditAccount', label: string) => {
+    const value = details[index][field] || '';
+    return (
+      <select value={value} onChange={(e) => handleDetailChange(index, field, e.target.value)} className={fieldCls} aria-label={`${label} dòng ${index + 1}`}>
+        <option value="">Chọn tài khoản</option>
+        {ACCOUNT_LIST.map((acc) => (
+          <option key={acc.code} value={acc.code}>
+            {acc.code} - {acc.name}
+          </option>
+        ))}
+        {value && !ACCOUNT_LIST.some((a) => a.code === value) && <option value={value}>{value}</option>}
+      </select>
+    );
+  };
+  const lineGrid = 'md:grid-cols-[1fr_11.5rem_11.5rem_9rem_2rem]';
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-      <div className="bg-white border border-slate-200 text-slate-800 w-full max-w-4xl max-h-[92vh] flex flex-col rounded-lg shadow-xl overflow-hidden">
-        {/* Modal Header */}
-        <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">
-                {isEdit
-                  ? `Sửa ${type === 'thu' ? 'Phiếu Thu' : 'Phiếu Chi'}`
-                  : `Lập ${type === 'thu' ? 'Phiếu Thu' : 'Phiếu Chi'} Tiền Mặt`}
-              </h2>
-              <p className="text-xs text-slate-500">
-                {type === 'thu' ? 'Mẫu 01 - TT' : 'Mẫu 02 - TT'} • Chuẩn Thông tư 132/2018/TT-BTC
-              </p>
-            </div>
+    <Modal
+      title={isEdit ? `Sửa ${name} ${code}` : `Lập ${name}`}
+      subtitle={`Mẫu ${isThu ? '01-TT' : '02-TT'}, Thông tư 132/2018/TT-BTC`}
+      onClose={onClose}
+      width="max-w-4xl"
+      footer={
+        <div className="flex-1 flex flex-wrap items-center justify-between gap-3">
+          <p className="min-w-0">
+            <span className="text-xs text-slate-600">Tổng tiền </span>
+            <span className="text-lg font-extrabold tabular-nums">{fmtMoney(totalAmount)} ₫</span>
+            {totalAmount > 0 && <span className="block text-xs text-slate-600">{toVietnameseWords(totalAmount)}</span>}
+          </p>
+          <div className="flex items-center gap-2 ml-auto">
+            <button type="button" onClick={onClose} className={btnSecondary}>
+              Huỷ
+            </button>
+            <button type="button" disabled={saving} onClick={handleSave} className={btnPrimary}>
+              <Icon name="save" /> {saving ? 'Đang lưu...' : `Lưu ${name}`}
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            title="Đóng"
-            className="h-7 w-7 shrink-0 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center"
-          >
-            <Icon name="x" />
-          </button>
         </div>
-
-        {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
-          {/* Top Form Section */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-slate-50/80 p-4 rounded-lg border border-slate-200">
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                Loại phiếu
-              </label>
-              <select
-                disabled={isEdit}
-                value={type}
-                onChange={(e) => handleTypeChange(e.target.value as 'thu' | 'chi')}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-              >
-                <option value="thu">Phiếu thu tiền (PT)</option>
-                <option value="chi">Phiếu chi tiền (PC)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                Số phiếu
-              </label>
-              <input
-                type="text"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono font-bold text-[#a35f2c] focus:outline-none focus:border-[#c8773a]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                Ngày lập phiếu
-              </label>
-              <DateInput
-                value={voucherDate}
-                onChange={(e) => setVoucherDate(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                Hình thức TT
-              </label>
-              <select
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-              >
-                <option value="Tiền mặt">Tiền mặt</option>
-                <option value="Chuyển khoản">Chuyển khoản</option>
-                <option value="Thẻ">Thẻ ngân hàng</option>
-              </select>
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                {type === 'thu' ? 'Đối tượng nộp tiền' : 'Đối tượng nhận tiền / NCC'}
-              </label>
-              <input
-                list="voucher-suppliers-datalist"
-                type="text"
-                value={partner}
-                onChange={(e) => setPartner(e.target.value)}
-                placeholder="Chọn hoặc nhập tên Nhà cung cấp / Khách hàng"
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-              />
-              <datalist id="voucher-suppliers-datalist">
-                {suppliers.map((s) => (
-                  <option key={s.Id} value={s.Name}>
-                    {s.Phone ? `SĐT: ${s.Phone}` : ''}
-                  </option>
-                ))}
-              </datalist>
-
-              {currentDebt !== null && (
-                <div className="flex items-center gap-1.5 mt-1 text-[11px]">
-                  <span className="text-slate-500">Công nợ hiện tại:</span>
-                  <span
-                    className={`font-mono font-bold ${
-                      currentDebt > 0
-                        ? 'text-rose-600'
-                        : currentDebt < 0
-                        ? 'text-[#c8773a]'
-                        : 'text-emerald-600'
-                    }`}
-                  >
-                    {ceilMoney(currentDebt).toLocaleString('vi-VN')} ₫
-                  </span>
-                  {currentDebt > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = [...details];
-                        if (next.length > 0) {
-                          next[0].Amount = currentDebt;
-                          next[0].Description = `Thanh toán tiền hàng cho ${partner}`;
-                          setDetails(next);
-                        }
-                      }}
-                      className="text-[10px] text-[#a35f2c] underline font-semibold ml-2 hover:text-[#a35f2c]"
-                    >
-                      (Điền số nợ vào phiếu)
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                {type === 'thu' ? 'Người nộp tiền' : 'Người nhận tiền'}
-              </label>
-              <input
-                type="text"
-                value={receiver}
-                onChange={(e) => setReceiver(e.target.value)}
-                placeholder="Họ tên người giao dịch"
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                Kèm theo chứng từ
-              </label>
-              <input
-                type="text"
-                value={attachedDocs}
-                onChange={(e) => setAttachedDocs(e.target.value)}
-                placeholder="VD: HĐ số 0128"
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                Địa chỉ đối tượng
-              </label>
-              <input
-                type="text"
-                value={partnerAddress}
-                onChange={(e) => setPartnerAddress(e.target.value)}
-                placeholder="Địa chỉ hoặc bộ phận"
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                Lý do {type === 'thu' ? 'nộp tiền' : 'chi tiền'}
-              </label>
-              <input
-                type="text"
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder={type === 'thu' ? 'Thu tiền bán hàng, thu nợ...' : 'Chi trả tiền nguyên liệu, chi phí điện nước...'}
-                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-              />
-            </div>
-          </div>
-
-          {/* Double-entry Accounting Lines Grid */}
+      }
+    >
+      <div className="p-4 md:p-5 space-y-5">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                Định khoản kép (TK Nợ / TK Có)
-              </h3>
-              <button
-                type="button"
-                onClick={addRow}
-                className="px-3 py-1 bg-white hover:bg-slate-50 text-[#a35f2c] border border-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1"
-              >
-                <span>Thêm dòng định khoản</span>
-              </button>
-            </div>
-
-            <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="bg-slate-100 text-slate-600 border-b border-slate-200 font-semibold">
-                    <th className="p-2.5 w-10 text-center">#</th>
-                    <th className="p-2.5">Diễn giải nội dung hạch toán</th>
-                    <th className="p-2.5 w-48 text-left">TK Nợ (Tăng/Tiếp nhận)</th>
-                    <th className="p-2.5 w-48 text-left">TK Có (Giảm/Nguồn chi)</th>
-                    <th className="p-2.5 w-36 text-right">Số tiền (₫)</th>
-                    <th className="p-2.5 w-10 text-center"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {details.map((d, index) => (
-                    <tr key={index} className="hover:bg-slate-50">
-                      <td className="p-2 text-center text-slate-400">{index + 1}</td>
-                      <td className="p-2">
-                        <input
-                          type="text"
-                          value={d.Description}
-                          onChange={(e) => handleDetailChange(index, 'Description', e.target.value)}
-                          placeholder={reason || 'Diễn giải dòng'}
-                          className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-                        />
-                      </td>
-                      <td className="p-2">
-                        <select
-                          value={d.DebitAccount || ''}
-                          onChange={(e) => handleDetailChange(index, 'DebitAccount', e.target.value)}
-                          className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-medium text-emerald-800 focus:outline-none focus:border-[#c8773a]"
-                        >
-                          <option value="">-- Chọn TK Nợ --</option>
-                          {ACCOUNT_LIST.map((acc) => (
-                            <option key={acc.code} value={acc.code}>
-                              {acc.code} - {acc.name}
-                            </option>
-                          ))}
-                          {d.DebitAccount && !ACCOUNT_LIST.some((a) => a.code === d.DebitAccount) && (
-                            <option value={d.DebitAccount}>{d.DebitAccount} (Tùy chỉnh)</option>
-                          )}
-                        </select>
-                      </td>
-                      <td className="p-2">
-                        <select
-                          value={d.CreditAccount || ''}
-                          onChange={(e) => handleDetailChange(index, 'CreditAccount', e.target.value)}
-                          className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-medium text-[#a35f2c] focus:outline-none focus:border-[#c8773a]"
-                        >
-                          <option value="">-- Chọn TK Có --</option>
-                          {ACCOUNT_LIST.map((acc) => (
-                            <option key={acc.code} value={acc.code}>
-                              {acc.code} - {acc.name}
-                            </option>
-                          ))}
-                          {d.CreditAccount && !ACCOUNT_LIST.some((a) => a.code === d.CreditAccount) && (
-                            <option value={d.CreditAccount}>{d.CreditAccount} (Tùy chỉnh)</option>
-                          )}
-                        </select>
-                      </td>
-                      <td className="p-2 text-right">
-                        <DecimalInput
-                          min={0}
-                          value={d.Amount}
-                          onChange={(val) =>
-                            handleDetailChange(index, 'Amount', val)
-                          }
-                          className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-right font-mono font-semibold text-slate-900 focus:outline-none focus:border-[#c8773a]"
-                          placeholder="0"
-                        />
-                      </td>
-                      <td className="p-2 text-center">
-                        <button
-                          type="button"
-                          onClick={() => removeRow(index)}
-                          title="Xoá dòng"
-                          className="p-1 rounded text-slate-400 hover:text-rose-700 hover:bg-rose-50"
-                        >
-                          <Icon name="trash" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <label className={labelCls}>Loại phiếu</label>
+            <select disabled={isEdit} value={type} onChange={(e) => handleTypeChange(e.target.value as 'thu' | 'chi')} className={fieldCls}>
+              <option value="thu">Phiếu thu</option>
+              <option value="chi">Phiếu chi</option>
+            </select>
+          </div>
+          <div>
+            <label className={labelCls}>Số phiếu</label>
+            <input type="text" value={code} onChange={(e) => setCode(e.target.value)} className={`${fieldCls} font-semibold tabular-nums`} />
+          </div>
+          <div>
+            <label className={labelCls}>Ngày lập</label>
+            <DateInput value={voucherDate} onChange={(e) => setVoucherDate(e.target.value)} className={fieldCls} />
+          </div>
+          <div>
+            <label className={labelCls}>Hình thức</label>
+            <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className={fieldCls}>
+              <option value="Tiền mặt">Tiền mặt</option>
+              <option value="Chuyển khoản">Chuyển khoản</option>
+              <option value="Thẻ">Thẻ ngân hàng</option>
+            </select>
           </div>
 
-          {/* Amount in Words & Total */}
-          <div className="bg-slate-50 border border-slate-200 p-4 rounded-lg flex flex-col md:flex-row justify-between items-center gap-4">
-            <div>
-              <span className="text-xs text-slate-500">Viết bằng chữ: </span>
-              <span className="text-xs font-semibold text-slate-700 italic">
-                {toVietnameseWords(totalAmount)}
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-xs text-slate-500 uppercase font-semibold">Tổng tiền:</span>
-              <span className="text-xl font-bold font-mono text-[#a35f2c]">
-                {ceilMoney(totalAmount).toLocaleString('vi-VN')} ₫
-              </span>
-            </div>
+          <div className="col-span-2">
+            <label className={labelCls}>{isThu ? 'Đối tượng nộp tiền' : 'Nhà cung cấp / đối tượng nhận tiền'}</label>
+            <input
+              list="voucher-suppliers-datalist"
+              type="text"
+              value={partner}
+              onChange={(e) => setPartner(e.target.value)}
+              placeholder="Chọn nhà cung cấp hoặc gõ tên"
+              className={fieldCls}
+            />
+            <datalist id="voucher-suppliers-datalist">
+              {suppliers.map((s) => (
+                <option key={s.Id} value={s.Name}>
+                  {s.Phone ? `SĐT: ${s.Phone}` : ''}
+                </option>
+              ))}
+            </datalist>
+            {currentDebt !== null && (
+              <p className="mt-1 text-xs text-slate-600">
+                {currentDebt < 0 ? 'Đang trả dư' : 'Đang nợ'} <b className="tabular-nums text-[#1a0f07]">{fmtMoney(Math.abs(currentDebt))} ₫</b>
+                {currentDebt > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDetails((prev) => prev.map((d, i) => (i === 0 ? { ...d, Amount: currentDebt, Description: `Thanh toán tiền hàng cho ${partner}` } : d)))
+                    }
+                    className="ml-2 font-semibold underline underline-offset-2 text-[#1a0f07]"
+                  >
+                    Điền số nợ vào phiếu
+                  </button>
+                )}
+              </p>
+            )}
+            {outsideDebt && (
+              <p className="mt-1 text-xs text-[#8c1d16]">Tên này chưa có trong danh mục nhà cung cấp nên phiếu không tính vào Sổ công nợ.</p>
+            )}
+          </div>
+          <div>
+            <label className={labelCls}>{isThu ? 'Người nộp' : 'Người nhận'}</label>
+            <input type="text" value={receiver} onChange={(e) => setReceiver(e.target.value)} placeholder="Họ tên" className={fieldCls} />
+          </div>
+          <div>
+            <label className={labelCls}>Chứng từ kèm theo</label>
+            <input type="text" value={attachedDocs} onChange={(e) => setAttachedDocs(e.target.value)} placeholder="VD: HĐ số 0128" className={fieldCls} />
+          </div>
+          <div className="col-span-2">
+            <label className={labelCls}>Địa chỉ</label>
+            <input type="text" value={partnerAddress} onChange={(e) => setPartnerAddress(e.target.value)} className={fieldCls} />
+          </div>
+          <div className="col-span-2">
+            <label className={labelCls}>Lý do {isThu ? 'thu' : 'chi'}</label>
+            <input
+              type="text"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder={isThu ? 'VD: thu tiền bán hàng' : 'VD: trả tiền nguyên liệu, tiền điện'}
+              className={fieldCls}
+            />
           </div>
         </div>
 
-        {/* Modal Footer */}
-        <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-medium transition-colors"
-          >
-            Hủy bỏ
-          </button>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={handleSave}
-            className="px-5 py-2 bg-[#c8773a] hover:bg-[#b0652d] text-white rounded-lg text-xs font-semibold shadow-lg transition-colors disabled:opacity-50 flex items-center gap-2"
-          >
-            {saving ? (
-              <>
-                <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                <span>Đang lưu...</span>
-              </>
-            ) : (
-              <span>Lưu phiếu thu chi</span>
-            )}
+        <div>
+          <h3 className="text-[13px] font-extrabold mb-2">Định khoản</h3>
+          <div className={`hidden md:grid ${lineGrid} gap-2 text-xs font-semibold text-[#5b4a3b] pb-1.5 border-b border-[#ddd0c1]`}>
+            <span>Diễn giải</span>
+            <span>TK Nợ</span>
+            <span>TK Có</span>
+            <span className="text-right">Số tiền</span>
+            <span />
+          </div>
+          <div className="divide-y divide-slate-100 md:divide-y-0">
+            {details.map((d, index) => (
+              <div key={index} className={`grid grid-cols-2 ${lineGrid} gap-2 items-center py-3 md:py-1`}>
+                <input
+                  type="text"
+                  value={d.Description}
+                  onChange={(e) => handleDetailChange(index, 'Description', e.target.value)}
+                  placeholder={reason || 'Diễn giải'}
+                  aria-label={`Diễn giải dòng ${index + 1}`}
+                  className={`${fieldCls} col-span-2 md:col-span-1`}
+                />
+                <div>
+                  <span className="md:hidden text-xs text-slate-600">TK Nợ</span>
+                  {accountSelect(index, 'DebitAccount', 'TK Nợ')}
+                </div>
+                <div>
+                  <span className="md:hidden text-xs text-slate-600">TK Có</span>
+                  {accountSelect(index, 'CreditAccount', 'TK Có')}
+                </div>
+                <DecimalInput
+                  min={0}
+                  value={d.Amount}
+                  onChange={(val) => handleDetailChange(index, 'Amount', val)}
+                  className={`${fieldCls} text-right tabular-nums font-semibold`}
+                  placeholder="Số tiền"
+                  aria-label={`Số tiền dòng ${index + 1}`}
+                />
+                <button
+                  type="button"
+                  onClick={() => removeRow(index)}
+                  disabled={details.length <= 1}
+                  title="Xoá dòng"
+                  aria-label={`Xoá dòng ${index + 1}`}
+                  className={`${rowIconBtnDanger} justify-self-start disabled:opacity-30`}
+                >
+                  <Icon name="trash" />
+                </button>
+              </div>
+            ))}
+          </div>
+          <button type="button" onClick={addRow} className={`${btnSecondary} mt-2`}>
+            <Icon name="plus" /> Thêm dòng
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

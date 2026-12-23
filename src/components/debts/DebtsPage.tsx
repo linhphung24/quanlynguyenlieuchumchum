@@ -1,48 +1,60 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { toLocalDateStr, fmtDate, ceilMoney } from '@/lib/utils';
-import {
-  SupplierDebtSummary,
-  SupplierDebtDetailReport,
-  CompanyInfo,
-  Product,
-  Recipe,
-} from '@/types';
+import { toLocalDateStr, fmtDate } from '@/lib/utils';
+import { SupplierDebtSummary, SupplierDebtDetailReport, CompanyInfo, Product, Recipe } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import DebtPrintModal from './DebtPrintModal';
 import DebtOpeningModal from './DebtOpeningModal';
 import UnlinkedDocsModal, { UnlinkedDoc } from './UnlinkedDocsModal';
 import CashVoucherModal from '@/components/vouchers/CashVoucherModal';
 import InvoiceVoucherModal from '@/components/invoices/InvoiceVoucherModal';
-import DateInput from '@/components/shared/DateInput';
-import * as ui from '@/components/shared/ui';
-import { SearchInput } from '@/components/shared/ui';
 import SupplierPicker from '@/components/shared/SupplierPicker';
+import { FilterMenu } from '@/components/shared/controls';
+import { PeriodPicker, usePeriod } from '@/components/shared/period';
+import {
+  Badge,
+  Icon,
+  Kpi,
+  KpiGrid,
+  SearchInput,
+  Spinner,
+  btnIcon,
+  btnPrimary,
+  btnSecondary,
+  fmtMoney,
+  fieldCls,
+  labelCls,
+  pageCls,
+  selectedRowCls,
+  tdCls,
+  tfootCls,
+  thCls,
+  theadCls,
+  toolbarCls,
+} from '@/components/shared/ui';
 
 export default function DebtsPage() {
   const { toast } = useApp();
+  const period = usePeriod('this_month');
+  const { from: fromDate, to: toDate } = period;
 
-  // Data states
   const [suppliers, setSuppliers] = useState<SupplierDebtSummary[]>([]);
   const [selectedSupplierId, setSelectedSupplierId] = useState<number | null>(null);
   const [detailReport, setDetailReport] = useState<SupplierDebtDetailReport | null>(null);
+  const [detailTick, setDetailTick] = useState(0); // tăng lên để tải lại sổ chi tiết sau khi lập phiếu
+  const [sheetOpen, setSheetOpen] = useState(false); // điện thoại: mở sổ chi tiết toàn màn
   const [companyInfo, setCompanyInfo] = useState<CompanyInfo | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
 
-  // Filter states
-  const [period, setPeriod] = useState<string>('this_month');
-  const [fromDate, setFromDate] = useState<string>('');
-  const [toDate, setToDate] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<string>('');
-  const [keyword, setKeyword] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [keyword, setKeyword] = useState('');
   // Lọc 1 NCC: theo mã, hoặc tên trùng (Sổ công nợ gộp các NCC trùng tên vào Id nhỏ nhất)
   const [supplierFilter, setSupplierFilter] = useState<{ id: number; name: string } | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
 
-  // Modals
   const [printModalOpen, setPrintModalOpen] = useState(false);
   const [debtOpeningModalOpen, setDebtOpeningModalOpen] = useState(false);
   const [cashVoucherOpen, setCashVoucherOpen] = useState(false);
@@ -50,6 +62,7 @@ export default function DebtsPage() {
   // Chứng từ chưa gắn NCC (không vào công nợ)
   const [unlinked, setUnlinked] = useState<UnlinkedDoc[]>([]);
   const [unlinkedOpen, setUnlinkedOpen] = useState(false);
+  const [kpi, setKpi] = useState({ totalPayable: 0, totalPurchased: 0, totalPaid: 0, suppliersInDebtCount: 0 });
 
   const loadUnlinked = useCallback(() => {
     fetch('/api/debts?unlinked=1')
@@ -58,120 +71,72 @@ export default function DebtsPage() {
       .catch(() => {});
   }, []);
 
-  // KPI Totals from API
-  const [kpiTotals, setKpiTotals] = useState({
-    totalPayable: 0,
-    totalPurchased: 0,
-    totalPaid: 0,
-    suppliersInDebtCount: 0,
-  });
-
-  // Initialize dates
-  useEffect(() => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = now.getMonth();
-
-    if (period === 'today') {
-      const today = toLocalDateStr(now);
-      setFromDate(today);
-      setToDate(today);
-    } else if (period === 'this_month') {
-      const start = toLocalDateStr(new Date(y, m, 1));
-      const end = toLocalDateStr(new Date(y, m + 1, 0));
-      setFromDate(start);
-      setToDate(end);
-    } else if (period === 'last_month') {
-      const start = toLocalDateStr(new Date(y, m - 1, 1));
-      const end = toLocalDateStr(new Date(y, m, 0));
-      setFromDate(start);
-      setToDate(end);
-    } else if (period === 'this_year') {
-      const start = toLocalDateStr(new Date(y, 0, 1));
-      const end = toLocalDateStr(new Date(y, 11, 31));
-      setFromDate(start);
-      setToDate(end);
-    }
-  }, [period]);
-
-  // Load summary
   const loadDebts = useCallback(async () => {
-    if (!fromDate || !toDate) return;
     setLoading(true);
     try {
-      const params = new URLSearchParams({
-        fromDate,
-        toDate,
-      });
+      const params = new URLSearchParams({ fromDate, toDate });
       if (keyword.trim()) params.set('keyword', keyword.trim());
-
-      const res = await fetch(`/api/debts?${params.toString()}`);
+      const res = await fetch(`/api/debts?${params}`);
       const data = await res.json();
-
-      if (data.suppliers) {
-        setSuppliers(data.suppliers);
-        if (data.totals) setKpiTotals(data.totals);
-
-        // Keep current selection or select first
-        if (data.suppliers.length > 0) {
-          const current = data.suppliers.find((s: SupplierDebtSummary) => s.SupplierId === selectedSupplierId);
-          setSelectedSupplierId(current ? current.SupplierId : data.suppliers[0].SupplierId);
-        } else {
-          setSelectedSupplierId(null);
-          setDetailReport(null);
-        }
-      }
-    } catch (err: any) {
-      console.error(err);
-      toast('Lỗi khi tải dữ liệu công nợ', 'error');
+      if (!res.ok || !data.suppliers) throw new Error(data.error || 'Không tải được công nợ');
+      const list: SupplierDebtSummary[] = data.suppliers;
+      setSuppliers(list);
+      if (data.totals) setKpi(data.totals);
+      setSelectedSupplierId((cur) => (list.some((s) => s.SupplierId === cur) ? cur : list[0]?.SupplierId ?? null));
+    } catch (e) {
+      toast((e as Error).message, 'error');
     } finally {
       setLoading(false);
     }
-  }, [fromDate, toDate, keyword, selectedSupplierId, toast]);
+  }, [fromDate, toDate, keyword, toast]);
 
-  // Load detail report when selected supplier changes
+  // Sổ chi tiết của NCC đang chọn (bỏ kết quả về trễ của NCC chọn trước)
   useEffect(() => {
-    if (!selectedSupplierId || !fromDate || !toDate) {
+    if (!selectedSupplierId) {
       setDetailReport(null);
       return;
     }
-
+    let alive = true;
     setDetailLoading(true);
+    setDetailReport((r) => (r?.SupplierId === selectedSupplierId ? r : null));
     fetch(`/api/debts?supplierId=${selectedSupplierId}&fromDate=${fromDate}&toDate=${toDate}`)
       .then((res) => res.json())
-      .then((data) => {
-        if (data.detail) {
-          setDetailReport(data.detail);
-        }
-      })
+      .then((data) => alive && setDetailReport(data.detail || null))
       .catch((err) => console.error(err))
-      .finally(() => setDetailLoading(false));
-  }, [selectedSupplierId, fromDate, toDate]);
+      .finally(() => alive && setDetailLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [selectedSupplierId, fromDate, toDate, detailTick]);
 
-  // Load ancillary data
   useEffect(() => {
     fetch('/api/company-info')
       .then((res) => res.json())
-      .then((d) => setCompanyInfo(d.info || null));
-
+      .then((d) => setCompanyInfo(d.info || null))
+      .catch((err) => console.error(err));
     fetch('/api/products')
       .then((res) => res.json())
-      .then((d) => setProducts(d.products || []));
-
+      .then((d) => setProducts(d.products || []))
+      .catch((err) => console.error(err));
     fetch('/api/recipes')
       .then((res) => res.json())
-      .then((d) => setRecipes(d.recipes || []));
+      .then((d) => setRecipes(d.recipes || []))
+      .catch((err) => console.error(err));
   }, []);
 
   useEffect(() => {
-    if (fromDate && toDate) {
-      loadDebts();
-    }
-  }, [fromDate, toDate, loadDebts]);
+    loadDebts();
+  }, [loadDebts]);
 
   useEffect(() => {
     loadUnlinked();
   }, [loadUnlinked]);
+
+  const reload = () => {
+    loadDebts();
+    loadUnlinked();
+    setDetailTick((t) => t + 1);
+  };
 
   // Filtered suppliers
   // Sắp xếp theo ngày nhập gần nhất giảm dần (NCC chưa nhập lần nào xuống cuối)
@@ -191,9 +156,16 @@ export default function DebtsPage() {
       );
   }, [suppliers, statusFilter, supplierFilter]);
 
-  const selectedSupplier = useMemo(() => {
-    return suppliers.find((s) => s.SupplierId === selectedSupplierId) || null;
-  }, [suppliers, selectedSupplierId]);
+  const selectedSupplier = useMemo(() => suppliers.find((s) => s.SupplierId === selectedSupplierId) || null, [suppliers, selectedSupplierId]);
+
+  const sums = useMemo(
+    () =>
+      filteredSuppliers.reduce(
+        (t, s) => ({ dau: t.dau + s.DauKy, tang: t.tang + s.TangTrongKy, giam: t.giam + s.GiamTrongKy, cuoi: t.cuoi + s.CuoiKy }),
+        { dau: 0, tang: 0, giam: 0, cuoi: 0 }
+      ),
+    [filteredSuppliers]
+  );
 
   // Export CSV
   const handleExportCSV = () => {
@@ -238,223 +210,153 @@ export default function DebtsPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast('Đã xuất báo cáo công nợ ra file Excel thành công', 'success');
+    toast('Đã xuất công nợ ra file CSV, mở được bằng Excel', 'success');
   };
 
-  const fmt = (n: number) => ceilMoney(n).toLocaleString('vi-VN');
+  const unlinkedImport = unlinked.filter((d) => d.DocType === 'in').reduce((t, d) => t + d.Amount, 0);
+  const subTh = 'px-3 py-2 font-semibold';
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] text-[#1a0f07] overflow-hidden print:h-auto print:overflow-visible print:bg-white print:p-0 print:m-0 print:block">
-      <div className="print:hidden no-print flex flex-col flex-1 min-h-0 overflow-hidden">
-        {/* Toolbar */}
-        <div className={ui.toolbarCls}>
+    <div className={`${pageCls} print:h-auto print:overflow-visible print:bg-white print:p-0 print:m-0 print:block`}>
+      <div className="print:hidden no-print flex flex-col flex-none md:flex-1 md:min-h-0">
+        <div className={toolbarCls}>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              disabled={!selectedSupplier}
-              onClick={() => setCashVoucherOpen(true)}
-              className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center gap-1.5 transition-colors disabled:opacity-40"
-            >
-              <Icon name="pay" />
-              Trả tiền NCC
-            </button>
-            <button disabled={!selectedSupplier} onClick={() => setInvoiceModalOpen(true)} className={btnSecondary}>
-              <Icon name="import" />
-              Nhập kho
-            </button>
             <button onClick={() => setDebtOpeningModalOpen(true)} className={btnSecondary}>
-              <Icon name="edit" />
-              Số dư đầu kỳ
+              <Icon name="edit" /> Số dư ban đầu
             </button>
-
-            <div className="h-5 w-px bg-slate-200 mx-1" />
-
-            <button
-              disabled={!detailReport || detailReport.Transactions.length === 0}
-              onClick={() => setPrintModalOpen(true)}
-              title="In biên bản đối soát công nợ"
-              className={btnSecondary}
-            >
-              <Icon name="print" />
-              In đối soát
+            <button onClick={handleExportCSV} disabled={!suppliers.length} className={btnSecondary}>
+              <Icon name="download" /> Xuất Excel
             </button>
-            <button onClick={handleExportCSV} title="Xuất Excel" className={btnSecondary}>
-              <Icon name="download" />
-              Excel
-            </button>
-            <button
-              onClick={() => {
-                loadDebts();
-                loadUnlinked();
-              }}
-              title="Nạp lại"
-              className={btnIcon}
-            >
+            <button onClick={reload} title="Nạp lại" aria-label="Nạp lại" className={btnIcon}>
               <Icon name="refresh" />
             </button>
           </div>
-
-          {/* Bộ lọc */}
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <select value={period} onChange={(e) => setPeriod(e.target.value)} className={inputCls}>
-              <option value="today">Hôm nay</option>
-              <option value="this_month">Tháng này</option>
-              <option value="last_month">Tháng trước</option>
-              <option value="this_year">Năm nay</option>
-              <option value="custom">Tùy chọn...</option>
-            </select>
-
-            {period === 'custom' && (
-              <div className="flex items-center gap-1">
-                <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={inputCls} />
-                <span className="text-slate-400">–</span>
-                <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} className={inputCls} />
-              </div>
-            )}
-
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={inputCls}>
-              <option value="">Tất cả trạng thái</option>
-              <option value="in_debt">Còn nợ</option>
-              <option value="settled">Hết nợ</option>
-              <option value="overpaid">Trả dư</option>
-            </select>
-
-            <SupplierPicker
-              value={supplierFilter?.id ?? null}
-              onChange={(id, s) => {
-                setSupplierFilter(id && s ? { id, name: s.Name } : null);
-                if (id && s) {
-                  const row = suppliers.find(
-                    (x) => x.SupplierId === id || x.SupplierName.trim().toLowerCase() === s.Name.trim().toLowerCase()
-                  );
-                  if (row) setSelectedSupplierId(row.SupplierId);
-                }
+          <div className="flex flex-wrap items-center gap-2">
+            <PeriodPicker period={period} />
+            <FilterMenu
+              count={(statusFilter ? 1 : 0) + (supplierFilter ? 1 : 0)}
+              onClear={() => {
+                setStatusFilter('');
+                setSupplierFilter(null);
               }}
-              className="w-56"
-            />
-            <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm NCC, SĐT, số phiếu..." className="w-56" />
+            >
+              <div>
+                <label className={labelCls}>Tình trạng nợ</label>
+                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={fieldCls}>
+                  <option value="">Tất cả</option>
+                  <option value="in_debt">Còn nợ</option>
+                  <option value="settled">Hết nợ</option>
+                  <option value="overpaid">Trả dư</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Nhà cung cấp</label>
+                <SupplierPicker
+                  value={supplierFilter?.id ?? null}
+                  onChange={(id, s) => {
+                    setSupplierFilter(id && s ? { id, name: s.Name } : null);
+                    if (id && s) {
+                      const row = suppliers.find((x) => x.SupplierId === id || x.SupplierName.trim().toLowerCase() === s.Name.trim().toLowerCase());
+                      if (row) setSelectedSupplierId(row.SupplierId);
+                    }
+                  }}
+                  className="w-full"
+                />
+              </div>
+            </FilterMenu>
+            <SearchInput value={keyword} onChange={setKeyword} placeholder="Tên, SĐT, số phiếu" className="w-52" />
           </div>
         </div>
 
-        {/* KPI */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 px-4 md:px-5 pb-3">
-          <Kpi label="Còn phải trả" value={`${fmt(kpiTotals.totalPayable)} ₫`} hint="Tổng dư nợ cuối kỳ" tone="text-rose-700" />
-          <Kpi label="Tiền hàng nhập trong kỳ" value={`${fmt(kpiTotals.totalPurchased)} ₫`} hint="Từ phiếu nhập kho đã duyệt" tone="text-slate-900" />
-          <Kpi label="Đã thanh toán trong kỳ" value={`${fmt(kpiTotals.totalPaid)} ₫`} hint="Qua phiếu chi" tone="text-emerald-700" />
+        <KpiGrid cols={3}>
           <Kpi
-            label="NCC còn nợ"
-            value={
-              <>
-                {kpiTotals.suppliersInDebtCount}
-                <span className="text-xs font-normal text-slate-500"> / {suppliers.length}</span>
-              </>
-            }
-            hint="Dư nợ cuối kỳ > 0"
-            tone="text-slate-900"
+            label="Còn phải trả"
+            value={`${fmtMoney(kpi.totalPayable)} ₫`}
+            hint={`${kpi.suppliersInDebtCount} trên ${suppliers.length} nhà cung cấp${suppliers.some((s) => s.CuoiKy < 0) ? ', chưa trừ khoản trả dư' : ''}`}
+            variant={kpi.totalPayable > 0 ? 'danger' : 'plain'}
           />
-        </div>
+          <Kpi label="Nhập hàng trong kỳ" value={`${fmtMoney(kpi.totalPurchased)} ₫`} hint="Phiếu nhập đã duyệt" />
+          <Kpi label="Đã trả trong kỳ" value={`${fmtMoney(kpi.totalPaid)} ₫`} hint="Theo phiếu chi" />
+        </KpiGrid>
 
         {unlinked.length > 0 && (
-          <div className="mx-4 md:mx-5 mb-3 px-4 py-2.5 rounded-xl bg-[#fbd9d6] text-[#8c1d16] text-xs flex flex-wrap items-center justify-between gap-2">
+          <div className="mx-4 md:mx-5 mb-3 px-4 py-2 rounded-xl bg-[#ffe7c7] text-[#6b3a10] text-[13px] flex flex-wrap items-center justify-between gap-2">
             <span>
-              <strong>{unlinked.length} chứng từ chưa gắn nhà cung cấp</strong> (tên đối tác không khớp danh mục NCC) —
-              chưa được tính vào công nợ
-              {unlinked.some((d) => d.DocType === 'in') &&
-                `, gồm ${fmt(unlinked.filter((d) => d.DocType === 'in').reduce((t, d) => t + d.Amount, 0))} ₫ tiền hàng nhập`}
-              .
+              <strong>{unlinked.length} chứng từ chưa gắn nhà cung cấp</strong>, chưa tính vào công nợ
+              {unlinkedImport > 0 && ` (${fmtMoney(unlinkedImport)} ₫ tiền hàng nhập)`}.
             </span>
             <button onClick={() => setUnlinkedOpen(true)} className={btnSecondary}>
-              Xem &amp; gắn NCC
+              Xem và gắn
             </button>
           </div>
         )}
 
-        <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          {/* Bảng tổng hợp theo NCC */}
-          <div className="flex-[52] overflow-y-auto border-b border-slate-200 custom-scrollbar bg-white">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead className="sticky top-0 bg-white text-[#5b4a3b] border-b-2 border-[#1a0f07] z-10 text-[11px] uppercase tracking-wide font-bold">
+        <div className="flex-none md:flex-1 flex flex-col md:min-h-0">
+          <div className="flex-none md:flex-[54] md:min-h-0 md:overflow-y-auto custom-scrollbar bg-white">
+            <table className="w-full text-left text-[13px] border-collapse">
+              <thead className={theadCls}>
                 <tr>
-                  <th className="px-3 py-2 w-10 text-center font-medium">#</th>
-                  <th className="px-3 py-2 font-medium">Nhà cung cấp</th>
-                  <th className="px-3 py-2 w-32 text-right font-medium">Đầu kỳ</th>
-                  <th className="px-3 py-2 w-36 text-right font-medium">Nhập hàng</th>
-                  <th className="px-3 py-2 w-36 text-right font-medium">Đã trả</th>
-                  <th className="px-3 py-2 w-36 text-right font-medium">Cuối kỳ</th>
-                  <th className="px-3 py-2 w-28 text-center font-medium">Nhập gần nhất</th>
-                  <th className="px-3 py-2 w-28 text-center font-medium">Trả gần nhất</th>
-                  <th className="px-3 py-2 w-24 text-center font-medium">Trạng thái</th>
-                  <th className="px-3 py-2 w-20" />
+                  <th className={`${thCls} md:pl-5`}>Nhà cung cấp</th>
+                  <th className={`${thCls} w-32 text-right hidden xl:table-cell`}>Đầu kỳ</th>
+                  <th className={`${thCls} w-28 text-right hidden md:table-cell`}>Nhập hàng</th>
+                  <th className={`${thCls} w-28 text-right hidden md:table-cell`}>Đã trả</th>
+                  <th className={`${thCls} w-36 text-right`}>Còn nợ</th>
+                  <th className={`${thCls} w-32 hidden xl:table-cell`}>Nhập gần nhất</th>
+                  <th className={`${thCls} w-32 hidden xl:table-cell`}>Trả gần nhất</th>
+                  <th className={`${thCls} w-28 hidden md:table-cell`}>
+                    <span className="sr-only">Thao tác</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {loading ? (
+                {filteredSuppliers.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="p-8 text-center text-slate-400">
-                      <div className="flex items-center justify-center gap-2">
-                        <span className="w-4 h-4 border-2 border-slate-300 border-t-[#c8773a] rounded-full animate-spin" />
-                        <span>Đang tải...</span>
-                      </div>
-                    </td>
-                  </tr>
-                ) : filteredSuppliers.length === 0 ? (
-                  <tr>
-                    <td colSpan={10} className="p-8 text-center text-slate-400">
-                      Không có công nợ nhập hàng nào trong kỳ.
+                    <td colSpan={8} className="p-8 text-center text-slate-500">
+                      {loading ? <Spinner /> : 'Không có nhà cung cấp nào khớp bộ lọc.'}
                     </td>
                   </tr>
                 ) : (
-                  filteredSuppliers.map((s, idx) => {
+                  filteredSuppliers.map((s) => {
                     const isSelected = selectedSupplierId === s.SupplierId;
                     return (
                       <tr
                         key={s.SupplierId}
-                        onClick={() => setSelectedSupplierId(s.SupplierId)}
-                        className={`group cursor-pointer transition-colors ${
-                          isSelected ? 'bg-[#fdf6ec] shadow-[inset_3px_0_0_#c8773a]' : 'hover:bg-slate-50'
-                        }`}
+                        onClick={() => {
+                          setSelectedSupplierId(s.SupplierId);
+                          setSheetOpen(true);
+                        }}
+                        aria-selected={isSelected}
+                        className={`cursor-pointer ${isSelected ? selectedRowCls : 'hover:bg-slate-50'}`}
                       >
-                        <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
-                        <td className="px-3 py-2">
-                          <div className="font-semibold text-slate-800">{s.SupplierName}</div>
+                        <td className={`${tdCls} md:pl-5`}>
+                          <span className="font-semibold">{s.SupplierName}</span>
                           {(s.Phone || s.Address) && (
-                            <div className="text-[11px] text-slate-400 truncate max-w-md">
-                              {[s.Phone, s.Address].filter(Boolean).join(' · ')}
-                            </div>
+                            <span className="block text-xs text-slate-500 truncate max-w-[14rem] md:max-w-md">{[s.Phone, s.Address].filter(Boolean).join(' · ')}</span>
+                          )}
+                          {s.LastImportDate && <span className="block xl:hidden text-xs text-slate-500">Nhập gần nhất {fmtDate(s.LastImportDate)}</span>}
+                        </td>
+                        <td className={`${tdCls} hidden xl:table-cell text-right tabular-nums text-slate-600`}>{fmtMoney(s.DauKy)}</td>
+                        <td className={`${tdCls} hidden md:table-cell text-right tabular-nums`}>{s.TangTrongKy ? fmtMoney(s.TangTrongKy) : ''}</td>
+                        <td className={`${tdCls} hidden md:table-cell text-right tabular-nums text-emerald-700`}>{s.GiamTrongKy ? fmtMoney(s.GiamTrongKy) : ''}</td>
+                        <td className={`${tdCls} text-right tabular-nums whitespace-nowrap`}>
+                          <span className={`font-bold ${s.CuoiKy > 0 ? '' : 'text-slate-500'}`}>{fmtMoney(s.CuoiKy)}</span>
+                          {s.Status !== 'in_debt' && (
+                            <span className="block">
+                              <Badge tone={s.Status === 'overpaid' ? 'blue' : 'neutral'}>{s.Status === 'overpaid' ? 'Trả dư' : 'Hết nợ'}</Badge>
+                            </span>
                           )}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono text-slate-600">{fmt(s.DauKy)}</td>
-                        <td className="px-3 py-2 text-right font-mono text-slate-800">
-                          {s.TangTrongKy ? fmt(s.TangTrongKy) : <span className="text-slate-300">—</span>}
-                        </td>
-                        <td className="px-3 py-2 text-right font-mono text-emerald-700">
-                          {s.GiamTrongKy ? fmt(s.GiamTrongKy) : <span className="text-slate-300">—</span>}
-                        </td>
-                        <td
-                          className={`px-3 py-2 text-right font-mono font-semibold ${
-                            s.CuoiKy > 0 ? 'text-rose-700' : s.CuoiKy < 0 ? 'text-blue-700' : 'text-slate-500'
-                          }`}
-                        >
-                          {fmt(s.CuoiKy)}
-                        </td>
-                        <td className="px-3 py-2 text-center text-slate-600">
-                          {s.LastImportDate ? fmtDate(s.LastImportDate) : <span className="text-slate-300">—</span>}
-                        </td>
-                        <td className="px-3 py-2 text-center text-slate-600">
-                          {s.LastPaymentDate ? fmtDate(s.LastPaymentDate) : <span className="text-slate-300">—</span>}
-                        </td>
-                        <td className="px-3 py-2 text-center">
-                          <StatusBadge status={s.Status} />
-                        </td>
-                        <td className="px-2 py-1.5 text-center">
+                        <td className={`${tdCls} hidden xl:table-cell tabular-nums text-slate-600`}>{s.LastImportDate ? fmtDate(s.LastImportDate) : ''}</td>
+                        <td className={`${tdCls} hidden xl:table-cell tabular-nums text-slate-600`}>{s.LastPaymentDate ? fmtDate(s.LastPaymentDate) : ''}</td>
+                        <td className="px-3 py-1.5 hidden md:table-cell">
                           {s.CuoiKy > 0 && (
                             <button
-                              title="Lập phiếu chi trả NCC này"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedSupplierId(s.SupplierId);
                                 setCashVoucherOpen(true);
                               }}
-                              className="px-2 py-0.5 rounded border border-slate-300 bg-white text-slate-600 hover:border-[#c8773a] hover:text-[#c8773a] text-[11px] font-medium opacity-70 group-hover:opacity-100 transition"
+                              className={`${btnSecondary} !h-8 ml-auto`}
                             >
                               Trả tiền
                             </button>
@@ -465,119 +367,143 @@ export default function DebtsPage() {
                   })
                 )}
               </tbody>
+              {filteredSuppliers.length > 0 && (
+                <tfoot className={tfootCls}>
+                  <tr className="font-semibold">
+                    <td className={`${tdCls} md:pl-5`}>{filteredSuppliers.length} nhà cung cấp</td>
+                    <td className={`${tdCls} hidden xl:table-cell text-right tabular-nums`}>{fmtMoney(sums.dau)}</td>
+                    <td className={`${tdCls} hidden md:table-cell text-right tabular-nums`}>{fmtMoney(sums.tang)}</td>
+                    <td className={`${tdCls} hidden md:table-cell text-right tabular-nums text-emerald-700`}>{fmtMoney(sums.giam)}</td>
+                    <td className={`${tdCls} text-right tabular-nums font-bold whitespace-nowrap`}>{fmtMoney(sums.cuoi)}</td>
+                    <td colSpan={2} className="hidden xl:table-cell" />
+                    <td className="hidden md:table-cell" />
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
 
-          {/* Sổ chi tiết của NCC đang chọn */}
-          <div className="flex-[48] flex flex-col bg-white overflow-hidden">
-            <div className="flex items-center justify-between gap-3 px-4 py-2 border-b border-slate-200">
-              <div className="flex items-baseline gap-2 min-w-0">
-                <span className="text-[11px] uppercase tracking-wide text-slate-500">Sổ chi tiết</span>
-                <span className="text-sm font-semibold text-slate-900 truncate">
-                  {selectedSupplier?.SupplierName || 'Chưa chọn NCC'}
-                </span>
-              </div>
-              {detailReport && (
-                <div className="flex items-center gap-4 text-xs text-slate-500 whitespace-nowrap">
-                  <span>
-                    Nhập: <strong className="font-mono text-slate-800">{fmt(detailReport.TangTrongKy)}</strong>
-                  </span>
-                  <span>
-                    Trả: <strong className="font-mono text-emerald-700">{fmt(detailReport.GiamTrongKy)}</strong>
-                  </span>
-                  <span>
-                    Còn nợ:{' '}
-                    <strong className={`font-mono ${detailReport.CuoiKy > 0 ? 'text-rose-700' : 'text-slate-800'}`}>
-                      {fmt(detailReport.CuoiKy)} ₫
-                    </strong>
-                  </span>
+          {/* Sổ chi tiết của NCC đang chọn: nửa dưới trên máy tính, toàn màn trên điện thoại */}
+          <section
+            aria-label="Sổ chi tiết"
+            className={`${sheetOpen && selectedSupplier ? 'flex fixed inset-0 z-40' : 'hidden'} md:static md:z-auto md:flex md:flex-[46] flex-col min-h-0 bg-white md:border-t-2 md:border-[#1a0f07]`}
+          >
+            {!selectedSupplier ? (
+              <p className="m-auto p-6 text-[13px] text-slate-500">Chọn một nhà cung cấp ở trên để xem sổ chi tiết.</p>
+            ) : (
+              <>
+                <div className="relative z-20 shrink-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 md:px-5 py-2.5 border-b border-[#efe6db]">
+                  <div className="min-w-0 flex items-start gap-2">
+                    <button className={`${btnIcon} md:hidden`} onClick={() => setSheetOpen(false)} title="Về danh sách" aria-label="Về danh sách">
+                      <span className="rotate-180">
+                        <Icon name="chevronRight" />
+                      </span>
+                    </button>
+                    <div className="min-w-0">
+                      <h2 className="text-[15px] font-extrabold">{selectedSupplier.SupplierName}</h2>
+                      <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                        {selectedSupplier.CuoiKy < 0 ? 'Trả dư' : 'Còn nợ'} {fmtMoney(Math.abs(selectedSupplier.CuoiKy))} ₫ đến {fmtDate(toDate)}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button onClick={() => setCashVoucherOpen(true)} className={btnPrimary}>
+                      <Icon name="pay" /> Trả tiền
+                    </button>
+                    <button onClick={() => setInvoiceModalOpen(true)} className={btnSecondary}>
+                      <Icon name="import" /> Nhập hàng
+                    </button>
+                    <button disabled={!detailReport || detailReport.Transactions.length === 0} onClick={() => setPrintModalOpen(true)} className={btnSecondary}>
+                      <Icon name="print" /> In đối soát
+                    </button>
+                  </div>
                 </div>
-              )}
-            </div>
 
-            <div className="flex-1 overflow-y-auto custom-scrollbar">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="sticky top-0 bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] uppercase tracking-wide">
-                  <tr>
-                    <th className="px-3 py-2 w-8 text-center font-medium">#</th>
-                    <th className="px-3 py-2 w-24 font-medium">Ngày</th>
-                    <th className="px-3 py-2 w-32 font-medium">Số chứng từ</th>
-                    <th className="px-3 py-2 w-24 font-medium">Loại</th>
-                    <th className="px-3 py-2 font-medium">Diễn giải</th>
-                    <th className="px-3 py-2 w-32 text-right font-medium">Nhập hàng</th>
-                    <th className="px-3 py-2 w-32 text-right font-medium">Thanh toán</th>
-                    <th className="px-3 py-2 w-32 text-right font-medium">Còn nợ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {detailLoading ? (
-                    <tr>
-                      <td colSpan={8} className="p-6 text-center text-slate-400">
-                        <div className="flex items-center justify-center gap-2">
-                          <span className="w-4 h-4 border-2 border-slate-300 border-t-[#c8773a] rounded-full animate-spin" />
-                          <span>Đang tải...</span>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : !detailReport ? (
-                    <tr>
-                      <td colSpan={8} className="p-6 text-center text-slate-400">
-                        Chọn một nhà cung cấp ở bảng trên để xem chi tiết.
-                      </td>
-                    </tr>
-                  ) : (
-                    <>
-                      <tr className="bg-slate-50/60 text-slate-500">
-                        <td className="px-3 py-2" />
-                        <td className="px-3 py-2">{fmtDate(detailReport.FromDate)}</td>
-                        <td className="px-3 py-2" colSpan={3}>
-                          Dư nợ đầu kỳ
-                          {!!detailReport.InitialOpeningDebt && detailReport.InitialOpeningDebt > 0 && (
-                            <span className="ml-1.5 text-[11px] text-slate-400">
-                              (khai báo ban đầu {fmt(detailReport.InitialOpeningDebt)} ₫
-                              {detailReport.InitialOpeningDate ? ` ngày ${fmtDate(detailReport.InitialOpeningDate)}` : ''})
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-3 py-2" />
-                        <td className="px-3 py-2" />
-                        <td className="px-3 py-2 text-right font-mono font-semibold text-slate-800">
-                          {fmt(detailReport.DauKy)}
-                        </td>
+                <div className="flex-1 min-h-0 overflow-auto custom-scrollbar">
+                  <table className="w-full text-left text-[13px] border-collapse">
+                    <thead className="sticky top-0 z-10 bg-white text-[#5b4a3b] text-xs border-b border-[#ddd0c1]">
+                      <tr>
+                        <th className={`${subTh} md:pl-5 w-28 hidden md:table-cell`}>Ngày</th>
+                        <th className={`${subTh} md:w-40`}>Chứng từ</th>
+                        <th className={`${subTh} hidden md:table-cell`}>Diễn giải</th>
+                        <th className={`${subTh} w-32 text-right hidden md:table-cell`}>Nhập hàng</th>
+                        <th className={`${subTh} w-32 text-right hidden md:table-cell`}>Thanh toán</th>
+                        <th className={`${subTh} text-right md:hidden`}>Nhập / trả</th>
+                        <th className={`${subTh} md:pr-5 md:w-36 text-right`}>Còn nợ</th>
                       </tr>
-
-                      {detailReport.Transactions.length === 0 ? (
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {!detailReport ? (
                         <tr>
-                          <td colSpan={8} className="p-6 text-center text-slate-400">
-                            Không có phiếu nhập hoặc thanh toán trong kỳ này.
+                          <td colSpan={7} className="p-6 text-center text-slate-500">
+                            {detailLoading ? <Spinner /> : 'Không tải được sổ chi tiết.'}
                           </td>
                         </tr>
                       ) : (
-                        detailReport.Transactions.map((tx, idx) => (
-                          <tr key={tx.Id} className="hover:bg-slate-50">
-                            <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
-                            <td className="px-3 py-2 text-slate-600">{tx.DocDate ? fmtDate(tx.DocDate) : ''}</td>
-                            <td className="px-3 py-2 font-mono font-medium text-slate-800">{tx.DocCode}</td>
-                            <td className="px-3 py-2 text-slate-600">{tx.DocTypeName}</td>
-                            <td className="px-3 py-2 text-slate-700">{tx.Description}</td>
-                            <td className="px-3 py-2 text-right font-mono text-slate-800">
-                              {tx.AmountIncrease > 0 ? fmt(tx.AmountIncrease) : <span className="text-slate-300">—</span>}
+                        <>
+                          <tr className="bg-[#faf6f1] text-slate-600">
+                            <td className="px-3 md:pl-5 py-2 tabular-nums hidden md:table-cell">{fmtDate(detailReport.FromDate)}</td>
+                            <td colSpan={2} className="px-3 py-2">
+                              Dư nợ đầu kỳ
+                              {!!detailReport.InitialOpeningDebt && detailReport.InitialOpeningDebt > 0 && (
+                                <span className="block md:inline md:ml-1.5 text-xs text-slate-500">
+                                  Khai báo ban đầu {fmtMoney(detailReport.InitialOpeningDebt)} ₫
+                                  {detailReport.InitialOpeningDate ? ` ngày ${fmtDate(detailReport.InitialOpeningDate)}` : ''}
+                                </span>
+                              )}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono text-emerald-700">
-                              {tx.AmountDecrease > 0 ? fmt(tx.AmountDecrease) : <span className="text-slate-300">—</span>}
-                            </td>
-                            <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900">
-                              {fmt(tx.RunningBalance)}
-                            </td>
+                            <td colSpan={2} className="hidden md:table-cell" />
+                            <td className="px-3 md:pr-5 py-2 text-right tabular-nums font-semibold text-[#1a0f07]">{fmtMoney(detailReport.DauKy)}</td>
                           </tr>
-                        ))
+                          {detailReport.Transactions.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} className="p-6 text-center text-slate-500">
+                                Không có phiếu nhập hoặc thanh toán trong kỳ này.
+                              </td>
+                            </tr>
+                          ) : (
+                            detailReport.Transactions.map((tx) => (
+                              <tr key={`${tx.DocCode}-${tx.Id}`} className="align-top">
+                                <td className="px-3 md:pl-5 py-2 text-slate-600 tabular-nums hidden md:table-cell">{tx.DocDate ? fmtDate(tx.DocDate) : ''}</td>
+                                <td className="px-3 py-2">
+                                  <span className="font-semibold tabular-nums whitespace-nowrap">{tx.DocCode}</span>
+                                  <span className="block text-xs text-slate-500">
+                                    <span className="md:hidden">{tx.DocDate ? `${fmtDate(tx.DocDate)} · ` : ''}</span>
+                                    {tx.DocTypeName}
+                                  </span>
+                                </td>
+                                <td className="px-3 py-2 text-slate-600 hidden md:table-cell">{tx.Description}</td>
+                                <td className="px-3 py-2 text-right tabular-nums hidden md:table-cell">{tx.AmountIncrease > 0 ? fmtMoney(tx.AmountIncrease) : ''}</td>
+                                <td className="px-3 py-2 text-right tabular-nums text-emerald-700 hidden md:table-cell">{tx.AmountDecrease > 0 ? fmtMoney(tx.AmountDecrease) : ''}</td>
+                                <td className={`px-3 py-2 text-right tabular-nums whitespace-nowrap md:hidden ${tx.AmountIncrease > 0 ? '' : 'text-emerald-700'}`}>
+                                  {tx.AmountIncrease > 0 ? `+${fmtMoney(tx.AmountIncrease)}` : `−${fmtMoney(tx.AmountDecrease)}`}
+                                </td>
+                                <td className="px-3 md:pr-5 py-2 text-right tabular-nums font-semibold">{fmtMoney(tx.RunningBalance)}</td>
+                              </tr>
+                            ))
+                          )}
+                        </>
                       )}
-                    </>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                    </tbody>
+                    {detailReport && detailReport.Transactions.length > 0 && (
+                      <tfoot className={tfootCls}>
+                        <tr className="font-semibold">
+                          <td colSpan={3} className="px-3 md:pl-5 py-2 hidden md:table-cell">
+                            {detailReport.Transactions.length} chứng từ
+                          </td>
+                          <td className="px-3 py-2 md:hidden">Cuối kỳ</td>
+                          <td className="md:hidden" />
+                          <td className="px-3 py-2 text-right tabular-nums hidden md:table-cell">{fmtMoney(detailReport.TangTrongKy)}</td>
+                          <td className="px-3 py-2 text-right tabular-nums text-emerald-700 hidden md:table-cell">{fmtMoney(detailReport.GiamTrongKy)}</td>
+                          <td className="px-3 md:pr-5 py-2 text-right tabular-nums font-bold">{fmtMoney(detailReport.CuoiKy)}</td>
+                        </tr>
+                      </tfoot>
+                    )}
+                  </table>
+                </div>
+              </>
+            )}
+          </section>
         </div>
       </div>
 
@@ -597,9 +523,8 @@ export default function DebtsPage() {
           isOpen={cashVoucherOpen}
           onClose={() => setCashVoucherOpen(false)}
           onSaved={() => {
-            loadDebts();
-            loadUnlinked();
-            toast('Đã ghi nhận phiếu chi thanh toán công nợ thành công', 'success');
+            reload();
+            toast('Đã lưu phiếu chi, công nợ đã cập nhật', 'success');
           }}
           initialType="chi"
           editingVoucher={
@@ -626,8 +551,8 @@ export default function DebtsPage() {
           isOpen={invoiceModalOpen}
           onClose={() => setInvoiceModalOpen(false)}
           onSaved={() => {
-            loadDebts();
-            toast('Đã ghi nhận phiếu nhập kho và cập nhật công nợ thành công', 'success');
+            reload();
+            toast('Đã lưu phiếu nhập. Phiếu chờ duyệt chưa tính vào công nợ', 'success');
           }}
           initialType="in"
           editingInvoice={
@@ -652,10 +577,7 @@ export default function DebtsPage() {
         <UnlinkedDocsModal
           docs={unlinked}
           onClose={() => setUnlinkedOpen(false)}
-          onLinked={() => {
-            loadUnlinked();
-            loadDebts();
-          }}
+          onLinked={reload}
         />
       )}
 
@@ -664,60 +586,9 @@ export default function DebtsPage() {
         <DebtOpeningModal
           isOpen={debtOpeningModalOpen}
           onClose={() => setDebtOpeningModalOpen(false)}
-          onSaved={() => {
-            loadDebts();
-          }}
+          onSaved={reload}
         />
       )}
     </div>
-  );
-}
-
-const inputCls = ui.inputCls;
-const btnSecondary = ui.btnSecondary;
-const btnIcon = ui.btnIcon;
-
-function Kpi({ label, value, hint, tone }: { label: string; value: React.ReactNode; hint: string; tone: string }) {
-  return <ui.Kpi label={label} value={value} hint={hint} tone={tone} />;
-}
-
-function StatusBadge({ status }: { status: SupplierDebtSummary['Status'] }) {
-  const map = {
-    in_debt: { label: 'Còn nợ', cls: 'text-rose-700 bg-rose-50' },
-    overpaid: { label: 'Trả dư', cls: 'text-blue-700 bg-blue-50' },
-    settled: { label: 'Hết nợ', cls: 'text-slate-500 bg-slate-100' },
-  } as const;
-  const { label, cls } = map[status];
-  return <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-medium ${cls}`}>{label}</span>;
-}
-
-// Icon đơn sắc (stroke = currentColor), không dùng thư viện ngoài
-const ICON_PATHS = {
-  pay: ['M3 7h18v10H3z', 'M3 10h18', 'M7 14h3'],
-  import: ['M12 3v12', 'M7 10l5 5 5-5', 'M4 19h16'],
-  edit: ['M4 20h4L19 9l-4-4L4 16z', 'M13 7l4 4'],
-  print: ['M7 9V3h10v6', 'M7 17H4v-7h16v7h-3', 'M7 14h10v7H7z'],
-  download: ['M12 3v12', 'M7 10l5 5 5-5', 'M4 15v5h16v-5'],
-  refresh: ['M20 11a8 8 0 1 0-2.3 5.7', 'M20 4v7h-7'],
-  search: ['M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', 'M20 20l-4-4'],
-};
-
-function Icon({ name }: { name: keyof typeof ICON_PATHS }) {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {ICON_PATHS[name].map((d) => (
-        <path key={d} d={d} />
-      ))}
-    </svg>
   );
 }

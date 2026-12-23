@@ -3,7 +3,7 @@
 import React from 'react';
 import { SupplierDebtDetailReport, CompanyInfo } from '@/types';
 import { toVietnameseWords } from '@/lib/amountInWords';
-import { ceilMoney } from '@/lib/utils';
+import { ceilMoney, fmtDate } from '@/lib/utils';
 
 interface DebtPrintModalProps {
   isOpen: boolean;
@@ -32,9 +32,9 @@ export default function DebtPrintModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 print-modal-overlay">
-      <div className="bg-white text-black w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-lg shadow-xl p-8 print-modal-box">
+      <div className="bg-white text-black w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-lg shadow-xl p-4 md:p-8 print-modal-box">
         {/* Action bar (hidden on print) */}
-        <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-200 print:hidden no-print">
+        <div className="flex flex-wrap gap-3 justify-between items-center mb-6 pb-4 border-b border-gray-200 print:hidden no-print">
           <div className="flex items-center gap-2 text-sm text-gray-600">
             <span>Mẫu in:</span>
             <span className="font-semibold text-gray-900">
@@ -44,13 +44,13 @@ export default function DebtPrintModal({
           <div className="flex items-center gap-3">
             <button
               onClick={handlePrint}
-              className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
+              className="h-9 px-4 bg-[#1a0f07] hover:bg-[#3a2616] text-white text-[13px] font-bold rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
             >
-              <span>In biên bản ngay</span>
+              <span>In biên bản</span>
             </button>
             <button
               onClick={onClose}
-              className="h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 transition-colors"
+              className="h-9 px-4 bg-white hover:bg-slate-50 text-[#1a0f07] border border-[#d6c7b6] text-[13px] font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-colors"
             >
               Đóng
             </button>
@@ -86,8 +86,8 @@ export default function DebtPrintModal({
               BIÊN BẢN ĐỐI SOÁT VÀ XÁC NHẬN CÔNG NỢ
             </h2>
             <p className="italic text-xs text-gray-700 mt-1">
-              (Kỳ đối soát: từ ngày <strong className="font-mono">{report.FromDate}</strong> đến ngày{' '}
-              <strong className="font-mono">{report.ToDate}</strong>)
+              (Kỳ đối soát: từ ngày <strong className="font-mono">{fmtDate(report.FromDate)}</strong> đến ngày{' '}
+              <strong className="font-mono">{fmtDate(report.ToDate)}</strong>)
             </p>
           </div>
 
@@ -151,7 +151,7 @@ export default function DebtPrintModal({
               <tbody>
                 <tr className="bg-gray-50 italic font-semibold">
                   <td className="border border-black p-1.5 text-center">—</td>
-                  <td className="border border-black p-1.5 text-center">{report.FromDate}</td>
+                  <td className="border border-black p-1.5 text-center">{fmtDate(report.FromDate)}</td>
                   <td className="border border-black p-1.5 text-center font-mono">DƯ_ĐẦU_KỲ</td>
                   <td className="border border-black p-1.5">Số dư công nợ chuyển sang đầu kỳ này</td>
                   <td className="border border-black p-1.5 text-right">—</td>
@@ -171,7 +171,7 @@ export default function DebtPrintModal({
                   report.Transactions.map((tx, idx) => (
                     <tr key={idx}>
                       <td className="border border-black p-1.5 text-center">{idx + 1}</td>
-                      <td className="border border-black p-1.5 text-center">{tx.DocDate}</td>
+                      <td className="border border-black p-1.5 text-center">{fmtDate(tx.DocDate)}</td>
                       <td className="border border-black p-1.5 text-center font-mono font-semibold">
                         {tx.DocCode}
                       </td>
