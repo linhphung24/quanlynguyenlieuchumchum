@@ -68,3 +68,9 @@ secrets/
 # Ghi chú / cấu hình Claude Code riêng trên máy
 /CLAUDE.md
 .claude/settings.local.json
+
+# Playwright (kết quả test giao diện)
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

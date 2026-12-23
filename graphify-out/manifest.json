@@ -6,9 +6,9 @@
     "semantic_hash": ""
   },
   ".claude/settings.json": {
-    "mtime": 1794793221.134973,
-    "seen": 1794793255.727389,
-    "ast_hash": "006012ec5a3dce23a1175d927b6408ad",
+    "mtime": 1797992041.981135,
+    "seen": 1797992529.2284791,
+    "ast_hash": "30ebf1dad8beb7416a72700386babc0a",
     "semantic_hash": ""
   },
   "deploy_to_vps.ps1": {
@@ -498,9 +498,9 @@
     "semantic_hash": ""
   },
   "src/app/api/chat/files/[id]/route.ts": {
-    "mtime": 1793173774.4069476,
-    "seen": 1794793255.727389,
-    "ast_hash": "23603dce5538a2945ee4cbfbb0f8478f",
+    "mtime": 1797992342.9429417,
+    "seen": 1797992529.2731931,
+    "ast_hash": "8e4a4866b60ba58a9abf1f9e3a082bdc",
     "semantic_hash": ""
   },
   "src/app/api/chat/orders/[id]/route.ts": {
@@ -1374,9 +1374,9 @@
     "semantic_hash": ""
   },
   "src/lib/chat/files.ts": {
-    "mtime": 1796985195.1609066,
-    "seen": 1796985505.7321224,
-    "ast_hash": "80583de3225d95b25c15769540a17c26",
+    "mtime": 1797992342.9355195,
+    "seen": 1797992529.3589718,
+    "ast_hash": "ed671c35b994924f9630f7b8ff28a830",
     "semantic_hash": ""
   },
   "src/lib/chat/loyalty.ts": {
@@ -2646,9 +2646,9 @@
     "semantic_hash": ""
   },
   "src/components/shop/ShopApp.tsx": {
-    "mtime": 1797338050.2417746,
-    "seen": 1797338106.9013906,
-    "ast_hash": "c158a9ade9ce7d1a55a656aebc88121d",
+    "mtime": 1797992342.943951,
+    "seen": 1797992529.3492033,
+    "ast_hash": "ce17c88c0c25ab044debaba1e6678271",
     "semantic_hash": ""
   },
   "src/components/shop/TrackOrder.tsx": {
@@ -4410,21 +4410,21 @@
     "semantic_hash": ""
   },
   "src/app/gioi-thieu/layout.tsx": {
-    "mtime": 1797523451.582019,
-    "seen": 1797575596.5930297,
-    "ast_hash": "eeb3da7420248612e3cb46f20a70ae45",
+    "mtime": 1797992344.4659429,
+    "seen": 1797992529.313839,
+    "ast_hash": "3e8ecb7bbffab6b5d4282b57680afdc5",
     "semantic_hash": ""
   },
   "src/app/gioi-thieu/page.tsx": {
-    "mtime": 1797654236.8081117,
-    "seen": 1797654329.7202096,
-    "ast_hash": "d17c70a2538372e385687fb9568c1a70",
+    "mtime": 1797992484.0422566,
+    "seen": 1797992529.313839,
+    "ast_hash": "88267f09f92b8bb76acf94bc863f9eb0",
     "semantic_hash": ""
   },
   "src/lib/site/content.ts": {
-    "mtime": 1797305635.8456728,
-    "seen": 1797324154.0593817,
-    "ast_hash": "193398bc15111ee7c5b4a9f25320587b",
+    "mtime": 1797992344.1165614,
+    "seen": 1797992529.3817124,
+    "ast_hash": "a5656dc6b6ad14e5b7081214ccfe210b",
     "semantic_hash": ""
   },
   "src/app/api/shop/legal/route.ts": {
@@ -5151,6 +5151,12 @@
     "mtime": 1797835155.5481832,
     "seen": 1797835300.8646271,
     "ast_hash": "7e7a3fe4ca4f689a51c07d05ea9cb0ec",
+    "semantic_hash": ""
+  },
+  "src/app/gioi-thieu/SiteMenu.tsx": {
+    "mtime": 1797992344.1658106,
+    "seen": 1797992529.313839,
+    "ast_hash": "6dcff212c906b4717d81db032753dfe4",
     "semantic_hash": ""
   },
   "desktop/pos/package-lock.json": {
