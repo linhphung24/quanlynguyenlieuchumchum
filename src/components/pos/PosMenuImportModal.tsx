@@ -424,7 +424,7 @@ export default function PosMenuImportModal({
                 </span>
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-slate-800 truncate">{fileName}</p>
-                  <p className="text-[11px] text-emerald-600 mt-0.5">Đã nạp {parsedRows.length} dòng dữ liệu từ file</p>
+                  <p className="text-xs text-emerald-600 mt-0.5">Đã nạp {parsedRows.length} dòng dữ liệu từ file</p>
                 </div>
               </div>
               <button onClick={() => fileInputRef.current?.click()} className={btnSecondary}>
@@ -459,7 +459,7 @@ export default function PosMenuImportModal({
                 <span className={`font-semibold ${overwrite ? 'text-rose-700' : 'text-slate-800'}`}>
                   Xoá toàn bộ món cũ trong Menu trước khi nhập
                 </span>
-                <p className="text-[11px] text-slate-500 mt-1">
+                <p className="text-xs text-slate-500 mt-1">
                   Toàn bộ món hiện có sẽ bị xoá và thay bằng danh sách trong file Excel.
                 </p>
               </div>
@@ -474,7 +474,7 @@ export default function PosMenuImportModal({
               />
               <div>
                 <span className="font-semibold text-slate-800">Tự tạo mã món (MN-XXXX) nếu trống</span>
-                <p className="text-[11px] text-slate-500 mt-1">Dòng chưa có mã món vẫn được nhập, không bị lỗi trùng mã.</p>
+                <p className="text-xs text-slate-500 mt-1">Dòng chưa có mã món vẫn được nhập, không bị lỗi trùng mã.</p>
               </div>
             </label>
           </div>
@@ -511,16 +511,16 @@ export default function PosMenuImportModal({
                 <tbody className="divide-y divide-slate-100">
                   {filteredRows.map((row) => (
                     <tr key={row.index} className={!row.isValid ? 'bg-rose-50/50' : ''}>
-                      <td className={`${tdCls} text-center text-slate-400 font-mono text-[11px]`}>{row.index}</td>
-                      <td className={`${tdCls} font-mono text-slate-800`}>{row.code}</td>
+                      <td className={`${tdCls} text-center text-slate-400 tabular-nums text-xs`}>{row.index}</td>
+                      <td className={`${tdCls} tabular-nums text-slate-800`}>{row.code}</td>
                       <td className={`${tdCls} text-slate-800`}>
                         <div>{row.name || <span className="text-rose-500 italic">Trống tên món</span>}</div>
-                        {row.barcode && <span className="text-[10px] text-slate-400 font-mono">Mã vạch: {row.barcode}</span>}
+                        {row.barcode && <span className="text-xs text-slate-400 tabular-nums">Mã vạch: {row.barcode}</span>}
                       </td>
                       <td className={tdCls}>{row.category}</td>
                       <td className={`${tdCls} text-center`}>{row.unit}</td>
-                      <td className={`${tdCls} text-right font-mono font-semibold text-slate-800`}>{fmtPrice(row.price)}</td>
-                      <td className={`${tdCls} text-right font-mono text-slate-500`}>
+                      <td className={`${tdCls} text-right tabular-nums font-semibold text-slate-800`}>{fmtPrice(row.price)}</td>
+                      <td className={`${tdCls} text-right tabular-nums text-slate-500`}>
                         {row.costPrice > 0 ? fmtPrice(row.costPrice) : '-'}
                       </td>
                       <td className={`${tdCls} text-center`}>
@@ -536,7 +536,7 @@ export default function PosMenuImportModal({
                             ))}
                           </div>
                         ) : (
-                          <span className="text-emerald-600 text-[11px] flex items-center gap-1">
+                          <span className="text-emerald-600 text-xs flex items-center gap-1">
                             <Icon name="check" size={12} /> Hợp lệ
                           </span>
                         )}

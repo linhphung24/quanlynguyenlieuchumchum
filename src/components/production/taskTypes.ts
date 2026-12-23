@@ -36,12 +36,12 @@ export interface TransferDiscrepancy {
 }
 export const SHORTAGE_LABELS: Record<string, string> = {
   loss: 'Hao hụt / hỏng khi vận chuyển (ghi sổ hủy ở kho đi)',
-  return: 'Kho đi chưa gửi đủ — số thiếu trả lại kho đi',
-  found: 'Cửa hàng đếm sót — cộng thêm vào kho đến',
+  return: 'Kho đi chưa gửi đủ, số thiếu trả lại kho đi',
+  found: 'Cửa hàng đếm sót, cộng thêm vào kho đến',
 };
 export const SURPLUS_LABELS: Record<string, string> = {
-  source: 'Kho đi gửi thừa — trừ thêm kho đi',
-  dest: 'Cửa hàng đếm nhầm — trừ lại kho đến',
+  source: 'Kho đi gửi thừa, trừ thêm kho đi',
+  dest: 'Cửa hàng đếm nhầm, trừ lại kho đến',
 };
 
 // ── Quy trình (khớp src/lib/production/workflows.ts) ──

@@ -224,7 +224,7 @@ export default function ShopCakesTab({ canEdit, defaultLeadDays }: { canEdit: bo
       {/* Danh mục */}
       <aside className="md:w-64 shrink-0 border-b md:border-b-0 md:border-r border-slate-200 bg-white flex flex-col min-h-0">
         <div className="px-3 py-2 flex items-center justify-between border-b border-slate-100">
-          <span className="text-[11px] uppercase tracking-wide text-slate-500">Danh mục bánh đặt</span>
+          <span className="text-sm font-extrabold text-[#1a0f07]">Danh mục bánh đặt</span>
           {canEdit && (
             <button className={rowIconBtn} title="Thêm danh mục" onClick={() => setCatForm({ id: null, name: '', description: '', isActive: true })}>
               <Icon name="plus" />
@@ -268,7 +268,7 @@ export default function ShopCakesTab({ canEdit, defaultLeadDays }: { canEdit: bo
             </li>
           )}
         </ul>
-        <p className="px-3 py-2 text-[10px] text-slate-400 border-t border-slate-100">
+        <p className="px-3 py-2 text-xs text-slate-400 border-t border-slate-100">
           Danh mục ẩn (gạch ngang) và mẫu của nó không hiện trên web. Danh mục chưa có mẫu đang hiện cũng không hiện.
         </p>
       </aside>
@@ -301,12 +301,12 @@ export default function ShopCakesTab({ canEdit, defaultLeadDays }: { canEdit: bo
                           <Icon name="image" size={28} />
                         </span>
                       )}
-                      {d.Images.length > 1 && <span className="absolute right-1.5 bottom-1.5 text-[10px] bg-black/50 text-white px-1.5 rounded">{d.Images.length} ảnh</span>}
+                      {d.Images.length > 1 && <span className="absolute right-1.5 bottom-1.5 text-xs bg-black/50 text-white px-1.5 rounded">{d.Images.length} ảnh</span>}
                     </button>
                     <div className="p-2.5 flex-1 flex flex-col gap-1 text-xs">
                       <div className="flex items-start justify-between gap-1">
                         <span className="font-medium text-slate-900 leading-snug">{d.Name}</span>
-                        {d.Code && <span className="text-[10px] text-slate-400 shrink-0">{d.Code}</span>}
+                        {d.Code && <span className="text-xs text-slate-400 shrink-0">{d.Code}</span>}
                       </div>
                       <span className="text-slate-500">{d.CategoryId ? catName.get(d.CategoryId) || '—' : 'Chưa phân loại'}</span>
                       <span className="text-slate-800 tabular-nums">
@@ -403,8 +403,8 @@ export default function ShopCakesTab({ canEdit, defaultLeadDays }: { canEdit: bo
       {form && (
         <Modal
           width="max-w-3xl"
-          title={form.id ? `Sửa mẫu — ${form.name}` : 'Thêm mẫu bánh đặt'}
-          subtitle="Khách chọn mẫu → size (giá) → vị → ngày nhận. Bếp nhận việc kèm ảnh mẫu."
+          title={form.id ? `Sửa mẫu: ${form.name}` : 'Thêm mẫu bánh đặt'}
+          subtitle="Khách chọn mẫu, size, vị rồi ngày nhận. Bếp nhận việc kèm ảnh mẫu."
           onClose={() => setForm(null)}
           footer={
             <>
@@ -432,7 +432,7 @@ export default function ShopCakesTab({ canEdit, defaultLeadDays }: { canEdit: bo
               <div className="sm:col-span-3">
                 <label className={labelCls}>Danh mục</label>
                 <select className={fieldCls} value={form.categoryId} onChange={(e) => setF('categoryId', e.target.value ? Number(e.target.value) : '')}>
-                  <option value="">— Chưa phân loại —</option>
+                  <option value="">Chưa phân loại</option>
                   {cats.map((c) => (
                     <option key={c.Id} value={c.Id}>
                       {c.Name}
@@ -458,14 +458,14 @@ export default function ShopCakesTab({ canEdit, defaultLeadDays }: { canEdit: bo
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className={labelCls + ' mb-0'}>Ảnh mẫu (ảnh đầu tiên là ảnh bìa, tối đa 12)</label>
-                {uploading > 0 && <span className="text-[11px] text-slate-500">Đang tải {uploading} ảnh...</span>}
+                {uploading > 0 && <span className="text-xs text-slate-500">Đang tải {uploading} ảnh...</span>}
               </div>
               <div className="flex flex-wrap gap-2">
                 {form.images.map((url, i) => (
                   <div key={url} className="relative h-24 w-24 rounded border border-slate-200 overflow-hidden group">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={url} alt="" className="h-full w-full object-cover" />
-                    {i === 0 && <span className="absolute left-1 top-1 text-[9px] bg-[#c8773a] text-white px-1 rounded">Bìa</span>}
+                    {i === 0 && <span className="absolute left-1 top-1 text-xs bg-[#1a0f07] text-white px-1 rounded">Bìa</span>}
                     <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/50 opacity-0 group-hover:opacity-100">
                       <button
                         type="button"
@@ -486,7 +486,7 @@ export default function ShopCakesTab({ canEdit, defaultLeadDays }: { canEdit: bo
                   <button
                     type="button"
                     onClick={() => fileRef.current?.click()}
-                    className="h-24 w-24 rounded border border-dashed border-slate-300 text-slate-400 hover:text-slate-700 hover:border-slate-400 flex flex-col items-center justify-center gap-1 text-[11px]"
+                    className="h-24 w-24 rounded border border-dashed border-slate-300 text-slate-400 hover:text-slate-700 hover:border-slate-400 flex flex-col items-center justify-center gap-1 text-xs"
                   >
                     <Icon name="upload" size={18} /> Thêm ảnh
                   </button>
@@ -499,7 +499,7 @@ export default function ShopCakesTab({ canEdit, defaultLeadDays }: { canEdit: bo
               <label className={labelCls}>Size & giá *</label>
               <div className="border border-slate-200 rounded overflow-hidden">
                 <table className="w-full text-xs">
-                  <thead className="bg-slate-50 text-slate-500 text-[11px]">
+                  <thead className="bg-slate-50 text-slate-500 text-xs">
                     <tr>
                       <th className="px-2 py-1.5 text-left font-medium">Size</th>
                       <th className="px-2 py-1.5 text-left font-medium">Ghi chú (số người, kích thước)</th>

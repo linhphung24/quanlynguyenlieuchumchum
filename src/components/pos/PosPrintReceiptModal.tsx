@@ -356,7 +356,7 @@ export default function PosPrintReceiptModal({
 
             {!isPaid && (
               <div className="py-2 border-b border-dashed border-slate-400 text-center text-[11px] font-semibold italic">
-                Chưa thanh toán — phiếu không có giá trị thanh toán
+                Chưa thanh toán, phiếu không có giá trị thanh toán
               </div>
             )}
 

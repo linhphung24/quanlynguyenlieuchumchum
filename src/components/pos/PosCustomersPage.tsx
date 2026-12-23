@@ -351,7 +351,7 @@ export default function PosCustomersPage() {
         <Kpi
           label={`Sinh nhật tháng ${currentMonth}`}
           value={stats.birthdayThisMonth}
-          hint={filterBirthdayMonth ? 'Đang lọc — bấm để bỏ lọc' : 'Bấm để lọc'}
+          hint={filterBirthdayMonth ? 'Đang lọc, bấm để bỏ lọc' : 'Bấm để lọc'}
           active={filterBirthdayMonth}
           onClick={() => setFilterBirthdayMonth(!filterBirthdayMonth)}
         />
@@ -359,7 +359,7 @@ export default function PosCustomersPage() {
 
       {/* Bảng khách hàng */}
       <div className="flex-1 overflow-auto custom-scrollbar bg-white">
-        <table className="w-full text-left text-xs">
+        <table className="w-full min-w-[64rem] text-left text-[13px]">
           <thead className={theadCls}>
             <tr>
               <th className={`${thCls} text-center w-12`}>#</th>
@@ -390,25 +390,25 @@ export default function PosCustomersPage() {
             ) : (
               customers.map((c, idx) => (
                 <tr key={c.Id} className="hover:bg-slate-50" onDoubleClick={() => handleOpenDetail(c)}>
-                  <td className={`${tdCls} text-center font-mono text-slate-400`}>{idx + 1}</td>
-                  <td className={`${tdCls} font-mono font-semibold text-slate-800`}>{c.CustomerCode}</td>
+                  <td className={`${tdCls} text-center tabular-nums text-slate-400`}>{idx + 1}</td>
+                  <td className={`${tdCls} tabular-nums font-semibold text-slate-800`}>{c.CustomerCode}</td>
                   <td className={tdCls}>
                     <div className="font-semibold text-slate-900 flex items-center gap-1.5">
                       <span>{c.Name}</span>
                       {!c.IsActive && <Badge tone="red">Ngưng HĐ</Badge>}
                     </div>
-                    {c.Address && <span className="text-[11px] text-slate-400 block truncate max-w-xs">{c.Address}</span>}
+                    {c.Address && <span className="text-xs text-slate-400 block truncate max-w-xs">{c.Address}</span>}
                   </td>
-                  <td className={`${tdCls} font-mono text-slate-800`}>{c.Phone}</td>
+                  <td className={`${tdCls} tabular-nums text-slate-800`}>{c.Phone}</td>
                   <td className={tdCls}>{getRankBadge(c.Rank)}</td>
-                  <td className={`${tdCls} text-right font-mono font-semibold text-[#a35f2c]`}>
+                  <td className={`${tdCls} text-right tabular-nums font-semibold text-[#a35f2c]`}>
                     {c.Points.toLocaleString('vi-VN')}
                   </td>
-                  <td className={`${tdCls} text-right font-mono text-slate-800`}>{fmtVnd(c.TotalSpent)} đ</td>
+                  <td className={`${tdCls} text-right tabular-nums text-slate-800`}>{fmtVnd(c.TotalSpent)} đ</td>
                   <td className={`${tdCls} text-center text-slate-600`}>
                     {c.Birthday ? fmtDate(c.Birthday) : <span className="text-slate-300">-</span>}
                   </td>
-                  <td className={`${tdCls} text-slate-500 text-[11px] max-w-xs truncate`}>{c.Notes || '-'}</td>
+                  <td className={`${tdCls} text-slate-500 text-xs max-w-xs truncate`}>{c.Notes || '-'}</td>
                   <td className={`${tdCls} text-center`}>
                     <div className="flex items-center justify-center gap-0.5">
                       <button onClick={() => handleOpenDetail(c)} title="Xem lịch sử mua hàng & tích điểm" className={rowIconBtn}>
@@ -448,7 +448,7 @@ export default function PosCustomersPage() {
                     placeholder="Tự động sinh (KHxxxx)"
                     value={formData.CustomerCode}
                     onChange={(e) => setFormData({ ...formData, CustomerCode: e.target.value })}
-                    className={`${fieldCls} font-mono`}
+                    className={`${fieldCls} tabular-nums`}
                   />
                 </div>
                 <div>
@@ -491,7 +491,7 @@ export default function PosCustomersPage() {
                     placeholder="0912xxxxxx"
                     value={formData.Phone}
                     onChange={(e) => setFormData({ ...formData, Phone: e.target.value })}
-                    className={`${fieldCls} font-mono`}
+                    className={`${fieldCls} tabular-nums`}
                   />
                 </div>
                 <div>
@@ -535,9 +535,9 @@ export default function PosCustomersPage() {
                     placeholder="0"
                     value={formData.Points || ''}
                     onChange={(e) => setFormData({ ...formData, Points: Number(e.target.value) || 0 })}
-                    className={`${fieldCls} font-mono`}
+                    className={`${fieldCls} tabular-nums`}
                   />
-                  <span className="text-[11px] text-slate-400 mt-0.5 block">Điểm tặng sẵn khi mở thẻ thành viên mới</span>
+                  <span className="text-xs text-slate-400 mt-0.5 block">Điểm tặng sẵn khi mở thẻ thành viên mới</span>
                 </div>
               )}
 
@@ -588,7 +588,7 @@ export default function PosCustomersPage() {
             <div className="p-5 space-y-3">
               <div className="px-3 py-2 bg-[#fdf6ec] rounded-md border border-[#f0dcc6] flex items-center justify-between">
                 <span className="text-xs text-slate-600">Điểm hiện tại</span>
-                <span className="font-semibold font-mono text-sm text-[#a35f2c]">{adjustTargetCustomer.Points} điểm</span>
+                <span className="font-semibold tabular-nums text-sm text-[#a35f2c]">{adjustTargetCustomer.Points} điểm</span>
               </div>
 
               <div>
@@ -632,7 +632,7 @@ export default function PosCustomersPage() {
                   placeholder="Ví dụ: 50"
                   value={adjustPoints}
                   onChange={(e) => setAdjustPoints(e.target.value === '' ? '' : Number(e.target.value))}
-                  className={`${fieldCls} font-mono font-semibold`}
+                  className={`${fieldCls} tabular-nums font-semibold`}
                 />
               </div>
 
@@ -713,18 +713,18 @@ export default function PosCustomersPage() {
                     <div key={ord.Id} className="px-3 py-2 flex items-center justify-between gap-3 text-xs">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold font-mono text-slate-900">#{ord.OrderCode}</span>
+                          <span className="font-semibold tabular-nums text-slate-900">#{ord.OrderCode}</span>
                           <Badge>{ord.OrderType === 'dine_in' ? `Tại bàn: ${ord.TableName || 'Bàn'}` : 'Mang về'}</Badge>
-                          <span className="text-[11px] text-slate-400">{new Date(ord.CreatedAt).toLocaleString('vi-VN')}</span>
+                          <span className="text-xs text-slate-400">{new Date(ord.CreatedAt).toLocaleString('vi-VN')}</span>
                         </div>
                         {ord.Note && (
-                          <p className="text-[11px] text-slate-500 mt-1 whitespace-pre-wrap">Ghi chú: {ord.Note}</p>
+                          <p className="text-xs text-slate-500 mt-1 whitespace-pre-wrap">Ghi chú: {ord.Note}</p>
                         )}
                       </div>
                       <div className="text-right whitespace-nowrap">
-                        <span className="font-semibold text-slate-900 block font-mono">{fmtVnd(ord.FinalAmount)} đ</span>
+                        <span className="font-semibold text-slate-900 block tabular-nums">{fmtVnd(ord.FinalAmount)} đ</span>
                         {Number(ord.PointsEarned) > 0 && (
-                          <span className="text-[11px] text-emerald-600 block">+{ord.PointsEarned} điểm</span>
+                          <span className="text-xs text-emerald-600 block">+{ord.PointsEarned} điểm</span>
                         )}
                       </div>
                     </div>
@@ -739,18 +739,18 @@ export default function PosCustomersPage() {
                   <div key={log.Id} className="px-3 py-2 flex items-center justify-between gap-3 text-xs">
                     <div className="min-w-0">
                       <div className="font-medium text-slate-800">{log.Reason}</div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">
+                      <div className="text-xs text-slate-400 mt-0.5">
                         {new Date(log.CreatedAt).toLocaleString('vi-VN')}
                         {log.CreatedBy && ` · ${log.CreatedBy}`}
                       </div>
                     </div>
                     <div className="text-right whitespace-nowrap">
                       <span
-                        className={`font-semibold font-mono block ${log.PointDelta > 0 ? 'text-emerald-600' : 'text-rose-600'}`}
+                        className={`font-semibold tabular-nums block ${log.PointDelta > 0 ? 'text-emerald-600' : 'text-rose-600'}`}
                       >
                         {log.PointDelta > 0 ? `+${log.PointDelta}` : log.PointDelta} điểm
                       </span>
-                      <span className="text-[11px] text-slate-400 font-mono">Số dư: {log.CurrentPoints}</span>
+                      <span className="text-xs text-slate-400 tabular-nums">Số dư: {log.CurrentPoints}</span>
                     </div>
                   </div>
                 ))}

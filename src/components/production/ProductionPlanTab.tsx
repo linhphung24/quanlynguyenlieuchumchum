@@ -118,7 +118,7 @@ export default function ProductionPlanTab() {
       <p className="text-[12px] text-slate-500">
         Dự báo = 60% trung bình các ngày cùng thứ (4 tuần) + 40% trung bình 7 ngày gần nhất, giảm bớt nếu hủy nhiều. Nên làm = dự báo − số còn dùng được
         trong ngày đó{target === 'tomorrow' ? ' (đã trừ phần ước bán nốt hôm nay)' : ''}. Chỉ tính món đã từng nhập kho thành phẩm; ngày hết hàng sớm bị
-        tính thấp hơn nhu cầu thật — sửa số trước khi lên việc.
+        tính thấp hơn nhu cầu thật. Sửa số trước khi lên việc.
       </p>
 
       {plan?.insight && <div className="rounded-xl bg-white px-4 py-3 text-[13px] whitespace-pre-wrap text-slate-800">{plan.insight}</div>}
@@ -176,7 +176,7 @@ export default function ProductionPlanTab() {
               {!rows.length && (
                 <tr>
                   <td colSpan={8} className="px-3 py-8 text-center text-slate-500">
-                    {plan?.rows.length ? 'Không có món nào cần làm thêm — bỏ tick "Chỉ món nên làm" để xem tất cả' : 'Chưa có món nào theo dõi tồn kho thành phẩm'}
+                    {plan?.rows.length ? 'Không có món nào cần làm thêm. Bỏ tick "Chỉ món nên làm" để xem tất cả' : 'Chưa có món nào theo dõi tồn kho thành phẩm'}
                   </td>
                 </tr>
               )}

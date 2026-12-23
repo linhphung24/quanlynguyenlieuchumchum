@@ -130,7 +130,7 @@ export default function ShopCustomersTab({ canEdit }: { canEdit: boolean }) {
       <section className="flex-1 min-w-0 flex flex-col min-h-0">
         <div className="px-4 py-2 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <SearchInput value={search} onChange={setSearch} placeholder="Tìm tên, SĐT, email..." />
-          <span className="text-[11px] text-slate-500">
+          <span className="text-xs text-slate-500">
             {list ? `${list.length} tài khoản` : ''} · Khách tự đăng ký bằng SĐT (xác minh mã qua Zalo). Mỗi tài khoản gắn 1 khách trong mục Khách hàng (tích điểm).
           </span>
         </div>
@@ -138,7 +138,7 @@ export default function ShopCustomersTab({ canEdit }: { canEdit: boolean }) {
           {!list ? (
             <Spinner />
           ) : (
-            <table className="w-full text-xs">
+            <table className="w-full min-w-[46rem] text-[13px]">
               <thead className={theadCls}>
                 <tr>
                   <th className={thCls + ' text-left'}>Khách</th>
@@ -217,7 +217,7 @@ export default function ShopCustomersTab({ canEdit }: { canEdit: boolean }) {
             </div>
           )}
           <div className="flex-1 overflow-auto custom-scrollbar">
-            <div className="px-4 pt-3 pb-1 text-[11px] uppercase tracking-wide text-slate-500">Lịch sử đơn (web + đơn chat của khách nếu đã xác minh)</div>
+            <div className="px-4 pt-3 pb-1 text-sm font-extrabold text-[#1a0f07]">Đơn đã đặt</div>
             {!orders ? (
               <Spinner />
             ) : orders.length === 0 ? (
@@ -253,7 +253,7 @@ export default function ShopCustomersTab({ canEdit }: { canEdit: boolean }) {
 
       {resetFor && (
         <Modal
-          title={`Đặt lại mật khẩu — ${resetFor.FullName}`}
+          title={`Đặt lại mật khẩu: ${resetFor.FullName}`}
           subtitle={`${resetFor.Phone} · khách bị đăng xuất khỏi mọi máy`}
           onClose={() => setResetFor(null)}
           footer={
@@ -265,7 +265,7 @@ export default function ShopCustomersTab({ canEdit }: { canEdit: boolean }) {
                 className={btnPrimary}
                 disabled={busy || newPw.length < 6}
                 onClick={async () => {
-                  if (await act({ action: 'reset_password', id: resetFor.Id, password: newPw }, 'Đã đặt lại mật khẩu — báo khách mật khẩu mới')) setResetFor(null);
+                  if (await act({ action: 'reset_password', id: resetFor.Id, password: newPw }, 'Đã đặt lại. Nhớ báo khách mật khẩu mới')) setResetFor(null);
                 }}
               >
                 Lưu mật khẩu
@@ -276,7 +276,7 @@ export default function ShopCustomersTab({ canEdit }: { canEdit: boolean }) {
           <div className="p-4 space-y-2">
             <label className={labelCls}>Mật khẩu mới (≥ 6 ký tự)</label>
             <input className={inputCls} autoFocus value={newPw} onChange={(e) => setNewPw(e.target.value)} />
-            <p className="text-[11px] text-slate-500">Khách có thể tự đặt lại bằng mã Zalo ("Quên mật khẩu?"). Chỉ dùng khi khách không nhận được mã — chỉ báo mật khẩu cho đúng chủ số điện thoại.</p>
+            <p className="text-xs text-slate-500">Khách có thể tự đặt lại bằng mã Zalo ("Quên mật khẩu?"). Chỉ dùng khi khách không nhận được mã, chỉ báo mật khẩu cho đúng chủ số điện thoại.</p>
           </div>
         </Modal>
       )}

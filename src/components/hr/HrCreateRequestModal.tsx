@@ -168,7 +168,7 @@ export default function HrCreateRequestModal({ onClose, onSaved }: { onClose: ()
             <div>
               <label className={labelCls}>Nhân viên *</label>
               <select className={fieldCls} value={userId} onChange={(e) => setUserId(Number(e.target.value))}>
-                <option value={0}>— Chọn nhân viên —</option>
+                <option value={0}>Chọn nhân viên</option>
                 {emps.map((e) => (
                   <option key={e.UserId} value={e.UserId}>
                     {e.Name}
@@ -269,7 +269,7 @@ export default function HrCreateRequestModal({ onClose, onSaved }: { onClose: ()
             <div>
               <label className={labelCls}>{type === 'shift_change' ? 'Đổi sang ca *' : 'Ca (không bắt buộc)'}</label>
               <select className={fieldCls} value={shiftId} onChange={(e) => setShiftId(Number(e.target.value))}>
-                <option value={0}>{type === 'shift_change' ? '— Chọn ca —' : 'Tự xác định theo giờ'}</option>
+                <option value={0}>{type === 'shift_change' ? 'Chọn ca' : 'Tự xác định theo giờ'}</option>
                 {(type === 'missing_punch' && empShifts.length ? empShifts : shifts).map((s) => (
                   <option key={s.Id} value={s.Id}>
                     {shiftLabel(s)}

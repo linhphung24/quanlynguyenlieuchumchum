@@ -224,7 +224,7 @@ export default function PosOrderDrawer({
   const confirmFgStock = useCallback(
     (menuItemId: number, name: string, newQty: number) => {
       if (shiftOpen === false) {
-        showNotice('Chưa mở ca bán hàng — mở ca trước khi bán');
+        showNotice('Chưa mở ca bán hàng. Mở ca trước khi bán');
         return false;
       }
       const s = fgStock[menuItemId];
@@ -461,7 +461,7 @@ export default function PosOrderDrawer({
         if (u.status === 'reserved') {
           playBarcodeErrorBeep();
           const at = u.deliveryAt ? new Date(u.deliveryAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
-          triggerScanFeedback(`Bánh ${code} ĐÃ ĐƯỢC ĐẶT TRÊN WEB (${u.orderCode || ''}) — không bán được`, 'error');
+          triggerScanFeedback(`Bánh ${code} ĐÃ ĐƯỢC ĐẶT TRÊN WEB (${u.orderCode || ''}), không bán được`, 'error');
           window.alert(
             `BÁNH NÀY ĐÃ ĐƯỢC KHÁCH ĐẶT TRÊN WEB\n\n${u.itemName} · tem ${code}\nĐơn ${u.orderCode || '?'}${u.customerName ? ` · ${u.customerName}` : ''}${at ? ` · nhận ${at}` : ''}\n\n` +
               'Hãy để lại chiếc bánh này cho khách đặt và lấy chiếc khác.\nNếu khách tại quầy vẫn muốn lấy chiếc này, phải HUỶ đơn web trước (POS → Đơn đặt hàng) rồi quét lại.'
@@ -470,12 +470,12 @@ export default function PosOrderDrawer({
         }
         if (d.otherStore && u.status === 'available') {
           playBarcodeErrorBeep();
-          triggerScanFeedback(`Bánh ${code} đang ở ${d.otherStore} — chưa chuyển đến cửa hàng này, không bán được`, 'error');
+          triggerScanFeedback(`Bánh ${code} đang ở ${d.otherStore}, chưa chuyển đến cửa hàng này, không bán được`, 'error');
           return;
         }
         if (u.status !== 'available') {
           playBarcodeErrorBeep();
-          triggerScanFeedback(`Tem ${code} ${u.status === 'sold' ? 'đã bán rồi' : 'đã gỡ khỏi quầy'} — kiểm tra lại bánh`, 'error');
+          triggerScanFeedback(`Tem ${code} ${u.status === 'sold' ? 'đã bán rồi' : 'đã gỡ khỏi quầy'}. Kiểm tra lại bánh`, 'error');
           return;
         }
         const prod = products.find((p) => p.Id === u.menuItemId);
@@ -1121,7 +1121,7 @@ export default function PosOrderDrawer({
               chk.unitConflicts
                 .map((x: any) =>
                   x.status === 'reserved'
-                    ? `• ${x.itemName} (tem ${x.code}): ĐÃ ĐƯỢC ĐẶT TRÊN WEB — đơn ${x.orderCode || '?'}${x.customerName ? ` (${x.customerName})` : ''}`
+                    ? `• ${x.itemName} (tem ${x.code}): ĐÃ ĐƯỢC ĐẶT TRÊN WEB, đơn ${x.orderCode || '?'}${x.customerName ? ` (${x.customerName})` : ''}`
                     : `• ${x.itemName} (tem ${x.code}): ${x.status === 'sold' ? 'đã bán' : 'đã gỡ khỏi quầy'}`
                 )
                 .join('\n') +
@@ -1376,7 +1376,7 @@ export default function PosOrderDrawer({
                           <span className="text-base font-bold tabular-nums whitespace-nowrap">{vnd(p.SellPrice || p.CostPrice || 0)}</span>
                           {fg ? (
                             <span
-                              title={`Tồn ${fg.onHand}${fg.reserved ? ` · giữ cho đơn đặt ${fg.reserved}` : ''} — dùng chung với web`}
+                              title={`Tồn ${fg.onHand}${fg.reserved ? ` · giữ cho đơn đặt ${fg.reserved}` : ''}, dùng chung với web`}
                               className={`text-xs font-bold whitespace-nowrap ${
                                 fgLeft! <= 0 ? 'text-rose-800' : fgLeft! <= 2 ? 'text-amber-800' : 'text-slate-600'
                               }`}
@@ -1523,7 +1523,7 @@ export default function PosOrderDrawer({
                 type="button"
                 onClick={() => setBuyerDraft(einvoiceBuyer || { fullName: customerName || '' })}
                 className={infoBtnCls(!!einvoiceBuyer, false)}
-                title={einvoiceBuyer ? `${einvoiceBuyer.legalName} — MST ${einvoiceBuyer.taxCode}` : 'Hóa đơn công ty (nhập MST)'}
+                title={einvoiceBuyer ? `${einvoiceBuyer.legalName}, MST ${einvoiceBuyer.taxCode}` : 'Hóa đơn công ty (nhập MST)'}
               >
                 <Icon name="receipt" size={16} />
                 <span className="truncate">{einvoiceBuyer?.taxCode || 'Hóa đơn'}</span>

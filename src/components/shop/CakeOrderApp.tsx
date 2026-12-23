@@ -152,8 +152,7 @@ export default function CakeOrderApp() {
       <ShopTopBar shopName={shop.name} account={account} active="cakes" />
 
       <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-6">
-        <p className="text-[11px] uppercase tracking-[0.25em] text-[#c8773a] font-semibold mb-3">Đặt bánh theo mẫu</p>
-        <h1 className={`${SERIF} text-3xl sm:text-5xl font-semibold leading-[1.08] tracking-tight max-w-3xl`}>Chọn mẫu, chọn size — tiệm làm riêng cho bạn</h1>
+        <h1 className={`${SERIF} text-3xl sm:text-5xl font-semibold leading-[1.08] tracking-tight max-w-3xl`}>Chọn mẫu bạn thích, tiệm làm riêng cho bạn</h1>
         <p className="mt-4 text-sm text-[#5c4a3a] max-w-2xl leading-relaxed">
           Bánh làm mới theo đơn. Cần chuẩn bị ít nhất {shop.timing.leadHoursSmall} tiếng với bánh từ {kPrice(shop.timing.priceThreshold)} trở xuống,{' '}
           {shop.timing.leadHoursLarge} tiếng với bánh trên {kPrice(shop.timing.priceThreshold)}; nhận bánh {shop.timing.from} – {shop.timing.to}
@@ -185,7 +184,7 @@ export default function CakeOrderApp() {
                 ))}
               </div>
               <div className="relative sm:w-64">
-                <SIcon name="search" size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#a8988a]" />
+                <SIcon name="search" size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7a6a5b]" />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -213,13 +212,13 @@ export default function CakeOrderApp() {
                           <SIcon name="cake" size={48} />
                         </span>
                       )}
-                      {d.featured && <span className="absolute left-3 top-3 text-[11px] px-2.5 py-1 rounded-full bg-white/90 text-[#9a5a2a] font-medium">Nổi bật</span>}
+                      {d.featured && <span className="absolute left-3 top-3 text-xs px-2.5 py-1 rounded-full bg-white/90 text-[#9a5a2a] font-medium">Nổi bật</span>}
                     </div>
                     <p className="mt-3 text-sm font-medium leading-snug">{d.name}</p>
                     <p className="mt-0.5 text-sm text-[#5c4a3a] tabular-nums">
                       {d.sizes.length > 1 ? 'Từ ' : ''}
                       {vnd(d.fromPrice)}
-                      {d.code && <span className="text-xs text-[#a8988a]"> · {d.code}</span>}
+                      {d.code && <span className="text-xs text-[#7a6a5b]"> · {d.code}</span>}
                     </p>
                   </button>
                 ))}
@@ -329,11 +328,11 @@ function DesignDrawer({
                   <p className="mt-2 text-xs text-[#8a7a6b]">
                     {design.leadDays > 0
                       ? `Đặt trước ít nhất ${design.leadDays} ngày`
-                      : `Chuẩn bị ít nhất ${shop.timing.leadHoursSmall} tiếng (bánh ≤ ${kPrice(shop.timing.priceThreshold)}) / ${shop.timing.leadHoursLarge} tiếng (bánh đắt hơn) · nhận ${shop.timing.from} – ${shop.timing.to}`}
+                      : `Chuẩn bị ít nhất ${shop.timing.leadHoursSmall} tiếng với bánh tới ${kPrice(shop.timing.priceThreshold)}, ${shop.timing.leadHoursLarge} tiếng với bánh đắt hơn. Nhận từ ${shop.timing.from} đến ${shop.timing.to}`}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8a7a6b] mb-3">Size</p>
+                  <p className="text-sm font-semibold text-[#1a0f07] mb-3">Size</p>
                   <div className="grid grid-cols-2 gap-2">
                     {design.sizes.map((s) => (
                       <button
@@ -352,7 +351,7 @@ function DesignDrawer({
                 </div>
                 {design.flavors.length > 0 && (
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8a7a6b] mb-3">Vị bánh</p>
+                    <p className="text-sm font-semibold text-[#1a0f07] mb-3">Vị bánh</p>
                     <div className="flex flex-wrap gap-2">
                       {design.flavors.map((f) => (
                         <button
@@ -367,7 +366,7 @@ function DesignDrawer({
                   </div>
                 )}
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8a7a6b]">Số lượng</p>
+                  <p className="text-sm font-semibold text-[#1a0f07]">Số lượng</p>
                   <div className="flex items-center rounded-full border border-[#ece4d8] bg-white">
                     <button onClick={() => setQty(Math.max(1, qty - 1))} className="h-10 w-10 flex items-center justify-center disabled:opacity-30" disabled={qty <= 1} aria-label="Bớt">
                       <SIcon name="minus" size={16} />
@@ -535,7 +534,7 @@ function OrderForm({
     }
   };
 
-  const label = 'text-xs font-semibold uppercase tracking-[0.15em] text-[#8a7a6b] mb-3';
+  const label = 'text-sm font-semibold text-[#1a0f07] mb-3';
   return (
     <form onSubmit={submit} className="flex-1 flex flex-col min-h-0">
       <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
@@ -625,7 +624,7 @@ function OrderForm({
                 type="button"
                 onClick={() => setSlot(s.iso)}
                 className={`h-10 rounded-lg border text-sm tabular-nums transition-colors ${
-                  slot === s.iso ? 'border-[#c8773a] bg-[#c8773a] text-white font-semibold' : 'border-[#ece4d8] bg-white hover:border-[#c8a27c]'
+                  slot === s.iso ? 'border-[#1a0f07] bg-[#1a0f07] text-white font-semibold' : 'border-[#ece4d8] bg-white hover:border-[#c8a27c]'
                 }`}
               >
                 {s.label}
@@ -670,7 +669,7 @@ function OrderForm({
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="h-20 w-20 rounded-xl border border-dashed border-[#c8a27c] text-[#8a7a6b] flex flex-col items-center justify-center gap-1 text-[11px] hover:bg-white"
+                className="h-20 w-20 rounded-xl border border-dashed border-[#c8a27c] text-[#8a7a6b] flex flex-col items-center justify-center gap-1 text-xs hover:bg-white"
               >
                 <SIcon name="image" size={20} /> Thêm ảnh
               </button>
@@ -713,7 +712,7 @@ function OrderForm({
       </div>
       <div className="border-t border-[#ece4d8] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-3 shrink-0">
         {error && <p className="text-sm text-[#b4483a]">{error}</p>}
-        <button type="submit" disabled={sending} className="w-full h-12 rounded-full bg-[#c8773a] text-white text-sm font-semibold hover:bg-[#b0652d] disabled:opacity-50">
+        <button type="submit" disabled={sending} className="w-full h-12 rounded-full bg-[#1a0f07] text-white text-sm font-semibold hover:bg-[#3a2616] disabled:opacity-50">
           {sending ? 'Đang gửi đơn...' : `Đặt bánh · ${vnd(total)}`}
         </button>
       </div>
@@ -731,7 +730,7 @@ function Done({ placed, shop, onClose }: { placed: Placed; shop: CakeShop; onClo
       <h3 className={`${SERIF} mt-6 text-3xl font-semibold`}>Cảm ơn bạn!</h3>
       <p className="mt-3 text-sm text-[#5c4a3a] leading-relaxed">Tiệm đã nhận đơn và sẽ liên hệ số {placed.phone} để xác nhận mẫu, ngày nhận và đặt cọc.</p>
       <div className="mt-8 rounded-2xl bg-white border border-[#ece4d8] p-5">
-        <p className="text-xs uppercase tracking-[0.2em] text-[#8a7a6b]">Mã đơn</p>
+        <p className="text-sm text-[#5c4a3a]">Mã đơn</p>
         <p className="mt-1 text-2xl font-semibold tracking-wide tabular-nums">{placed.code}</p>
         <p className="mt-2 text-sm text-[#5c4a3a]">Tổng cộng {vnd(placed.total)}</p>
       </div>

@@ -287,7 +287,7 @@ export default function PosShiftsPage() {
             </>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 [&_button]:whitespace-nowrap">
           <div className="flex items-center mr-1">
             {tabBtn('current', 'Ca hiện tại')}
             {tabBtn('history', 'Lịch sử ca')}
@@ -325,7 +325,7 @@ export default function PosShiftsPage() {
               <div className="text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 flex gap-2">
                 <Icon name="alert" />
                 <span>
-                  Hôm nay có <b>{paidOutside.count}</b> đơn ({fmtMoney(paidOutside.amount)}đ) thanh toán khi chưa mở ca — các đơn này không thuộc ca
+                  Hôm nay có <b>{paidOutside.count}</b> đơn ({fmtMoney(paidOutside.amount)}đ) thanh toán khi chưa mở ca. Các đơn này không thuộc ca
                   nào. Hãy mở ca trước khi bán.
                 </span>
               </div>
@@ -390,7 +390,7 @@ export default function PosShiftsPage() {
                 value={fmtMoney(shift.LiveQRSales)}
                 hint={
                   shift.ManualQROrders
-                    ? `${shift.ManualQROrders} đơn xác nhận tay (${fmtMoney(shift.ManualQRAmount)}) — kiểm tra app ngân hàng`
+                    ? `${shift.ManualQROrders} đơn xác nhận tay (${fmtMoney(shift.ManualQRAmount)}), kiểm tra app ngân hàng`
                     : 'Đối chiếu với app ngân hàng khi chốt ca'
                 }
                 tone={shift.ManualQROrders ? 'text-[#a35f2c]' : 'text-slate-900'}
@@ -449,7 +449,7 @@ export default function PosShiftsPage() {
               </div>
             )}
 
-            <div className="px-4 pt-3 flex gap-2 overflow-x-auto no-scrollbar">
+            <div className="px-4 pt-3 flex gap-2 overflow-x-auto no-scrollbar [&>button]:shrink-0 [&>button]:whitespace-nowrap">
               <button type="button" className={tChip(section === 'orders')} onClick={() => setSection('orders')}>
                 Đơn đã thanh toán ({orders.length})
               </button>
@@ -642,7 +642,7 @@ function OrdersTable({ orders, canEdit, onEdit }: { orders: ShiftOrder[]; canEdi
                   {o.PaymentMethod === 'qr_transfer' && (
                     <p className="text-xs">
                       {o.ManualTransfer ? (
-                        <span className="text-[#a35f2c]">Xác nhận tay — chưa có giao dịch ngân hàng</span>
+                        <span className="text-[#a35f2c]">Xác nhận tay, chưa có giao dịch ngân hàng</span>
                       ) : (
                         <span className="text-slate-600">Tự xác nhận · {o.TransactionRef}</span>
                       )}
@@ -868,7 +868,7 @@ function CloseShiftModal({
 
   const submit = async () => {
     if ((diff !== 0 || (transferDiff !== null && transferDiff !== 0)) && !notes.trim()) {
-      toast('Có chênh lệch — vui lòng ghi lý do', 'error');
+      toast('Có chênh lệch. Vui lòng ghi lý do', 'error');
       return;
     }
     setSaving(true);
@@ -892,7 +892,7 @@ function CloseShiftModal({
         return;
       }
       if (!res.ok) throw new Error(data.error || 'Lỗi chốt ca');
-      toast(data.stocktake?.code ? `Đã chốt ca — giao việc kiểm kê ${data.stocktake.code} cho Tổ bán hàng` : 'Đã chốt ca bán hàng', 'success');
+      toast(data.stocktake?.code ? `Đã chốt ca. Giao việc kiểm kê ${data.stocktake.code} cho Tổ bán hàng` : 'Đã chốt ca bán hàng', 'success');
       onClosed(data.report);
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -953,7 +953,7 @@ function CloseShiftModal({
             </ul>
             <label className="flex items-center gap-3 min-h-11 cursor-pointer">
               <input type="checkbox" className="w-5 h-5" checked={confirmPending} onChange={(e) => setConfirmPending(e.target.checked)} />
-              <span>Vẫn chốt ca — các đơn này khi thanh toán sẽ tính cho ca sau</span>
+              <span>Vẫn chốt ca. Các đơn này khi thanh toán sẽ tính cho ca sau</span>
             </label>
           </div>
         )}
@@ -1000,7 +1000,7 @@ function CloseShiftModal({
           {needZeroConfirm && (
             <label className="flex items-center gap-3 min-h-11 text-sm text-rose-700 cursor-pointer">
               <input type="checkbox" className="w-5 h-5" checked={confirmZero} onChange={(e) => setConfirmZero(e.target.checked)} />
-              <span>Chưa nhập tờ tiền nào — xác nhận két thực sự trống (thiếu {fmtMoney(expected)}đ)</span>
+              <span>Chưa nhập tờ tiền nào. Xác nhận két thực sự trống (thiếu {fmtMoney(expected)}đ)</span>
             </label>
           )}
         </section>
@@ -1013,7 +1013,7 @@ function CloseShiftModal({
               label={`Chuyển khoản theo phần mềm (${transferOrders.length} đơn)`}
               value={fmtMoney(expectedTransfer)}
               strong
-              hint={shift.ManualQROrders ? `${shift.ManualQROrders} đơn thu ngân xác nhận tay (${fmtMoney(shift.ManualQRAmount)}) — kiểm kỹ` : undefined}
+              hint={shift.ManualQROrders ? `${shift.ManualQROrders} đơn thu ngân xác nhận tay (${fmtMoney(shift.ManualQRAmount)}), kiểm kỹ` : undefined}
             />
             <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <span className="text-slate-600">Thực nhận theo app / sao kê ngân hàng</span>
@@ -1078,7 +1078,7 @@ function CloseShiftModal({
           )}
           {transferDiff !== null && transferDiff !== 0 && (
             <p className="text-xs text-slate-600">
-              Lệch chuyển khoản thường do bấm nhầm Tiền mặt / Chuyển khoản. Sửa đơn ở tab “Đơn đã thanh toán” (sau khi chốt vẫn sửa được — quản lý) để
+              Lệch chuyển khoản thường do bấm nhầm Tiền mặt / Chuyển khoản. Sửa đơn ở tab “Đơn đã thanh toán” (sau khi chốt vẫn sửa được, quản lý) để
               số liệu ca tự tính lại.
             </p>
           )}
@@ -1253,13 +1253,13 @@ function ZReportModal({ report, onClose, onEditOrder }: { report: ShiftReport; o
 
   const print = () => {
     const ok = printA4(`Bien ban chot ca ${report.shift.ShiftCode}`, (company) => buildShiftA4Html(report, lines, denomRows, company));
-    if (!ok) toast('Trình duyệt chặn cửa sổ in — hãy cho phép pop-up', 'error');
+    if (!ok) toast('Trình duyệt chặn cửa sổ in, hãy cho phép pop-up', 'error');
   };
 
   return (
     <TouchModal
       title={`Báo cáo chốt ca ${report.shift.ShiftCode}`}
-      subtitle={closed ? `Chốt lúc ${fmtDateTime(report.shift.ClosedAt)}` : 'Ca đang mở — số liệu tạm tính'}
+      subtitle={closed ? `Chốt lúc ${fmtDateTime(report.shift.ClosedAt)}` : 'Ca đang mở, số liệu tạm tính'}
       onClose={onClose}
       width="sm:max-w-lg"
       footer={
@@ -1356,7 +1356,7 @@ function ZReportModal({ report, onClose, onEditOrder }: { report: ShiftReport; o
           </div>
         )}
 
-        <p className="text-xs text-slate-600">{report.itemStats.length} món — chi tiết món và danh sách đơn in kèm trong biên bản A4.</p>
+        <p className="text-xs text-slate-600">{report.itemStats.length} món. Chi tiết món và danh sách đơn in kèm trong biên bản A4.</p>
       </div>
     </TouchModal>
   );

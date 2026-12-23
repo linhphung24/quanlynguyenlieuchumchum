@@ -334,7 +334,7 @@ function DeviceModal({
         <div>
           <label className={labelCls}>Địa điểm</label>
           <select className={fieldCls} value={f.LocationId ?? ''} onChange={(e) => set('LocationId', e.target.value ? Number(e.target.value) : null)}>
-            <option value="">— Không gắn —</option>
+            <option value="">Không gắn</option>
             {locations.map((l) => (
               <option key={l.Id} value={l.Id}>
                 {l.Name}
@@ -602,7 +602,7 @@ function StaffPicker({
       <input
         className={fieldCls}
         disabled={disabled}
-        placeholder={current ? label(current) : '— Chưa gắn — gõ để tìm'}
+        placeholder={current ? label(current) : 'Chưa gắn, gõ để tìm'}
         value={open ? q : current ? label(current) : ''}
         onFocus={() => {
           setQ('');

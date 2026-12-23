@@ -74,15 +74,15 @@ export function MonthNav({ value, onChange }: { value: string; onChange: (m: str
 }
 
 /** Nhóm nút chọn 1 trong vài kiểu. */
-export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: [T, string][]; label: string }) {
+export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: [T, React.ReactNode][]; label: string }) {
   return (
-    <div className="flex h-9 p-1 rounded-lg bg-white border border-[#ddd0c1]" role="group" aria-label={label}>
+    <div className="flex h-9 max-w-full overflow-x-auto [scrollbar-width:none] p-1 rounded-lg bg-white border border-[#ddd0c1]" role="group" aria-label={label}>
       {options.map(([k, text]) => (
         <button
           key={k}
           onClick={() => onChange(k)}
           aria-pressed={value === k}
-          className={`px-3 rounded-md text-[13px] font-semibold ${value === k ? 'bg-[#1a0f07] text-white' : 'text-[#5b4a3b] hover:bg-[#f4efe8]'}`}
+          className={`shrink-0 whitespace-nowrap px-3 rounded-md text-[13px] font-semibold ${value === k ? 'bg-[#1a0f07] text-white' : 'text-[#5b4a3b] hover:bg-[#f4efe8]'}`}
         >
           {text}
         </button>
@@ -92,9 +92,9 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
 }
 
 /** Tab gạch chân. */
-export function Tabs<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
+export function Tabs<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, React.ReactNode][] }) {
   return (
-    <div className="flex items-center gap-1 overflow-x-auto" role="tablist">
+    <div className="flex items-center gap-1 max-w-full overflow-x-auto [scrollbar-width:none]" role="tablist">
       {options.map(([k, text]) => (
         <button
           key={k}

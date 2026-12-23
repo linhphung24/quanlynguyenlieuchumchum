@@ -126,7 +126,7 @@ export default function TransferModal({ onClose, onCreated }: { onClose: () => v
   return (
     <Modal
       title="Chuyển hàng giữa các kho"
-      subtitle="Không cần phiếu giấy — kho đi chụp ảnh xuất hàng, cửa hàng nhận đếm số + chụp ảnh trên điện thoại"
+      subtitle="Không cần phiếu giấy. Kho đi và cửa hàng nhận đều chụp ảnh trên điện thoại"
       width="max-w-2xl"
       onClose={onClose}
       footer={
@@ -155,7 +155,7 @@ export default function TransferModal({ onClose, onCreated }: { onClose: () => v
           <div>
             <label className={labelCls}>Kho đến (cửa hàng nhận)</label>
             <select className={fieldCls} value={toId} onChange={(e) => setToId(Number(e.target.value))}>
-              <option value={0}>— Chọn cửa hàng —</option>
+              <option value={0}>Chọn cửa hàng</option>
               {allStores
                 .filter((s) => s.Kind === 'store' && s.Id !== fromId)
                 .map((s) => (
@@ -185,11 +185,11 @@ export default function TransferModal({ onClose, onCreated }: { onClose: () => v
                   className="w-full text-left px-3 py-2 hover:bg-[#fdf6ec] flex justify-between gap-3 text-xs"
                 >
                   <span>
-                    <span className="font-mono text-slate-400 mr-1">{m.code}</span>
+                    <span className="tabular-nums text-slate-400 mr-1">{m.code}</span>
                     {m.name}
                     {m.category && <span className="text-slate-400"> · {m.category}</span>}
                   </span>
-                  <span className={`font-mono ${(m.stock ?? 0) <= 0 ? 'text-rose-600' : 'text-slate-500'}`}>
+                  <span className={`tabular-nums ${(m.stock ?? 0) <= 0 ? 'text-rose-600' : 'text-slate-500'}`}>
                     tồn {fmtQty(m.stock ?? 0)} {m.unit}
                   </span>
                 </button>
@@ -206,12 +206,12 @@ export default function TransferModal({ onClose, onCreated }: { onClose: () => v
               <div key={l.m.id} className="px-3 py-2 flex items-center gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="truncate">{l.m.name}</div>
-                  <div className={`text-[11px] ${q > stock ? 'text-rose-600' : 'text-slate-400'}`}>
+                  <div className={`text-xs ${q > stock ? 'text-rose-600' : 'text-slate-400'}`}>
                     Tồn ở {fromName}: {fmtQty(stock)} {l.m.unit}
-                    {q > stock ? ' — chuyển nhiều hơn tồn' : ''}
+                    {q > stock ? ', chuyển nhiều hơn tồn' : ''}
                   </div>
                 </div>
-                <button type="button" className="text-[11px] text-slate-500 hover:text-slate-800" onClick={() => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: String(Math.max(0, stock)) } : x)))}>
+                <button type="button" className="text-xs text-slate-500 hover:text-slate-800" onClick={() => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: String(Math.max(0, stock)) } : x)))}>
                   Hết
                 </button>
                 <input
@@ -219,7 +219,7 @@ export default function TransferModal({ onClose, onCreated }: { onClose: () => v
                   min={0}
                   step="any"
                   inputMode="decimal"
-                  className={`${fieldCls} !w-24 text-right font-mono`}
+                  className={`${fieldCls} !w-24 text-right tabular-nums`}
                   value={l.qty}
                   onChange={(e) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))}
                   placeholder="SL"

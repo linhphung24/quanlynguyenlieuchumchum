@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
+import { Segmented } from '@/components/shared/controls';
 import { useChatApi } from '@/components/chat/chatClient';
 import { Badge, Icon, Spinner, btnDanger, btnIcon, btnPrimary, btnSecondary, fieldCls, labelCls, pageCls, rowIconBtn, rowIconBtnDanger, textareaCls, toolbarCls } from '@/components/shared/ui';
 import {
@@ -29,17 +30,17 @@ const STOCKS: StockEffect[] = ['none', 'in', 'out'];
 const LABEL_KINDS: TaskKind[] = ['retail', 'ready', 'order', 'wholesale'];
 
 const KIND_HINT: Record<TaskKind, string> = {
-  order: 'Đơn đặt bánh của khách (từ Chat hoặc lên tay). Bước có "gửi ảnh cho khách" tự gửi ảnh vào hội thoại.',
+  order: 'Đơn đặt bánh của khách, từ Chat hoặc nhập tay.',
   retail: 'Bếp làm bánh lẻ cho quầy bán (bông lan, cookie...).',
-  wholesale: 'Đơn sỉ cho quán / đại lý, có giờ trả hàng.',
+  wholesale: 'Đơn sỉ cho quán, đại lý, có giờ trả hàng.',
   ready: 'Bánh gato làm sẵn bày tủ bán.',
   transfer:
-    'Chuyển bánh thành phẩm giữa các kho (xưởng → cửa hàng). Bước giảm kho = kho đi soạn & xuất hàng (chụp ảnh), bước CUỐI luôn là cửa hàng nhận đếm số thực nhận + chụp ảnh → cộng kho đến. Nhận lệch phải ghi lý do → báo quản lý xử lý. Không giấy tờ: in biên bản giao nhận từ lịch sử khi cần.',
+    'Chuyển bánh từ xưởng tới cửa hàng. Bước cuối luôn là cửa hàng nhận đếm số và chụp ảnh. Nhận lệch thì ghi lý do, quản lý xử lý.',
   material:
-    'Bếp gọi nguyên liệu từ kho NVL: các bước đầu do Tổ kho làm (soạn, bàn giao); bước CUỐI luôn là người gọi chụp ảnh + xác nhận số lượng → tự lập phiếu xuất kho chờ kế toán duyệt. Không tính kho thành phẩm.',
+    'Bếp gọi nguyên liệu, tổ kho soạn và bàn giao. Bước cuối luôn là người gọi xác nhận số lượng, sau đó phiếu xuất kho tự lập chờ kế toán duyệt.',
   stocktake:
-    'Kiểm kê thành phẩm cuối ca: tự tạo khi chốt ca POS, giao Tổ bán hàng. Bước CUỐI luôn là bảng kiểm kê (tồn theo dữ liệu · số thực tế · tick khớp) → Hoàn thành. Chỉ ghi nhận, không tự điều chỉnh kho.',
-  waste: 'Hủy hàng thành phẩm: hệ thống tự tạo mỗi tối cho bánh tới hạn, hoặc nhân viên tạo khi bánh hỏng. Bước giảm kho = ghi sổ hủy hàng.',
+    'Tự tạo khi chốt ca, giao tổ bán hàng đếm bánh. Kết quả chỉ ghi nhận, kho không tự đổi.',
+  waste: 'Tự tạo mỗi tối cho bánh tới hạn, hoặc nhân viên tạo khi bánh hỏng. Bước giảm kho ghi vào sổ huỷ hàng.',
 };
 
 interface Draft {
@@ -211,7 +212,7 @@ export default function WorkflowsPage() {
         method: draft.id ? 'PUT' : 'POST',
         body,
       });
-      toast(draft.id ? 'Đã lưu quy trình — việc mới sẽ theo các bước này' : 'Đã tạo quy trình', 'success');
+      toast(draft.id ? 'Đã lưu. Việc mới sẽ theo các bước này' : 'Đã tạo quy trình', 'success');
       await load();
       setKind(d.workflow.Kind);
       setDraft(toDraft(d.workflow));
@@ -227,7 +228,7 @@ export default function WorkflowsPage() {
     if (!draft?.id) return;
     const w = list.find((x) => x.Id === draft.id);
     const used = (w?.TaskCount ?? 0) > 0;
-    if (!window.confirm(used ? `Quy trình đã có ${w?.TaskCount} việc dùng → chỉ NGỪNG DÙNG (việc cũ vẫn chạy theo các bước đã chụp lại). Tiếp tục?` : `Xoá quy trình "${draft.name}"?`)) return;
+    if (!window.confirm(used ? `Đã có ${w?.TaskCount} việc theo quy trình này nên chỉ ngừng dùng được. Việc cũ vẫn chạy như trước. Tiếp tục?` : `Xoá quy trình "${draft.name}"?`)) return;
     try {
       const r = await api<{ archived: boolean }>(`/api/production/workflows/${draft.id}`, { method: 'DELETE' });
       toast(r.archived ? 'Đã ngừng dùng quy trình' : 'Đã xoá quy trình', 'success');
@@ -255,26 +256,25 @@ export default function WorkflowsPage() {
             <Icon name="refresh" />
           </button>
         </div>
-        <div className="inline-flex rounded-md border border-slate-300 overflow-hidden text-xs">
-          {TASK_KINDS.map((k) => (
-            <button
-              key={k}
-              onClick={() => pickKind(k)}
-              className={`px-3 h-8 ${kind === k ? 'bg-[#c8773a] text-white font-semibold' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
-            >
-              {KIND_LABELS[k]}
-              <span className={`ml-1.5 text-[10px] ${kind === k ? 'text-white/80' : 'text-slate-400'}`}>
-                {list.filter((w) => w.Kind === k && w.IsActive).length}
-              </span>
-            </button>
-          ))}
+        <div className="max-w-full">
+          <Segmented
+            value={kind}
+            onChange={pickKind}
+            label="Loại việc"
+            options={TASK_KINDS.map((k) => [
+              k,
+              <>
+                {KIND_LABELS[k]} <span className="font-normal opacity-70">{list.filter((w) => w.Kind === k && w.IsActive).length}</span>
+              </>,
+            ])}
+          />
         </div>
       </div>
 
       <div className="flex-1 flex min-h-0">
         {/* Danh sách quy trình của loại việc */}
         <aside className="w-72 shrink-0 border-r border-slate-200 bg-white overflow-y-auto custom-scrollbar hidden md:block">
-          <p className="px-4 py-3 text-[11px] text-slate-500 border-b border-slate-100">{KIND_HINT[kind]}</p>
+          <p className="px-4 py-3 text-xs text-slate-500 border-b border-slate-100">{KIND_HINT[kind]}</p>
           {loading && !list.length ? (
             <div className="py-10 text-xs">
               <Spinner />
@@ -293,8 +293,8 @@ export default function WorkflowsPage() {
                   {w.IsDefault && <Badge tone="amber">Mặc định</Badge>}
                   {!w.IsActive && <Badge>Ngừng dùng</Badge>}
                 </div>
-                <div className="text-[11px] text-slate-500 mt-1 line-clamp-2">{w.Steps.map((s) => s.label).join(' → ')}</div>
-                <div className="text-[10px] text-slate-400 mt-1">{w.TaskCount ? `${w.TaskCount} việc đã dùng` : 'Chưa có việc dùng'}</div>
+                <div className="text-xs text-slate-500 mt-1 line-clamp-2">{w.Steps.map((s) => s.label).join(', ')}</div>
+                <div className="text-xs text-slate-400 mt-1">{w.TaskCount ? `${w.TaskCount} việc đã dùng` : 'Chưa có việc dùng'}</div>
               </button>
             ))
           )}
@@ -320,7 +320,7 @@ export default function WorkflowsPage() {
                 ))}
               </select>
 
-              <section className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+              <section className="bg-white rounded-2xl p-5 space-y-3">
                 <div className="grid gap-3 md:grid-cols-3">
                   <div className="md:col-span-2">
                     <label className={labelCls}>Tên quy trình *</label>
@@ -349,7 +349,7 @@ export default function WorkflowsPage() {
                 <div className="flex flex-wrap gap-4">
                   <label className="flex items-center gap-1.5">
                     <input type="checkbox" checked={draft.isDefault} disabled={!editable || !draft.isActive} onChange={(e) => change({ isDefault: e.target.checked })} />
-                    Mặc định cho {KIND_LABELS[draft.kind]} (chọn sẵn khi lên việc, dùng cho đơn chat tự sinh)
+                    Chọn sẵn khi lên việc {KIND_LABELS[draft.kind]}
                   </label>
                   <label className="flex items-center gap-1.5">
                     <input type="checkbox" checked={draft.isActive} disabled={!editable} onChange={(e) => change({ isActive: e.target.checked, isDefault: e.target.checked && draft.isDefault })} />
@@ -363,8 +363,8 @@ export default function WorkflowsPage() {
 
               <section className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-[11px] uppercase tracking-wide text-slate-500 font-semibold">Các bước ({draft.steps.length})</h3>
-                  <span className="text-[11px] text-slate-400">Trước bước 1 là "Chưa làm"</span>
+                  <h3 className="text-[15px] text-[#1a0f07] font-extrabold">Các bước ({draft.steps.length})</h3>
+                  <span className="text-xs text-[#7a6656]">Trước bước 1 là &quot;Chưa làm&quot;</span>
                 </div>
                 {draft.steps.map((s, i) => (
                   <StepEditor
@@ -384,7 +384,7 @@ export default function WorkflowsPage() {
                 ))}
                 {editable && draft.steps.length < 12 && (
                   <button
-                    className="w-full h-10 rounded-lg border-2 border-dashed border-slate-300 text-slate-500 hover:border-[#c8773a] hover:text-[#c8773a] flex items-center justify-center gap-1.5"
+                    className="w-full h-10 rounded-lg border-2 border-dashed border-slate-300 text-slate-500 hover:border-[#1a0f07] hover:text-[#1a0f07] flex items-center justify-center gap-1.5"
                     onClick={() => change({ steps: [...draft.steps, newStep(draft.steps[draft.steps.length - 1]?.phase || 'doing')] })}
                   >
                     <Icon name="plus" /> Thêm bước
@@ -399,10 +399,10 @@ export default function WorkflowsPage() {
               )}
 
               <div className="flex flex-wrap items-center justify-between gap-2 pb-6">
-                <div className="text-[11px] text-slate-400">
+                <div className="text-xs text-slate-400">
                   {draft.id && list.find((w) => w.Id === draft.id)?.UpdatedAt
                     ? `Sửa lần cuối: ${list.find((w) => w.Id === draft.id)?.UpdatedBy || ''} · ${fmtShort(list.find((w) => w.Id === draft.id)?.UpdatedAt || null)}`
-                    : 'Sửa quy trình chỉ áp dụng cho việc tạo SAU khi lưu — việc đang chạy giữ các bước cũ.'}
+                    : 'Sửa quy trình chỉ áp dụng cho việc tạo sau khi lưu. Việc đang chạy giữ các bước cũ.'}
                 </div>
                 <div className="flex gap-2">
                   {draft.id && canCreate && (
@@ -433,16 +433,16 @@ export default function WorkflowsPage() {
 /** Sơ đồ ngang: Chưa làm → bước 1 → bước 2 ... kèm dấu ảnh / kho. */
 function FlowStrip({ steps }: { steps: WorkflowStep[] }) {
   return (
-    <div className="bg-white border border-slate-200 rounded-lg px-4 py-3 overflow-x-auto custom-scrollbar">
+    <div className="bg-white rounded-2xl px-4 py-3 overflow-x-auto custom-scrollbar">
       <div className="flex items-center gap-1.5 min-w-max">
-        <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-[11px]">Chưa làm</span>
+        <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-xs">Chưa làm</span>
         {steps.map((s, i) => (
           <React.Fragment key={i}>
             <span className={`text-slate-300 ${s.optional ? 'opacity-60' : ''}`}>
               <Icon name="arrowRight" size={12} />
             </span>
             <span
-              className={`px-2.5 py-1 rounded-full border text-[11px] inline-flex items-center gap-1 ${
+              className={`px-2.5 py-1 rounded-full border text-xs inline-flex items-center gap-1 ${
                 s.optional ? 'border-dashed border-slate-300 text-slate-500' : 'border-[#e8c9a8] bg-[#fdf6ec] text-[#8a4f22]'
               }`}
               title={`${PHASE_LABELS[s.phase]} · ${ACTOR_LABELS[s.actor]}`}
@@ -505,7 +505,7 @@ function StepEditor({
   return (
     <div className="bg-white border border-slate-200 rounded-lg">
       <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-100">
-        <span className="h-6 w-6 rounded-full bg-[#c8773a] text-white text-[11px] font-semibold flex items-center justify-center shrink-0">{index + 1}</span>
+        <span className="h-6 w-6 rounded-full bg-[#1a0f07] text-white text-xs font-semibold flex items-center justify-center shrink-0">{index + 1}</span>
         <input
           className={`${fieldCls} font-semibold`}
           placeholder="Tên bước, VD: Gato đã xong"
@@ -529,7 +529,7 @@ function StepEditor({
       </div>
       <div className="p-3 grid gap-3 md:grid-cols-4">
         <div>
-          <label className={labelCls}>Xong bước → việc ở cột</label>
+          <label className={labelCls}>Xong bước thì việc sang cột</label>
           <select className={fieldCls} value={s.phase} disabled={!editable} onChange={(e) => onChange({ phase: e.target.value as StepPhase })}>
             {PHASES.map((p) => (
               <option key={p} value={p}>
@@ -572,7 +572,7 @@ function StepEditor({
             onChange={(e) => onChange({ groupId: Number(e.target.value) || null })}
             title="App Bếp (chế độ mỗi tab 1 tổ): tới bước này việc hiện ở tab của tổ, ẩn ở tổ khác, và báo thành viên tổ"
           >
-            <option value="">— Không gắn tổ —</option>
+            <option value="">Không gắn tổ</option>
             {s.groupId && !groups.some((g) => g.Id === s.groupId) && <option value={s.groupId}>Tổ #{s.groupId} (ngừng dùng)</option>}
             {groups.map((g) => (
               <option key={g.Id} value={g.Id}>
@@ -628,7 +628,7 @@ function StepEditor({
               checked={s.notifyCustomer}
               disabled={!editable || !s.requirePhoto}
               onChange={(v) => onChange({ notifyCustomer: v })}
-              title="Chỉ bước có chụp ảnh — ảnh tự gửi vào hội thoại chat của đơn; không có hội thoại thì gửi Zalo theo SĐT khách"
+              title="Chỉ bước có chụp ảnh. Ảnh tự gửi vào hội thoại chat của đơn; không có hội thoại thì gửi Zalo theo SĐT khách"
             >
               Gửi ảnh cho khách (chat / Zalo theo SĐT)
             </Toggle>
@@ -697,14 +697,14 @@ function StepChecklistEditor({ items, editable, onChange }: { items: string[]; e
         <span className="text-[12px] font-semibold text-slate-700 inline-flex items-center gap-1.5">
           <Icon name="check" size={13} /> Checklist bắt buộc ở bước này{items.length ? ` (${items.length})` : ''}
         </span>
-        <span className="text-[11px] text-slate-400">Tạo việc theo quy trình → tự chép vào việc, phải tích hết mới qua bước</span>
+        <span className="text-xs text-slate-400">Phải tích hết mới qua được bước này</span>
       </div>
       {items.length > 0 && (
         <ol className="space-y-0.5 mb-1.5">
           {items.map((it, i) => (
             // key theo vị trí: key có nội dung làm input bị dựng lại mỗi lần gõ → mất focus
             <li key={i} className="flex items-center gap-2 group text-sm">
-              <span className="w-5 text-right text-[11px] text-slate-400">{i + 1}.</span>
+              <span className="w-5 text-right text-xs text-slate-400">{i + 1}.</span>
               {editable ? (
                 <input
                   className={`${fieldCls} !h-7`}
@@ -736,7 +736,7 @@ function StepChecklistEditor({ items, editable, onChange }: { items: string[]; e
         <div className="flex gap-1.5">
           <input
             className={`${fieldCls} !h-8`}
-            placeholder="Thêm mục cần làm (VD: Kiểm tra chữ trên bánh đúng đơn) — Enter để thêm"
+            placeholder="VD: Kiểm tra chữ trên bánh. Enter để thêm"
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {

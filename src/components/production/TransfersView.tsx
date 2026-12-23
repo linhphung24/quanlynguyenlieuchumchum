@@ -73,7 +73,7 @@ export default function TransfersView() {
   );
   const storeName = stores.find((s) => s.Id === storeId)?.Name || '';
   const period = `${from.split('-').reverse().join('/')} – ${to.split('-').reverse().join('/')}`;
-  const blocked = () => toast('Trình duyệt chặn cửa sổ in — hãy cho phép pop-up', 'error');
+  const blocked = () => toast('Trình duyệt chặn cửa sổ in, hãy cho phép pop-up', 'error');
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">

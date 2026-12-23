@@ -169,14 +169,14 @@ export default function FgOpeningTab({
           errs.push({ row: rowNo, text: `${item.Name}: số lượng "${rawQty}" không hợp lệ` });
           return;
         }
-        if (next[item.MenuItemId] !== undefined) errs.push({ row: rowNo, text: `${item.Name}: trùng dòng — lấy số của dòng sau` });
+        if (next[item.MenuItemId] !== undefined) errs.push({ row: rowNo, text: `${item.Name}: trùng dòng, lấy số của dòng sau` });
         next[item.MenuItemId] = String(qty);
         used++;
       });
       setValues((v) => ({ ...v, ...next }));
       setOnlyChanged(true);
       setIssues(errs);
-      toast(`Đã đọc ${used} món từ Excel${errs.length ? `, ${errs.length} dòng lỗi` : ''} — kiểm tra rồi bấm Lưu khai báo`, errs.length ? 'error' : 'success');
+      toast(`Đã đọc ${used} món từ Excel${errs.length ? `, ${errs.length} dòng lỗi` : ''}. Kiểm tra rồi bấm Lưu khai báo`, errs.length ? 'error' : 'success');
     } catch (e) {
       toast('Lỗi đọc file: ' + (e as Error).message, 'error');
     } finally {
@@ -266,7 +266,7 @@ export default function FgOpeningTab({
           {issues.map((x, i) => (
             <div key={i}>
               Dòng {x.row}: {x.text}
-              {x.suggest && <span className="text-rose-600"> — gần giống “{x.suggest}”?</span>}
+              {x.suggest && <span className="text-rose-600">, gần giống “{x.suggest}”?</span>}
             </div>
           ))}
         </div>

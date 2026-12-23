@@ -470,12 +470,12 @@ export default function PosMenuPage() {
   };
 
   const tabCls = (active: boolean) =>
-    `py-2.5 text-xs font-medium border-b-2 flex items-center gap-1.5 transition-colors ${
-      active ? 'border-[#c8773a] text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'
+    `py-2.5 text-[13px] font-semibold whitespace-nowrap border-b-2 flex items-center gap-1.5 transition-colors ${
+      active ? 'border-[#1a0f07] text-[#1a0f07]' : 'border-transparent text-slate-500 hover:text-slate-800'
     }`;
   const catChipCls = (active: boolean) =>
-    `h-7 px-2.5 rounded-md text-xs font-medium whitespace-nowrap flex items-center gap-1 border transition-colors ${
-      active ? 'bg-[#fdf6ec] border-[#e0b48c] text-[#a35f2c]' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+    `h-9 px-3 rounded-lg text-[13px] font-semibold whitespace-nowrap flex items-center gap-1.5 border transition-colors ${
+      active ? 'bg-[#1a0f07] border-[#1a0f07] text-white' : 'bg-white border-[#d6c7b6] text-[#1a0f07] hover:bg-[#f7f2ec]'
     }`;
 
   return (
@@ -519,7 +519,7 @@ export default function PosMenuPage() {
         <Kpi label="Tổng số món" value={totalCount} />
         <Kpi label="Đang bán" value={activeCount} tone="text-emerald-700" />
         <Kpi
-          label="Đã có định mức NVL"
+          label="Đã có định mức"
           value={withBomCount}
           active={recipeFilter === 'has_recipe'}
           onClick={() => setRecipeFilter(recipeFilter === 'has_recipe' ? 'all' : 'has_recipe')}
@@ -534,22 +534,22 @@ export default function PosMenuPage() {
       </KpiGrid>
 
       {/* Nhóm món */}
-      <div className="px-4 py-2 bg-white border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto custom-scrollbar">
+      <div className="shrink-0 px-4 md:px-5 pb-3 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
         <button onClick={() => setSelectedCategory('Tất cả')} className={catChipCls(selectedCategory === 'Tất cả')}>
-          Tất cả <span className="text-[10px] opacity-70">({items.length})</span>
+          Tất cả <span className="text-xs opacity-70">({items.length})</span>
         </button>
         {categories.map((cat) => {
           const countInCat = items.filter((i) => i.Category === cat).length;
           return (
             <button key={cat} onClick={() => setSelectedCategory(cat)} className={catChipCls(selectedCategory === cat)}>
-              {cat} <span className="text-[10px] opacity-70">({countInCat})</span>
+              {cat} <span className="text-xs opacity-70">({countInCat})</span>
             </button>
           );
         })}
       </div>
 
       {/* Danh sách món */}
-      <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+      <div className="flex-none md:flex-1 md:overflow-y-auto px-4 md:px-5 pb-5 custom-scrollbar">
         {loading ? (
           <div className="h-64 flex items-center justify-center text-xs">
             <Spinner label="Đang tải menu bánh & đồ uống..." />
@@ -604,13 +604,13 @@ export default function PosMenuPage() {
                       handleOpenViewBom(item, e);
                     }
                   }}
-                  className={`bg-white rounded-lg border transition-colors cursor-pointer flex flex-col justify-between overflow-hidden group ${
-                    !item.IsActive ? 'border-slate-200 opacity-60' : 'border-slate-200 hover:border-[#e0b48c]'
+                  className={`bg-white rounded-2xl border transition-colors cursor-pointer flex flex-col justify-between overflow-hidden group ${
+                    !item.IsActive ? 'border-transparent opacity-60' : 'border-transparent hover:border-[#1a0f07]'
                   }`}
                 >
                   <div className="p-3 pb-2">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="text-[10px] font-medium text-slate-500 uppercase tracking-wide truncate">{item.Category}</span>
+                      <span className="text-xs text-[#7a6656] truncate">{item.Category}</span>
                       {canEdit ? (
                         <button
                           onClick={(e) => handleToggleActive(item, e)}
@@ -623,8 +623,8 @@ export default function PosMenuPage() {
                       )}
                     </div>
 
-                    <h3 className="font-semibold text-slate-900 text-sm mt-1.5 line-clamp-2">{item.Name}</h3>
-                    <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-400 mt-0.5 flex-wrap">
+                    <h3 className="font-bold text-[#1a0f07] text-sm mt-1 line-clamp-2">{item.Name}</h3>
+                    <div className="flex items-center gap-1.5 text-xs tabular-nums text-slate-400 mt-0.5 flex-wrap">
                       <span>{item.Code}</span>
                       {item.Barcode && (
                         <span className="inline-flex items-center gap-1 text-slate-500" title={`Mã vạch: ${item.Barcode}`}>
@@ -635,24 +635,24 @@ export default function PosMenuPage() {
                     </div>
 
                     {item.Description && (
-                      <p className="text-[11px] text-slate-500 mt-1 line-clamp-2 leading-relaxed">{item.Description}</p>
+                      <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">{item.Description}</p>
                     )}
                   </div>
 
                   <div className="px-3 py-2 border-t border-slate-100">
                     <div className="flex items-baseline justify-between mb-1.5">
                       <div>
-                        <span className="text-[10px] text-slate-400 block">Giá bán</span>
-                        <span className="text-sm font-semibold text-slate-900 font-mono">{fmtPrice(item.Price)}</span>
-                        <span className="text-[11px] text-slate-400 ml-1">/{item.Unit}</span>
+                        <span className="text-xs text-[#7a6656] block">Giá bán</span>
+                        <span className="text-sm font-semibold text-slate-900 tabular-nums">{fmtPrice(item.Price)}</span>
+                        <span className="text-xs text-slate-400 ml-1">/{item.Unit}</span>
                       </div>
                       <div className="text-right">
-                        <span className="text-[10px] text-slate-400 block">Vốn NVL</span>
-                        <span className="text-xs text-slate-700 font-mono">
-                          {item.CostPrice > 0 ? fmtPrice(item.CostPrice) : '—'}
+                        <span className="text-xs text-[#7a6656] block">Giá vốn</span>
+                        <span className="text-xs text-slate-700 tabular-nums">
+                          {item.CostPrice > 0 ? fmtPrice(item.CostPrice) : 'Chưa có'}
                         </span>
                         {item.Price > 0 && item.CostPrice > 0 && (
-                          <span className="text-[10px] text-slate-500 block">Lãi ~{marginPercent}%</span>
+                          <span className="text-xs text-slate-500 block">Lãi ~{marginPercent}%</span>
                         )}
                       </div>
                     </div>
@@ -661,13 +661,13 @@ export default function PosMenuPage() {
                       {hasRecipe ? (
                         <button
                           onClick={(e) => handleOpenViewBom(item, e)}
-                          className="text-[11px] text-slate-600 hover:text-[#a35f2c] hover:underline"
+                          className="text-xs text-slate-600 hover:text-[#a35f2c] hover:underline"
                           title="Xem nhanh các nguyên liệu trong định mức"
                         >
                           {item.RecipeCount} NVL định mức
                         </button>
                       ) : (
-                        <span className="text-[11px] text-[#a35f2c]">Chưa có định mức</span>
+                        <span className="text-xs text-[#a35f2c]">Chưa có định mức</span>
                       )}
 
                       <div className="flex items-center gap-0.5">
@@ -747,10 +747,10 @@ export default function PosMenuPage() {
                     return (
                       <tr key={idx}>
                         <td className={`${tdCls} text-slate-800`}>{r.ProductName}</td>
-                        <td className={`${tdCls} text-right font-mono font-semibold`}>{fmtNum(r.Amount)}</td>
+                        <td className={`${tdCls} text-right tabular-nums font-semibold`}>{fmtNum(r.Amount)}</td>
                         <td className={`${tdCls} text-center text-slate-500`}>{r.Unit}</td>
-                        <td className={`${tdCls} text-right font-mono text-slate-600`}>{fmtPrice(r.CostPrice || 0)}</td>
-                        <td className={`${tdCls} text-right font-mono text-slate-800`}>{fmtPrice(cost)}</td>
+                        <td className={`${tdCls} text-right tabular-nums text-slate-600`}>{fmtPrice(r.CostPrice || 0)}</td>
+                        <td className={`${tdCls} text-right tabular-nums text-slate-800`}>{fmtPrice(cost)}</td>
                       </tr>
                     );
                   })}
@@ -760,7 +760,7 @@ export default function PosMenuPage() {
                     <td colSpan={4} className={`${tdCls} text-right text-slate-600`}>
                       Tổng giá vốn NVL
                     </td>
-                    <td className={`${tdCls} text-right font-mono font-semibold text-slate-900`}>
+                    <td className={`${tdCls} text-right tabular-nums font-semibold text-slate-900`}>
                       {fmtPrice(viewingBomItem.CostPrice)}
                     </td>
                   </tr>
@@ -780,14 +780,14 @@ export default function PosMenuPage() {
           width="max-w-3xl"
           footer={
             <div className="w-full flex items-center justify-between gap-3">
-              <span className="text-xs text-slate-500">
+              <span className="hidden sm:inline text-xs text-slate-500">
                 {activeTab === 'info' ? (
                   <>
                     Tab <strong>Định mức NVL</strong> để cấu hình nguyên liệu và giá vốn món
                   </>
                 ) : (
                   <>
-                    Tổng chi phí nguyên liệu: <strong className="font-mono text-slate-800">{fmtPrice(bomEstimatedCost)}</strong>
+                    Tổng chi phí nguyên liệu: <strong className="tabular-nums text-slate-800">{fmtPrice(bomEstimatedCost)}</strong>
                   </>
                 )}
               </span>
@@ -837,7 +837,7 @@ export default function PosMenuPage() {
                       value={formCode}
                       onChange={(e) => setFormCode(e.target.value.toUpperCase())}
                       placeholder="DU_CAFE_MUOI"
-                      className={`${fieldCls} font-mono`}
+                      className={`${fieldCls} tabular-nums`}
                     />
                   </div>
                   <div className="sm:col-span-3">
@@ -850,7 +850,7 @@ export default function PosMenuPage() {
                           setFormBarcode(randomEan);
                         }}
                         title="Tạo mã vạch ngẫu nhiên"
-                        className="text-[11px] text-[#a35f2c] hover:underline"
+                        className="text-xs text-[#a35f2c] hover:underline"
                       >
                         Tạo mã
                       </button>
@@ -860,7 +860,7 @@ export default function PosMenuPage() {
                       value={formBarcode}
                       onChange={(e) => setFormBarcode(e.target.value.trim())}
                       placeholder="Quét mã hoặc nhập..."
-                      className={`${fieldCls} font-mono`}
+                      className={`${fieldCls} tabular-nums`}
                     />
                   </div>
                 </div>
@@ -903,7 +903,7 @@ export default function PosMenuPage() {
                     <DecimalInput
                       value={formPrice}
                       onChange={(val) => setFormPrice(val || 0)}
-                      className={`${fieldCls} font-mono font-semibold text-right`}
+                      className={`${fieldCls} tabular-nums font-semibold text-right`}
                     />
                   </div>
                   <div>
@@ -912,10 +912,10 @@ export default function PosMenuPage() {
                       value={bomEstimatedCost > 0 ? Math.round(bomEstimatedCost) : formCostPrice}
                       onChange={(val) => setFormCostPrice(val || 0)}
                       disabled={bomEstimatedCost > 0}
-                      className={`${fieldCls} font-mono text-right`}
+                      className={`${fieldCls} tabular-nums text-right`}
                     />
                     {bomEstimatedCost > 0 && (
-                      <span className="text-[11px] text-slate-500 block mt-0.5">Tự tính từ định mức BOM</span>
+                      <span className="text-xs text-slate-500 block mt-0.5">Tự tính từ định mức BOM</span>
                     )}
                   </div>
                 </div>
@@ -945,7 +945,7 @@ export default function PosMenuPage() {
               <div className="space-y-3">
                 <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-md px-3 py-2 leading-relaxed">
                   Giá vốn <strong>{formName || 'món'}</strong> = Σ (định mức × giá vốn NVL trong kho). Bán hàng POS{' '}
-                  <strong>không</strong> trừ kho nguyên liệu — xuất NVL cho sản xuất lập bằng phiếu xuất kho ở phân hệ Kho.
+                  <strong>không</strong> trừ kho nguyên liệu. Xuất NVL cho sản xuất lập bằng phiếu xuất kho ở phân hệ Kho.
                 </p>
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -982,7 +982,7 @@ export default function PosMenuPage() {
                 {formRecipes.length === 0 ? (
                   <div className="border border-dashed border-slate-300 rounded-md p-8 text-center">
                     <h4 className="text-xs font-semibold text-slate-700">Món này chưa có định mức nguyên liệu</h4>
-                    <p className="text-[11px] text-slate-500 mt-1 max-w-md mx-auto">
+                    <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
                       Không có định mức thì giá vốn món lấy theo số nhập tay ở tab Thông tin món (phù hợp với món mua sẵn bán
                       thẳng).
                     </p>
@@ -1031,12 +1031,12 @@ export default function PosMenuPage() {
                                   onChange={(val) => handleUpdateRecipeRow(idx, 'Amount', val)}
                                   step={0.01}
                                   min={0.0001}
-                                  className={`${fieldCls} font-mono font-semibold text-right`}
+                                  className={`${fieldCls} tabular-nums font-semibold text-right`}
                                 />
                               </td>
                               <td className="px-3 py-1.5 text-center text-slate-600">{r.Unit}</td>
-                              <td className="px-3 py-1.5 text-right font-mono text-slate-600">{fmtPrice(r.CostPrice || 0)}</td>
-                              <td className="px-3 py-1.5 text-right font-mono text-slate-800">{fmtPrice(lineCost)}</td>
+                              <td className="px-3 py-1.5 text-right tabular-nums text-slate-600">{fmtPrice(r.CostPrice || 0)}</td>
+                              <td className="px-3 py-1.5 text-right tabular-nums text-slate-800">{fmtPrice(lineCost)}</td>
                               <td className="px-3 py-1.5 text-center">
                                 <button
                                   type="button"
@@ -1057,7 +1057,7 @@ export default function PosMenuPage() {
                           <td colSpan={3} className="px-3 py-2 text-right text-slate-500">
                             Giá vốn ước tính 1 {formUnit}
                           </td>
-                          <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900">
+                          <td className="px-3 py-2 text-right tabular-nums font-semibold text-slate-900">
                             {fmtPrice(bomEstimatedCost)}
                           </td>
                           <td></td>

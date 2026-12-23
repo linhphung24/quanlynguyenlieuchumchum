@@ -1691,7 +1691,7 @@ function ExpirySettingsModal({
           </button>
         </div>
         <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-3 py-2">
-          Mọi món tự dùng hạn <b>{d} ngày</b> — làm ngày 1 thì bán được đến hết
+          Mọi món tự dùng hạn <b>{d} ngày</b>, làm ngày 1 thì bán được đến hết
           ngày {d}, sang ngày {d + 1} là hết hạn. Cảnh báo “sắp hết hạn” khi còn
           ≤ {Number(warnDays) || 0} ngày. Chỉ cần đặt riêng cho món có hạn khác.
         </p>
@@ -1965,7 +1965,7 @@ function AdjustModal({
               value={itemId}
               onChange={(e) => setItemId(Number(e.target.value))}
             >
-              <option value={0}>— Chọn món đang có hàng —</option>
+              <option value={0}>Chọn món đang có hàng</option>
               {inStock.map((r) => (
                 <option key={r.MenuItemId} value={r.MenuItemId}>
                   {r.Name} (tồn {fmtQty(r.Qty)})

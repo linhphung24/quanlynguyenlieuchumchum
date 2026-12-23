@@ -48,7 +48,7 @@ export default function FinishedTasksModal({ onClose, onOpen }: { onClose: () =>
   }, [tasks, search]);
 
   return (
-    <Modal title="Việc đã hoàn thành" subtitle="Việc đã xong bước cuối của quy trình — mới xong trước" onClose={onClose} width="max-w-5xl">
+    <Modal title="Việc đã hoàn thành" subtitle="Đã xong bước cuối của quy trình. Việc mới xong ở trên cùng" onClose={onClose} width="max-w-5xl">
       <div className="px-5 py-3 border-b border-slate-200 flex flex-wrap items-center gap-2">
         <select className={inputCls} value={days} onChange={(e) => setDays(Number(e.target.value))}>
           {DAY_OPTIONS.map((d) => (

@@ -320,7 +320,7 @@ export default function AiSettingsCard() {
             value={s.briefThreadId || ''}
             onChange={(e) => set('briefThreadId', Number(e.target.value) || 0)}
           >
-            <option value="">— Chọn nhóm Zalo —</option>
+            <option value="">Chọn nhóm Zalo</option>
             {groups.map((g) => (
               <option key={g.threadId} value={g.threadId}>
                 {g.name}

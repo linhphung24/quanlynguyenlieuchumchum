@@ -572,7 +572,7 @@ function HrZaloGroupSection({ canEdit }: { canEdit: boolean }) {
             value={f.threadId ?? ''}
             onChange={(e) => set('threadId', e.target.value ? Number(e.target.value) : null)}
           >
-            <option value="">— Chọn nhóm —</option>
+            <option value="">Chọn nhóm</option>
             {groups.map((g) => (
               <option key={g.threadId} value={g.threadId}>
                 {g.name} · gửi từ {g.accountName}

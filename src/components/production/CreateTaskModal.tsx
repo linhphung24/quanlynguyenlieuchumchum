@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
+import { Segmented } from '@/components/shared/controls';
 import { useChatApi } from '@/components/chat/chatClient';
 import { DEFAULT_ACCESSORIES } from '@/lib/chat/orderText';
 import { Icon, Modal, btnPrimary, btnSecondary, fieldCls, labelCls, rowIconBtnDanger, textareaCls } from '@/components/shared/ui';
@@ -146,7 +147,7 @@ export default function CreateTaskModal({
       if (p.missing?.length) notes.push(`Còn thiếu: ${p.missing.join(', ')}`);
       setAiNote(notes.join(' · '));
       setPasteOpen(false);
-      toast('AI đã điền form — kiểm tra lại trước khi lưu', 'success');
+      toast('AI đã điền. Kiểm tra lại trước khi lưu', 'success');
     } catch (e) {
       toast((e as Error).message, 'error');
     } finally {
@@ -223,18 +224,15 @@ export default function CreateTaskModal({
         </>
       }
     >
-      <div className="p-5 space-y-4 text-xs">
+      <div className="p-5 space-y-5 text-[13px]">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex rounded-md border border-slate-300 overflow-hidden">
-            {TASK_KINDS.filter((k) => k !== 'material' && k !== 'stocktake').map((k: TaskKind) => (
-              <button
-                key={k}
-                onClick={() => setKind(k)}
-                className={`px-3 h-8 ${kind === k ? 'bg-[#c8773a] text-white font-semibold' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
-              >
-                {KIND_LABELS[k]}
-              </button>
-            ))}
+          <div className="max-w-full">
+            <Segmented
+              value={kind}
+              onChange={(k: TaskKind) => setKind(k)}
+              label="Loại việc"
+              options={TASK_KINDS.filter((k) => k !== 'material' && k !== 'stocktake').map((k: TaskKind) => [k, KIND_LABELS[k]] as [TaskKind, string])}
+            />
           </div>
           <div className="flex items-center gap-1">
             <span className="text-slate-500 mr-1">Ưu tiên</span>
@@ -242,7 +240,7 @@ export default function CreateTaskModal({
               <button
                 key={l}
                 onClick={() => setPriority(p)}
-                className={`px-2 h-7 rounded border text-[11px] ${priority === p ? priorityCls(p) + ' font-semibold ring-1 ring-current' : 'border-slate-200 text-slate-500'}`}
+                className={`px-2.5 h-8 rounded-lg border text-xs ${priority === p ? priorityCls(p) + ' font-semibold ring-1 ring-current' : 'border-slate-200 text-slate-500'}`}
               >
                 {l}
               </button>
@@ -250,7 +248,7 @@ export default function CreateTaskModal({
           </div>
         </div>
 
-        <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+        <div className="rounded-xl bg-[#faf6f1] p-3">
           <div className="flex flex-wrap items-center gap-2">
             <label className="text-slate-600 font-semibold shrink-0">Quy trình *</label>
             <select
@@ -258,7 +256,7 @@ export default function CreateTaskModal({
               value={workflowId}
               onChange={(e) => setWorkflowId(e.target.value ? Number(e.target.value) : '')}
             >
-              {!kindWorkflows.length && <option value="">— Chưa có quy trình cho {KIND_LABELS[kind]} —</option>}
+              {!kindWorkflows.length && <option value="">Chưa có quy trình cho {KIND_LABELS[kind]}</option>}
               {kindWorkflows.map((w) => (
                 <option key={w.Id} value={w.Id}>
                   {w.Name}
@@ -268,7 +266,7 @@ export default function CreateTaskModal({
             </select>
           </div>
           {workflow && (
-            <div className="flex items-center gap-1 flex-wrap mt-2 text-[11px]">
+            <div className="flex items-center gap-1 flex-wrap mt-2 text-xs">
               {workflow.Steps.map((s, i) => (
                 <React.Fragment key={s.key}>
                   {i > 0 && <Icon name="arrowRight" size={10} />}
@@ -281,7 +279,7 @@ export default function CreateTaskModal({
               ))}
             </div>
           )}
-          {workflow?.Description && <p className="text-[11px] text-slate-500 mt-1.5">{workflow.Description}</p>}
+          {workflow?.Description && <p className="text-xs text-slate-500 mt-1.5">{workflow.Description}</p>}
         </div>
 
         {isSimple ? (
@@ -314,7 +312,7 @@ export default function CreateTaskModal({
         {aiParse && !isSimple && (
           <div className="rounded-md border border-dashed border-slate-300 p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-600">Có đơn khách gửi dạng chữ (Zalo, Excel)? Dán vào để AI điền khách, giờ nhận và danh sách món.</span>
+              <span className="text-slate-600">Khách gửi đơn bằng chữ? Dán vào đây để AI điền giúp.</span>
               <button className={btnSecondary} onClick={() => setPasteOpen((v) => !v)}>
                 <Icon name="note" /> {pasteOpen ? 'Đóng' : 'Dán đơn (AI)'}
               </button>
@@ -333,7 +331,7 @@ export default function CreateTaskModal({
                 </button>
               </>
             )}
-            {aiNote && <p className="text-[11px] text-amber-700">{aiNote}</p>}
+            {aiNote && <p className="text-xs text-amber-700">{aiNote}</p>}
           </div>
         )}
 
@@ -341,8 +339,8 @@ export default function CreateTaskModal({
           <label className={labelCls}>{isOrder ? 'Bánh (giá theo đồng)' : 'Món / số lượng'}</label>
           <div className="space-y-1.5">
             {rows.map((r, i) => (
-              <div key={i} className="flex gap-1.5">
-                <div className="flex-1 min-w-0">
+              <div key={i} className="flex flex-wrap sm:flex-nowrap gap-1.5">
+                <div className="basis-full sm:basis-0 sm:flex-1 min-w-0">
                   <input
                     className={fieldCls}
                     list="menu-suggestions"
@@ -351,7 +349,7 @@ export default function CreateTaskModal({
                     onChange={(e) => setRow(i, 'name', e.target.value)}
                   />
                   {tracksStock && r.name.trim() && menuNames.length > 0 && !menuSet.has(norm(r.name)) && (
-                    <p className="text-[10px] text-amber-700 mt-0.5">Không có trong Menu bán — món này sẽ không tính kho thành phẩm</p>
+                    <p className="text-xs text-amber-700 mt-0.5">Không có trong Menu bán nên không tính kho thành phẩm</p>
                   )}
                 </div>
                 <input className={`${fieldCls} !w-20 text-right`} type="number" min={0} placeholder="SL" value={r.qty} onChange={(e) => setRow(i, 'qty', e.target.value)} />
@@ -376,7 +374,7 @@ export default function CreateTaskModal({
               <option key={u} value={u} />
             ))}
           </datalist>
-          <button className="mt-1.5 text-[#c8773a] hover:underline inline-flex items-center gap-1" onClick={() => setRows((x) => [...x, emptyRow()])}>
+          <button className="mt-1.5 text-[#8a4f22] font-semibold hover:underline inline-flex items-center gap-1" onClick={() => setRows((x) => [...x, emptyRow()])}>
             <Icon name="plus" size={12} /> Thêm dòng
           </button>
           {isOrder && itemsTotal > 0 && <span className="ml-3 text-slate-500">Tiền bánh: {money(itemsTotal)}</span>}
@@ -399,7 +397,7 @@ export default function CreateTaskModal({
             <div className="md:col-span-3">
               <div className="flex items-center justify-between">
                 <label className={labelCls}>Phụ kiện tặng kèm (mỗi dòng 1 món)</label>
-                <button className="text-[11px] text-slate-500 hover:underline" onClick={() => setAccessories(accessories ? '' : DEFAULT_ACCESSORIES)}>
+                <button className="text-xs text-slate-500 hover:underline" onClick={() => setAccessories(accessories ? '' : DEFAULT_ACCESSORIES)}>
                   {accessories ? 'Không tặng' : 'Dùng mẫu mặc định'}
                 </button>
               </div>
@@ -414,7 +412,7 @@ export default function CreateTaskModal({
             <input className={fieldCls} type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
             <div className="flex gap-1 mt-1 flex-wrap">
               {QUICK_DUE.map((q) => (
-                <button key={q.label} className="px-2 h-6 rounded border border-slate-200 text-[11px] text-slate-600 hover:border-[#c8773a]" onClick={() => setDue(q.v())}>
+                <button key={q.label} className="px-2.5 h-8 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:border-[#1a0f07]" onClick={() => setDue(q.v())}>
                   {q.label}
                 </button>
               ))}
@@ -424,7 +422,7 @@ export default function CreateTaskModal({
             <div>
               <label className={labelCls}>Giao cho tổ</label>
               <select className={fieldCls} value={groupId} onChange={(e) => setGroupId(Number(e.target.value) || 0)}>
-                <option value={0}>— Theo quy trình / chưa giao tổ —</option>
+                <option value={0}>Theo quy trình</option>
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
@@ -436,7 +434,7 @@ export default function CreateTaskModal({
           <div>
             <label className={labelCls}>Giao cho</label>
             <select className={fieldCls} value={assignee} onChange={(e) => setAssignee(e.target.value)}>
-              <option value="">— Chưa giao (ai cũng nhận được) —</option>
+              <option value="">Chưa giao (ai cũng nhận được)</option>
               {workers.map((w) => (
                 <option key={w} value={w}>
                   {w}
@@ -468,7 +466,7 @@ export default function CreateTaskModal({
             ))}
             {refFiles.length < 10 && (
               <button
-                className="w-20 h-20 rounded border-2 border-dashed border-slate-300 text-slate-400 hover:border-[#c8773a] hover:text-[#c8773a] flex items-center justify-center"
+                className="w-20 h-20 rounded border-2 border-dashed border-slate-300 text-slate-400 hover:border-[#1a0f07] hover:text-[#1a0f07] flex items-center justify-center"
                 onClick={() => fileInput.current?.click()}
               >
                 <Icon name="image" size={18} />
@@ -489,8 +487,8 @@ export default function CreateTaskModal({
           />
         </div>
         {isOrder && (
-          <p className="text-[11px] text-slate-500">
-            Bánh đặt tạo đơn mã DHO (xem ở Đơn hàng từ Chat), không nhắn tin cho khách vì đơn không gắn hội thoại.
+          <p className="text-xs text-slate-500">
+            Đơn này không gắn hội thoại nên hệ thống không nhắn tin cho khách.
           </p>
         )}
       </div>

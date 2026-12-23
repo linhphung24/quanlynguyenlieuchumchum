@@ -55,7 +55,7 @@ function Shell({ children, shopName }: { children: React.ReactNode; shopName?: s
   return (
     <main className="mx-auto max-w-md px-4 pt-6 pb-10">
       <header className="mb-5">
-        <p className="text-xs tracking-[0.2em] uppercase text-[#c8773a] font-semibold">{shopName || 'Chum Chum Bakery'}</p>
+        <p className="text-sm text-[#5b4a3b]">{shopName || 'Chum Chum Bakery'}</p>
         <h1 className="text-2xl font-semibold mt-1" style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}>
           Xuất hóa đơn công ty
         </h1>
@@ -296,7 +296,7 @@ export default function InvoiceRequestPage({ params }: { params: { token: string
             lookup.state === 'loading'
               ? 'Đang tra cứu...'
               : lookup.state === 'found'
-              ? 'Đã tự điền tên và địa chỉ — kiểm tra lại giúp tiệm'
+              ? 'Đã tự điền tên và địa chỉ. Kiểm tra lại giúp tiệm'
               : lookup.state === 'notfound'
               ? 'Không tìm thấy MST, vui lòng kiểm tra lại hoặc nhập tay tên và địa chỉ'
               : lookup.state === 'error'
@@ -353,7 +353,7 @@ export default function InvoiceRequestPage({ params }: { params: { token: string
         <button
           type="submit"
           disabled={submitting || lookup.state === 'loading'}
-          className="w-full py-3.5 rounded-xl bg-[#c8773a] hover:bg-[#b0652d] text-white text-base font-semibold transition-colors disabled:opacity-50"
+          className="w-full py-3.5 rounded-xl bg-[#1a0f07] hover:bg-[#3a2616] text-white text-base font-semibold transition-colors disabled:opacity-50"
         >
           {submitting ? 'Đang xuất hóa đơn...' : 'Xuất hóa đơn'}
         </button>

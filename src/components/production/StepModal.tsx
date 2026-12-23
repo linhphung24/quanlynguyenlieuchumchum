@@ -91,12 +91,12 @@ export default function StepModal({
     if (checklistLeft) return toast(`Còn ${checklistLeft} mục checklist chưa tích`, 'error');
     let countedQty: number[] | null = null;
     if (step.countStock) {
-      if (countLeft) return toast(`Còn ${countLeft} món chưa kiểm — tick "Khớp" hoặc nhập số thực tế`, 'error');
+      if (countLeft) return toast(`Còn ${countLeft} món chưa kiểm. Tích "Khớp" hoặc nhập số thực tế`, 'error');
       countedQty = task.Items.map((_, i) => countVal(i) as number);
       const bad = countedQty.findIndex((q) => !Number.isFinite(q) || q < 0);
       if (bad >= 0) return toast(`Số thực tế của "${task.Items[bad].name}" không hợp lệ`, 'error');
       const diffs = task.Items.map((it, i) => ({ it, q: countedQty![i] })).filter((x) => x.q !== Number(x.it.qty));
-      if (diffs.length && !note.trim()) return toast('Có món lệch số — ghi chú lý do lệch trước khi hoàn thành', 'error');
+      if (diffs.length && !note.trim()) return toast('Có món lệch số. Ghi lý do lệch trước khi hoàn thành', 'error');
       const msg = diffs.length
         ? `${diffs.length} món LỆCH:\n${diffs.map((x) => `• ${x.it.name}: dữ liệu ${x.it.qty} → thực tế ${x.q}`).join('\n')}`
         : `Tất cả ${task.Items.length} món khớp với dữ liệu.`;
@@ -110,7 +110,7 @@ export default function StepModal({
       if (step.receiveQty) {
         // Chuyển hàng: nhận lệch = báo cáo lệch gửi quản lý → bắt buộc lý do
         const diffs = task.Items.map((it, i) => ({ it, q: receivedQty![i] })).filter((x) => x.q !== Number(x.it.qty));
-        if (diffs.length && !note.trim()) return toast('Số nhận khác số gửi — ghi lý do lệch vào ô ghi chú (báo cáo gửi quản lý)', 'error');
+        if (diffs.length && !note.trim()) return toast('Số nhận khác số gửi. Ghi lý do lệch vào ô ghi chú (báo cáo gửi quản lý)', 'error');
         const msg = diffs.length
           ? `BÁO CÁO LỆCH ${diffs.length} món:\n${diffs.map((x) => `• ${x.it.name}: gửi ${x.it.qty} → nhận ${x.q}`).join('\n')}\n\nViệc sẽ được đánh dấu lệch và báo quản lý xử lý.`
           : `Nhận đủ ${task.Items.length} món đúng số gửi.`;
@@ -129,7 +129,7 @@ export default function StepModal({
 
 ${lines}
 
-Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ kế toán duyệt.`
+Bấm OK để hoàn tất. Hệ thống tự lập phiếu xuất kho, chờ kế toán duyệt.`
         )
       )
         return;
@@ -151,7 +151,7 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
       if (countedQty) fd.append('countedQty', JSON.stringify(countedQty));
       files.forEach((f) => fd.append('photos', f, f.name || 'anh.jpg'));
       const d = await api<StepResult>(`/api/production/tasks/${task.Id}/advance`, { method: 'POST', body: fd });
-      if (d.split) toast(`Đã bàn giao ${files.length} chiếc — ${d.split.units} chiếc còn lại ở việc ${d.split.code}`, 'success');
+      if (d.split) toast(`Đã bàn giao ${files.length} chiếc. ${d.split.units} chiếc còn lại ở việc ${d.split.code}`, 'success');
       onDone(d);
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -188,14 +188,14 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
                 ? `Còn ${countLeft} món chưa kiểm`
                 : 'Hoàn thành kiểm kê'
               : notify
-              ? `${step.label} & gửi khách`
+              ? `${step.label} và gửi khách`
               : `Xác nhận: ${step.label}`}
           </button>
         </>
       }
     >
       <div
-        className="p-5 space-y-3 text-xs"
+        className="p-5 space-y-4 text-[13px]"
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
@@ -207,7 +207,7 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
         {step.confirmQty && (
           <div>
             <label className={labelCls}>
-              {step.receiveQty ? 'Đếm số thực nhận từng món (khác số gửi = báo cáo lệch)' : 'Số lượng thực nhận (sửa nếu kho giao khác số gọi)'}
+              {step.receiveQty ? 'Đếm số thực nhận từng món' : 'Số lượng thực nhận (sửa nếu kho giao khác số gọi)'}
             </label>
             <div className="border border-slate-200 rounded divide-y divide-slate-100">
               {task.Items.map((it, i) => {
@@ -224,7 +224,7 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
                       min={0}
                       step="any"
                       inputMode="decimal"
-                      className={`${fieldCls} !w-24 text-right font-mono ${diff ? '!border-amber-500' : ''}`}
+                      className={`${fieldCls} !w-24 text-right tabular-nums ${diff ? '!border-amber-500' : ''}`}
                       value={received[i]}
                       onChange={(e) => setReceived((r) => r.map((x, j) => (j === i ? e.target.value : x)))}
                     />
@@ -233,10 +233,10 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
                 );
               })}
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 mt-1">
               {step.receiveQty
-                ? `Xác nhận xong: cộng kho ${task.StoreName || 'cửa hàng'} đúng số thực nhận. Lệch số → ghi lý do ở ô ghi chú, quản lý sẽ xử lý.`
-                : 'Xác nhận xong là hết quy trình — tự lập phiếu xuất kho nguyên liệu chờ kế toán duyệt.'}
+                ? `Kho ${task.StoreName || 'cửa hàng'} cộng đúng số thực nhận. Nhận khác số gửi thì ghi lý do ở ô ghi chú.`
+                : 'Xác nhận xong là hết quy trình. Hệ thống tự lập phiếu xuất kho nguyên liệu chờ kế toán duyệt.'}
             </p>
           </div>
         )}
@@ -276,7 +276,7 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
                             </span>
                           )}
                         </td>
-                        <td className={`text-right font-mono px-2 ${Number(it.qty) < 0 ? 'text-rose-700' : ''}`}>
+                        <td className={`text-right tabular-nums px-2 ${Number(it.qty) < 0 ? 'text-rose-700' : ''}`}>
                           {it.qty} <span className="text-slate-400">{it.unit || ''}</span>
                         </td>
                         <td className="px-2 py-1">
@@ -285,7 +285,7 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
                             min={0}
                             step="any"
                             inputMode="decimal"
-                            className={`${fieldCls} !w-24 text-right font-mono ml-auto ${q != null && !matched ? '!border-rose-500' : ''}`}
+                            className={`${fieldCls} !w-24 text-right tabular-nums ml-auto ${q != null && !matched ? '!border-rose-500' : ''}`}
                             value={counted[i]}
                             placeholder="—"
                             onChange={(e) => setCounted((r) => r.map((x, j) => (j === i ? e.target.value : x)))}
@@ -308,8 +308,8 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
                 </tbody>
               </table>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">
-              Khớp thì tick, lệch thì nhập số đếm được. Lệch phải ghi lý do ở ô Ghi chú. Kết quả chỉ ghi nhận — không tự điều chỉnh kho.
+            <p className="text-xs text-slate-500 mt-1">
+              Khớp thì tích, lệch thì nhập số đếm được. Lệch phải ghi lý do ở ô Ghi chú. Kết quả không tự điều chỉnh kho.
             </p>
           </div>
         )}
@@ -323,7 +323,7 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
           {notify && (
             <li className="flex gap-2">
               <Icon name="send" />
-              {task.HasThread ? 'Ảnh sẽ tự gửi vào hội thoại của khách để khách xem và chốt' : 'Đơn không gắn hội thoại chat — cần gửi ảnh cho khách thủ công'}
+              {task.HasThread ? 'Ảnh sẽ tự gửi vào hội thoại của khách để khách xem và chốt' : 'Đơn không gắn hội thoại chat. Bạn tự gửi ảnh cho khách'}
             </li>
           )}
           {step.stock !== 'none' && (
@@ -358,7 +358,7 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
                     onChange={() => tick(c.id, !c.done)}
                   />
                   <span className={`flex-1 text-sm ${c.done ? 'line-through text-slate-400' : 'text-slate-800'}`}>{c.text}</span>
-                  {c.done && c.doneBy && <span className="text-[10px] text-slate-400">{c.doneBy}</span>}
+                  {c.done && c.doneBy && <span className="text-xs text-slate-400">{c.doneBy}</span>}
                 </label>
               ))}
             </div>
@@ -367,8 +367,7 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
 
         {step.printLabels && (
           <p className="text-[12px] text-[#6b3a10] bg-[#ffe7c7] rounded px-2 py-1.5">
-            Xong bước sẽ đẩy {task.Items.reduce((n, i) => n + Math.max(0, Math.round(Number(i.qty) || 0)), 0)} tem sang quầy (POS → In tem
-            mã vạch → Tem chờ in){step.photoPerUnit ? ' — mỗi chiếc đã chụp 1 tem riêng' : ''}.
+            Xong bước sẽ đẩy {task.Items.reduce((n, i) => n + Math.max(0, Math.round(Number(i.qty) || 0)), 0)} tem sang mục Tem chờ in ở quầy{step.photoPerUnit ? ', mỗi chiếc đã chụp 1 tem riêng' : ''}.
           </p>
         )}
 
@@ -378,8 +377,8 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
           </label>
           {step.photoPerUnit && (
             <p className="mb-2 text-[12px] text-[#8a4f22] bg-[#fdf6ec] border border-[#e8c9a8] rounded px-2 py-1.5">
-              Chụp riêng TỪNG chiếc: {minPhotos} bánh = {minPhotos} ảnh (đã có {files.length}). Mỗi ảnh hiện lên web cho khách chọn đúng chiếc.
-              {canPartial && ' Chưa xong đủ bánh thì chụp số đã xong rồi bàn giao trước — phần còn lại tự tách thành việc mới.'}
+              Chụp riêng từng chiếc: {minPhotos} bánh cần {minPhotos} ảnh, đã có {files.length}. Khách xem ảnh trên web để chọn đúng chiếc.
+              {canPartial && ' Chưa xong đủ bánh thì chụp số đã xong rồi bàn giao trước. Phần còn lại tự tách thành việc mới.'}
             </p>
           )}
           <div className="grid grid-cols-4 gap-2">
@@ -398,8 +397,8 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
             ))}
             {files.length < MAX && (
               <button
-                className={`aspect-square rounded border-2 border-dashed flex flex-col items-center justify-center gap-1 text-[11px] hover:border-[#c8773a] hover:text-[#c8773a] ${
-                  files.length < minPhotos ? 'border-[#c8773a] text-[#c8773a]' : 'border-slate-300 text-slate-400'
+                className={`aspect-square rounded border-2 border-dashed flex flex-col items-center justify-center gap-1 text-xs hover:border-[#1a0f07] hover:text-[#1a0f07] ${
+                  files.length < minPhotos ? 'border-[#c8773a] text-[#8a4f22] font-semibold' : 'border-slate-300 text-slate-500'
                 }`}
                 onClick={() => input.current?.click()}
               >
@@ -408,7 +407,7 @@ Bấm OK để hoàn tất — hệ thống tự lập phiếu xuất kho, chờ
               </button>
             )}
           </div>
-          <p className="text-[11px] text-slate-500 mt-2">Chọn ảnh, kéo thả vào đây hoặc dán (Ctrl+V). Tối đa {MAX} ảnh.</p>
+          <p className="text-xs text-slate-500 mt-2">Chọn ảnh, kéo thả vào đây hoặc dán (Ctrl+V). Tối đa {MAX} ảnh.</p>
           <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => (add(e.target.files), (e.target.value = ''))} />
         </div>
         <div>

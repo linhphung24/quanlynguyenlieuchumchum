@@ -31,7 +31,7 @@ export default function CustomerDisplaySettings() {
       if (!res.ok) throw new Error(d.error || 'Lỗi lưu cấu hình màn hình phụ');
       setBg(d.backgroundUrl || '');
       setWelcome(d.welcomeText || '');
-      toast('Đã lưu — mở lại màn hình phụ để thấy thay đổi', 'success');
+      toast('Đã lưu. Mở lại màn hình phụ để thấy thay đổi', 'success');
     } catch (e) {
       toast((e as Error).message, 'error');
     } finally {
@@ -55,7 +55,7 @@ export default function CustomerDisplaySettings() {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={bg} alt="Hình nền màn hình phụ" className="w-full h-full object-cover" />
         ) : (
-          <span className="text-[11px] text-[#e8d5c0]">Nền mặc định của tiệm</span>
+          <span className="text-xs text-[#e8d5c0]">Nền mặc định của tiệm</span>
         )}
       </div>
       <input
@@ -89,9 +89,9 @@ export default function CustomerDisplaySettings() {
           </button>
         )}
       </div>
-      <p className="text-[11px] text-slate-400">Ảnh ngang 16:9 (vd 1920×1080), JPG/PNG/WEBP.</p>
+      <p className="text-xs text-slate-400">Ảnh ngang 16:9 (vd 1920×1080), JPG/PNG/WEBP.</p>
       <label className="block">
-        <span className={labelCls}>Lời chào trên nền (để trống = không hiện)</span>
+        <span className={labelCls}>Lời chào trên nền (để trống thì không hiện)</span>
         <input
           value={welcome}
           onChange={(e) => setWelcome(e.target.value)}

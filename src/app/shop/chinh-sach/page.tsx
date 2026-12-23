@@ -4,7 +4,7 @@ import { buildPolicy, POLICY_LINKS, POLICY_UPDATED } from '@/lib/site/policies';
 import { PolicyShell, SERIF, shopBase } from './shared';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Chính sách & điều kiện giao dịch — Chum Chum Bakery' };
+export const metadata: Metadata = { title: 'Chính sách & điều kiện giao dịch | Chum Chum Bakery' };
 
 export default async function PoliciesIndex() {
   const base = shopBase();

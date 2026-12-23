@@ -422,7 +422,7 @@ export default function PosRevenueReportPage() {
           <p className="text-xs text-slate-600 mt-1">
             Từ ngày <strong>{fmtDate(fromDate)}</strong> đến ngày <strong>{fmtDate(toDate)}</strong>
           </p>
-          <p className="text-[10px] text-slate-400 mt-0.5">Ngày xuất báo cáo: {new Date().toLocaleString('vi-VN')}</p>
+          <p className="text-xs text-slate-400 mt-0.5">Ngày xuất báo cáo: {new Date().toLocaleString('vi-VN')}</p>
         </div>
 
         {/* KPI */}
@@ -450,7 +450,7 @@ export default function PosRevenueReportPage() {
         </KpiGrid>
 
         <div className="p-4 space-y-4 print:p-0">
-          <p className="text-[11px] text-slate-500 print:hidden">
+          <p className="text-xs text-slate-500 print:hidden">
             Doanh thu bán hàng POS được đối soát riêng ở phân hệ Bán hàng, không tự cộng vào sổ kế toán (thu-chi mua nguyên
             liệu, công nợ nhà cung cấp).
           </p>
@@ -502,7 +502,7 @@ export default function PosRevenueReportPage() {
                     <Icon name="chart" />
                     {isSingleDay ? `Doanh thu theo khung giờ (${fmtDate(fromDate)})` : 'Doanh thu theo ngày'}
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     {isSingleDay
                       ? 'Giờ cao điểm trong ngày'
                       : `Từ ngày ${fmtDate(fromDate)} đến ngày ${fmtDate(toDate)}`}
@@ -510,8 +510,8 @@ export default function PosRevenueReportPage() {
                 </div>
                 {hoveredBar && (
                   <div className="text-right">
-                    <div className="text-xs font-semibold font-mono text-slate-900">{fmtVnd(hoveredBar.revenue)} đ</div>
-                    <div className="text-[10px] text-slate-500">
+                    <div className="text-xs font-semibold tabular-nums text-slate-900">{fmtVnd(hoveredBar.revenue)} đ</div>
+                    <div className="text-xs text-slate-500">
                       {hoveredBar.orderCount} đơn ({hoveredBar.label})
                     </div>
                   </div>
@@ -539,7 +539,7 @@ export default function PosRevenueReportPage() {
                           <div className="w-full flex flex-col items-center justify-end h-40">
                             {point.revenue > 0 && (
                               <span
-                                className={`text-[9px] font-semibold mb-1 transition-opacity ${
+                                className={`text-xs font-semibold mb-1 transition-opacity ${
                                   isHovered ? 'opacity-100 text-slate-800' : 'opacity-0 group-hover:opacity-100 text-slate-500'
                                 }`}
                               >
@@ -554,7 +554,7 @@ export default function PosRevenueReportPage() {
                             />
                           </div>
                           <span
-                            className={`text-[9px] mt-1.5 truncate max-w-full text-center ${
+                            className={`text-xs mt-1.5 truncate max-w-full text-center ${
                               isHovered ? 'font-semibold text-slate-800' : 'text-slate-400'
                             }`}
                           >
@@ -565,7 +565,7 @@ export default function PosRevenueReportPage() {
                     })}
                   </div>
                 )}
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-500">
                   <span className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-sm bg-[#c8773a] inline-block" />
                     Doanh thu hoàn tất
@@ -593,7 +593,7 @@ export default function PosRevenueReportPage() {
                     <div key={r.label}>
                       <div className="flex justify-between text-xs mb-1">
                         <span className="text-slate-700">{r.label}</span>
-                        <span className="font-mono text-slate-800">
+                        <span className="tabular-nums text-slate-800">
                           {fmtVnd(r.value)} đ <span className="text-slate-400">({r.pct}%)</span>
                         </span>
                       </div>
@@ -604,7 +604,7 @@ export default function PosRevenueReportPage() {
                   ))}
 
                 <div className="pt-3 border-t border-slate-100">
-                  <h4 className="text-[11px] text-slate-500 mb-2">Hình thức phục vụ</h4>
+                  <h4 className="text-xs text-slate-500 mb-2">Hình thức phục vụ</h4>
                   <table className="w-full text-xs">
                     <tbody className="divide-y divide-slate-100">
                       {[
@@ -615,7 +615,7 @@ export default function PosRevenueReportPage() {
                         <tr key={r.label}>
                           <td className="py-1.5 text-slate-700">{r.label}</td>
                           <td className="py-1.5 text-right text-slate-500">{r.count} đơn</td>
-                          <td className="py-1.5 text-right font-mono text-slate-800">{fmtVnd(r.rev)} đ</td>
+                          <td className="py-1.5 text-right tabular-nums text-slate-800">{fmtVnd(r.rev)} đ</td>
                         </tr>
                       ))}
                     </tbody>
@@ -633,7 +633,7 @@ export default function PosRevenueReportPage() {
                   <Icon name="trend" />
                   Món bán chạy
                 </h3>
-                <p className="text-[11px] text-slate-500">Xếp theo doanh thu trong kỳ báo cáo</p>
+                <p className="text-xs text-slate-500">Xếp theo doanh thu trong kỳ báo cáo</p>
               </div>
               <Badge>{topItems.length} món đã bán</Badge>
             </div>
@@ -661,16 +661,16 @@ export default function PosRevenueReportPage() {
                   ) : (
                     topItems.map((item) => (
                       <tr key={item.rank} className="hover:bg-slate-50">
-                        <td className={`${tdCls} text-center font-mono text-slate-400`}>{item.rank}</td>
+                        <td className={`${tdCls} text-center tabular-nums text-slate-400`}>{item.rank}</td>
                         <td className={`${tdCls} font-medium text-slate-800`}>{item.productName}</td>
                         <td className={`${tdCls} text-center text-slate-500`}>{item.unit}</td>
                         <td className={`${tdCls} text-center text-slate-600`}>{item.orderAppearances} lần</td>
-                        <td className={`${tdCls} text-right font-mono text-slate-800`}>{item.totalQty.toLocaleString('vi-VN')}</td>
-                        <td className={`${tdCls} text-right font-mono text-slate-600`}>{fmtPrice(item.avgPrice)}</td>
-                        <td className={`${tdCls} text-right font-mono font-semibold text-slate-900`}>{fmtPrice(item.totalAmount)}</td>
+                        <td className={`${tdCls} text-right tabular-nums text-slate-800`}>{item.totalQty.toLocaleString('vi-VN')}</td>
+                        <td className={`${tdCls} text-right tabular-nums text-slate-600`}>{fmtPrice(item.avgPrice)}</td>
+                        <td className={`${tdCls} text-right tabular-nums font-semibold text-slate-900`}>{fmtPrice(item.totalAmount)}</td>
                         <td className={`${tdCls} text-right`}>
                           <div className="flex items-center justify-end gap-1.5">
-                            <span className="text-[10px] text-slate-500">{item.percentOfTotal}%</span>
+                            <span className="text-xs text-slate-500">{item.percentOfTotal}%</span>
                             <div className="w-12 h-1.5 bg-slate-100 rounded-full overflow-hidden">
                               <div
                                 style={{ width: `${Math.min(100, item.percentOfTotal * 2)}%` }}
@@ -695,7 +695,7 @@ export default function PosRevenueReportPage() {
                   <Icon name="receipt" />
                   Hoá đơn bán hàng ({filteredOrders.length})
                 </h3>
-                <p className="text-[11px] text-slate-500">Mọi đơn phát sinh trong khoảng thời gian đã chọn</p>
+                <p className="text-xs text-slate-500">Mọi đơn phát sinh trong khoảng thời gian đã chọn</p>
               </div>
               <div className="print:hidden">
                 <SearchInput
@@ -739,7 +739,7 @@ export default function PosRevenueReportPage() {
                           onDoubleClick={() => handleViewOrder(ord.Id)}
                         >
                           <td className={tdCls}>
-                            <span className="font-semibold font-mono text-slate-800">{ord.OrderCode}</span>
+                            <span className="font-semibold tabular-nums text-slate-800">{ord.OrderCode}</span>
                             {isCancelled && (
                               <span className="ml-2">
                                 <Badge tone="red">Đã huỷ</Badge>
@@ -776,7 +776,7 @@ export default function PosRevenueReportPage() {
                               <span className="inline-flex items-center gap-1">
                                 VietQR
                                 {ord.TransactionRef && (
-                                  <span className="text-[10px] text-slate-400 truncate max-w-[80px]" title={ord.TransactionRef}>
+                                  <span className="text-xs text-slate-400 truncate max-w-[80px]" title={ord.TransactionRef}>
                                     ({ord.TransactionRef})
                                   </span>
                                 )}
@@ -786,10 +786,10 @@ export default function PosRevenueReportPage() {
                             )}
                           </td>
                           <td className={`${tdCls} text-center text-slate-700`}>{ord.ItemCount || 0}</td>
-                          <td className={`${tdCls} text-right font-mono text-slate-500`}>
+                          <td className={`${tdCls} text-right tabular-nums text-slate-500`}>
                             {ord.DiscountAmount > 0 ? `-${fmtPrice(ord.DiscountAmount)}` : '-'}
                           </td>
-                          <td className={`${tdCls} text-right font-mono font-semibold text-slate-900`}>
+                          <td className={`${tdCls} text-right tabular-nums font-semibold text-slate-900`}>
                             {fmtPrice(ord.FinalAmount)}
                           </td>
                           <td className={`${tdCls} text-center print:hidden`}>
@@ -815,17 +815,17 @@ export default function PosRevenueReportPage() {
           <div className="hidden print:grid grid-cols-3 gap-6 pt-12 mt-12 border-t text-center text-xs">
             <div>
               <p className="font-bold uppercase text-slate-800">Người lập báo cáo</p>
-              <p className="text-[10px] text-slate-400 italic mt-0.5">(Ký & ghi rõ họ tên)</p>
+              <p className="text-xs text-slate-400 italic mt-0.5">(Ký & ghi rõ họ tên)</p>
               <div className="h-16" />
             </div>
             <div>
               <p className="font-bold uppercase text-slate-800">Quản lý bán hàng</p>
-              <p className="text-[10px] text-slate-400 italic mt-0.5">(Ký & ghi rõ họ tên)</p>
+              <p className="text-xs text-slate-400 italic mt-0.5">(Ký & ghi rõ họ tên)</p>
               <div className="h-16" />
             </div>
             <div>
               <p className="font-bold uppercase text-slate-800">Chủ cơ sở</p>
-              <p className="text-[10px] text-slate-400 italic mt-0.5">(Ký & ghi rõ họ tên)</p>
+              <p className="text-xs text-slate-400 italic mt-0.5">(Ký & ghi rõ họ tên)</p>
               <div className="h-16" />
             </div>
           </div>
@@ -854,23 +854,23 @@ export default function PosRevenueReportPage() {
           <div className="p-5 space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div>
-                <span className="text-slate-400 block text-[11px]">Thời gian TT</span>
+                <span className="text-slate-400 block text-xs">Thời gian TT</span>
                 <span className="text-slate-800">
                   {selectedOrder.PaidAt ? new Date(selectedOrder.PaidAt).toLocaleString('vi-VN') : '-'}
                 </span>
               </div>
               <div>
-                <span className="text-slate-400 block text-[11px]">Hình thức</span>
+                <span className="text-slate-400 block text-xs">Hình thức</span>
                 <span className="text-slate-800">{ORDER_TYPE_LABEL(selectedOrder.OrderType)}</span>
               </div>
               <div>
-                <span className="text-slate-400 block text-[11px]">Phương thức</span>
+                <span className="text-slate-400 block text-xs">Phương thức</span>
                 <span className="text-slate-800">
                   {selectedOrder.PaymentMethod === 'cash' ? 'Tiền mặt' : 'Chuyển khoản QR'}
                 </span>
               </div>
               <div>
-                <span className="text-slate-400 block text-[11px]">Trạng thái</span>
+                <span className="text-slate-400 block text-xs">Trạng thái</span>
                 <Badge tone={selectedOrder.OrderStatus === 'completed' ? 'green' : selectedOrder.OrderStatus === 'cancelled' ? 'red' : 'neutral'}>
                   {selectedOrder.OrderStatus === 'completed' ? 'Hoàn thành' : selectedOrder.OrderStatus}
                 </Badge>
@@ -882,10 +882,10 @@ export default function PosRevenueReportPage() {
                 <div className="flex items-center gap-1.5 text-slate-800">
                   <Icon name="user" />
                   <span className="font-medium">{selectedOrder.CustomerName || 'Khách lẻ'}</span>
-                  {selectedOrder.CustomerPhone && <span className="text-slate-500 font-mono">({selectedOrder.CustomerPhone})</span>}
+                  {selectedOrder.CustomerPhone && <span className="text-slate-500 tabular-nums">({selectedOrder.CustomerPhone})</span>}
                 </div>
                 {Boolean(selectedOrder.PointsEarned && selectedOrder.PointsEarned > 0) && (
-                  <span className="text-[11px] font-semibold text-[#a35f2c]">+{selectedOrder.PointsEarned} điểm</span>
+                  <span className="text-xs font-semibold text-[#a35f2c]">+{selectedOrder.PointsEarned} điểm</span>
                 )}
               </div>
             )}
@@ -914,12 +914,12 @@ export default function PosRevenueReportPage() {
                       <tr key={i}>
                         <td className={tdCls}>
                           <span className="font-medium text-slate-800">{d.ProductName}</span>
-                          {d.Note && <span className="block text-[10px] text-slate-400">({d.Note})</span>}
+                          {d.Note && <span className="block text-xs text-slate-400">({d.Note})</span>}
                         </td>
                         <td className={`${tdCls} text-center text-slate-500`}>{d.Unit}</td>
-                        <td className={`${tdCls} text-right font-mono text-slate-600`}>{fmtPrice(d.Price)}</td>
+                        <td className={`${tdCls} text-right tabular-nums text-slate-600`}>{fmtPrice(d.Price)}</td>
                         <td className={`${tdCls} text-center font-semibold text-slate-800`}>{d.Quantity}</td>
-                        <td className={`${tdCls} text-right font-mono font-semibold text-slate-800`}>{fmtPrice(d.Subtotal)}</td>
+                        <td className={`${tdCls} text-right tabular-nums font-semibold text-slate-800`}>{fmtPrice(d.Subtotal)}</td>
                       </tr>
                     ))
                   ) : (
@@ -936,26 +936,26 @@ export default function PosRevenueReportPage() {
             <div className="space-y-1 text-xs">
               <div className="flex justify-between text-slate-600">
                 <span>Tiền hàng</span>
-                <span className="font-mono">{fmtVnd(selectedOrder.Subtotal)} đ</span>
+                <span className="tabular-nums">{fmtVnd(selectedOrder.Subtotal)} đ</span>
               </div>
               {selectedOrder.DiscountAmount > 0 && (
                 <div className="flex justify-between text-rose-600">
                   <span>Chiết khấu</span>
-                  <span className="font-mono">-{fmtVnd(selectedOrder.DiscountAmount)} đ</span>
+                  <span className="tabular-nums">-{fmtVnd(selectedOrder.DiscountAmount)} đ</span>
                 </div>
               )}
               {selectedOrder.VatAmount > 0 && (
                 <div className="flex justify-between text-slate-600">
                   <span>Thuế VAT</span>
-                  <span className="font-mono">+{fmtVnd(selectedOrder.VatAmount)} đ</span>
+                  <span className="tabular-nums">+{fmtVnd(selectedOrder.VatAmount)} đ</span>
                 </div>
               )}
               <div className="flex justify-between text-sm font-semibold text-slate-900 pt-1.5 border-t border-slate-200">
                 <span>Khách thanh toán</span>
-                <span className="font-mono">{fmtVnd(selectedOrder.FinalAmount)} đ</span>
+                <span className="tabular-nums">{fmtVnd(selectedOrder.FinalAmount)} đ</span>
               </div>
               {selectedOrder.PaymentMethod === 'cash' && (
-                <div className="flex justify-between text-[11px] text-slate-500 pt-1">
+                <div className="flex justify-between text-xs text-slate-500 pt-1">
                   <span>Tiền khách đưa: {fmtVnd(selectedOrder.CashReceived)} đ</span>
                   <span>Tiền trả lại: {fmtVnd(selectedOrder.CashChange)} đ</span>
                 </div>

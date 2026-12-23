@@ -560,7 +560,7 @@ export default function ChatOrderModal({
                 value={workflowId}
                 onChange={(e) => setWorkflowId(e.target.value ? Number(e.target.value) : '')}
               >
-                {!workflows.length && <option value="">— Chưa có quy trình Bánh đặt —</option>}
+                {!workflows.length && <option value="">Chưa có quy trình Bánh đặt</option>}
                 {workflows.map((w) => (
                   <option key={w.Id} value={w.Id}>
                     {w.Name}

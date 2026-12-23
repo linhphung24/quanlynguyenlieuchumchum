@@ -94,7 +94,7 @@ export function voucherA4Html(v: FgVoucher, company: CompanyInfo | null) {
   <div><span>- Họ và tên người nhận hàng:</span><b>${escHtml(v.Receiver)}</b></div>
   ${v.ReceiverAddress ? `<div><span>- Địa chỉ (bộ phận):</span><span>${escHtml(v.ReceiverAddress)}</span></div>` : ''}
   <div><span>- Lý do xuất kho:</span><span>${escHtml(v.Reason)}</span></div>
-  <div><span>- Xuất tại kho (ngăn lô):</span><span>Kho thành phẩm — địa điểm: Bếp Chum Chum</span></div>
+  <div><span>- Xuất tại kho (ngăn lô):</span><span>Kho thành phẩm, địa điểm: Bếp Chum Chum</span></div>
   <div><span>- Theo chứng từ:</span><span>Công việc ${escHtml(v.TaskCode)}${v.OrderCode ? ` · Đơn ${escHtml(v.OrderCode)}` : ''}${
     v.WorkflowName ? ` · Quy trình “${escHtml(v.WorkflowName)}”` : ''
   }</span></div>
@@ -214,11 +214,11 @@ export default function FgVouchersView() {
   }, [list]);
 
   const print = (v: FgVoucher) => {
-    if (!printA4(`Phieu xuat ${v.Code}`, (c) => voucherA4Html(v, c))) toast('Trình duyệt chặn cửa sổ in — hãy cho phép pop-up', 'error');
+    if (!printA4(`Phieu xuat ${v.Code}`, (c) => voucherA4Html(v, c))) toast('Trình duyệt chặn cửa sổ in, hãy cho phép pop-up', 'error');
   };
   const printList = () => {
     if (!printA4('Bang ke xuat kho thanh pham', (c) => listA4Html(shown, from, to, c)))
-      toast('Trình duyệt chặn cửa sổ in — hãy cho phép pop-up', 'error');
+      toast('Trình duyệt chặn cửa sổ in, hãy cho phép pop-up', 'error');
   };
   const backfill = async () => {
     if (!window.confirm(`Lập phiếu cho các công việc đã hoàn thành từ ${from} đến ${to} mà chưa có phiếu?`)) return;
@@ -281,7 +281,7 @@ export default function FgVouchersView() {
             <Spinner />
           </div>
         ) : (
-          <table className="w-full text-[13px]">
+          <table className="w-full min-w-[60rem] text-[13px]">
             <thead className={theadCls}>
               <tr>
                 <th className={`${thCls} text-left`}>Ngày</th>

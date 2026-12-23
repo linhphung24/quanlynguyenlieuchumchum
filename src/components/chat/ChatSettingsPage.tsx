@@ -612,7 +612,7 @@ export default function ChatSettingsPage() {
               value={form.trello_board_id || ''}
               onChange={(e) => setForm((f) => ({ ...f, trello_board_id: e.target.value, trello_list_id: '' }))}
             >
-              <option value="">— Chọn board —</option>
+              <option value="">Chọn board</option>
               {boards.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -620,7 +620,7 @@ export default function ChatSettingsPage() {
               ))}
             </select>
             <select className={inputCls} value={form.trello_list_id || ''} onChange={(e) => set('trello_list_id', e.target.value)}>
-              <option value="">— Chọn list nhận đơn —</option>
+              <option value="">Chọn list nhận đơn</option>
               {(selectedBoard?.lists || []).map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}

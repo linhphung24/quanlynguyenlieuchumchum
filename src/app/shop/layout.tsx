@@ -21,7 +21,7 @@ const serifVi = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'Chum Chum Bakery — Đặt bánh online',
+  title: 'Chum Chum Bakery | Đặt bánh online',
   description: 'Bánh làm mỗi ngày. Đặt online, nhận tại tiệm hoặc giao tận nơi.',
   // Trang công khai cho khách: không dùng manifest / biểu tượng app nội bộ
   manifest: null,

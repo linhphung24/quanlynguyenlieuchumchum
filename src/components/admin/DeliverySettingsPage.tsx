@@ -161,7 +161,7 @@ export default function DeliverySettingsPage() {
     <div className={pageCls}>
       <div className={toolbarCls}>
         <div className="flex items-center gap-2 text-xs text-slate-600">
-          {dirty ? <Badge tone="amber">Có thay đổi chưa lưu</Badge> : <span>Nhân viên bấm "Gọi ship" ở đơn đi ship (Công việc bếp / Đơn đặt hàng)</span>}
+          {dirty ? <Badge tone="amber">Có thay đổi chưa lưu</Badge> : <span className="text-[13px]">Nhân viên bấm &quot;Gọi ship&quot; ở đơn đi ship trong Công việc bếp hoặc Đơn đặt hàng</span>}
         </div>
         {canEdit && (
           <button className={btnPrimary} disabled={!dirty || busy === 'save'} onClick={save}>
@@ -173,7 +173,7 @@ export default function DeliverySettingsPage() {
       <div className="flex-1 overflow-y-auto custom-scrollbar p-4">
         <div className="max-w-4xl mx-auto space-y-4 text-xs">
           <Card title="Điểm lấy hàng (tiệm)" right={pickupOk ? <Badge tone="green">Đủ thông tin</Badge> : <Badge tone="amber">Thiếu</Badge>}>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid sm:grid-cols-2 gap-3">
               <Field label="Tên người gửi">
                 <input className={fieldCls} value={s.pickupName} onChange={(e) => upd('pickupName', e.target.value)} disabled={!canEdit} />
               </Field>
@@ -181,12 +181,12 @@ export default function DeliverySettingsPage() {
                 <input className={fieldCls} value={s.pickupPhone} onChange={(e) => upd('pickupPhone', e.target.value)} disabled={!canEdit} />
               </Field>
             </div>
-            <Field label="Địa chỉ lấy hàng * (số nhà, đường, phường, quận, thành phố)">
+            <Field label="Địa chỉ lấy hàng *">
               <input className={fieldCls} value={s.pickupAddress} onChange={(e) => upd('pickupAddress', e.target.value)} disabled={!canEdit} />
             </Field>
-            <div className="flex items-end gap-2">
-              <div className="flex-1">
-                <Field label="Toạ độ * (dán từ Google Maps: chuột phải vào tiệm → chép số đầu tiên, hoặc dán link)">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="flex-1 min-w-[14rem]">
+                <Field label="Toạ độ * (dán số hoặc link từ Google Maps)">
                   <input
                     className={fieldCls}
                     value={coords}
@@ -205,7 +205,7 @@ export default function DeliverySettingsPage() {
               </div>
               {canEdit && (
                 <button className={btnSecondary} disabled={busy === 'geo'} onClick={findPickup}>
-                  {busy === 'geo' ? <Spinner /> : <Icon name="search" />} Tìm theo địa chỉ / link
+                  {busy === 'geo' ? <Spinner /> : <Icon name="search" />} Tìm theo địa chỉ
                 </button>
               )}
               {s.pickupLat != null && (
@@ -217,8 +217,8 @@ export default function DeliverySettingsPage() {
             <Field label="Ghi chú mặc định cho tài xế">
               <textarea className={textareaCls} rows={2} value={s.driverNote} onChange={(e) => upd('driverNote', e.target.value)} disabled={!canEdit} />
             </Field>
-            <Field label="Khoá Goong.io (tra toạ độ địa chỉ khách — chính xác hơn với địa chỉ Việt Nam; trống = dùng OpenStreetMap)">
-              <input className={fieldCls} value={s.goongKey} onChange={(e) => upd('goongKey', e.target.value)} disabled={!canEdit} placeholder="Tuỳ chọn" />
+            <Field label="Khoá Goong.io (giúp tìm địa chỉ khách chính xác hơn)">
+              <input className={fieldCls} value={s.goongKey} onChange={(e) => upd('goongKey', e.target.value)} disabled={!canEdit} placeholder="Không bắt buộc" />
             </Field>
           </Card>
 
@@ -231,7 +231,7 @@ export default function DeliverySettingsPage() {
             }
           >
             <p className="text-slate-500">
-              Đăng ký key tích hợp tại business.ahamove.com/integration-request → Ahamove gửi API key (thử nghiệm trước, chạy thật xin key production).
+              Đăng ký tại business.ahamove.com/integration-request để nhận khoá API. Thử nghiệm xong mới xin khoá chạy thật.
             </p>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Môi trường">
@@ -271,7 +271,7 @@ export default function DeliverySettingsPage() {
               {test.ahamove && <span className={test.ahamove.startsWith('Lỗi') ? 'text-rose-600' : 'text-emerald-700'}>{test.ahamove}</span>}
             </div>
             {hooks && (
-              <HookRow label="Webhook (gửi cho Ahamove cấu hình, kiểu xác thực bất kỳ — khoá nằm sẵn trong URL)" url={hooks.ahamove} onCopy={copy} />
+              <HookRow label="Link webhook (gửi cho Ahamove cài đặt)" url={hooks.ahamove} onCopy={copy} />
             )}
           </Card>
 
@@ -284,7 +284,7 @@ export default function DeliverySettingsPage() {
             }
           >
             <p className="text-slate-500">
-              Lấy API key + secret ở Lalamove Partner Portal → Developers (sandbox: pk_test / sk_test). Phí ship trừ ví Lalamove của tiệm — API Lalamove chưa cho
+              Lấy API key + secret ở Lalamove Partner Portal → Developers (sandbox: pk_test / sk_test). Phí ship trừ ví Lalamove của tiệm. API Lalamove chưa cho
               người nhận trả và không thu hộ tiền bánh.
             </p>
             <div className="grid grid-cols-2 gap-3">
@@ -327,7 +327,7 @@ export default function DeliverySettingsPage() {
 
           <Card title="Bảo mật webhook">
             <p className="text-slate-500">
-              URL webhook chứa khoá bí mật — chỉ gửi cho Ahamove / Lalamove. Lộ khoá thì đổi khoá rồi khai lại URL mới. Không có webhook, hệ thống vẫn tự hỏi trạng thái
+              URL webhook chứa khoá bí mật, chỉ gửi cho Ahamove / Lalamove. Lộ khoá thì đổi khoá rồi khai lại URL mới. Không có webhook, hệ thống vẫn tự hỏi trạng thái
               chuyến mỗi 2 phút.
             </p>
             {canEdit && (
@@ -368,7 +368,7 @@ function HookRow({ label, url, onCopy }: { label: string; url: string; onCopy: (
     <div>
       <label className={labelCls}>{label}</label>
       <div className="flex gap-2">
-        <input className={`${fieldCls} font-mono`} value={url} readOnly />
+        <input className={`${fieldCls} tabular-nums`} value={url} readOnly />
         <button className={btnSecondary} onClick={() => onCopy(url)}>
           Chép
         </button>

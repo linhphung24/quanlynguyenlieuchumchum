@@ -8,7 +8,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
-import { Badge, Icon, Spinner, btnPrimary, btnSecondary, fmtMoney } from '@/components/shared/ui';
+import { Badge, Icon, Spinner, btnPrimary, btnSecondary, fmtMoney, toolbarCls, inputCls } from '@/components/shared/ui';
 import { LabelData, LabelTemplate, hsdFor, printLabels } from '@/lib/labelPrint';
 
 interface UnitRow {
@@ -96,7 +96,7 @@ export default function PosUnitLabelsView({
 
   return (
     <>
-      <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+      <div className={toolbarCls}>
         <div className="flex flex-wrap items-center gap-2">
           {modeSwitch}
           <button className={btnPrimary} onClick={() => print(units.filter((u) => picked.has(u.id)))} disabled={!picked.size}>
@@ -113,7 +113,7 @@ export default function PosUnitLabelsView({
           </button>
         </div>
         <div className="flex items-center gap-2">
-          <select className="h-8 px-2 border border-slate-300 rounded-md text-xs bg-white" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+          <select className={inputCls} value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
             <option value="all">Tất cả ({units.length})</option>
             <option value="available">Đang bày ({countAvail})</option>
             <option value="reserved">Đã đặt web ({countRes})</option>
@@ -126,8 +126,7 @@ export default function PosUnitLabelsView({
 
       <div className="flex-1 overflow-auto custom-scrollbar p-4">
         <p className="text-xs text-slate-500 mb-3 max-w-3xl">
-          Mỗi chiếc bánh bếp đã chụp ảnh ở bước &quot;chụp từng chiếc&quot; có 1 tem riêng. In tem rồi dán lên <b>đúng chiếc trong ảnh</b>. Quét tem ở khung bán hàng sẽ
-          thêm món của chiếc đó (hóa đơn vẫn theo mã món); chiếc khách đã đặt trên web sẽ bị chặn bán.
+          Mỗi chiếc bánh có 1 tem riêng, dán lên <b>đúng chiếc trong ảnh</b>. Chiếc khách đã đặt trên web thì quét ở quầy sẽ không bán được.
         </p>
         {loading ? (
           <Spinner />
@@ -142,7 +141,7 @@ export default function PosUnitLabelsView({
                 <div
                   key={u.id}
                   onClick={() => toggle(u.id)}
-                  className={`bg-white rounded-lg border cursor-pointer overflow-hidden ${on ? 'border-[#c8773a] ring-2 ring-[#c8773a]/30' : 'border-slate-200 hover:border-slate-300'}`}
+                  className={`bg-white rounded-2xl border cursor-pointer overflow-hidden ${on ? 'border-[#1a0f07] ring-2 ring-[#1a0f07]' : 'border-transparent hover:border-[#d6c7b6]'}`}
                 >
                   <div className="relative aspect-square bg-slate-100">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -152,15 +151,15 @@ export default function PosUnitLabelsView({
                   <div className="p-2 space-y-1">
                     <div className="text-sm font-medium text-slate-800 leading-tight line-clamp-2">{u.itemName}</div>
                     <div className="flex items-center justify-between gap-1">
-                      <span className="font-mono text-xs font-semibold text-[#a35f2c]">{u.code}</span>
+                      <span className="tabular-nums text-xs font-semibold text-[#a35f2c]">{u.code}</span>
                       {it && <span className="text-xs tabular-nums text-slate-600">{fmtMoney(it.Price)}</span>}
                     </div>
-                    <div className="flex items-center justify-between gap-1 text-[11px] text-slate-500">
+                    <div className="flex items-center justify-between gap-1 text-xs text-slate-500">
                       <span>Làm {fmtDay(vnDay(u.createdAt))}</span>
                       {u.status === 'reserved' ? <Badge tone="amber">Đã đặt web {u.orderCode || ''}</Badge> : <Badge tone="green">Đang bày</Badge>}
                     </div>
                     <button
-                      className="w-full mt-1 h-7 text-xs rounded border border-slate-300 text-slate-600 hover:bg-slate-50"
+                      className={`${btnSecondary} w-full mt-1`}
                       onClick={(e) => {
                         e.stopPropagation();
                         print([u]);

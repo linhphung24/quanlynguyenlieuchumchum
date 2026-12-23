@@ -26,7 +26,7 @@ export default function ChamCongQrPage() {
     try {
       const res = await fetch(`/api/hr/locations/${loc}/qr`, { cache: 'no-store' });
       const d = await res.json().catch(() => ({}));
-      if (res.status === 401) throw new Error('Chưa đăng nhập — mở trang chính, đăng nhập rồi quay lại trang này');
+      if (res.status === 401) throw new Error('Chưa đăng nhập. Mở trang chính, đăng nhập rồi quay lại trang này');
       if (!res.ok) throw new Error(d.error || `Lỗi ${res.status}`);
       setSvg(d.svg);
       setError('');
@@ -49,11 +49,11 @@ export default function ChamCongQrPage() {
       <h1 className="text-2xl md:text-4xl font-bold tracking-tight" style={{ fontFamily: 'var(--font-playfair, serif)' }}>
         Chấm công Chum Chum
       </h1>
-      <p className="text-lg md:text-2xl font-mono">
+      <p className="text-lg md:text-2xl tabular-nums">
         {now.toLocaleTimeString('vi-VN', { hour12: false })} · {now.toLocaleDateString('vi-VN')}
       </p>
       {!loc ? (
-        <p className="text-rose-700">Thiếu mã địa điểm (?loc=...) — mở từ trang Ca làm & Địa điểm.</p>
+        <p className="text-rose-700">Thiếu mã địa điểm (?loc=...). Mở từ trang Ca làm & Địa điểm.</p>
       ) : error ? (
         <p className="text-rose-700 text-center max-w-md">{error}</p>
       ) : svg ? (

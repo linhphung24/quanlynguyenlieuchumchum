@@ -54,13 +54,13 @@ export default function ShopUnitsTab({ canEdit }: { canEdit: boolean }) {
   const close = async (u: Unit, action: 'sold' | 'removed') => {
     if (
       action === 'removed' &&
-      !confirm(`Gỡ chiếc #${u.Id} ${u.ItemName} khỏi web? (không trừ kho — bánh hỏng thì Huỷ hàng ở Kho thành phẩm)`)
+      !confirm(`Gỡ chiếc #${u.Id} ${u.ItemName} khỏi web? \nKho không bị trừ. Bánh hỏng thì Huỷ hàng ở Kho thành phẩm.`)
     )
       return;
     setBusy(u.Id);
     try {
       await api('/api/shop-admin/units', { method: 'PATCH', body: { id: u.Id, action } });
-      toast(action === 'sold' ? `Đã ghi bán tại quầy chiếc #${u.Id} — trừ 1 kho thành phẩm` : `Đã gỡ chiếc #${u.Id} khỏi web`, 'success');
+      toast(action === 'sold' ? `Đã ghi bán tại quầy chiếc #${u.Id}, trừ 1 kho thành phẩm` : `Đã gỡ chiếc #${u.Id} khỏi web`, 'success');
       await load();
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -74,9 +74,8 @@ export default function ShopUnitsTab({ canEdit }: { canEdit: boolean }) {
     <div className="flex-1 overflow-auto custom-scrollbar p-4 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="text-[12px] text-slate-500 max-w-2xl leading-relaxed">
-          Bánh bán sẵn được chụp riêng từng chiếc ở bước &quot;chụp từng chiếc&quot; của quy trình (app Bếp). Mỗi ảnh hiện trên web để khách
-          chọn đúng chiếc. Thanh toán qua <b>POS</b> sẽ tự trừ kho và gỡ các chiếc cũ nhất của món. Chỉ bấm <b>Bán tại quầy</b> khi bán
-          KHÔNG qua POS (bấm thêm sau khi đã thanh toán POS sẽ trừ kho 2 lần).
+          Ảnh từng chiếc bếp đã chụp, khách xem trên web để chọn. Bán qua máy bán hàng thì hệ thống tự gỡ. Chỉ bấm <b>Bán tại quầy</b> khi
+          bán ngoài máy, nếu không kho bị trừ 2 lần.
         </p>
         <button className={btnSecondary} onClick={load}>
           <Icon name="refresh" /> Nạp lại
@@ -95,8 +94,8 @@ export default function ShopUnitsTab({ canEdit }: { canEdit: boolean }) {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={u.PhotoUrl} alt={`${u.ItemName} #${u.Id}`} loading="lazy" className="h-full w-full object-cover" />
                 </a>
-                <div className="p-2 text-[11px] space-y-1">
-                  <div className="flex items-center justify-between gap-1">
+                <div className="p-2 text-xs space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
                     <span className="font-medium text-slate-700">#{u.Id}</span>
                     {u.Status === 'reserved' ? (
                       <Badge tone="amber">Khách đặt {u.OrderCode || ''}</Badge>

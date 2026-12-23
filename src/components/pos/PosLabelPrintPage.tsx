@@ -13,6 +13,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
+import { Segmented, ItemName } from '@/components/shared/controls';
 import {
   Badge,
   Icon,
@@ -30,6 +31,9 @@ import {
   thCls,
   theadCls,
   toolbarCls,
+  tableWrapCls,
+  btnIcon,
+  tfootCls,
 } from '@/components/shared/ui';
 import DateInput from '@/components/shared/DateInput';
 import PosUnitLabelsView from './PosUnitLabelsView';
@@ -103,7 +107,7 @@ export default function PosLabelPrintPage() {
       setPending(p);
       // Lần đầu mở trang có tem chờ in → mở sẵn tab; về sau có phiếu mới → báo
       if (pendingRef.current === null && p.jobs) setMode('jobs');
-      else if (pendingRef.current !== null && p.jobs > pendingRef.current) toast(`Bếp vừa đẩy tem mới — ${p.labels} tem chờ in`, 'info');
+      else if (pendingRef.current !== null && p.jobs > pendingRef.current) toast(`Bếp vừa đẩy tem mới: ${p.labels} tem chờ in`, 'info');
       pendingRef.current = p.jobs;
     } catch {
       /* bỏ qua */
@@ -241,7 +245,7 @@ export default function PosLabelPrintPage() {
       return;
     }
     if (noCodeSelected.length) {
-      toast(`${noCodeSelected.length} món chưa có mã vạch — đặt mã ở Menu bán trước khi in`, 'error');
+      toast(`${noCodeSelected.length} món chưa có mã vạch. Đặt mã ở Menu bán trước khi in`, 'error');
       return;
     }
     runPrint(buildLabels());
@@ -261,28 +265,22 @@ export default function PosLabelPrintPage() {
       )
     : '';
   const modeSwitch = (
-    <div className="inline-flex rounded-md border border-slate-300 overflow-hidden text-xs">
-      {(
+    <Segmented
+      value={mode}
+      onChange={setMode}
+      label="Cách in tem"
+      options={[
         [
-          ['jobs', 'Tem chờ in'],
-          ['item', 'Theo món'],
-          ['unit', 'Từng chiếc (gato bày tủ)'],
-        ] as const
-      ).map(([k, label]) => (
-        <button
-          key={k}
-          className={`h-8 px-3 ${mode === k ? 'bg-[#c8773a] text-white font-medium' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
-          onClick={() => setMode(k)}
-        >
-          {label}
-          {k === 'jobs' && pending.labels > 0 && (
-            <span className={`ml-1.5 px-1.5 rounded-full text-[11px] font-bold ${mode === k ? 'bg-white text-[#c8773a]' : 'bg-rose-600 text-white'}`}>
-              {pending.labels}
-            </span>
-          )}
-        </button>
-      ))}
-    </div>
+          'jobs',
+          <>
+            Tem chờ in
+            {pending.labels > 0 && <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-xs bg-[#b3261e] text-white">{pending.labels}</span>}
+          </>,
+        ],
+        ['item', 'Theo món'],
+        ['unit', 'Từng chiếc gato'],
+      ]}
+    />
   );
   // Xem trước phóng to vừa khung 260px
   const scale = Math.min(3, 260 / ((tpl.widthMm * 96) / 25.4));
@@ -331,24 +329,24 @@ export default function PosLabelPrintPage() {
         </div>
       </div>
 
-      <div className="flex-1 flex overflow-hidden">
-        <div className="flex-1 overflow-auto custom-scrollbar">
+      <div className="flex-none md:flex-1 flex md:overflow-hidden">
+        <div className={`${tableWrapCls} min-w-0 w-full`}>
           {loading ? (
             <Spinner />
           ) : (
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[54rem] text-[13px]">
               <thead className={theadCls}>
                 <tr className="text-left">
                   <th className={thCls}>Món</th>
-                  <th className={thCls}>Mã vạch</th>
+                  <th className={`${thCls} whitespace-nowrap`}>Mã vạch</th>
                   <th className={`${thCls} text-right`}>Giá</th>
                   <th className={`${thCls} text-right`} title="Số ngày hạn dùng (Kho thành phẩm → Cài đặt hạn dùng)">
                     Hạn
                   </th>
                   <th className={thCls}>NSX</th>
                   <th className={thCls}>HSD</th>
-                  <th className={`${thCls} text-right`} title="Tồn kho thành phẩm / nhập hôm nay">
-                    Tồn · hôm nay
+                  <th className={`${thCls} whitespace-nowrap text-right`} title="Tồn kho thành phẩm / nhập hôm nay">
+                    Tồn / hôm nay
                   </th>
                   <th className={`${thCls} text-center w-40`}>Số tem</th>
                 </tr>
@@ -365,12 +363,11 @@ export default function PosLabelPrintPage() {
                       onClick={() => setFocusId(it.Id)}
                     >
                       <td className={tdCls}>
-                        <div className="font-medium text-slate-800">{it.Name}</div>
-                        <div className="text-[11px] text-slate-400">{it.Category}</div>
+                        <ItemName name={it.Name} sub={it.Category} />
                       </td>
                       <td className={tdCls}>
                         {code ? (
-                          <span className="font-mono text-xs">{code}</span>
+                          <span className="tabular-nums text-xs">{code}</span>
                         ) : (
                           <Badge tone="amber" title="Đặt Mã món hoặc Mã vạch (không dấu) ở Menu bán">
                             Chưa có mã
@@ -378,7 +375,7 @@ export default function PosLabelPrintPage() {
                         )}
                       </td>
                       <td className={`${tdCls} text-right tabular-nums`}>{fmtMoney(it.Price)}</td>
-                      <td className={`${tdCls} text-right tabular-nums text-slate-500`}>{it.ShelfDays} ngày</td>
+                      <td className={`${tdCls} text-right tabular-nums whitespace-nowrap text-slate-600`}>{it.ShelfDays} ngày</td>
                       <td className={tdCls}>
                         {on ? (
                           <DateInput
@@ -402,12 +399,12 @@ export default function PosLabelPrintPage() {
                         )}
                       </td>
                       <td className={`${tdCls} text-right tabular-nums text-slate-500`}>
-                        {it.OnHand ? fmtMoney(it.OnHand) : '–'} · {it.TodayQty ? fmtMoney(it.TodayQty) : '–'}
+                        {fmtMoney(it.OnHand || 0)} / {fmtMoney(it.TodayQty || 0)}
                       </td>
                       <td className={tdCls} onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-center gap-1">
                           <button
-                            className="w-7 h-7 rounded border border-slate-300 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                            className={btnIcon}
                             onClick={() => setQty(it, r.qty - 1)}
                             disabled={!code || r.qty <= 0}
                           >
@@ -425,7 +422,7 @@ export default function PosLabelPrintPage() {
                             onChange={(e) => setQty(it, Number(e.target.value))}
                           />
                           <button
-                            className="w-7 h-7 rounded border border-slate-300 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                            className={btnIcon}
                             onClick={() => setQty(it, r.qty + 1)}
                             disabled={!code}
                           >
@@ -445,7 +442,7 @@ export default function PosLabelPrintPage() {
                 )}
               </tbody>
               {selected.length > 0 && (
-                <tfoot className="sticky bottom-0 bg-white border-t border-slate-200">
+                <tfoot className={tfootCls}>
                   <tr>
                     <td className={`${tdCls} font-medium`} colSpan={7}>
                       {selected.length} món đã chọn
@@ -461,11 +458,11 @@ export default function PosLabelPrintPage() {
         <aside className="hidden lg:flex w-80 shrink-0 flex-col border-l border-slate-200 bg-white">
           <div className="px-4 py-3 border-b border-slate-200">
             <div className="text-sm font-semibold text-slate-800">Xem trước</div>
-            <div className="text-[11px] text-slate-500">
+            <div className="text-xs text-slate-500">
               Tem {tpl.widthMm} × {tpl.heightMm} mm · {tpl.dpi} dpi
             </div>
             {tpl.printVia === 'app' ? (
-              <div className={`mt-1.5 text-[11px] ${agent?.ok ? 'text-emerald-700' : 'text-red-600'}`}>
+              <div className={`mt-1.5 text-xs ${agent?.ok ? 'text-emerald-700' : 'text-red-600'}`}>
                 {agent === null
                   ? 'Đang kiểm tra app in tem…'
                   : agent.ok
@@ -478,7 +475,7 @@ export default function PosLabelPrintPage() {
                 )}
               </div>
             ) : (
-              <div className="mt-1.5 text-[11px] text-amber-700">In qua hộp thoại của trình duyệt</div>
+              <div className="mt-1.5 text-xs text-amber-700">In qua hộp thoại của trình duyệt</div>
             )}
           </div>
           <div className="p-4 flex flex-col items-center gap-3">
@@ -496,41 +493,40 @@ export default function PosLabelPrintPage() {
               <Icon name="print" /> In thử 1 tem
             </button>
           </div>
-          <div className="px-4 pb-4 text-[11px] text-slate-500 space-y-1.5 overflow-y-auto">
+          <div className="px-4 pb-4 text-xs text-slate-500 space-y-1.5 overflow-y-auto">
             {tpl.printVia === 'app' ? (
               <>
                 <p>
-                  Tem gửi thẳng tới app <b>ChumChum In Tem</b> trên máy này → app in ra máy tem, không qua hộp thoại in của trình duyệt.
+                  App <b>ChumChum In Tem</b> trên máy này in thẳng ra máy tem.
                 </p>
                 <p>
-                  Lần đầu: cài app (chạy <b>cai-dat.bat</b>), trong cửa sổ app chọn máy in tem → Lưu → <b>In tem thử</b> để căn chỉnh. Trình
+                  Lần đầu: cài app (chạy <b>cai-dat.bat</b>), mở app chọn máy in tem, bấm Lưu rồi <b>In tem thử</b> để căn. Trình
                   duyệt hỏi “truy cập thiết bị trên mạng cục bộ” thì bấm <b>Cho phép</b>.
                 </p>
               </>
             ) : (
               <>
-            <p className="font-semibold text-slate-600">Lần đầu in — hộp thoại in của Chrome bấm “Tùy chọn khác”:</p>
+            <p className="font-semibold text-slate-600">Lần đầu in, bấm “Tùy chọn khác” trong hộp thoại in của Chrome:</p>
             <ol className="list-decimal pl-4 space-y-0.5">
               <li>Máy in: chọn đúng <b>máy in tem</b> (vd iTP3300).</li>
               <li>
-                Khổ giấy: đúng khổ tem ({tpl.widthMm} × {tpl.heightMm} mm). Chưa có thì vào Windows → Máy in → máy in tem → Tùy chọn
-                in (Printing Preferences) → tạo khổ giấy mới đúng kích thước tem.
+                Khổ giấy: đúng khổ tem ({tpl.widthMm} × {tpl.heightMm} mm). Chưa có thì tạo khổ giấy mới trong Tùy chọn in (Printing Preferences) của máy in tem trên Windows.
               </li>
               <li>
                 Lề: <b>Không</b> · Tỉ lệ: <b>100%</b> (hoặc Mặc định).
               </li>
               <li>
-                <b>Bỏ tích “Đầu trang và chân trang”</b> — nếu tem in ra có chữ “Tem mã vạch”, ngày giờ hay about:blank là đang bật mục
+                <b>Bỏ tích “Đầu trang và chân trang”</b>, nếu tem in ra có chữ “Tem mã vạch”, ngày giờ hay about:blank là đang bật mục
                 này.
               </li>
             </ol>
             <p>
-              Tem bị cắt mất một bên / chỉ in được góc tem = khổ giấy trong driver to hơn tem. Đúng khổ mà vẫn lệch vài mm thì chỉnh
+              Tem bị cắt mất một bên là do khổ giấy trong driver to hơn tem. Đúng khổ mà vẫn lệch vài mm thì chỉnh
               “Dịch ngang / dọc” ở Mẫu tem.
             </p>
               </>
             )}
-            <p>Quét tem ở khung bán hàng POS sẽ thêm đúng món (khớp Mã vạch, rồi Mã món).</p>
+            <p>Quét tem ở quầy là lên đúng món.</p>
             {noCodeSelected.length > 0 && (
               <p className="text-amber-700">{noCodeSelected.length} món đã chọn chưa có mã vạch.</p>
             )}
@@ -622,11 +618,11 @@ function TemplateModal({ value, onClose, onSave }: { value: LabelTemplate; onClo
     >
       <div className="p-5 space-y-5">
         <section>
-          <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Khổ tem & máy in</div>
+          <div className="text-sm font-extrabold text-[#1a0f07] mb-2">Khổ tem và máy in</div>
           <div className="mb-3">
             <label className={labelCls}>Cách in</label>
             <select className={`${inputCls} w-full`} value={t.printVia} onChange={(e) => set('printVia', e.target.value as LabelTemplate['printVia'])}>
-              <option value="app">Qua app “ChumChum In Tem” trên máy này — in thẳng, không hộp thoại (khuyên dùng)</option>
+              <option value="app">Qua app “ChumChum In Tem” (nên dùng): in thẳng, không hiện hộp thoại</option>
               <option value="browser">Qua hộp thoại in của trình duyệt</option>
             </select>
           </div>
@@ -646,7 +642,7 @@ function TemplateModal({ value, onClose, onSave }: { value: LabelTemplate; onClo
           </div>
         </section>
         <section>
-          <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Nội dung</div>
+          <div className="text-sm font-extrabold text-[#1a0f07] mb-2">Nội dung</div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-2">
             {check('showShop', 'Tên tiệm')}
             {check('showName', 'Tên món')}
@@ -664,13 +660,13 @@ function TemplateModal({ value, onClose, onSave }: { value: LabelTemplate; onClo
           <div className="mt-3">
             <label className={labelCls}>Cách tính HSD</label>
             <select className={`${inputCls} w-full`} value={t.hsdMode} onChange={(e) => set('hsdMode', e.target.value as LabelTemplate['hsdMode'])}>
-              <option value="plus">HSD = NSX + số ngày hạn dùng (vd NSX 06/12, hạn 3 ngày → HSD 09/12)</option>
-              <option value="lastDay">HSD = ngày bán cuối (vd NSX 06/12, hạn 3 ngày → HSD 08/12)</option>
+              <option value="plus">NSX cộng số ngày hạn dùng (06/12, hạn 3 ngày thì HSD 09/12)</option>
+              <option value="lastDay">Ngày bán cuối (06/12, hạn 3 ngày thì HSD 08/12)</option>
             </select>
           </div>
         </section>
         <section>
-          <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Cỡ chữ (mm)</div>
+          <div className="text-sm font-extrabold text-[#1a0f07] mb-2">Cỡ chữ (mm)</div>
           <div className="grid grid-cols-4 gap-3">
             {numField('nameSizeMm', 'Tên món')}
             {numField('barcodeHeightMm', 'Cao mã vạch', 0.5)}

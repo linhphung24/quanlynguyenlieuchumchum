@@ -63,7 +63,7 @@ export default function DesktopBridge() {
         }
       }
       if (created) toast(`Đã đồng bộ ${created} đơn bán offline lên máy chủ`, 'success');
-      if (failed) toast(`${failed} đơn bán offline chưa đồng bộ được — xem ở Cài đặt máy POS`, 'error');
+      if (failed) toast(`${failed} đơn bán offline chưa đồng bộ được. Xem ở Cài đặt máy POS`, 'error');
     } catch (e) {
       console.warn('[desktop] đồng bộ đơn offline lỗi', e);
     } finally {
