@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { readUpload } from '@/lib/chat/files';
+import { readThumb, readUpload } from '@/lib/chat/files';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -7,9 +7,11 @@ export const runtime = 'nodejs';
 /**
  * Phục vụ tệp đính kèm chat. Công khai (không cần đăng nhập) vì Facebook/Zalo phải tải được
  * qua URL; tên tệp chứa 128 bit ngẫu nhiên nên không đoán được.
+ * `?w=480|960|1440` = ảnh thu nhỏ cho trang công khai (không tạo được thì trả ảnh gốc).
  */
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
-  const f = await readUpload(params.id);
+  const w = Number(req.nextUrl.searchParams.get('w')) || 0;
+  const f = (w && (await readThumb(params.id, w))) || (await readUpload(params.id));
   if (!f) return new NextResponse('Not found', { status: 404 });
   const name = (req.nextUrl.searchParams.get('name') || params.id).replace(/["\r\n]/g, '_');
   const inline = /^(image|video|audio)\//.test(f.mime) || f.mime === 'application/pdf';

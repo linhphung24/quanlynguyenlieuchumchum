@@ -171,6 +171,14 @@ export default function ShopApp() {
   }, [unitCart, cartReady]);
 
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  // Link từ trang giới thiệu: ?mon=<id> → mở sẵn chi tiết món (1 lần, sau khi tải xong danh mục)
+  const deepLinked = useRef(false);
+  useEffect(() => {
+    if (deepLinked.current || !items.length) return;
+    deepLinked.current = true;
+    const p = byId.get(Number(new URLSearchParams(window.location.search).get('mon')));
+    if (p) setDetail(p);
+  }, [items, byId]);
   const limitOf = useCallback((p: ShopProduct) => Math.min(p.available, shop?.maxQtyPerItem ?? 99), [shop]);
 
   // Tồn thay đổi (khách khác vừa đặt / tiệm vừa bán) → giảm giỏ về số còn lại và báo khách

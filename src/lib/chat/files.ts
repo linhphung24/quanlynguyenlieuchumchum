@@ -172,3 +172,46 @@ export async function readUpload(id: string): Promise<{ data: Buffer; mime: stri
     return null;
   }
 }
+
+/** Bề rộng cho phép khi xin ảnh thu nhỏ (?w=) — danh sách cố định để không bị gọi tạo vô số bản. */
+export const THUMB_WIDTHS = [480, 960, 1440];
+
+const g = globalThis as unknown as { __ccThumbJobs?: Map<string, Promise<Buffer | null>> };
+
+/**
+ * Bản thu nhỏ của ảnh (cạnh dài ≤ w), tạo 1 lần rồi lưu ở thư mục cạnh thư mục tệp gốc (xoá đi tự tạo lại).
+ * null = không thu nhỏ được / không cần (w lạ, không phải ảnh, thiếu sharp, ảnh đã nhỏ) → dùng tệp gốc.
+ */
+export async function readThumb(id: string, w: number): Promise<{ data: Buffer; mime: string } | null> {
+  const ext = extOf(id);
+  if (!ID_RE.test(id) || !THUMB_WIDTHS.includes(w) || !['jpg', 'jpeg', 'png', 'webp'].includes(ext)) return null;
+  const mime = mimeOfExt(ext);
+  const dir = `${uploadDir()}-thumbs`;
+  const file = path.join(dir, `${w}-${id}`);
+  try {
+    return { data: await fs.readFile(file), mime };
+  } catch {}
+  // Nhiều khách cùng mở lần đầu → chỉ tạo 1 lần
+  const jobs = (g.__ccThumbJobs ||= new Map());
+  let job = jobs.get(file);
+  if (!job) {
+    job = (async () => {
+      const src = await readUpload(id);
+      if (!src) return null;
+      const r = await compressImage(src.data, ext, { maxSide: w, quality: 78, keepFormat: true });
+      if (!r.changed) return null;
+      try {
+        await fs.mkdir(dir, { recursive: true });
+        const tmp = `${file}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+        await fs.writeFile(tmp, r.data);
+        await fs.rename(tmp, file);
+      } catch (e: any) {
+        console.warn('[thumb] Không lưu được ảnh thu nhỏ:', e?.message || e);
+      }
+      return r.data;
+    })().finally(() => jobs.delete(file));
+    jobs.set(file, job);
+  }
+  const data = await job;
+  return data ? { data, mime } : null;
+}
