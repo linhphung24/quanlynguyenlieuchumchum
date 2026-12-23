@@ -17,18 +17,19 @@
   let online = false;
   let autoTimer = null;
   let paying = false;
+  let lastPaid = null; // đơn vừa thu tiền → hiện tiền thừa ở giỏ cho tới khi chọn món mới
 
   // ───────────── Dữ liệu ─────────────
 
   async function load() {
     [cache, cfg] = await Promise.all([cc.invoke('offline_cache_get').catch(() => null), cc.invoke('get_config').catch(() => ({}))]);
     if (!cache || !Array.isArray(cache.menu)) {
-      notice('red', 'Máy chưa có dữ liệu bán offline (menu, giá). Cần kết nối mạng và mở trang bán hàng ít nhất 1 lần.');
+      notice('red', 'Máy chưa lưu menu và giá. Nối mạng rồi mở trang bán hàng 1 lần, sau đó mới bán được khi mất mạng.');
       $('grid').innerHTML = '';
       return;
     }
     menu = cache.menu;
-    $('who').textContent = [cache.storeName, cache.shift ? `Ca ${cache.shift.code}` : 'CHƯA MỞ CA', cache.cashier].filter(Boolean).join(' · ');
+    $('who').textContent = [cache.storeName, cache.shift ? `Ca ${cache.shift.code}` : 'Chưa mở ca', cache.cashier].filter(Boolean).join(' · ');
     await refreshOrders();
     renderCats();
     renderGrid();
@@ -54,12 +55,12 @@
   function checkNotices() {
     if (!cache) return;
     if (!cache.shift) {
-      notice('red', 'Lúc mất mạng chưa có ca bán hàng nào đang mở — không bán offline được. Mở ca cần có mạng.');
+      notice('red', 'Chưa mở ca bán hàng nên chưa bán được. Mở ca cần có mạng.');
       return;
     }
     const ageH = (Date.now() - Number(cache.savedAt || 0)) / 3600000;
     if (ageH > CACHE_OLD_HOURS) {
-      notice('amber', `Dữ liệu menu / giá lưu từ ${new Date(Number(cache.savedAt)).toLocaleString('vi-VN')} — có thể đã cũ.`);
+      notice('amber', `Menu và giá lưu từ ${new Date(Number(cache.savedAt)).toLocaleString('vi-VN')}, có thể đã đổi.`);
       return;
     }
     notice(null);
@@ -101,7 +102,7 @@
   function renderGrid() {
     const list = filtered();
     if (!list.length) {
-      $('grid').innerHTML = '<div class="empty">Không có món phù hợp</div>';
+      $('grid').innerHTML = `<div class="empty" style="grid-column:1/-1">Không có món nào khớp${$('search').value.trim() ? ` “${cc.esc($('search').value.trim())}”` : ''}.</div>`;
       return;
     }
     $('grid').innerHTML = list
@@ -122,23 +123,26 @@
 
   function renderCart() {
     if (!cart.length) {
-      $('lines').innerHTML = '<div class="empty">Chọn món bên trái hoặc quét mã vạch</div>';
+      $('lines').innerHTML = lastPaid
+        ? `<div class="paid"><p>Đã thu ${cc.vnd(lastPaid.finalAmount)}. Trả lại khách</p><b>${cc.vnd(lastPaid.cashChange)}</b><button class="btn" data-reprint>${cc.icon('print')} In lại bill</button></div>`
+        : '<div class="empty">Chọn món hoặc quét mã để bắt đầu đơn.</div>';
     } else {
       $('lines').innerHTML = cart
         .map(
           (l, i) => `<div class="line">
             <div class="r1"><span>${cc.esc(l.name)}</span><span>${cc.vnd(l.qty * l.price)}</span></div>
             <div class="r2">
-              <button class="btn" data-dec="${i}">−</button><span class="q">${cc.num(l.qty)}</span><button class="btn" data-inc="${i}">+</button>
-              <button class="btn btn-danger" data-del="${i}" title="Bỏ món">✕</button>
-              <span class="price">${cc.vnd(l.price)} / ${cc.esc(l.unit || 'cái')}</span>
+              <button class="btn" data-dec="${i}" aria-label="Bớt 1 ${cc.esc(l.name)}">${cc.icon('minus')}</button><span class="q">${cc.num(l.qty)}</span><button class="btn" data-inc="${i}" aria-label="Thêm 1 ${cc.esc(l.name)}">${cc.icon('plus')}</button>
+              <span class="price">${cc.vnd(l.price)}/${cc.esc(l.unit || 'cái')}</span>
+              <button class="btn btn-danger" data-del="${i}" title="Bỏ món" aria-label="Bỏ ${cc.esc(l.name)}">${cc.icon('trash')}</button>
             </div></div>`
         )
         .join('');
     }
     $('total').textContent = cc.vnd(total());
     $('btnPay').disabled = !cart.length || !cache || !cache.shift;
-    pushDisplay('order');
+    $('btnClear').classList.toggle('hidden', !cart.length);
+    if (!(lastPaid && !cart.length)) pushDisplay('order');
   }
 
   /** Gửi màn hình khách (cửa sổ khách ở chế độ offline mở customer.html) */
@@ -148,9 +152,10 @@
   }
 
   function add(m) {
-    if (!cache || !cache.shift) return cc.toast('Chưa mở ca — không bán được', 'error');
+    if (!cache || !cache.shift) return cc.toast('Chưa mở ca nên chưa bán được', 'error');
     const r = remaining(m.id);
     if (r !== null && r <= 0) return cc.toast(`"${m.name}" đã hết hàng`, 'error');
+    lastPaid = null;
     const ex = cart.find((l) => l.id === m.id);
     if (ex) ex.qty += 1;
     else cart.push({ id: m.id, code: m.code, name: m.name, unit: m.unit, price: m.price, qty: 1 });
@@ -190,13 +195,14 @@
       $('search').value = '';
       renderGrid();
     } else {
-      cc.toast(/^U\d{7}$/i.test(raw) ? 'Tem từng chiếc bánh cần có mạng để kiểm tra — quét mã món hoặc chọn trên lưới' : `Không tìm thấy món "${raw}"`, 'error');
+      cc.toast(/^U\d{7}$/i.test(raw) ? 'Tem riêng từng chiếc cần có mạng để kiểm tra. Quét mã món hoặc chọn món trên màn hình' : `Không tìm thấy món "${raw}"`, 'error');
       $('search').select();
     }
   };
   $('lines').onclick = (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.reprint !== undefined) return void printReceipt(lastPaid).then(() => cc.toast('Đã in lại bill', 'success')).catch((er) => cc.toast(er.message, 'error'));
     if (b.dataset.inc !== undefined) {
       const l = cart[Number(b.dataset.inc)];
       const r = remaining(l.id);
@@ -212,8 +218,8 @@
     renderCart();
     renderGrid();
   };
-  $('btnClear').onclick = () => {
-    if (cart.length && !confirm('Xoá toàn bộ món trong đơn?')) return;
+  $('btnClear').onclick = async () => {
+    if (cart.length && !(await cc.ask({ title: 'Xoá hết món trong đơn?', ok: 'Xoá hết', danger: true }))) return;
     cart = [];
     renderCart();
     renderGrid();
@@ -235,8 +241,10 @@
     const t = total();
     const got = parseMoney($('cashIn').value);
     const change = got - t;
-    $('cashChange').textContent = change >= 0 ? cc.vnd(change) : `Thiếu ${cc.vnd(-change)}`;
-    $('cashChange').style.color = change >= 0 ? '#15803d' : '#b91c1c';
+    $('changeLabel').textContent = change >= 0 ? 'Tiền thừa' : 'Còn thiếu';
+    $('cashChange').textContent = cc.vnd(Math.abs(change));
+    $('cashChange').style.color = change >= 0 ? 'var(--good)' : 'var(--bad)';
+    $('quick').querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === got));
     $('cashOk').disabled = change < 0 || paying;
     pushDisplay('cash', { received: got, change: Math.max(0, change) });
   }
@@ -290,12 +298,10 @@
       close('cashModal');
       cc.invoke('drawer_open', { reason: 'cash' }).catch((e) => cc.toast('Không mở được két: ' + e.message, 'error'));
       pushDisplay('paid', { received: got, change: got - t });
-      cc.toast(`Đã lưu đơn ${order.code}`, 'success');
       if (cfg.offlineAutoPrint !== false) printReceipt(order).catch((e) => cc.toast('In bill lỗi: ' + e.message, 'error'));
       cart = [];
-      $('total').textContent = cc.vnd(0);
-      $('lines').innerHTML = '<div class="empty">Chọn món bên trái hoặc quét mã vạch</div>';
-      $('btnPay').disabled = true;
+      lastPaid = order;
+      renderCart();
       await refreshOrders();
       renderGrid();
       $('search').focus();
@@ -330,7 +336,7 @@
         ${t.ShopAddress ? `<div style="text-align:center">${cc.esc(t.ShopAddress)}</div>` : ''}
         ${t.ShopPhone ? `<div style="text-align:center">ĐT: ${cc.esc(t.ShopPhone)}</div>` : ''}
         <div style="text-align:center;font-weight:700;font-size:${fs + 2}px;margin-top:6px">${cc.esc(t.HeaderTitle || 'PHIẾU THANH TOÁN')}</div>
-        <div style="text-align:center">Số: ${cc.esc(o.code)}${o.voided ? ' — ĐÃ HUỶ' : ''}</div>
+        <div style="text-align:center">Số: ${cc.esc(o.code)}${o.voided ? ' (ĐÃ HUỶ)' : ''}</div>
         <div style="text-align:center">${cc.esc(cc.fmtWall(o.paidAt))}</div>
         ${t.ShowCashier !== false && o.createdBy ? `<div>Thu ngân: ${cc.esc(o.createdBy)}</div>` : ''}
         <div style="border-top:1px dashed #000;margin:5px 0"></div>
@@ -357,26 +363,26 @@
     const list = await refreshOrders();
     const st = (o) =>
       o.voided && o.syncStatus !== 'synced'
-        ? '<span class="pill amber">Đã huỷ · chờ đồng bộ</span>'
+        ? '<span class="pill amber">Đã huỷ, chờ gửi</span>'
         : o.syncStatus === 'synced'
-          ? `<span class="pill green">Đã đồng bộ${o.voided ? ' (huỷ)' : ''}</span>`
+          ? `<span class="pill green">${o.voided ? 'Đã huỷ, đã gửi' : 'Đã gửi'}</span>`
           : o.syncStatus === 'error'
-            ? `<span class="pill red" title="${cc.esc(o.lastError || '')}">Lỗi đồng bộ</span>`
-            : '<span class="pill amber">Chờ đồng bộ</span>';
+            ? `<span class="pill red">Gửi lỗi</span>${o.lastError ? `<span class="err">${cc.esc(o.lastError)}</span>` : ''}`
+            : '<span class="pill amber">Chờ gửi</span>';
     $('ordersTbl').innerHTML = list.length
-      ? '<tr><th>Số đơn</th><th>Giờ bán</th><th>Món</th><th class="num">Tiền</th><th>Trạng thái</th><th></th></tr>' +
+      ? '<thead><tr><th>Đơn</th><th>Món</th><th class="num">Tiền</th><th>Trạng thái</th><th></th></tr></thead>' +
         list
           .slice(0, 200)
           .map(
             (o) => `<tr>
-          <td>${cc.esc(o.code)}</td><td>${cc.esc(cc.fmtWall(o.paidAt))}</td>
+          <td style="white-space:nowrap"><b>${cc.esc(o.code)}</b><span class="sub">${cc.esc(cc.fmtWall(o.paidAt))}</span></td>
           <td>${cc.esc((o.items || []).map((i) => `${i.name} ×${cc.num(i.qty)}`).join(', '))}</td>
           <td class="num">${cc.vnd(o.finalAmount)}</td><td>${st(o)}</td>
-          <td style="white-space:nowrap"><button class="btn" data-print="${cc.esc(o.offlineId)}">In lại</button>
-          ${o.syncStatus !== 'synced' && !o.voided ? `<button class="btn btn-danger" data-void="${cc.esc(o.offlineId)}">Huỷ</button>` : ''}</td></tr>`
+          <td><div class="acts"><button class="btn" data-print="${cc.esc(o.offlineId)}">In lại</button>
+          ${o.syncStatus !== 'synced' && !o.voided ? `<button class="btn btn-danger" data-void="${cc.esc(o.offlineId)}">Huỷ đơn</button>` : ''}</div></td></tr>`
           )
           .join('')
-      : '<tr><td class="empty">Chưa có đơn bán offline</td></tr>';
+      : '<tr><td class="empty">Chưa có đơn nào bán khi mất mạng.</td></tr>';
     $('ordersTbl').dataset.list = '';
     $('ordersTbl')._list = list;
     open('ordersModal');
@@ -390,10 +396,18 @@
       const o = list.find((x) => x.offlineId === b.dataset.print);
       if (o) printReceipt(o).then(() => cc.toast('Đã in lại bill', 'success')).catch((er) => cc.toast(er.message, 'error'));
     } else if (b.dataset.void) {
-      const reason = prompt('Lý do huỷ đơn (đã trả lại tiền cho khách):');
-      if (!reason || !reason.trim()) return;
+      const o = list.find((x) => x.offlineId === b.dataset.void);
+      const reason = await cc.ask({
+        title: `Huỷ đơn ${o ? o.code : ''}?`,
+        body: `Trả lại khách ${o ? cc.vnd(o.finalAmount) : 'tiền'} trước khi huỷ.`,
+        ok: 'Huỷ đơn',
+        cancel: 'Giữ đơn',
+        danger: true,
+        input: { label: 'Lý do huỷ', options: ['Khách đổi ý', 'Bấm nhầm món'] },
+      });
+      if (!reason) return;
       try {
-        await cc.invoke('offline_order_void', { offlineId: b.dataset.void, reason: reason.trim() });
+        await cc.invoke('offline_order_void', { offlineId: b.dataset.void, reason });
         cc.toast('Đã huỷ đơn', 'success');
         showOrders();
         renderGrid();
@@ -415,11 +429,12 @@
   }
   document.querySelectorAll('.modal-bg').forEach((bg) => {
     bg.addEventListener('click', (e) => {
-      if (e.target === bg || e.target.closest('[data-close]')) close(bg.id);
+      // Hộp thu tiền chỉ đóng bằng nút (chạm nhầm ra ngoài không mất số tiền đang nhập)
+      if ((e.target === bg && bg.dataset.keep === undefined) || e.target.closest('[data-close]')) close(bg.id);
     });
   });
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') document.querySelectorAll('.modal-bg:not(.hidden)').forEach((m) => close(m.id));
+    if (e.key === 'Escape') document.querySelectorAll('.modal-bg[id]:not(.hidden)').forEach((m) => close(m.id));
   });
 
   // ───────────── Mạng ─────────────
@@ -427,7 +442,7 @@
   function setNet(v) {
     online = !!v;
     $('net').className = 'pill ' + (online ? 'green' : 'red');
-    $('netText').textContent = online ? 'Đã có mạng' : 'Mất kết nối máy chủ';
+    $('netText').textContent = online ? 'Đã có mạng' : 'Mất kết nối';
     $('btnOnline').disabled = !online;
     if (online) maybeAutoOnline();
     else cancelAuto();
@@ -443,7 +458,7 @@
     let left = AUTO_ONLINE_SECONDS;
     const tick = () => {
       if (!online || busy()) return cancelAuto();
-      notice('green', `Đã có mạng lại — tự về bán online sau ${left} giây. <button class="btn btn-sm" id="autoGo">Về ngay</button><button class="btn btn-sm" id="autoStay">Ở lại</button>`);
+      notice('green', `Đã có mạng. Tự về màn bán hàng sau ${left} giây. <button class="btn btn-sm" id="autoGo">Về ngay</button><button class="btn btn-sm" id="autoStay">Ở lại</button>`);
       $('autoGo').onclick = goOnline;
       $('autoStay').onclick = () => {
         cancelAuto();
@@ -463,9 +478,9 @@
     if (cache) checkNotices();
   }
 
-  function goOnline() {
+  async function goOnline() {
     cancelAuto();
-    if (cart.length && !confirm('Đơn đang bán dở sẽ bị bỏ. Về bán online?')) return;
+    if (cart.length && !(await cc.ask({ title: 'Bỏ đơn đang bán dở?', body: 'Đơn chưa thu tiền sẽ mất khi về màn bán có mạng.', ok: 'Bỏ đơn và về', cancel: 'Ở lại', danger: true }))) return;
     cc.invoke('go_online').catch((e) => cc.toast(e.message, 'error'));
   }
 
@@ -484,12 +499,12 @@
   $('btnSettings').onclick = () => cc.invoke('open_settings');
   $('btnMin').onclick = () => cc.invoke('window_minimize').catch((e) => cc.toast(e.message, 'error'));
   $('btnQuit').onclick = async () => {
-    if (!confirm('Tắt phần mềm bán hàng?')) return;
+    if (!(await cc.ask({ title: 'Tắt phần mềm bán hàng?', body: cart.length ? 'Đơn đang bán dở sẽ mất.' : '', ok: 'Tắt', danger: true }))) return;
     try {
       await cc.invoke('app_quit', { pin: null });
     } catch (e) {
       if (e.message !== 'PIN_REQUIRED') return cc.toast(e.message, 'error');
-      const pin = prompt('Nhập mã PIN để tắt phần mềm');
+      const pin = await cc.ask({ title: 'Nhập mã PIN để tắt', ok: 'Tắt', input: { label: 'Mã PIN quản lý', type: 'password' } });
       if (pin == null) return;
       cc.invoke('app_quit', { pin }).catch((err) => cc.toast(err.message, 'error'));
     }

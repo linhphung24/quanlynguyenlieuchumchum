@@ -6,20 +6,24 @@
   <link rel="stylesheet" href="style.css" />
   <style>
     /* Màn hình khách khi BÁN OFFLINE (online thì cửa sổ này mở trang /customer-display của web) */
-    body { background: linear-gradient(160deg, #351500 0%, #1a0f07 100%); color: #fdf6ec; overflow: hidden; cursor: none; }
-    .idle { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-    .idle h1 { font-size: 64px; margin: 0; letter-spacing: 2px; font-family: Georgia, serif; }
-    .idle p { font-size: 26px; color: #e7d8c3; }
-    .wrap { display: grid; grid-template-columns: 1fr 42%; height: 100%; }
-    .lines { padding: 32px 40px; overflow: hidden; }
-    .lines h2 { margin: 0 0 16px; font-size: 26px; color: #e7d8c3; font-weight: 600; }
-    .line { display: flex; justify-content: space-between; gap: 16px; font-size: 24px; padding: 10px 0; border-bottom: 1px solid rgba(253,246,236,.12); }
-    .line .q { color: #e7d8c3; margin-right: 10px; }
-    .side { background: #fdf6ec; color: #1a0f07; display: flex; flex-direction: column; justify-content: center; padding: 40px; gap: 18px; }
-    .side .lbl { font-size: 24px; color: #57534e; }
-    .side .big { font-size: 64px; font-weight: 800; color: #c8773a; }
-    .side .mid { font-size: 40px; font-weight: 700; }
-    .thanks { font-size: 44px; font-weight: 800; color: #15803d; }
+    body { background: var(--ink); color: #fff; overflow: hidden; cursor: none; }
+    #root { height: 100%; }
+    .idle { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 5vw; }
+    .idle img { width: 18vh; height: 18vh; border-radius: 4vh; }
+    .idle h1 { font-size: clamp(36px, 6vw, 84px); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; margin: 4vh 0 0; }
+    .idle p { font-size: clamp(20px, 2.4vw, 34px); color: #dccbb9; margin: 1.5vh 0 0; }
+    .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 40%; height: 100%; background: #fff; color: var(--ink); }
+    .lines { padding: 4vh 3vw; overflow: hidden; }
+    .lines h2 { margin: 0 0 1.5vh; font-size: clamp(20px, 2.2vw, 30px); font-weight: 800; }
+    .line { display: flex; justify-content: space-between; gap: 16px; font-size: clamp(17px, 1.8vw, 26px); padding: 1.5vh 0; border-bottom: 1px solid var(--line); }
+    .line b { white-space: nowrap; }
+    .line .q { font-weight: 800; margin-right: 10px; }
+    .side { background: var(--ink); color: #fff; display: flex; flex-direction: column; justify-content: center; padding: 3vw; }
+    .side .lbl { font-size: clamp(17px, 1.7vw, 24px); color: #dccbb9; margin-top: 3vh; }
+    .side .big { font-size: clamp(38px, 5vw, 76px); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; white-space: nowrap; }
+    .side .mid { font-size: clamp(26px, 3vw, 44px); font-weight: 700; white-space: nowrap; }
+    .side .change { color: #f2b98a; }
+    .thanks { font-size: clamp(24px, 2.6vw, 38px); font-weight: 800; margin-top: 5vh; }
   </style>
 </head>
 <body>
@@ -27,12 +31,12 @@
   <script src="common.js"></script>
   <script>
     const root = document.getElementById('root');
-    let shop = 'CHUM CHUM BAKERY';
+    let shop = 'Chum Chum Bakery';
     let holdUntil = 0;
     let timer = null;
 
     function idle() {
-      root.innerHTML = `<div class="idle"><h1>${cc.esc(shop)}</h1><p>Xin chào quý khách!</p></div>`;
+      root.innerHTML = `<div class="idle"><img src="logo.png" alt="" /><h1>${cc.esc(shop)}</h1><p>Kính chào quý khách</p></div>`;
     }
 
     function render(v) {
@@ -41,16 +45,16 @@
         return idle();
       }
       const lines = v.lines
-        .slice(-12)
+        .slice(-9)
         .map((l) => `<div class="line"><span><span class="q">${cc.num(l.qty)} ×</span>${cc.esc(l.name)}</span><b>${cc.vnd(l.subtotal)}</b></div>`)
         .join('');
       let side = `<div class="lbl">Tổng cộng</div><div class="big">${cc.vnd(v.total)}</div>`;
       if ((v.mode === 'cash' || v.mode === 'paid') && v.cash) {
         side += `<div class="lbl">Khách đưa</div><div class="mid">${cc.vnd(v.cash.received)}</div>`;
-        side += `<div class="lbl">Tiền thừa</div><div class="mid">${cc.vnd(v.cash.change)}</div>`;
+        side += `<div class="lbl">Tiền thừa</div><div class="mid change">${cc.vnd(v.cash.change)}</div>`;
       }
-      if (v.mode === 'paid') side += `<div class="thanks">Cảm ơn quý khách!</div>`;
-      root.innerHTML = `<div class="wrap"><div class="lines"><h2>Hóa đơn của bạn</h2>${lines}</div><div class="side">${side}</div></div>`;
+      if (v.mode === 'paid') side += `<div class="thanks">Cảm ơn quý khách</div>`;
+      root.innerHTML = `<div class="wrap"><div class="lines"><h2>Hóa đơn của quý khách</h2>${lines}</div><div class="side">${side}</div></div>`;
       if (v.mode === 'paid') {
         holdUntil = Date.now() + 8000;
         clearTimeout(timer);
