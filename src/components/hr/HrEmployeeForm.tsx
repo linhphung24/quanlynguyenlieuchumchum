@@ -39,6 +39,7 @@ import {
   shiftLabel,
 } from './hrTypes';
 import { ceilMoney } from '@/lib/utils';
+import { VN_BANKS } from '@/lib/vietqr';
 
 export type Emp = HrEmployee & HrEmployeeProfile;
 
@@ -46,7 +47,7 @@ const ETHNICITIES = ['Kinh', 'Tày', 'Thái', 'Mường', 'Hoa', 'Khmer', 'Nùng
 const MARITAL = ['Độc thân', 'Đã kết hôn', 'Ly hôn', 'Goá'];
 const EDU_LEVELS = ['Trung học cơ sở', 'Trung học phổ thông', 'Trung cấp', 'Cao đẳng', 'Đại học', 'Thạc sĩ', 'Tiến sĩ', 'Khác'];
 const RELATIONS = ['Bố', 'Mẹ', 'Vợ', 'Chồng', 'Anh', 'Chị', 'Em', 'Con', 'Bạn', 'Khác'];
-const BANKS = ['Vietcombank', 'VietinBank', 'BIDV', 'Agribank', 'Techcombank', 'MB Bank', 'ACB', 'VPBank', 'TPBank', 'Sacombank', 'OCB', 'HDBank', 'VIB', 'SHB', 'MSB', 'SeABank', 'Eximbank', 'LPBank', 'Nam A Bank'];
+const BANKS = VN_BANKS.map((b) => b.name);
 const PASSPORT_TYPES = ['Phổ thông', 'Công vụ', 'Ngoại giao'];
 const WORK_CONDITIONS = ['Bình thường', 'Nặng nhọc, độc hại', 'Đặc biệt nặng nhọc, độc hại'];
 

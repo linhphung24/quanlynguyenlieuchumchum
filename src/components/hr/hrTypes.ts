@@ -439,6 +439,22 @@ export interface Payslip {
   EmployeeStatus: 'confirmed' | 'feedback' | null;
   EmployeeNote: string | null;
   EmployeeAt: string | null;
+  /** Đã chuyển khoản lương (kế toán / quản lý bấm xác nhận); TransferInfo = tài khoản đã nhận lúc đó. */
+  TransferredAt: string | null;
+  TransferredBy: string | null;
+  TransferInfo: string | null;
+  /** Hồ sơ đã có số tài khoản nhận lương. */
+  HasBank?: boolean;
+}
+export interface PayTransfer {
+  userId: number;
+  amount: number;
+  account: string;
+  bankName: string;
+  holder: string;
+  content: string;
+  svg: string | null;
+  bankUnknown: boolean;
 }
 export interface Payroll {
   Id: number;

@@ -30,6 +30,7 @@ import { exportPayrollExcel } from './payrollExcel';
 import {
   ADJ_KIND_LABELS,
   AdjKind,
+  PayTransfer,
   PayAdjustment,
   Payroll,
   Payslip,
@@ -39,9 +40,10 @@ import {
   thisMonth,
 } from './hrTypes';
 import { bucket, PayslipView } from './PayslipView';
+import { PayTransferPanel } from './PayTransferPanel';
 
 type Row = Pick<Payslip, 'UserId' | 'UserName' | 'Gross' | 'Deductions' | 'Net' | 'Detail'> &
-  Partial<Pick<Payslip, 'Id' | 'EmployeeStatus' | 'EmployeeNote' | 'EmployeeAt'>>;
+  Partial<Pick<Payslip, 'Id' | 'EmployeeStatus' | 'EmployeeNote' | 'EmployeeAt' | 'TransferredAt' | 'TransferredBy' | 'TransferInfo' | 'HasBank'>>;
 
 interface PayrollData {
   month: string;
@@ -70,7 +72,8 @@ export default function HrPayrollPage() {
   const [data, setData] = useState<PayrollData | null>(null);
   const [tab, setTab] = useState<'slips' | 'adj'>('slips');
   const [q, setQ] = useState('');
-  const [open, setOpen] = useState<Row | null>(null);
+  // Phiếu đang mở; transfer = chỉ hiện khung chuyển khoản (đi lần lượt từng người)
+  const [open, setOpen] = useState<{ userId: number; transfer: boolean } | null>(null);
   const [addAdj, setAddAdj] = useState(false);
   const [paying, setPaying] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -79,6 +82,7 @@ export default function HrPayrollPage() {
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
     setData(null);
+    setOpen(null);
     try {
       const r = await api<PayrollData>(`/api/hr/payroll?month=${month}`);
       // Đổi tháng nhanh: bỏ kết quả của tháng cũ về sau
@@ -102,6 +106,19 @@ export default function HrPayrollPage() {
   const confirmed = rows.filter((r) => r.EmployeeStatus === 'confirmed').length;
   const warnings = rows.filter((r) => r.Detail.warnings?.length).length;
 
+  const locked = !status || status === 'draft';
+  const payable = rows.filter((r) => r.Net > 0);
+  const moved = payable.filter((r) => r.TransferredAt);
+  const remain = payable.reduce((a, r) => a + (r.TransferredAt ? 0 : r.Net), 0);
+  const openRow = open ? rows.find((r) => r.UserId === open.userId) || null : null;
+  // Người kế tiếp chưa chuyển (theo thứ tự đang hiện, hết thì quay lại đầu danh sách)
+  const nextId = (() => {
+    if (!open) return null;
+    const at = shown.findIndex((r) => r.UserId === open.userId);
+    const order = [...shown.slice(at + 1), ...shown.slice(0, Math.max(at, 0))];
+    return order.find((r) => r.Net > 0 && !r.TransferredAt && r.HasBank)?.UserId ?? null;
+  })();
+
   const sums = bucket(shown.flatMap((r) => r.Detail.lines));
 
   const act = async (action: string, extra: Record<string, unknown> = {}, ok?: string) => {
@@ -118,6 +135,13 @@ export default function HrPayrollPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const confirmTransfer = (t: PayTransfer) =>
+    act('transferred', { userId: t.userId, amount: t.amount, account: t.account }, 'Đã xác nhận chuyển lương');
+  const undoTransfer = (r: Row) => {
+    if (!confirm(`Bỏ xác nhận đã chuyển ${fmtMoney(r.Net)} đ cho ${r.UserName}? Chỉ bỏ khi thực tế chưa chuyển tiền.`)) return;
+    act('untransferred', { userId: r.UserId }, 'Đã bỏ xác nhận');
   };
 
   const compute = () => act('compute', {}, 'Đã tính bảng lương (bản nháp)');
@@ -214,7 +238,12 @@ export default function HrPayrollPage() {
         />
         <Kpi label="Tổng thu nhập" value={fmtMoney(total('Gross'))} />
         <Kpi label="Tổng khấu trừ" value={fmtMoney(total('Deductions'))} />
-        <Kpi label="Thực lĩnh" value={fmtMoney(total('Net'))} variant="good" />
+        <Kpi
+          label="Thực lĩnh"
+          value={fmtMoney(total('Net'))}
+          hint={locked || !payable.length ? undefined : `Đã chuyển ${moved.length}/${payable.length} người${remain ? ` · còn ${fmtMoney(remain)}` : ''}`}
+          variant="good"
+        />
         <Kpi
           label="Nhân viên xác nhận"
           value={status && status !== 'draft' ? `${confirmed}/${rows.length}` : '—'}
@@ -239,13 +268,14 @@ export default function HrPayrollPage() {
                 <th className={`${thCls} text-right`}>Phạt</th>
                 <th className={`${thCls} text-right`}>BH + khác</th>
                 <th className={`${thCls} text-right`}>Thực lĩnh</th>
+                {!locked && <th className={thCls}>Chuyển khoản</th>}
                 <th className={thCls}>Ghi chú</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {shown.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-slate-500">
+                  <td colSpan={locked ? 8 : 9} className="p-8 text-center text-slate-500">
                     Chưa có nhân viên nào được thiết lập chấm công trong tháng này.
                   </td>
                 </tr>
@@ -255,8 +285,8 @@ export default function HrPayrollPage() {
                 return (
                   <tr
                     key={r.UserId}
-                    className={`cursor-pointer hover:bg-slate-50 ${open?.UserId === r.UserId ? selectedRowCls : ''}`}
-                    onClick={() => setOpen(r)}
+                    className={`cursor-pointer hover:bg-slate-50 ${open?.userId === r.UserId ? selectedRowCls : ''}`}
+                    onClick={() => setOpen({ userId: r.UserId, transfer: false })}
                   >
                     <td className={tdCls}>
                       <div className="font-semibold text-slate-900">{r.UserName}</div>
@@ -271,6 +301,27 @@ export default function HrPayrollPage() {
                     <td className={`${tdCls} text-right tabular-nums ${b.fine ? 'text-rose-700' : ''}`}>{b.fine ? fmtMoney(b.fine) : ''}</td>
                     <td className={`${tdCls} text-right tabular-nums`}>{b.insurance + b.other ? fmtMoney(b.insurance + b.other) : ''}</td>
                     <td className={`${tdCls} text-right tabular-nums font-semibold ${r.Net < 0 ? 'text-rose-700' : 'text-slate-900'}`}>{fmtMoney(r.Net)}</td>
+                    {!locked && (
+                      <td className={tdCls}>
+                        {r.TransferredAt ? (
+                          <Badge tone="green" title={`${r.TransferredBy} · ${new Date(r.TransferredAt).toLocaleString('vi-VN')}`}>
+                            Đã chuyển
+                          </Badge>
+                        ) : r.Net <= 0 ? null : r.HasBank ? (
+                          <button
+                            className={btnSecondary}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpen({ userId: r.UserId, transfer: true });
+                            }}
+                          >
+                            <Icon name="qr" /> Mã QR
+                          </button>
+                        ) : (
+                          <span className="text-xs text-[#a35f2c]">Chưa có số tài khoản</span>
+                        )}
+                      </td>
+                    )}
                     <td className={tdCls}>
                       {r.EmployeeStatus === 'confirmed' && <Badge tone="green">Đã xác nhận</Badge>}
                       {r.EmployeeStatus === 'feedback' && (
@@ -295,6 +346,7 @@ export default function HrPayrollPage() {
                   <td className={`${tdCls} text-right tabular-nums`}>{sums.fine ? fmtMoney(sums.fine) : ''}</td>
                   <td className={`${tdCls} text-right tabular-nums`}>{sums.insurance + sums.other ? fmtMoney(sums.insurance + sums.other) : ''}</td>
                   <td className={`${tdCls} text-right tabular-nums`}>{fmtMoney(shown.reduce((a, r) => a + r.Net, 0))}</td>
+                  {!locked && <td />}
                   <td />
                 </tr>
               </tfoot>
@@ -355,7 +407,27 @@ export default function HrPayrollPage() {
         )}
       </div>
 
-      {open && <PayslipModal row={open} onClose={() => setOpen(null)} />}
+      {open && openRow && (
+        <PayslipModal
+          row={openRow}
+          transferOnly={open.transfer}
+          onClose={() => setOpen(null)}
+          onNext={!locked && nextId ? () => setOpen({ userId: nextId, transfer: open.transfer }) : undefined}
+          transfer={
+            locked ? null : (
+              <PayTransferPanel
+                key={openRow.UserId}
+                month={month}
+                slip={openRow as Payslip}
+                canConfirm={!!rights?.edit && (status === 'published' || !data?.payroll?.CashVoucherId)}
+                busy={busy}
+                onConfirm={confirmTransfer}
+                onUndo={() => undoTransfer(openRow)}
+              />
+            )
+          }
+        />
+      )}
       {addAdj && (
         <AdjustmentModal
           month={month}
@@ -371,6 +443,9 @@ export default function HrPayrollPage() {
         <PaidModal
           month={month}
           total={total('Net')}
+          transferred={moved.length}
+          cashLeft={payable.length - moved.length}
+          cashAmount={remain}
           onClose={() => setPaying(false)}
           onConfirm={async (createVoucher) => {
             setPaying(false);
@@ -382,22 +457,48 @@ export default function HrPayrollPage() {
   );
 }
 
-function PayslipModal({ row, onClose }: { row: Row; onClose: () => void }) {
+function PayslipModal({
+  row,
+  transfer,
+  transferOnly,
+  onClose,
+  onNext,
+}: {
+  row: Row;
+  /** Khung chuyển khoản (null = bảng lương chưa công bố). */
+  transfer: React.ReactNode;
+  transferOnly: boolean;
+  onClose: () => void;
+  onNext?: () => void;
+}) {
   return (
     <Modal
-      title={`Phiếu lương — ${row.UserName}`}
+      title={`${transferOnly ? 'Chuyển lương' : 'Phiếu lương'}: ${row.UserName}`}
       subtitle={`Tháng ${monthLabel(row.Detail.month)}${row.Detail.employeeCode ? ` · ${row.Detail.employeeCode}` : ''}`}
       onClose={onClose}
       width="max-w-2xl"
+      footer={
+        onNext && (
+          <button className={btnSecondary} onClick={onNext}>
+            Người tiếp theo chưa chuyển <Icon name="chevronRight" />
+          </button>
+        )
+      }
     >
       <div className="p-5">
-        <PayslipView d={row.Detail} />
-        {row.EmployeeStatus && (
+        {!transferOnly && <PayslipView d={row.Detail} />}
+        {!transferOnly && row.EmployeeStatus && (
           <div className={`mt-3 text-xs p-2 rounded ${row.EmployeeStatus === 'confirmed' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
             {row.EmployeeStatus === 'confirmed' ? 'Nhân viên đã xác nhận' : 'Nhân viên phản hồi'}
             {row.EmployeeAt ? ` lúc ${new Date(row.EmployeeAt).toLocaleString('vi-VN')}` : ''}
             {row.EmployeeNote ? `: ${row.EmployeeNote}` : ''}
           </div>
+        )}
+        {transfer && (
+          <section className={transferOnly ? '' : 'mt-5 pt-4 border-t-2 border-[#1a0f07]'}>
+            {!transferOnly && <h3 className="mb-3 text-sm font-extrabold text-[#1a0f07]">Chuyển khoản lương</h3>}
+            {transfer}
+          </section>
         )}
       </div>
     </Modal>
@@ -513,8 +614,25 @@ function AdjustmentModal({
   );
 }
 
-function PaidModal({ month, total, onClose, onConfirm }: { month: string; total: number; onClose: () => void; onConfirm: (createVoucher: boolean) => void }) {
-  const [voucher, setVoucher] = useState(true);
+function PaidModal({
+  month,
+  total,
+  transferred,
+  cashLeft,
+  cashAmount,
+  onClose,
+  onConfirm,
+}: {
+  month: string;
+  total: number;
+  /** Số người đã xác nhận chuyển khoản / còn lại (nhận tiền mặt). */
+  transferred: number;
+  cashLeft: number;
+  cashAmount: number;
+  onClose: () => void;
+  onConfirm: (createVoucher: boolean) => void;
+}) {
+  const [voucher, setVoucher] = useState(transferred === 0);
   return (
     <Modal
       title="Ghi nhận đã chi lương"
@@ -525,20 +643,36 @@ function PaidModal({ month, total, onClose, onConfirm }: { month: string; total:
           <button className={btnSecondary} onClick={onClose}>
             Huỷ
           </button>
-          <button className={btnPrimary} onClick={() => onConfirm(voucher)}>
+          <button className={btnPrimary} onClick={() => onConfirm(voucher && cashLeft > 0)}>
             <Icon name="check" /> Xác nhận
           </button>
         </>
       }
     >
       <div className="p-5">
-        <label className="flex items-start gap-2 text-xs">
-          <input type="checkbox" className="mt-0.5" checked={voucher} onChange={(e) => setVoucher(e.target.checked)} />
-          <span>
-            Lập <b>phiếu chi tiền mặt</b> ở Thu chi tiền mặt (ngày hôm nay, mỗi nhân viên 1 dòng, Nợ 334 / Có 1111). Bỏ tích nếu chi lương bằng chuyển khoản và
-            đã hạch toán riêng.
-          </span>
-        </label>
+        <div className="space-y-3 text-[13px]">
+          {transferred > 0 && (
+            <p>
+              Đã chuyển khoản <b>{transferred} người</b>.{' '}
+              {cashLeft > 0 ? (
+                <>
+                  Còn <b>{cashLeft} người</b> ({fmtMoney(cashAmount)} đ) chưa xác nhận chuyển.
+                </>
+              ) : (
+                'Không còn ai chưa nhận lương.'
+              )}
+            </p>
+          )}
+          {cashLeft > 0 && (
+            <label className="flex items-start gap-2">
+              <input type="checkbox" className="mt-0.5" checked={voucher} onChange={(e) => setVoucher(e.target.checked)} />
+              <span>
+                Lập <b>phiếu chi tiền mặt</b> {fmtMoney(cashAmount)} đ cho {cashLeft} người chưa chuyển khoản (ngày hôm nay, mỗi người 1 dòng, Nợ 334 / Có 1111).
+                Bỏ tích nếu không trả bằng tiền mặt.
+              </span>
+            </label>
+          )}
+        </div>
       </div>
     </Modal>
   );

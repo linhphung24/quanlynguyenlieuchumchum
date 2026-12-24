@@ -27,7 +27,7 @@ export const VIETNAM_BANKS = [
   { bin: '970422', shortName: 'MBBank', fullName: 'Ngân hàng TMCP Quân Đội' },
   { bin: '970436', shortName: 'Vietcombank', fullName: 'Ngân hàng TMCP Ngoại Thương Việt Nam' },
   { bin: '970407', shortName: 'Techcombank', fullName: 'Ngân hàng TMCP Kỹ Thương Việt Nam' },
-  { bin: '970454', shortName: 'VPBank', fullName: 'Ngân hàng TMCP Việt Nam Thịnh Vượng' },
+  { bin: '970432', shortName: 'VPBank', fullName: 'Ngân hàng TMCP Việt Nam Thịnh Vượng' },
   { bin: '970416', shortName: 'ACB', fullName: 'Ngân hàng TMCP Á Châu' },
   { bin: '970418', shortName: 'BIDV', fullName: 'Ngân hàng TMCP Đầu tư và Phát triển VN' },
   { bin: '970415', shortName: 'VietinBank', fullName: 'Ngân hàng TMCP Công Thương Việt Nam' },

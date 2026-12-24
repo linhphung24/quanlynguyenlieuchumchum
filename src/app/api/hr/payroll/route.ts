@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getRights, requirePermission } from '@/lib/serverAuth';
 import { hrError } from '@/lib/hr/apiUtil';
 import {
-  computePayroll, deleteAdjustment, getPayroll, markPaid, previewPayroll, publishPayroll, saveAdjustment, unpublishPayroll,
+  computePayroll, deleteAdjustment, getPayroll, markPaid, previewPayroll, publishPayroll, saveAdjustment, setTransferred,
+  unpublishPayroll,
 } from '@/lib/hr/payroll';
 import { vnDateStr } from '@/lib/hr/time';
 
@@ -23,14 +24,15 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * compute (thêm) | adjustment / delete_adjustment (thêm) | publish / unpublish / mark_paid {createVoucher} (sửa).
+ * compute (thêm) | adjustment / delete_adjustment (thêm) | publish / unpublish / mark_paid {createVoucher} (sửa)
+ * | transferred {userId, amount, account} / untransferred {userId} (sửa) — đã chuyển khoản lương từng người.
  */
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const action = String(body?.action || '');
     const month = String(body?.month || '');
-    const need = ['publish', 'unpublish', 'mark_paid'].includes(action) ? 'edit' : 'create';
+    const need = ['publish', 'unpublish', 'mark_paid', 'transferred', 'untransferred'].includes(action) ? 'edit' : 'create';
     const a = await requirePermission(req, 'Menu_Payroll', need);
     if (a instanceof NextResponse) return a;
     switch (action) {
@@ -42,6 +44,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(await unpublishPayroll(month, a.user));
       case 'mark_paid':
         return NextResponse.json(await markPaid(month, a.user, !!body.createVoucher));
+      case 'transferred':
+      case 'untransferred':
+        return NextResponse.json(
+          await setTransferred(month, Number(body.userId), action === 'transferred', { amount: Number(body.amount), account: String(body.account || '') }, a.user)
+        );
       case 'adjustment':
         await saveAdjustment(body.adjustment, a.user);
         return NextResponse.json({ ok: true });
