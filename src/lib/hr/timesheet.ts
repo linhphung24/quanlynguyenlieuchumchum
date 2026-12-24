@@ -73,6 +73,8 @@ export interface TsTotals {
   otHolidayMinutes: number;
   /** Công đi làm vào ngày lễ (đã gồm trong units). */
   holidayWorkUnits: number;
+  /** Phút làm (đã làm tròn) vào ngày lễ — lương theo giờ được cộng thêm `hourlyHolidayExtra` (đã gồm trong roundedMinutes). */
+  holidayMinutes: number;
   absent: number;
   missingOut: number;
   workDays: number;
@@ -112,7 +114,7 @@ function buildRow(
 ): TsRow {
   const totals: TsTotals = {
     units: 0, hours: 0, minutes: 0, roundedMinutes: 0, paidLeave: 0, unpaidLeave: 0, business: 0, holidayPaidDays: 0,
-    bonusHolidays: 0, lateCount: 0, earlyCount: 0, lateMinutes: 0, earlyMinutes: 0, excused: 0, otMinutes: 0, otHolidayMinutes: 0, holidayWorkUnits: 0,
+    bonusHolidays: 0, lateCount: 0, earlyCount: 0, lateMinutes: 0, earlyMinutes: 0, excused: 0, otMinutes: 0, otHolidayMinutes: 0, holidayWorkUnits: 0, holidayMinutes: 0,
     absent: 0, missingOut: 0, workDays: 0,
   };
   const days: TsDay[] = [];
@@ -220,7 +222,7 @@ function buildRow(
     // Ngày xếp ca thật (bỏ qua ngày nghỉ ShiftId = 0)
     const scheduled = (schedules.get(date) || []).some((id) => id > 0);
     const absent = scheduled && date < today && !list.length && !leaveReq && !hol && !autoShifts.length;
-    const holidayPaid = !!hol?.paid && !list.length && !leaveReq;
+    const holidayPaid = !!hol?.paid && inEmployment && !list.length && !leaveReq;
     const rounded = roundMinutes(minutes, rules);
 
     let code = '';
@@ -269,6 +271,7 @@ function buildRow(
     if (hol) {
       totals.otHolidayMinutes += otMinutes;
       totals.holidayWorkUnits += units;
+      totals.holidayMinutes += rounded;
     }
     if (absent) totals.absent += 1;
     if (missingOut) totals.missingOut += 1;

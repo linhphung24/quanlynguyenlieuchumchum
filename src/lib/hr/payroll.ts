@@ -263,6 +263,9 @@ export function computePayslip(emp: HrEmployee, ts: TsRow, rules: HrRules, adjus
   const otHolidayHours = Math.round(((t.otHolidayMinutes || 0) / 60) * 100) / 100;
   const otNormalHours = Math.round(((t.otMinutes - (t.otHolidayMinutes || 0)) / 60) * 100) / 100;
   const hpd = rules.hoursPerDay || 8;
+  const isHourly = sal.SalaryType === 'hourly';
+  const holidayHours = Math.round(((t.holidayMinutes || 0) / 60) * 100) / 100;
+  const paidHolidays = sal.SalaryType === 'monthly' ? t.holidayPaidDays : 0;
 
   let dailyRate = 0;
   let hourlyRate = 0;
@@ -295,9 +298,10 @@ export function computePayslip(emp: HrEmployee, ts: TsRow, rules: HrRules, adjus
   if (!(sal.SalaryType === 'monthly' && rules.prorateFixedAllowances)) {
     for (const a of fixedAllowances) if (workedSomething) earn('allowance', `Phụ cấp ${a.name}`, a.amount);
   }
-  // Ăn ca + tăng ca: mặc định trả đủ; "chia theo công" (giống file Excel cũ) → × công thực tế / công chuẩn
-  const mealOtFactor = sal.SalaryType === 'monthly' && rules.prorateMealOt ? actualDays / rules.standardDays : 1;
-  const factorNote = mealOtFactor !== 1 ? ` × ${fmtN(actualDays)}/${rules.standardDays}` : '';
+  // Ăn ca + tăng ca: mặc định trả đủ; "chia theo công" (giống file Excel cũ) → × công hưởng lương (gồm ngày lễ) / công chuẩn
+  const payDays = Math.round((actualDays + paidHolidays + holidayWorkUnits) * 100) / 100;
+  const mealOtFactor = sal.SalaryType === 'monthly' && rules.prorateMealOt ? payDays / rules.standardDays : 1;
+  const factorNote = mealOtFactor !== 1 ? ` × ${fmtN(payDays)}/${rules.standardDays}` : '';
   // Phụ cấp theo ngày (ăn ca...) × số ngày đi làm thực tế
   const dayCount = t.units > 0 ? t.units + t.business : t.workDays;
   let mealRaw = 0;
@@ -318,7 +322,6 @@ export function computePayslip(emp: HrEmployee, ts: TsRow, rules: HrRules, adjus
   // Lương ngày lễ: ngày lễ nghỉ hưởng lương (lương tháng) + công đi làm ngày lễ + tăng ca ngày lễ
   const holidayParts: string[] = [];
   let holidayPay = 0;
-  const paidHolidays = sal.SalaryType === 'monthly' ? t.holidayPaidDays : 0;
   if (paidHolidays) {
     holidayPay += paidHolidays * dailyRate;
     holidayParts.push(`${fmtN(paidHolidays)} ngày × ${fmtN(round(dailyRate))}`);
@@ -327,7 +330,13 @@ export function computePayslip(emp: HrEmployee, ts: TsRow, rules: HrRules, adjus
     holidayPay += holidayWorkUnits * dailyRate * rules.holidayWorkMultiplier;
     holidayParts.push(`${fmtN(holidayWorkUnits)} công đi làm × ${fmtN(rules.holidayWorkMultiplier * 100)}%`);
   }
-  if (otHolidayHours) {
+  if (isHourly) {
+    // Giờ làm ngày lễ đã trả 100% ở dòng Lương theo giờ → chỉ cộng thêm phần chênh; đơn làm thêm ngày lễ nằm trong giờ chấm công nên không tính lần 2
+    if (holidayHours && rules.hourlyHolidayExtra) {
+      holidayPay += holidayHours * hourlyRate * rules.hourlyHolidayExtra;
+      holidayParts.push(`${fmtN(holidayHours)} giờ × ${fmtN(round(hourlyRate))} × ${fmtN(rules.hourlyHolidayExtra * 100)}% cộng thêm`);
+    }
+  } else if (otHolidayHours) {
     holidayPay += otHolidayHours * hourlyRate * rules.otHolidayMultiplier;
     holidayParts.push(`${fmtN(otHolidayHours)} giờ OT × ${fmtN(round(hourlyRate))} × ${fmtN(rules.otHolidayMultiplier * 100)}%`);
   }
@@ -363,7 +372,9 @@ export function computePayslip(emp: HrEmployee, ts: TsRow, rules: HrRules, adjus
   const premiumFree = rules.otPremiumTaxFree
     ? (otNormalHours > 0 ? otNormalHours * hourlyRate * Math.max(0, rules.otMultiplier - 1) * mealOtFactor : 0) +
       (rules.taxBonusHoliday
-        ? holidayWorkUnits * dailyRate * Math.max(0, rules.holidayWorkMultiplier - 1) + otHolidayHours * hourlyRate * Math.max(0, rules.otHolidayMultiplier - 1)
+        ? isHourly
+          ? holidayPay
+          : holidayWorkUnits * dailyRate * Math.max(0, rules.holidayWorkMultiplier - 1) + otHolidayHours * hourlyRate * Math.max(0, rules.otHolidayMultiplier - 1)
         : 0)
     : 0;
   const taxFree = round(mealFree + (workedSomething ? fixedTaxFree : 0) + premiumFree);
@@ -748,7 +759,7 @@ export function samplePayslip(rules: HrRules, month: string): PayslipDetail {
   } as unknown as HrEmployee;
   const totals = {
     units: 25, hours: 200, minutes: 12000, roundedMinutes: 12000, paidLeave: 0, unpaidLeave: 0, business: 0, holidayPaidDays: 1, bonusHolidays: 0,
-    lateCount: 0, earlyCount: 0, lateMinutes: 0, earlyMinutes: 0, excused: 0, otMinutes: 28 * 60, otHolidayMinutes: 3.5 * 60, holidayWorkUnits: 0,
+    lateCount: 0, earlyCount: 0, lateMinutes: 0, earlyMinutes: 0, excused: 0, otMinutes: 28 * 60, otHolidayMinutes: 3.5 * 60, holidayWorkUnits: 0, holidayMinutes: 0,
     absent: 0, missingOut: 0, workDays: 25,
   };
   const ts = { UserId: 0, Name: emp.Name, EmployeeCode: 'NV001', Department: 'Bán hàng', EmploymentType: 'fulltime', Enabled: true, days: [], totals } as TsRow;

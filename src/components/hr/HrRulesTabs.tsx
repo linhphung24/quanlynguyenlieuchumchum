@@ -685,7 +685,7 @@ export function HrPayslipSetupTab({ canEdit }: { canEdit: boolean }) {
       hint,
     );
   // Hệ số lưu dạng 1,5 — nhập dạng 150%
-  const pct = (k: 'otMultiplier' | 'otHolidayMultiplier' | 'holidayWorkMultiplier', label: string, hint?: string) =>
+  const pct = (k: 'otMultiplier' | 'otHolidayMultiplier' | 'holidayWorkMultiplier' | 'hourlyHolidayExtra', label: string, hint?: string) =>
     field(
       label,
       <input
@@ -759,6 +759,7 @@ export function HrPayslipSetupTab({ canEdit }: { canEdit: boolean }) {
             {pct('otMultiplier', 'Tăng ca ngày thường', '100% = trả đúng đơn giá giờ. Theo đơn Làm thêm giờ được duyệt')}
             {pct('otHolidayMultiplier', 'Tăng ca ngày lễ', 'Tính vào dòng Lương ngày lễ')}
             {pct('holidayWorkMultiplier', 'Đi làm ngày lễ (mỗi công)', 'BLLĐ: ít nhất 300%. Ngày lễ nghỉ có lương = 100%')}
+            {pct('hourlyHolidayExtra', 'Lương theo giờ làm ngày lễ: cộng thêm', 'Giờ đó đã trả 100% trong tổng giờ. Cộng thêm 200% = tổng 300%')}
           </div>,
         )}
         {section(

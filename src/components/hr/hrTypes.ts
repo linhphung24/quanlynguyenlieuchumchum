@@ -242,6 +242,7 @@ export interface HrRules {
   rateIncludesAllowances: boolean;
   otHolidayMultiplier: number;
   holidayWorkMultiplier: number;
+  hourlyHolidayExtra: number;
   showZeroLines: boolean;
   payslipNote: string;
   remindEnabled: boolean;

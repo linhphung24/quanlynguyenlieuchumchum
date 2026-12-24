@@ -41,6 +41,8 @@ export interface HrRules {
   otHolidayMultiplier: number;
   /** Hệ số công đi làm vào ngày lễ (ngày lễ nghỉ vẫn được trả 1 ngày lương). */
   holidayWorkMultiplier: number;
+  /** Lương theo giờ (part-time): cộng thêm N × đơn giá cho giờ làm ngày lễ (giờ đó vẫn nằm trong tổng giờ 100% → 2 = tổng 300%). */
+  hourlyHolidayExtra: number;
   /** Phiếu lương hiện cả các dòng 0 đ (thưởng, thuế TNCN, phạt). */
   showZeroLines: boolean;
   /** Ghi chú cuối phiếu lương. */
@@ -110,6 +112,7 @@ export const DEFAULT_RULES: HrRules = {
   rateIncludesAllowances: true,
   otHolidayMultiplier: 2,
   holidayWorkMultiplier: 3,
+  hourlyHolidayExtra: 2,
   showZeroLines: true,
   payslipNote: '',
   insuranceRate: 10.5,
@@ -162,6 +165,7 @@ export function normalizeRules(raw: any): HrRules {
     rateIncludesAllowances: r.rateIncludesAllowances === undefined ? d.rateIncludesAllowances : !!r.rateIncludesAllowances,
     otHolidayMultiplier: num(r.otHolidayMultiplier, d.otHolidayMultiplier, 1, 5),
     holidayWorkMultiplier: num(r.holidayWorkMultiplier, d.holidayWorkMultiplier, 1, 5),
+    hourlyHolidayExtra: num(r.hourlyHolidayExtra, d.hourlyHolidayExtra, 0, 5),
     showZeroLines: r.showZeroLines === undefined ? d.showZeroLines : !!r.showZeroLines,
     payslipNote: typeof r.payslipNote === 'string' ? r.payslipNote.slice(0, 500) : d.payslipNote,
     insuranceRate: num(r.insuranceRate, d.insuranceRate, 0, 50),
