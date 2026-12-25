@@ -612,14 +612,14 @@ export async function saveEmployee(userId: number, input: any, actor: string, op
   return after;
 }
 
-/** Hồ sơ (CCCD, ngân hàng, hợp đồng...) + ngày sinh / SĐT / địa chỉ trên Users + lương (khi có quyền). */
+/** Hồ sơ (CCCD, ngân hàng...; hợp đồng ghi riêng ở lib/hr/contracts.ts) + ngày sinh / SĐT / địa chỉ trên Users + lương (khi có quyền). */
 async function saveProfileAndSalary(userId: number, input: any, actor: string, canSalary: boolean, before: HrEmployee) {
   const date = (v: unknown) => (isDateStr(v) ? v : null);
   const has = (k: string) => input && Object.prototype.hasOwnProperty.call(input, k);
-  if (['Gender', 'IdNumber', 'BankAccount', 'ContractNo', 'EmergencyName', 'EndDate'].some(has)) {
+  if (['Gender', 'IdNumber', 'BankAccount', 'EmergencyName', 'EndDate'].some(has)) {
     await executeNonQuery(
       `UPDATE HrEmployees SET Gender=@G, IdNumber=@IdN, IdIssueDate=@IdD, IdIssuePlace=@IdP, TaxCode=@Tax, BankName=@BN, BankAccount=@BA,
-         BankHolder=@BH, EmergencyName=@EN, EmergencyPhone=@EP, ContractNo=@CN, ContractStart=@CS, ContractEnd=@CE, EndDate=@End
+         BankHolder=@BH, EmergencyName=@EN, EmergencyPhone=@EP, EndDate=@End
        WHERE UserId=@U`,
       {
         U: { type: sql.Int, value: userId },
@@ -633,9 +633,6 @@ async function saveProfileAndSalary(userId: number, input: any, actor: string, c
         BH: { type: sql.NVarChar(100), value: str(input.BankHolder, 100) || null },
         EN: { type: sql.NVarChar(100), value: str(input.EmergencyName, 100) || null },
         EP: { type: sql.NVarChar(20), value: str(input.EmergencyPhone, 20) || null },
-        CN: { type: sql.NVarChar(50), value: str(input.ContractNo, 50) || null },
-        CS: { type: sql.Date, value: date(input.ContractStart) },
-        CE: { type: sql.Date, value: date(input.ContractEnd) },
         End: { type: sql.Date, value: date(input.EndDate) },
       }
     );

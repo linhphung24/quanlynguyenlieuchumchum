@@ -80,6 +80,14 @@ export function startZaloAlertScheduler() {
     } catch (err) {
       console.error('[hr-auto-out] scheduler error', err);
     }
+    // Nhắc hợp đồng nhân sự sắp hết hạn (30 / 15 / 7 ngày, quá hạn), 1 lần / ngày từ 08:00
+    try {
+      const { runContractReminders } = await import('@/lib/hr/contracts');
+      const r = await runContractReminders();
+      if (r.contracts) console.log(`[hr-contract] ${r.contracts} hợp đồng, gửi ${r.sent} thiết bị`);
+    } catch (err) {
+      console.error('[hr-contract] scheduler error', err);
+    }
     // Nhắc chấm công vào / ra ca (thông báo đẩy app)
     try {
       const { runAttendanceReminders } = await import('@/lib/hr/reminders');

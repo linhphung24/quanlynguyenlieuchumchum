@@ -41,6 +41,7 @@ import {
 } from './hrTypes';
 import { bucket, PayslipView } from './PayslipView';
 import { PayTransferPanel } from './PayTransferPanel';
+import { PayPage } from './PayLock';
 
 type Row = Pick<Payslip, 'UserId' | 'UserName' | 'Gross' | 'Deductions' | 'Net' | 'Detail'> &
   Partial<Pick<Payslip, 'Id' | 'EmployeeStatus' | 'EmployeeNote' | 'EmployeeAt' | 'TransferredAt' | 'TransferredBy' | 'TransferInfo' | 'HasBank'>>;
@@ -66,6 +67,14 @@ const workText = (d: PayslipDetail) =>
   d.salaryType === 'hourly' ? `${d.hours} giờ` : `${d.units + d.paidLeave + d.business + (d.salaryType === 'monthly' ? d.holidayPaidDays : 0)} công`;
 
 export default function HrPayrollPage() {
+  return (
+    <PayPage>
+      <PayrollContent />
+    </PayPage>
+  );
+}
+
+function PayrollContent() {
   const { toast } = useApp();
   const api = useChatApi();
   const [month, setMonth] = useState(() => shiftMonth(thisMonth(), -1));
@@ -182,7 +191,7 @@ export default function HrPayrollPage() {
   return (
     <div className={pageCls}>
       <div className={toolbarCls}>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="min-w-0 max-w-full flex items-center gap-2 flex-wrap">
           <MonthNav value={month} onChange={setMonth} />
           {data &&
             (status ? (

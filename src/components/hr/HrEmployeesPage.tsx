@@ -23,6 +23,7 @@ import { btnIcon, inputCls,
 } from '@/components/shared/ui';
 import { roleLabel } from '@/lib/constants';
 import { DEPARTMENT_SUGGESTIONS, EMPLOYMENT_LABELS, HrLocation, HrShift, shiftLabel, workStatusOf } from './hrTypes';
+import { PayUnlockButton, usePayUnlocked } from './PayLock';
 import HrStatusModal, { WorkStatusCell } from './HrStatusModal';
 import HrEmployeeForm, { Emp } from './HrEmployeeForm';
 
@@ -34,6 +35,7 @@ const stripVn = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replac
 export default function HrEmployeesPage() {
   const { hasPermission, toast } = useApp();
   const api = useChatApi();
+  const payOn = usePayUnlocked();
   const canEdit = hasPermission(FEATURE, 'edit');
   const [data, setData] = useState<{
     employees: Emp[];
@@ -62,9 +64,10 @@ export default function HrEmployeesPage() {
     }
   }, [api, toast]);
 
+  // Mở khoá phần lương → tải lại để có mức lương; khoá lại → tải lại để bỏ số cũ khỏi bộ nhớ
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, payOn]);
 
   const shiftById = useMemo(() => new Map((data?.shifts || []).map((s) => [s.Id, s])), [data]);
   const locById = useMemo(() => new Map((data?.locations || []).map((l) => [l.Id, l])), [data]);
@@ -166,6 +169,7 @@ export default function HrEmployeesPage() {
           <button className={btnIcon} onClick={load} title="Nạp lại" aria-label="Nạp lại">
             <Icon name="refresh" />
           </button>
+          {data?.canSeeSalary && !payOn && <PayUnlockButton />}
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <select className={`${inputCls} max-w-[12rem]`} value={shiftF} onChange={(e) => setShiftF(e.target.value)} title="Lọc theo ca mặc định">
@@ -265,7 +269,7 @@ export default function HrEmployeesPage() {
                 <th className={thCls}>Ca làm việc</th>
                 <th className={thCls}>Địa điểm chấm</th>
                 <th className={thCls}>Trạng thái làm việc</th>
-                {data.canSeeSalary && <th className={`${thCls} text-right`}>Lương</th>}
+                {data.canSeeSalary && payOn && <th className={`${thCls} text-right`}>Lương</th>}
                 <th className={thCls}>Chấm công</th>
                 <th className={thCls} />
               </tr>
@@ -317,7 +321,7 @@ export default function HrEmployeesPage() {
                     {!e.Configured ? '' : e.LocationIds === null ? 'Mọi địa điểm' : e.LocationIds.map((id) => locById.get(id)?.Name || `#${id}`).join(', ')}
                   </td>
                   <td className={tdCls}>{e.Configured ? <WorkStatusCell e={e} /> : ''}</td>
-                  {data.canSeeSalary && (
+                  {data.canSeeSalary && payOn && (
                     <td className={`${tdCls} text-right tabular-nums`}>
                       {e.Configured && e.Salary ? (
                         <>

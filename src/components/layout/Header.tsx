@@ -203,6 +203,14 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
     title: 'Bảng lương',
     subtitle: 'Tính lương từ bảng công, công bố và chi lương',
   },
+  'hr-contracts': {
+    title: 'Hợp đồng',
+    subtitle: 'Hợp đồng, phụ lục và nhắc hết hạn',
+  },
+  'hr-insurance': {
+    title: 'Bảo hiểm xã hội',
+    subtitle: 'Người tham gia, biến động, số phải nộp và tờ khai',
+  },
   'admin-delivery': {
     title: 'Gọi ship',
     subtitle: 'Kết nối Ahamove, Lalamove và điểm lấy hàng',

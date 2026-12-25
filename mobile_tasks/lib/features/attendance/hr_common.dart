@@ -5,6 +5,7 @@ import '../../api.dart';
 import '../../config.dart';
 import '../sales/sales_format.dart';
 import 'attendance_screen.dart';
+import 'hr_contracts_screen.dart';
 import 'hr_payslips_screen.dart';
 import 'hr_requests_screen.dart';
 
@@ -241,12 +242,13 @@ Widget hrBottomButton({required String label, required VoidCallback? onPressed, 
   ),
 );
 
-/// Mở đúng màn Nhân sự theo thông báo đẩy / ô Dashboard: attendance | requests | approvals | payslip.
+/// Mở đúng màn Nhân sự theo thông báo đẩy / ô Dashboard: attendance | requests | approvals | payslip | contracts.
 Future<void> openHrTarget(BuildContext context, String? tab) {
   final Widget screen = switch (tab) {
     'requests' => const RequestsScreen(),
     'approvals' => const RequestsScreen(initialTab: 'approve'),
     'payslip' => const PayslipsScreen(),
+    'contracts' => const ExpiringContractsScreen(),
     _ => const AttendanceScreen(),
   };
   return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));

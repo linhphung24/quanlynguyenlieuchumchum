@@ -83,6 +83,11 @@ export function useChatApi() {
         cache: 'no-store',
       });
       const data = await res.json().catch(() => ({}));
+      if (data?.code === 'pay_locked') {
+        // Hết 15 phút mở khoá phần lương → màn lương (PayLock) hiện lại ô nhập mật khẩu
+        document.cookie = 'cc_pay_on=; Max-Age=0; path=/';
+        window.dispatchEvent(new Event('cc-pay-lock'));
+      }
       if (!res.ok || data?.error) throw new Error(data?.error || `Lỗi ${res.status}`);
       return data as T;
     },

@@ -11,9 +11,7 @@ import 'hr_common.dart';
 // Bảng lương của tôi (bố cục HappyTime): chọn Thời gian + "Bảo mật 2 lớp" — nhập lại mật khẩu đăng nhập mới xem được.
 // Server: POST /api/hr/me/payslips { password } → danh sách phiếu; POST /api/hr/me/payslips/:id (xác nhận / phản hồi).
 
-/// Đã mở khoá trong phiên app này (5 phút không phải nhập lại). Không lưu mật khẩu, chỉ giữ danh sách trong bộ nhớ.
-List<Map<String, dynamic>>? _cache;
-DateTime? _cacheAt;
+// Không nhớ gì giữa các lần mở: rời màn này, hoặc chuyển sang app khác rồi quay lại, đều phải nhập lại mật khẩu.
 
 class PayslipsScreen extends StatefulWidget {
   const PayslipsScreen({super.key});
@@ -22,33 +20,52 @@ class PayslipsScreen extends StatefulWidget {
   State<PayslipsScreen> createState() => _PayslipsScreenState();
 }
 
-class _PayslipsScreenState extends State<PayslipsScreen> {
+class _PayslipsScreenState extends State<PayslipsScreen> with WidgetsBindingObserver {
   List<Map<String, dynamic>>? _list;
   int _months = 3; // 0 = tất cả
+  bool _asking = false;
 
   @override
   void initState() {
     super.initState();
-    if (_cache != null && _cacheAt != null && DateTime.now().difference(_cacheAt!).inMinutes < 5) {
-      _list = _cache;
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _unlock());
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _unlock());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // `inactive` (kéo thanh thông báo, hộp thoại hệ thống) không tính là rời app
+    if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+      if (_list == null) return;
+      // Đóng phiếu / hộp thoại đang mở phía trên rồi xoá số liệu khỏi màn hình
+      final route = ModalRoute.of(context);
+      if (route != null) Navigator.of(context).popUntil((r) => r == route);
+      setState(() => _list = null);
+    } else if (state == AppLifecycleState.resumed && _list == null) {
+      _unlock();
     }
   }
 
   Future<void> _unlock() async {
+    if (_asking || !mounted) return;
+    _asking = true;
     final list = await showDialog<List<Map<String, dynamic>>>(
       context: context,
       barrierDismissible: false,
       builder: (_) => const _PasswordDialog(),
     );
+    _asking = false;
     if (!mounted) return;
     if (list == null) {
       Navigator.of(context).pop();
       return;
     }
-    _cache = list;
-    _cacheAt = DateTime.now();
     setState(() => _list = list);
   }
 

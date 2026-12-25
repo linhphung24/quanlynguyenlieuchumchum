@@ -138,6 +138,8 @@ const PAGE_FEATURE_MAP: Record<PageName, string> = {
   'hr-requests': 'Menu_HR',
   'hr-timesheet': 'Menu_HR',
   'hr-payroll': 'Menu_Payroll',
+  'hr-contracts': 'Menu_HR',
+  'hr-insurance': 'Menu_Payroll',
 };
 
 const VALID_PAGES: PageName[] = [
@@ -197,6 +199,8 @@ const VALID_PAGES: PageName[] = [
   'hr-requests',
   'hr-timesheet',
   'hr-payroll',
+  'hr-contracts',
+  'hr-insurance',
 ];
 
 function getInitialTabFromUrl(): PageName | null {

@@ -38,7 +38,8 @@ interface Dash {
   lastPayroll: {
     month: string;
     status: 'draft' | 'published' | 'paid';
-    total: number;
+    /** null = phần lương đang khoá hoặc không có quyền xem. */
+    total: number | null;
   } | null;
 }
 
@@ -48,6 +49,8 @@ const SHORTCUTS: { page: PageName; title: string; icon: IconName }[] = [
   { page: 'hr-requests', title: 'Đơn từ', icon: 'clipboard' },
   { page: 'hr-timesheet', title: 'Bảng công', icon: 'list' },
   { page: 'hr-payroll', title: 'Bảng lương', icon: 'wallet' },
+  { page: 'hr-contracts', title: 'Hợp đồng', icon: 'note' },
+  { page: 'hr-insurance', title: 'Bảo hiểm xã hội', icon: 'card' },
   { page: 'hr-employees', title: 'Hồ sơ nhân viên', icon: 'users' },
   { page: 'hr-settings', title: 'Ca làm & Quy định', icon: 'calendar' },
   { page: 'chat-tasks', title: 'Công việc bếp', icon: 'flow' },
@@ -174,12 +177,12 @@ export default function HrDashboardPage() {
                   />
                 )}
                 {d.contractsExpiring.length > 0 && (
-                  <Todo title={`${d.contractsExpiring.length} hợp đồng sắp hết hạn`} detail="Trong 30 ngày tới" onClick={go('hr-employees')} />
+                  <Todo title={`${d.contractsExpiring.length} hợp đồng cần xử lý`} detail="Sắp hết hạn trong 30 ngày hoặc đã quá hạn" onClick={go('hr-contracts')} />
                 )}
                 {payrollOpen && d.lastPayroll && (
                   <Todo
                     title={d.lastPayroll.status === 'draft' ? `Bảng lương ${monthLabel(d.lastPayroll.month)} chưa công bố` : `Bảng lương ${monthLabel(d.lastPayroll.month)} chưa chi`}
-                    detail={`${fmtMoney(d.lastPayroll.total)} đ`}
+                    detail={d.lastPayroll.total === null ? undefined : `${fmtMoney(d.lastPayroll.total)} đ`}
                     onClick={go('hr-payroll')}
                   />
                 )}
@@ -194,7 +197,7 @@ export default function HrDashboardPage() {
               <Kpi
                 label="Bảng lương gần nhất"
                 value={d.lastPayroll ? monthLabel(d.lastPayroll.month) : 'Chưa có'}
-                hint={d.lastPayroll ? `${PAYROLL_STATUS[d.lastPayroll.status]} · ${fmtMoney(d.lastPayroll.total)} đ` : undefined}
+                hint={d.lastPayroll ? `${PAYROLL_STATUS[d.lastPayroll.status]}${d.lastPayroll.total === null ? '' : ` · ${fmtMoney(d.lastPayroll.total)} đ`}` : undefined}
                 onClick={go('hr-payroll')}
               />
             </div>
@@ -203,14 +206,16 @@ export default function HrDashboardPage() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
                 {d.contractsExpiring.length > 0 && (
                   <section className={cardCls}>
-                    <h3 className="text-sm font-bold px-5 pt-4 pb-3">Hợp đồng sắp hết hạn</h3>
+                    <h3 className="text-sm font-bold px-5 pt-4 pb-3">Hợp đồng cần xử lý</h3>
                     {d.contractsExpiring.map((c) => (
-                      <div key={c.UserId} className="px-5 py-2.5 border-t border-[#f1e9df] flex items-center justify-between gap-3 text-[13px]">
+                      <div key={`${c.UserId}-${c.ContractEnd}`} className="px-5 py-2.5 border-t border-[#f1e9df] flex items-center justify-between gap-3 text-[13px]">
                         <span className="min-w-0 truncate">
                           <b>{c.Name}</b>
-                          {c.ContractNo && <span className="text-[#7a6656]"> · HĐ {c.ContractNo}</span>}
+                          {c.ContractNo && <span className="text-[#7a6656]"> · {c.ContractNo}</span>}
                         </span>
-                        <span className="tabular-nums font-semibold text-[#8c1d16]">{dmy(c.ContractEnd)}</span>
+                        <span className="tabular-nums font-semibold text-[#8c1d16]">{c.ContractEnd < d.today ? 'Quá hạn ' : ''}
+                          {dmy(c.ContractEnd)}
+                        </span>
                       </div>
                     ))}
                   </section>

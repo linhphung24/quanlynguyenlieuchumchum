@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { PageName } from '@/types';
 import { roleLabel } from '@/lib/constants';
@@ -18,6 +18,28 @@ interface NavSection {
 
 export default function Nav() {
   const { activePage, setActivePage, canAccess, user, currentModule, navOpen, setNavOpen } = useApp();
+
+  // Số hợp đồng sắp / đã hết hạn chưa ký tiếp — chỉ hỏi khi đang ở phân hệ Nhân sự
+  const [expiring, setExpiring] = useState(0);
+  const watchContracts = currentModule === 'hr' && canAccess('hr-contracts');
+  useEffect(() => {
+    if (!watchContracts) return;
+    let alive = true;
+    const load = () =>
+      fetch('/api/hr/contracts?expiring=1')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => alive && d && setExpiring(d.contracts.length))
+        .catch(() => {});
+    load();
+    const t = setInterval(load, 10 * 60_000);
+    window.addEventListener('cc-contracts-changed', load);
+    return () => {
+      alive = false;
+      clearInterval(t);
+      window.removeEventListener('cc-contracts-changed', load);
+    };
+  }, [watchContracts]);
+  const contractBadge = expiring ? String(expiring) : undefined;
 
   const warehouseSections: NavSection[] = [
     {
@@ -155,6 +177,8 @@ export default function Nav() {
       title: 'Lương & Hồ sơ',
       items: [
         { id: 'hr-payroll', label: 'Bảng lương', icon: 'wallet' },
+        { id: 'hr-insurance', label: 'Bảo hiểm xã hội', icon: 'card' },
+        { id: 'hr-contracts', label: 'Hợp đồng', icon: 'note', badge: contractBadge },
         { id: 'hr-employees', label: 'Hồ sơ nhân viên', icon: 'users' },
         { id: 'hr-settings', label: 'Ca làm & Quy định', icon: 'calendar' },
       ],

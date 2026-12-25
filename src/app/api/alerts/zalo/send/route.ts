@@ -25,6 +25,10 @@ export async function GET(req: NextRequest) {
       ? await import('@/lib/hr/autoPunchOut').then((m) => m.runAutoPunchOut()).catch((e) => ({ punched: 0, message: e.message }))
       : undefined;
     const hrRemind = isCron ? await runAttendanceReminders().catch((e) => ({ sent: 0, message: e.message })) : undefined;
+    // Hợp đồng nhân sự sắp hết hạn (chống gửi trùng theo mốc)
+    const hrContracts = isCron
+      ? await import('@/lib/hr/contracts').then((m) => m.runContractReminders()).catch((e) => ({ sent: 0, message: e.message }))
+      : undefined;
     // Đơn web quá hạn chuyển khoản → tự huỷ
     const shopPayCancelled = isCron
       ? await import('@/lib/shop/payment').then((m) => m.cancelExpiredUnpaidWebOrders()).catch(() => 0)
@@ -37,7 +41,7 @@ export async function GET(req: NextRequest) {
     const morningBrief = isCron
       ? await import('@/lib/ai/morningBrief').then((m) => m.runScheduledMorningBrief()).catch((e) => ({ skipped: true, message: e.message }))
       : undefined;
-    return NextResponse.json({ ...result, fgExpiry, fgWaste, hrAutoOut, hrRemind, shopPayCancelled, groupAlerts, morningBrief });
+    return NextResponse.json({ ...result, fgExpiry, fgWaste, hrAutoOut, hrRemind, hrContracts, shopPayCancelled, groupAlerts, morningBrief });
   } catch (error: any) {
     console.error('GET /api/alerts/zalo/send error:', error);
     return NextResponse.json(

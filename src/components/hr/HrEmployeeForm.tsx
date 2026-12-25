@@ -9,7 +9,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { findOverlap } from '@/lib/hr/shiftOverlap';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
-import { btnIcon, Icon, IconName, Modal, btnPrimary, btnSecondary, fieldCls, labelCls, rowIconBtnDanger, textareaCls } from '@/components/shared/ui';
+import { btnIcon, Icon, IconName, Modal, Spinner, btnPrimary, btnSecondary, fieldCls, labelCls, rowIconBtnDanger, textareaCls } from '@/components/shared/ui';
 import DateInput from '@/components/shared/DateInput';
 import { APP_ROLES, roleLabel } from '@/lib/constants';
 import {
@@ -38,7 +38,8 @@ import {
   SalaryType,
   shiftLabel,
 } from './hrTypes';
-import { ceilMoney } from '@/lib/utils';
+import { PayGate, PayPasswordModal, usePayUnlocked } from './PayLock';
+import { ceilMoney, fmtDate } from '@/lib/utils';
 import { VN_BANKS } from '@/lib/vietqr';
 
 export type Emp = HrEmployee & HrEmployeeProfile;
@@ -175,7 +176,12 @@ export default function HrEmployeeForm({
   const steps = useMemo(() => STEPS.filter((s) => s.id !== 'salary' || canSeeSalary), [canSeeSalary]);
   const [stepIdx, setStepIdx] = useState(0);
   const step = steps[stepIdx];
+  // Lương chỉ có khi đã mở khoá; chỉ gửi lên khi thực sự sửa (không gửi = máy chủ giữ nguyên mức cũ)
+  const payOn = usePayUnlocked();
+  const [salaryBase, setSalaryBase] = useState<string>(() => JSON.stringify(value?.Salary ?? null));
+  const salaryReady = isNew || !!f.Salary;
   const [saving, setSaving] = useState(false);
+  const [askPay, setAskPay] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [leave, setLeave] = useState<LeaveBalance | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -190,6 +196,17 @@ export default function HrEmployeeForm({
       .then((r) => setLeave(r.balance))
       .catch(() => {});
   }, [api, value]);
+
+  React.useEffect(() => {
+    if (!payOn || !canSeeSalary || !value || salaryReady) return;
+    api<{ salary: EmployeeSalary | null }>(`/api/hr/employees?salary=${value.UserId}`)
+      .then((r) => {
+        if (!r.salary) return;
+        setSalaryBase(JSON.stringify(r.salary));
+        setF((p) => (p.Salary ? p : { ...p, Salary: r.salary! }));
+      })
+      .catch((e) => toast((e as Error).message, 'error'));
+  }, [api, toast, payOn, canSeeSalary, value, salaryReady]);
 
   const go = (i: number) => {
     setStepIdx(Math.max(0, Math.min(steps.length - 1, i)));
@@ -217,7 +234,8 @@ export default function HrEmployeeForm({
     return Math.round((checks.filter(Boolean).length / checks.length) * 100);
   }, [f, P]);
 
-  const save = async () => {
+  /** `unlocked` = vừa nhập mật khẩu mở phần lương xong. */
+  const save = async (unlocked = false) => {
     const fail = (msg: string, id: StepId) => {
       toast(msg, 'error');
       goStep(id);
@@ -242,7 +260,12 @@ export default function HrEmployeeForm({
         EmergencyName: em?.name || '',
         EmergencyPhone: em?.phone || '',
       };
-      if (!canSalary) delete body.Salary;
+      if (!canSalary || !f.Salary || JSON.stringify(f.Salary) === salaryBase) delete body.Salary;
+      else if (!payOn && !unlocked) {
+        setSaving(false);
+        setAskPay(true);
+        return;
+      }
       if (isNew) {
         body.Account = acc;
         await api('/api/hr/employees', { method: 'POST', body });
@@ -492,12 +515,17 @@ export default function HrEmployeeForm({
 
             <SubTitle className="mt-6">Hợp đồng & nghỉ việc</SubTitle>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              {T('Số hợp đồng', f.ContractNo, (v) => set('ContractNo', v))}
-              {D('Hợp đồng từ ngày', f.ContractStart, (v) => set('ContractStart', v || null))}
-              {D('Hợp đồng đến ngày', f.ContractEnd, (v) => set('ContractEnd', v || null))}
+              <div className="md:col-span-3">
+                <span className={labelCls}>Hợp đồng hiện tại</span>
+                <p className="min-h-9 flex items-center text-[13px]">
+                  {f.ContractStart
+                    ? `${f.ContractNo || 'Chưa có số'} · từ ${fmtDate(f.ContractStart)}${f.ContractEnd ? ` đến ${fmtDate(f.ContractEnd)}` : ' · không thời hạn'}`
+                    : 'Chưa có hợp đồng'}
+                </p>
+              </div>
               {D('Ngày nghỉ việc', f.EndDate, (v) => set('EndDate', v || null))}
             </div>
-            <p className="text-xs text-slate-500 mt-2">Có ngày nghỉ việc → không tính lương các tháng sau ngày đó.</p>
+            <p className="text-xs text-slate-500 mt-2">Thêm, gia hạn hợp đồng ở trang Hợp đồng. Có ngày nghỉ việc thì không tính lương các tháng sau ngày đó.</p>
           </Card>
         );
       }
@@ -623,7 +651,7 @@ export default function HrEmployeeForm({
               {T('Bệnh viện đăng ký khám chữa bệnh', P.kcbHospital, (v) => setP({ kcbHospital: v }))}
               <Range label="Thời gian làm công việc nặng nhọc" from={P.heavyFrom} to={P.heavyTo} on={(heavyFrom, heavyTo) => setP({ heavyFrom, heavyTo })} compact />
             </div>
-            {canSeeSalary && f.Salary && (
+            {canSeeSalary && payOn && f.Salary && (
               <p className="text-xs text-slate-500 mt-3">
                 Mức lương đóng bảo hiểm: {f.Salary.InsuranceSalary ? ceilMoney(f.Salary.InsuranceSalary).toLocaleString('vi-VN') + ' đ' : 'không đóng'} (sửa ở mục Lương & phụ cấp).
               </p>
@@ -769,7 +797,9 @@ export default function HrEmployeeForm({
         );
 
       case 'salary':
-        return <SalaryCard f={f} set={set} canSalary={canSalary} />;
+        return (
+          <PayGate onClose={() => go(0)}>{salaryReady ? <SalaryCard f={f} set={set} canSalary={canSalary} /> : <Spinner />}</PayGate>
+        );
 
       case 'note':
         return (
@@ -826,7 +856,7 @@ export default function HrEmployeeForm({
           <button className={btnSecondary} onClick={() => setScanOpen(true)}>
             <Icon name="scan" /> Quét CCCD
           </button>
-          <button className={btnPrimary} onClick={save} disabled={saving}>
+          <button className={btnPrimary} onClick={() => save()} disabled={saving}>
             <Icon name="save" /> {saving ? 'Đang lưu...' : 'Lưu'}
           </button>
         </div>
@@ -889,7 +919,7 @@ export default function HrEmployeeForm({
                   Tiếp tục →
                 </button>
               ) : (
-                <button className={btnPrimary} onClick={save} disabled={saving}>
+                <button className={btnPrimary} onClick={() => save()} disabled={saving}>
                   <Icon name="save" /> {saving ? 'Đang lưu...' : isNew ? 'Lưu nhân viên' : 'Lưu hồ sơ'}
                 </button>
               )}
@@ -898,6 +928,15 @@ export default function HrEmployeeForm({
         </div>
       </div>
 
+      {askPay && (
+        <PayPasswordModal
+          onClose={() => setAskPay(false)}
+          onUnlocked={() => {
+            setAskPay(false);
+            save(true);
+          }}
+        />
+      )}
       {scanOpen && (
         <ScanCccdModal
           onClose={() => setScanOpen(false)}

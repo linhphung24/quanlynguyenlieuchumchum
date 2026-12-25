@@ -390,6 +390,8 @@ export type PageName =
   | 'hr-requests'
   | 'hr-timesheet'
   | 'hr-payroll'
+  | 'hr-contracts'
+  | 'hr-insurance'
   | 'hr-dashboard';
 
 export interface PosFloor {
