@@ -168,13 +168,14 @@ export async function leaveBalance(userId: number, year: number): Promise<LeaveB
 // ───────────────────────── Tạo đơn ─────────────────────────
 
 /**
- * `opts.createdBy` = người tạo hộ (quản lý / trưởng tổ — route kiểm tra quyền); `opts.attachments` = URL ảnh đã lưu.
+ * `opts.createdBy` = người tạo hộ (quản lý / trưởng tổ — route kiểm tra quyền); `opts.attachments` = URL ảnh đã lưu;
+ * `opts.skipGroupNotice` = không báo "đơn mới" lên nhóm Zalo (nơi gọi đã tự trả lời trong nhóm đó).
  */
 export async function createRequest(
   userId: number,
   userName: string,
   input: any,
-  opts: { createdBy?: string | null; attachments?: string[] } = {}
+  opts: { createdBy?: string | null; attachments?: string[]; skipGroupNotice?: boolean } = {}
 ): Promise<HrRequest> {
   await ensureHrSchema();
   const type = String(input?.Type || '') as RequestType;
@@ -289,7 +290,7 @@ export async function createRequest(
     void notifyHrUsers([userId], `Đơn tạo hộ: ${req.TypeLabel}`, `${opts.createdBy} tạo hộ bạn · ${describe(req)}`, { hr: 'requests', requestId: String(req.Id) });
   }
   // Báo lên nhóm Zalo chung (nếu bật ở Ca làm & Quy định → Quy định) — không chặn tạo đơn
-  void notifyRequestToGroup(req, 'created');
+  if (!opts.skipGroupNotice) void notifyRequestToGroup(req, 'created');
   return req;
 }
 

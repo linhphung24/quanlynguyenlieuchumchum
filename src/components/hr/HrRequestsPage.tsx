@@ -30,6 +30,7 @@ import { fmtDate } from '@/lib/utils';
 import { HrRequest, REQUEST_STATUS_LABELS, REQUEST_TYPE_LABELS, RequestStatus, RequestType, addDaysStr, localDate } from './hrTypes';
 import DateInput from '@/components/shared/DateInput';
 import HrCreateRequestModal from './HrCreateRequestModal';
+import { HrZaloIntakeModal } from './HrZaloIntake';
 
 const STATUS_TONE: Record<RequestStatus, BadgeTone> = {
   pending: 'amber',
@@ -71,6 +72,8 @@ export default function HrRequestsPage() {
   const [list, setList] = useState<HrRequest[] | null>(null);
   const [canEdit, setCanEdit] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [zaloCount, setZaloCount] = useState(0);
+  const [showZalo, setShowZalo] = useState(false);
   const [deciding, setDeciding] = useState<{
     r: HrRequest;
     action: 'approve' | 'reject' | 'cancel';
@@ -78,6 +81,9 @@ export default function HrRequestsPage() {
 
   const load = useCallback(async () => {
     setList(null);
+    api<{ count: number }>('/api/hr/zalo-intake?count=1')
+      .then((r) => setZaloCount(r.count))
+      .catch(() => {});
     try {
       const r = await api<{ requests: HrRequest[]; canEdit: boolean }>(`/api/hr/requests?scope=all&from=${from}&to=${to}`);
       setList(r.requests);
@@ -140,6 +146,14 @@ export default function HrRequestsPage() {
           />
         ))}
       </KpiGrid>
+      {zaloCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-[#ffe7c7] text-[#6b3a10] text-[13px]">
+          <span>{zaloCount} tin xin phép trong nhóm Zalo chưa tạo được đơn, cần bạn xem.</span>
+          <button className={btnSecondary} onClick={() => setShowZalo(true)}>
+            Xem tin
+          </button>
+        </div>
+      )}
       <div className="flex-1 overflow-auto bg-white">
         {!list ? (
           <div className="p-8">
@@ -182,7 +196,7 @@ export default function HrRequestsPage() {
                   <td className={tdCls}>{describeRequest(r)}</td>
                   <td className={`${tdCls} max-w-[260px]`}>
                     {r.Reason}
-                    {r.CreatedBy && <div className="text-xs text-slate-500 mt-0.5">Tạo hộ bởi {r.CreatedBy}</div>}
+                    {r.CreatedBy && <div className="text-xs text-slate-500 mt-0.5">{r.CreatedBy === 'AI đọc nhóm Zalo' ? 'AI tạo từ tin nhóm Zalo' : `Tạo hộ bởi ${r.CreatedBy}`}</div>}
                     {!!r.Attachments?.length && (
                       <div className="flex gap-1 mt-1">
                         {r.Attachments.map((u) => (
@@ -225,6 +239,7 @@ export default function HrRequestsPage() {
           </table>
         )}
       </div>
+      {showZalo && <HrZaloIntakeModal canEdit={canEdit} onClose={() => setShowZalo(false)} onChanged={load} />}
       {creating && (
         <HrCreateRequestModal
           onClose={() => setCreating(false)}

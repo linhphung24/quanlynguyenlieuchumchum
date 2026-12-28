@@ -24,6 +24,7 @@ import { fmtDate } from '@/lib/utils';
 import { EMPLOYMENT_LABELS, EmploymentType, HrHoliday, HrRules, PayslipDetail, REQUEST_TYPE_LABELS, RequestType } from './hrTypes';
 import { PayslipView } from './PayslipView';
 import DateInput from '@/components/shared/DateInput';
+import { HrZaloIntakeSection } from './HrZaloIntake';
 
 const WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const weekdayText = (date: string) => {
@@ -342,6 +343,7 @@ export function HrRulesTab({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div className="max-w-4xl">
+      <HrZaloIntakeSection canEdit={canEdit} />
       <HrZaloGroupSection canEdit={canEdit} />
       {section(
         'Phạt đi muộn / về sớm',

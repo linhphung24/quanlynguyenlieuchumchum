@@ -21,29 +21,52 @@ interface Balance {
   note: string;
 }
 
+/** Điền sẵn form (vd từ tin nhóm Zalo AI đọc được). */
+export interface RequestPreset {
+  UserId?: number;
+  Type?: RequestType;
+  FromDate?: string;
+  ToDate?: string;
+  HalfDay?: boolean;
+  PunchKind?: 'in' | 'out';
+  PunchTime?: string | null;
+  Minutes?: number | null;
+  OtFrom?: string | null;
+  OtTo?: string | null;
+  Reason?: string;
+}
+
 /**
  * Tạo đơn hộ nhân viên (quyền Sửa `Menu_HR`): gửi `forUserId` lên `POST /api/hr/requests` (multipart: `data` + `photos`).
  * Tuỳ chọn duyệt luôn sau khi tạo.
  */
-export default function HrCreateRequestModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+export default function HrCreateRequestModal({
+  preset: p,
+  onClose,
+  onSaved,
+}: {
+  preset?: RequestPreset | null;
+  onClose: () => void;
+  onSaved: (requestId: number) => void;
+}) {
   const { toast } = useApp();
   const api = useChatApi();
   const today = localDate(new Date());
   const [emps, setEmps] = useState<Emp[] | null>(null);
   const [shifts, setShifts] = useState<HrShift[]>([]);
-  const [userId, setUserId] = useState(0);
-  const [type, setType] = useState<RequestType>('leave');
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
-  const [halfDay, setHalfDay] = useState(false);
-  const [punchKind, setPunchKind] = useState<'in' | 'out'>('in');
-  const [punchTime, setPunchTime] = useState('');
+  const [userId, setUserId] = useState(p?.UserId || 0);
+  const [type, setType] = useState<RequestType>(p?.Type || 'leave');
+  const [from, setFrom] = useState(p?.FromDate || today);
+  const [to, setTo] = useState(p?.ToDate || p?.FromDate || today);
+  const [halfDay, setHalfDay] = useState(!!p?.HalfDay);
+  const [punchKind, setPunchKind] = useState<'in' | 'out'>(p?.PunchKind || 'in');
+  const [punchTime, setPunchTime] = useState(p?.PunchTime || '');
   const [shiftId, setShiftId] = useState(0);
-  const [minutes, setMinutes] = useState('');
-  const [otFrom, setOtFrom] = useState('');
-  const [otTo, setOtTo] = useState('');
+  const [minutes, setMinutes] = useState(p?.Minutes ? String(p.Minutes) : '');
+  const [otFrom, setOtFrom] = useState(p?.OtFrom || '');
+  const [otTo, setOtTo] = useState(p?.OtTo || '');
   const [breakMin, setBreakMin] = useState('');
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(p?.Reason || '');
   const [files, setFiles] = useState<File[]>([]);
   const [approveNow, setApproveNow] = useState(true);
   const [balance, setBalance] = useState<Balance | null>(null);
@@ -116,7 +139,7 @@ export default function HrCreateRequestModal({ onClose, onSaved }: { onClose: ()
       } else {
         toast(`Đã tạo đơn cho ${emp?.Name} — chờ duyệt`, 'success');
       }
-      onSaved();
+      onSaved(r.request.Id);
     } catch (e) {
       toast((e as Error).message, 'error');
     } finally {
