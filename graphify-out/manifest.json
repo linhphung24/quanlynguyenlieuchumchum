@@ -846,9 +846,9 @@
     "semantic_hash": ""
   },
   "src/app/page.tsx": {
-    "mtime": 1798172980.6709197,
-    "seen": 1798173633.5192401,
-    "ast_hash": "972b2d689a0c292f158f80c3e2725c3b",
+    "mtime": 1798447355.853794,
+    "seen": 1798447500.7745285,
+    "ast_hash": "d54c175a915b0c86aa3e1e799e0af75b",
     "semantic_hash": ""
   },
   "src/app/pwa-icon/[size]/route.ts": {
@@ -1260,9 +1260,9 @@
     "semantic_hash": ""
   },
   "src/components/users/UsersPage.tsx": {
-    "mtime": 1798012515.047886,
-    "seen": 1798013164.0757678,
-    "ast_hash": "9d9e421f1c28baaeb765bf5c8b0a5c1b",
+    "mtime": 1798447355.851794,
+    "seen": 1798447500.8065288,
+    "ast_hash": "00882029e80d598d3413919977abcca8",
     "semantic_hash": ""
   },
   "src/components/vouchers/CashOpeningModal.tsx": {
@@ -1302,9 +1302,9 @@
     "semantic_hash": ""
   },
   "src/contexts/AppContext.tsx": {
-    "mtime": 1798172864.18188,
-    "seen": 1798173633.5615299,
-    "ast_hash": "75a5459f249ca78e3d94c0808b98bd36",
+    "mtime": 1798447355.8527942,
+    "seen": 1798447500.8085282,
+    "ast_hash": "f21f82c0d5c8feabe35f1f2698925093",
     "semantic_hash": ""
   },
   "src/instrumentation.ts": {
@@ -1428,9 +1428,9 @@
     "semantic_hash": ""
   },
   "src/lib/constants.ts": {
-    "mtime": 1797787442.6054597,
-    "seen": 1797787679.7279928,
-    "ast_hash": "4c1a149ae737bd74c4f4364246475eea",
+    "mtime": 1798447355.8367965,
+    "seen": 1798447500.8155272,
+    "ast_hash": "67a06a0589a163569462dee4b3420eb3",
     "semantic_hash": ""
   },
   "src/lib/customerDisplaySync.ts": {
@@ -1506,9 +1506,9 @@
     "semantic_hash": ""
   },
   "src/middleware.ts": {
-    "mtime": 1798432126.2385101,
-    "seen": 1798432417.9548013,
-    "ast_hash": "e92f206b994b3ff9775a919d04a9ad54",
+    "mtime": 1798447355.851794,
+    "seen": 1798447500.8365834,
+    "ast_hash": "e1fb82082459689c09879b45c833d910",
     "semantic_hash": ""
   },
   "src/services/accountingDashboardService.ts": {
@@ -1620,9 +1620,9 @@
     "semantic_hash": ""
   },
   "src/services/userService.ts": {
-    "mtime": 1797404989.008706,
-    "seen": 1797405121.7950103,
-    "ast_hash": "385bc7e6e8a5792484b8747a158771ef",
+    "mtime": 1798447355.8477955,
+    "seen": 1798447500.8415844,
+    "ast_hash": "59c2899885219ae8e6d1191444823ff6",
     "semantic_hash": ""
   },
   "src/services/zaloAlertService.ts": {
@@ -1632,9 +1632,9 @@
     "semantic_hash": ""
   },
   "src/types/index.ts": {
-    "mtime": 1798172864.1803756,
-    "seen": 1798173633.5985918,
-    "ast_hash": "c8f53fa7d078983ff1cc14063e626859",
+    "mtime": 1798447355.8467934,
+    "seen": 1798447500.8415844,
+    "ast_hash": "ecf6cf77b438b9034761e41441412a22",
     "semantic_hash": ""
   },
   "tailwind.config.ts": {
@@ -2124,9 +2124,9 @@
     "semantic_hash": ""
   },
   "mobile_tasks/lib/session.dart": {
-    "mtime": 1797575533.099874,
-    "seen": 1797575596.5300822,
-    "ast_hash": "9c06ea5ac28e47aba90d873b5185e4c4",
+    "mtime": 1798447355.853794,
+    "seen": 1798447500.7200158,
+    "ast_hash": "4d17f3ef0991138c6ff4c075329d10bd",
     "semantic_hash": ""
   },
   "mobile_tasks/lib/ui/create_task_screen.dart": {
@@ -2610,9 +2610,9 @@
     "semantic_hash": ""
   },
   "src/app/api/shop/orders/route.ts": {
-    "mtime": 1796099627.1247368,
-    "seen": 1796100060.896971,
-    "ast_hash": "759264c13ee80ecd7b2cbe70057b9dc5",
+    "mtime": 1798476666.2085645,
+    "seen": 1798477058.3131208,
+    "ast_hash": "e92e5d4eb06cca73e8241178e203f0b2",
     "semantic_hash": ""
   },
   "src/app/api/shop/orders/track/route.ts": {
@@ -2628,9 +2628,9 @@
     "semantic_hash": ""
   },
   "src/app/shop/layout.tsx": {
-    "mtime": 1798012395.3315556,
-    "seen": 1798013164.0477562,
-    "ast_hash": "5afd301dde97f95ff991357617fbb474",
+    "mtime": 1798476666.2307036,
+    "seen": 1798477058.3181202,
+    "ast_hash": "71768708020e7b59111658fb305d3305",
     "semantic_hash": ""
   },
   "src/app/shop/page.tsx": {
@@ -2646,9 +2646,9 @@
     "semantic_hash": ""
   },
   "src/components/shop/ShopApp.tsx": {
-    "mtime": 1798012726.9322746,
-    "seen": 1798013164.0737715,
-    "ast_hash": "d1a1d604a4f0dc2e2de4531878556231",
+    "mtime": 1798476719.1370757,
+    "seen": 1798477058.3502676,
+    "ast_hash": "4a414fd9ac2c69f8e3424e54ce094a14",
     "semantic_hash": ""
   },
   "src/components/shop/TrackOrder.tsx": {
@@ -2712,9 +2712,9 @@
     "semantic_hash": ""
   },
   "src/app/api/hoa-don/[token]/route.ts": {
-    "mtime": 1796096625.0610454,
-    "seen": 1796096697.6041973,
-    "ast_hash": "a5fc786e76b919b14cdb6238c918e2c0",
+    "mtime": 1798476666.2297022,
+    "seen": 1798477058.2861128,
+    "ast_hash": "b7b32b5e1bdbfc9618bb36098bcd844d",
     "semantic_hash": ""
   },
   "src/app/api/hoa-don/lookup/route.ts": {
@@ -2724,9 +2724,9 @@
     "semantic_hash": ""
   },
   "src/app/hoa-don/[token]/page.tsx": {
-    "mtime": 1798012726.9362755,
-    "seen": 1798013164.0472517,
-    "ast_hash": "32ae09bf6cf8108b43d10e22df05c36c",
+    "mtime": 1798476666.2060602,
+    "seen": 1798477058.3161204,
+    "ast_hash": "d1760b2f5810c0cca9c695fedeb2b412",
     "semantic_hash": ""
   },
   "src/app/hoa-don/layout.tsx": {
@@ -2772,9 +2772,9 @@
     "semantic_hash": ""
   },
   "src/components/admin/KitchenAppPage.tsx": {
-    "mtime": 1798012901.5389671,
-    "seen": 1798013164.0492783,
-    "ast_hash": "e94f42f4cd53d9992a54902eba3900bb",
+    "mtime": 1798447355.8507936,
+    "seen": 1798447500.7765284,
+    "ast_hash": "07945ed47faec6843056f2ef75291aaf",
     "semantic_hash": ""
   },
   "src/lib/production/board.ts": {
@@ -3216,15 +3216,15 @@
     "semantic_hash": ""
   },
   "src/app/api/shop/account/route.ts": {
-    "mtime": 1796106442.90323,
-    "seen": 1796106623.9905741,
-    "ast_hash": "81207fc159632cdb1cc0776479ece095",
+    "mtime": 1798476666.228702,
+    "seen": 1798477058.3121157,
+    "ast_hash": "466866189b3f448b8386b8dc8bdaa159",
     "semantic_hash": ""
   },
   "src/app/api/shop/cakes/order/route.ts": {
-    "mtime": 1796106452.382982,
-    "seen": 1796106623.9905741,
-    "ast_hash": "c06f9f9888a66371fe7e529472fcc2d9",
+    "mtime": 1798476666.2085645,
+    "seen": 1798477058.3121157,
+    "ast_hash": "0cf07d24d3f1ef9c0a536e3a2990d438",
     "semantic_hash": ""
   },
   "src/app/api/shop/cakes/route.ts": {
@@ -3264,21 +3264,21 @@
     "semantic_hash": ""
   },
   "src/components/shop/CakeOrderApp.tsx": {
-    "mtime": 1798012726.934274,
-    "seen": 1798013164.0737715,
-    "ast_hash": "9ff5e0df3e61fecc59e6704aa8fd144a",
+    "mtime": 1798476745.8924453,
+    "seen": 1798477058.3502676,
+    "ast_hash": "013f3dd6e893fd630faf60247d725368",
     "semantic_hash": ""
   },
   "src/components/shop/shopAccount.tsx": {
-    "mtime": 1798012726.9362755,
-    "seen": 1798013164.0737715,
-    "ast_hash": "9aea9f83818ba264a55a34b5f8b3c0b5",
+    "mtime": 1798476666.2050598,
+    "seen": 1798477058.3502676,
+    "ast_hash": "9cab283854445f74bbd3b3a5834f887a",
     "semantic_hash": ""
   },
   "src/lib/shop/cakes.ts": {
-    "mtime": 1796975369.2618449,
-    "seen": 1796975847.0552862,
-    "ast_hash": "0e4ef4a8a17e5b4f90e71c8562432ae1",
+    "mtime": 1798476666.2246761,
+    "seen": 1798477058.38028,
+    "ast_hash": "5df407c7589ce875d6104b2611c93a98",
     "semantic_hash": ""
   },
   "src/lib/shop/customerAuth.ts": {
@@ -3588,9 +3588,9 @@
     "semantic_hash": ""
   },
   "src/lib/hr/config.ts": {
-    "mtime": 1798172482.9315913,
-    "seen": 1798173633.577093,
-    "ast_hash": "214f0e040d25a7e12c7911cb5d5c1463",
+    "mtime": 1798447355.8487947,
+    "seen": 1798447500.8195324,
+    "ast_hash": "99d54f8ef20f9472c6929e4c96e8f756",
     "semantic_hash": ""
   },
   "src/lib/hr/punch.ts": {
@@ -3828,9 +3828,9 @@
     "semantic_hash": ""
   },
   "src/app/chinh-sach-bao-mat/page.tsx": {
-    "mtime": 1796400250.3927188,
-    "seen": 1796400657.7597475,
-    "ast_hash": "c33d5a3b2f97614ac666a5c25c43ee32",
+    "mtime": 1798476666.234702,
+    "seen": 1798477058.3151205,
+    "ast_hash": "4eb751f8dc1f83e5363b6a961db7082f",
     "semantic_hash": ""
   },
   "mobile_tasks/PLAY_STORE.md": {
@@ -3924,9 +3924,9 @@
     "semantic_hash": ""
   },
   "src/components/hr/HrEmployeeForm.tsx": {
-    "mtime": 1798172482.9315913,
-    "seen": 1798173633.532519,
-    "ast_hash": "c6134bb6e7ae53e8f0e3df978d6a1760",
+    "mtime": 1798447355.8497937,
+    "seen": 1798447500.7855287,
+    "ast_hash": "b54ae7a996bd70cf6a3ff3961e723155",
     "semantic_hash": ""
   },
   "src/lib/hr/profileShape.ts": {
@@ -4452,27 +4452,27 @@
     "semantic_hash": ""
   },
   "src/components/shop/LegalFooter.tsx": {
-    "mtime": 1797304655.0874498,
-    "seen": 1797304850.2583196,
-    "ast_hash": "816ced53e33d4e0ef0f31c2c1f0a7970",
+    "mtime": 1798476666.2307036,
+    "seen": 1798477058.3502676,
+    "ast_hash": "ac933b4e8948313642526d4abd6c3d47",
     "semantic_hash": ""
   },
   "src/lib/site/legal.ts": {
-    "mtime": 1797304527.328952,
-    "seen": 1797304850.2883778,
-    "ast_hash": "23768f6c2266092c418130b404ad9e8a",
+    "mtime": 1798476666.231702,
+    "seen": 1798477058.382268,
+    "ast_hash": "988efda821f372ac8e80186a7125a1c1",
     "semantic_hash": ""
   },
   "src/lib/site/policies.ts": {
-    "mtime": 1797933145.227915,
-    "seen": 1797933184.0381732,
-    "ast_hash": "7587a81c840f35fe867d775b2404b183",
+    "mtime": 1798476666.2337022,
+    "seen": 1798477058.382268,
+    "ast_hash": "a09987e14d07c1f2517cacc2372afd0f",
     "semantic_hash": ""
   },
   "docs/thong-bao-website-bct.md": {
-    "mtime": 1797304752.3960125,
-    "seen": 1797304850.3072135,
-    "ast_hash": "96c9655312a066c37304e15281e31878",
+    "mtime": 1798477040.6704934,
+    "seen": 1798477058.4022725,
+    "ast_hash": "0c1ae7c2d77920d06b554ed51c41bec5",
     "semantic_hash": ""
   },
   "src/lib/hr/zaloGroup.ts": {
@@ -5343,6 +5343,294 @@
     "mtime": 1798432126.3446157,
     "seen": 1798432417.8268,
     "ast_hash": "a4892a5d8bf26306385c5e26c4666a25",
+    "semantic_hash": ""
+  },
+  "src/components/auth/NoAccessScreen.tsx": {
+    "mtime": 1798447298.4501283,
+    "seen": 1798447500.778528,
+    "ast_hash": "b74f90c4c98bae7bc71a24398462393e",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/resources/bct-config.example.json": {
+    "mtime": 1798476476.1151788,
+    "seen": 1798477058.236601,
+    "ast_hash": "28935a35bfa84ff5013228e30a6f95ff",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/resources/footer-bct.tsx": {
+    "mtime": 1798476476.126183,
+    "seen": 1798477058.236601,
+    "ast_hash": "ce159bff76747f98f5df349387ed4966",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/scripts/export-pdfs.cjs": {
+    "mtime": 1798476476.1346958,
+    "seen": 1798477058.236601,
+    "ast_hash": "55c395c887578dfc33d31ffd183f69c9",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/scripts/verify-footer.cjs": {
+    "mtime": 1798476476.1356955,
+    "seen": 1798477058.236601,
+    "ast_hash": "4757298a9525e176f7062f567b1594dc",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/scripts/fetch-site.sh": {
+    "mtime": 1798476476.2307024,
+    "seen": 1798477058.236601,
+    "ast_hash": "25426d5042f62dc8212ee6db3c03c4aa",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/scripts/scan-json.py": {
+    "mtime": 1798476476.2407005,
+    "seen": 1798477058.236601,
+    "ast_hash": "c97c95d6303f9e4a21a9980e56257756",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/scripts/scan.sh": {
+    "mtime": 1798476476.241206,
+    "seen": 1798477058.236601,
+    "ast_hash": "29a78405bfdb8f2cd596bc6260a278d2",
+    "semantic_hash": ""
+  },
+  "docs/ho-so-bct/bct-config.json": {
+    "mtime": 1798476745.9905522,
+    "seen": 1798477058.2426026,
+    "ast_hash": "31a8e34a8841498c642950e3ee3e30fa",
+    "semantic_hash": ""
+  },
+  "src/components/shop/ConsentBox.tsx": {
+    "mtime": 1798476665.9853866,
+    "seen": 1798477058.3502676,
+    "ast_hash": "3df9daeae19424d191ac2ec19655e9b3",
+    "semantic_hash": ""
+  },
+  "src/components/shop/LegalContext.tsx": {
+    "mtime": 1798476666.0309033,
+    "seen": 1798477058.3502676,
+    "ast_hash": "b178acfe6a6527cad3d7fb569de13087",
+    "semantic_hash": ""
+  },
+  "src/lib/shop/consentLog.ts": {
+    "mtime": 1798476665.9403849,
+    "seen": 1798477058.381271,
+    "ast_hash": "eca948a48c0c6c00b275f8c09b82b098",
+    "semantic_hash": ""
+  },
+  "src/lib/site/consent.ts": {
+    "mtime": 1798476665.8952749,
+    "seen": 1798477058.382268,
+    "ast_hash": "66d15121ed71b2ef318330136b6d7ee3",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/SKILL.md": {
+    "mtime": 1798476476.102208,
+    "seen": 1798477058.3982725,
+    "ast_hash": "b82149697fae91956f37c7301f02e019",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/references/compliance-matrix.md": {
+    "mtime": 1798476476.111177,
+    "seen": 1798477058.3982725,
+    "ast_hash": "e78fb20a2d9774a8ea629f54b688eaae",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/references/deploy-verify-pitfalls.md": {
+    "mtime": 1798476476.113178,
+    "seen": 1798477058.3982725,
+    "ast_hash": "0476251dab060b88498af30691e3229b",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/references/footer-checklist.md": {
+    "mtime": 1798476476.1121776,
+    "seen": 1798477058.3982725,
+    "ast_hash": "d0ba533d59c4684f8f787095c4a06179",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/references/portal-online-gov-vn.md": {
+    "mtime": 1798476476.1141765,
+    "seen": 1798477058.3982725,
+    "ast_hash": "5f0c94f2da07a7ad73dd56407004491b",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/resources/chinh-sach-bao-mat.md": {
+    "mtime": 1798476476.1221828,
+    "seen": 1798477058.3982725,
+    "ast_hash": "6beb7a34488da073a96144c065f2bf45",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/resources/chinh-sach-doi-tra.md": {
+    "mtime": 1798476476.1221828,
+    "seen": 1798477058.3982725,
+    "ast_hash": "208039960eddac63aa825cf29901eadf",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/resources/chinh-sach-gia.md": {
+    "mtime": 1798476476.1231868,
+    "seen": 1798477058.3982725,
+    "ast_hash": "4047f50440090b3b84d27a116e79f67a",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/resources/chinh-sach-van-chuyen.md": {
+    "mtime": 1798476476.124183,
+    "seen": 1798477058.3982725,
+    "ast_hash": "ba0f3c5b03df2a31149a6e6df8e63a7b",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/resources/dieu-khoan-giao-dich.md": {
+    "mtime": 1798476476.125184,
+    "seen": 1798477058.3982725,
+    "ast_hash": "cc31cea10250afc592a927f24ef97c39",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/resources/dieu-kien-cung-cap-dich-vu.md": {
+    "mtime": 1798476476.126183,
+    "seen": 1798477058.3982725,
+    "ast_hash": "94475e3db2b7e2141e3461ef6ce80282",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/resources/giai-quyet-khieu-nai.md": {
+    "mtime": 1798476476.128183,
+    "seen": 1798477058.3982725,
+    "ast_hash": "5c1a52d486f85e70a424308dab47201a",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/resources/ho-tro-truc-tuyen.md": {
+    "mtime": 1798476476.1291833,
+    "seen": 1798477058.3982725,
+    "ast_hash": "67f79082ffe4c4ba4f0f54d2bac35e16",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/resources/noi-dung-dien-form.md": {
+    "mtime": 1798476476.130183,
+    "seen": 1798477058.3982725,
+    "ast_hash": "b2ad455f29aadd1cd33fa9b34309e7fa",
+    "semantic_hash": ""
+  },
+  ".claude/skills/bct-compliance/resources/phuong-thuc-thanh-toan.md": {
+    "mtime": 1798476476.1306887,
+    "seen": 1798477058.3982725,
+    "ast_hash": "f74c7bb6e9f03bfa64d64212414cd9f4",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/DISCLAIMER.md": {
+    "mtime": 1798476476.2116954,
+    "seen": 1798477058.3982725,
+    "ast_hash": "50a2782f1788e481bd99ae418191f52a",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/SKILL.md": {
+    "mtime": 1798476476.2126944,
+    "seen": 1798477058.3982725,
+    "ast_hash": "99a15b65f9ae3c3df11b92e6fd92ec34",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/examples/privacy-policy-template.md": {
+    "mtime": 1798476476.2136967,
+    "seen": 1798477058.3982725,
+    "ast_hash": "037dcd8cecc644407899a096405ad215",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/examples/sample-audit-report.md": {
+    "mtime": 1798476476.2146978,
+    "seen": 1798477058.3982725,
+    "ast_hash": "c518e197ce67573318a6093ebdd42b8c",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/examples/vibe-coder-prompts.md": {
+    "mtime": 1798476476.2156947,
+    "seen": 1798477058.3982725,
+    "ast_hash": "5c60b043d4b7fd6af1c11c7491163527",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/references/00-triage.md": {
+    "mtime": 1798476476.2166953,
+    "seen": 1798477058.3982725,
+    "ast_hash": "3af98297a8b268413e54c3d0daa7f901",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/references/01-personal-data-protection.md": {
+    "mtime": 1798476476.2176952,
+    "seen": 1798477058.3982725,
+    "ast_hash": "c504b8b897cfd92a7906612c1c856320",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/references/02-ecommerce.md": {
+    "mtime": 1798476476.2186956,
+    "seen": 1798477058.3982725,
+    "ast_hash": "f846cf7c02444b25745e28cb25614b01",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/references/03-cybersecurity.md": {
+    "mtime": 1798476476.219695,
+    "seen": 1798477058.3982725,
+    "ast_hash": "e8db80e10d451dae2b8c8c084f61490f",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/references/04-consumer-protection.md": {
+    "mtime": 1798476476.2206948,
+    "seen": 1798477058.3982725,
+    "ast_hash": "8ecf157058a196cdd43c115b624916ce",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/references/05-advertising.md": {
+    "mtime": 1798476476.222695,
+    "seen": 1798477058.3982725,
+    "ast_hash": "ef76668f39301091ff54cc981ab6b2c8",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/references/06-electronic-transactions.md": {
+    "mtime": 1798476476.2236958,
+    "seen": 1798477058.3982725,
+    "ast_hash": "ee0e93fa3836004c010f17240ccfc010",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/references/07-ai-transparency.md": {
+    "mtime": 1798476476.2246945,
+    "seen": 1798477058.3982725,
+    "ast_hash": "48662c4c0a6bf7b56339dd50c01eb75f",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/references/08-penalties-reference.md": {
+    "mtime": 1798476476.2256954,
+    "seen": 1798477058.3982725,
+    "ast_hash": "43b8fe95cd0b73eb54454a3a92254d71",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/references/09-mobile-app.md": {
+    "mtime": 1798476476.2267008,
+    "seen": 1798477058.3982725,
+    "ast_hash": "9fb25073b7b69ef7a8affe79966b518c",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/references/10-generate-policy.md": {
+    "mtime": 1798476476.2277012,
+    "seen": 1798477058.3982725,
+    "ast_hash": "d416650218d0b82bc766e2357d2938ba",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/references/11-moit-filing.md": {
+    "mtime": 1798476476.2287006,
+    "seen": 1798477058.3982725,
+    "ast_hash": "f6d74da958b2a1868843bd34ac418e54",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/sources/legal-references.md": {
+    "mtime": 1798476476.244212,
+    "seen": 1798477058.3982725,
+    "ast_hash": "bbafeb191e3599265a354a4b76c8d5a5",
+    "semantic_hash": ""
+  },
+  ".claude/skills/vn-law-check/sources/verification-2026-11-21.md": {
+    "mtime": 1798476476.2452118,
+    "seen": 1798477058.3982725,
+    "ast_hash": "a1f47f12e192176cafbef64d56417819",
+    "semantic_hash": ""
+  },
+  "docs/ho-so-bct/noi-dung-dien-form.txt": {
+    "mtime": 1798476746.0328605,
+    "seen": 1798477058.4002743,
+    "ast_hash": "fb00bab1c9206dfe3cad72e02be8919b",
     "semantic_hash": ""
   },
   "desktop/pos/package-lock.json": {
