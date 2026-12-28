@@ -6,7 +6,7 @@ import { useChatApi } from '@/components/chat/chatClient';
 import DateInput from '@/components/shared/DateInput';
 import { Modal, Spinner, btnPrimary, btnSecondary, inputCls, labelCls, theadCls, thCls } from '@/components/shared/ui';
 import { todayStr } from '@/lib/utils';
-import { monthLabel } from './hrTypes';
+import { monthLabel } from '@/lib/month';
 
 interface UserSummary {
   userId: number;

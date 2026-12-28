@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ceilMoney } from '@/lib/utils';
 import ConsentBox from '@/components/shop/ConsentBox';
-import { CONSENT_REQUIRED } from '@/lib/site/consent';
+import { CONSENT_REQUIRED } from '@/lib/shop/consent';
 
 /**
  * Trang khách quét QR trên phiếu thanh toán → xuất hóa đơn công ty (trong 3 giờ sau thanh toán).

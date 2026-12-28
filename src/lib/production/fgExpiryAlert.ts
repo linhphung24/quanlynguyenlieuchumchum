@@ -10,7 +10,7 @@
  */
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { computeFgExpiry, getExpirySettings, type FgLot } from '@/lib/production/fgExpiry';
-import { getZaloNotificationConfig, sendRawZaloMessage, vnNow } from '@/services/zaloAlertService';
+import { getZaloNotificationConfig, sendRawZaloMessage, vnNow } from '@/lib/services/zaloAlertService';
 import { ceilMoney } from '@/lib/utils';
 
 const GRACE_MINUTES = 30;

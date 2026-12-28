@@ -26,7 +26,7 @@ import {
   replaceInvoice,
 } from './store';
 import { getMeInvoiceConfig } from './meinvoice';
-import { ensurePosOrderSchema } from '@/lib/pos/orderSchema';
+import { ensurePosOrderSchema } from '@/lib/posOrderSchema';
 
 export type ReviewState = 'awaiting' | 'awaiting_replace' | 'publishing' | 'published' | 'error' | 'skipped';
 export const REVIEW_STATE_LABELS: Record<ReviewState, string> = {

@@ -5,7 +5,7 @@ import { TongHopRow } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import { safeHeaderValue, fmtDate, todayStr } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook, type CellValue } from '@/lib/excelReport';
-import type { PeriodMovement } from '@/services/summaryReportService';
+import type { PeriodMovement } from '@/lib/services/summaryReportService';
 import StockCardModal from './StockCardModal';
 import { pageCls, toolbarCls, tableWrapCls, tfootCls, btnPrimary, btnIcon, tdCls, KpiGrid, Kpi, Badge, Spinner, SearchInput, Icon, fmtMoney as fmt, fmtQty } from '@/components/shared/ui';
 import { ItemName, MonthNav, ToolMenu } from '@/components/shared/controls';

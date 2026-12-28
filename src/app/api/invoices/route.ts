@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAllInvoices, saveInvoice } from '@/services/invoiceService';
+import { getAllInvoices, saveInvoice } from '@/lib/services/invoiceService';
 import { getCurrentUser, getSafeHeaderRole } from '@/lib/serverUtils';
 
 export async function GET(req: NextRequest) {

@@ -1,7 +1,7 @@
 import { executeQuery } from '@/lib/db';
-import { getInventorySummary } from '@/services/summaryReportService';
+import { getInventorySummary } from '@/lib/services/summaryReportService';
 import { suggestProducts } from '@/lib/productMatch';
-import { getAllProducts } from '@/services/productService';
+import { getAllProducts } from '@/lib/services/productService';
 
 // Bỏ sai số dấu phẩy động (xem bài học toFixed trong CLAUDE.md)
 const eff = (qty: number) => parseFloat((Number(qty) || 0).toFixed(2));

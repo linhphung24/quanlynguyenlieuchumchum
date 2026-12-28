@@ -5,12 +5,13 @@
 import crypto from 'crypto';
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { signAccessToken } from '@/lib/authToken';
-import { getPermissionsByRole } from '@/services/permissionService';
+import { getPermissionsByRole } from '@/lib/services/permissionService';
 import { User } from '@/types';
 import { canReviewSales } from '@/lib/constants';
-import { profileBadge } from '@/services/profileService';
+import { profileBadge } from '@/lib/users/profileService';
+import { ensureMobileTilesColumn, MobileTile, parseMobileTiles } from '@/lib/users/mobileTiles';
 import { isAttendanceEnabled } from '@/lib/hr/config';
-import { getCompanyInfo } from '@/services/companyInfoService';
+import { getCompanyInfo } from '@/lib/services/companyInfoService';
 
 /**
  * Công ty của server này (app hiện để chọn khi 1 tài khoản có ở nhiều server: bản thật + bản thử nghiệm).
@@ -88,37 +89,6 @@ export function mobileModules(role: string, permissions: Record<string, { canVie
   if (canUseSales(role, permissions)) m.push('sales');
   if (canReviewSales(role)) m.push('sales_review');
   return m;
-}
-
-/**
- * Ô trên Dashboard app theo TỪNG người dùng — cột `Users.MobileModules` (tự thêm):
- *  - NULL          → theo quyền vai trò (mặc định)
- *  - '["chat",…]'  → chỉ hiện các ô này (vẫn phải có quyền vai trò; KHÔNG cấp thêm quyền)
- * Ô: chat · tasks · sales (sales ẩn → ẩn cả xem ca lẫn duyệt HĐĐT).
- */
-export const MOBILE_TILES = ['chat', 'tasks', 'sales'] as const;
-export type MobileTile = (typeof MOBILE_TILES)[number];
-
-let tilesColumnReady = false;
-export async function ensureMobileTilesColumn(): Promise<void> {
-  if (tilesColumnReady) return;
-  await executeNonQuery(`IF COL_LENGTH('Users', 'MobileModules') IS NULL ALTER TABLE Users ADD MobileModules NVARCHAR(200) NULL`);
-  tilesColumnReady = true;
-}
-
-export function parseMobileTiles(raw: unknown): MobileTile[] | null {
-  if (raw === null || raw === undefined || raw === '') return null;
-  try {
-    const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    if (!Array.isArray(v)) return null;
-    return MOBILE_TILES.filter((t) => v.includes(t));
-  } catch {
-    return null;
-  }
-}
-
-export function serializeMobileTiles(tiles: MobileTile[] | null): string | null {
-  return tiles === null ? null : JSON.stringify(parseMobileTiles(tiles) || []);
 }
 
 /** Phân hệ app của 1 người dùng = quyền vai trò ∩ ô được bật riêng cho người đó. */

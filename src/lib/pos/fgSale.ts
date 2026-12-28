@@ -12,7 +12,7 @@ import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { ensureFgSchema } from '@/lib/production/finishedGoods';
 import { ensureUnitSchema } from '@/lib/production/fgUnits';
 import { parseUnitBarcode, unitTagsIn } from '@/lib/production/unitCode';
-import { ensurePosOrderSchema } from '@/lib/pos/orderSchema';
+import { ensurePosOrderSchema } from '@/lib/posOrderSchema';
 
 let ready: Promise<void> | null = null;
 function ensurePosFgIndex(): Promise<void> {

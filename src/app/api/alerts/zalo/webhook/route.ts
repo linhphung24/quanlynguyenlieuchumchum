@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeNonQuery, executeQuery } from '@/lib/db';
 import sql from 'mssql';
-import { sendRawZaloMessage, getZaloNotificationConfig } from '@/services/zaloAlertService';
+import { sendRawZaloMessage, getZaloNotificationConfig } from '@/lib/services/zaloAlertService';
 
 export const dynamic = 'force-dynamic';
 

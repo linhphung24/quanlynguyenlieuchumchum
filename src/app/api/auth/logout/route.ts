@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { revokeRefreshToken } from '@/services/mobileAuthService';
+import { revokeRefreshToken } from '@/lib/mobile/mobileAuthService';
 import { clearSessionCookie } from '@/lib/webSession';
 import { clearPayCookies } from '@/lib/hr/payLock';
 

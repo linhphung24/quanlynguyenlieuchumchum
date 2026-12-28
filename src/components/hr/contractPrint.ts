@@ -2,7 +2,7 @@ import { companyHeaderHtml, escHtml, printA4, signHtml } from '@/lib/printA4';
 import { toVietnameseWords } from '@/lib/amountInWords';
 import { fmtVnd } from '@/lib/utils';
 import { CONTRACT_TYPE_LABELS, ContractType } from '@/lib/hr/contractRules';
-import type { ContractPerson, ContractRow } from './HrContractsPage';
+import type { ContractPerson, ContractRow } from './contractTypes';
 
 const dmy = (d: string | null | undefined) => (d ? d.split('-').reverse().join('/') : '......./......./.............');
 const orDots = (s: string | null | undefined) => (s ? escHtml(s) : '........................................');

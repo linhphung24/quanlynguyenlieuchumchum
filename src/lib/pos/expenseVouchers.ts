@@ -9,7 +9,7 @@
  */
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { saveUpload, MAX_FILE_BYTES } from '@/lib/chat/files';
-import { saveVoucher } from '@/services/cashVoucherService';
+import { saveVoucher } from '@/lib/services/cashVoucherService';
 import { ShiftError, ensureShiftSchema, getOpenShiftId } from './shifts';
 
 export type ExpenseStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
@@ -348,7 +348,7 @@ export async function unapproveExpenseVoucher(id: number, user: string): Promise
   if (!v) throw new ShiftError('Không tìm thấy phiếu chi', 404);
   if (v.Status !== 'approved' && v.Status !== 'rejected') throw new ShiftError('Phiếu chưa được duyệt / từ chối');
   if (v.CashVoucherId) {
-    const { deleteVoucher } = await import('@/services/cashVoucherService');
+    const { deleteVoucher } = await import('@/lib/services/cashVoucherService');
     await deleteVoucher(v.CashVoucherId, user); // ném lỗi nếu kỳ đã khoá sổ
   }
   await executeNonQuery(

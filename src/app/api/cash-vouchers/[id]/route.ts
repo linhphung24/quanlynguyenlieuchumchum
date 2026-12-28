@@ -4,7 +4,7 @@ import {
   getVoucherDetails,
   updateVoucher,
   deleteVoucher,
-} from '@/services/cashVoucherService';
+} from '@/lib/services/cashVoucherService';
 import { getCurrentUser } from '@/lib/serverUtils';
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {

@@ -4,7 +4,7 @@ import {
   runScheduledZaloAlert,
   sendTestZaloMessage,
   getLatestChatIdFromBot,
-} from '@/services/zaloAlertService';
+} from '@/lib/services/zaloAlertService';
 import { runScheduledFgExpiryAlert } from '@/lib/production/fgExpiryAlert';
 import { runScheduledWasteScan } from '@/lib/production/wasteTasks';
 import { runAttendanceReminders } from '@/lib/hr/reminders';

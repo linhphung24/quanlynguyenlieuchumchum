@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDoubleCountWarnings } from '@/services/stockOpeningService';
+import { getDoubleCountWarnings } from '@/lib/services/stockOpeningService';
 
 export async function POST(req: NextRequest) {
   try {

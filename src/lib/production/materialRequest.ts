@@ -156,8 +156,8 @@ export async function createMaterialExportInvoice(
     );
     if (existing[0]?.InvoiceId) return { id: Number(existing[0].InvoiceId), code: existing[0].InvoiceCode, error: null };
 
-    const { saveInvoice } = await import('@/services/invoiceService');
-    const { getFifoPriceForProduct } = await import('@/services/fifoBatchService');
+    const { saveInvoice } = await import('@/lib/services/invoiceService');
+    const { getFifoPriceForProduct } = await import('@/lib/services/fifoBatchService');
     const lines = task.Items.map((i) => ({ ...i, qty: i.receivedQty != null ? Number(i.receivedQty) : Number(i.qty) })).filter((i) => i.qty > 0);
     if (!lines.length) throw new Error('Không có nguyên liệu nào thực nhận (số lượng = 0) — không lập phiếu');
     const prods = await executeQuery<{ Id: number; Name: string; Unit: string; CostPrice: number }>(
@@ -236,7 +236,7 @@ export async function voidMaterialInvoiceForUndo(taskId: number, invoiceId: numb
     throw new Error(`Phiếu xuất ${inv.Code} đã được kế toán duyệt — cần bỏ duyệt phiếu ở Chứng từ kho trước khi hoàn tác`);
   }
   if (inv) {
-    const { deleteInvoice } = await import('@/services/invoiceService');
+    const { deleteInvoice } = await import('@/lib/services/invoiceService');
     await deleteInvoice(Number(inv.Id), user);
   }
   await executeNonQuery('UPDATE ProductionTasks SET InvoiceId = NULL, InvoiceCode = NULL, InvoiceError = NULL WHERE Id = @Id', {
@@ -248,7 +248,7 @@ export async function voidMaterialInvoiceForUndo(taskId: number, invoiceId: numb
 
 /** Danh mục NVL để chọn khi gọi (tồn hiện tại theo NXT — getAllProducts). */
 export async function listMaterials(search = '') {
-  const { getAllProducts } = await import('@/services/productService');
+  const { getAllProducts } = await import('@/lib/services/productService');
   const rows = await getAllProducts(search);
   return rows
     .filter((p: any) => p.IsActive !== false && p.IsActive !== 0 && isMaterialCategory(p.Category))

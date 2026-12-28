@@ -27,6 +27,7 @@ import { btnIcon,
 import { MonthNav, Tabs } from '@/components/shared/controls';
 import { fetchCompanyLines } from '@/lib/excelReport';
 import { exportPayrollExcel } from './payrollExcel';
+import { monthLabel, shiftMonth, thisMonth } from '@/lib/month';
 import {
   ADJ_KIND_LABELS,
   AdjKind,
@@ -35,9 +36,6 @@ import {
   Payroll,
   Payslip,
   PayslipDetail,
-  monthLabel,
-  shiftMonth,
-  thisMonth,
 } from './hrTypes';
 import { bucket, PayslipView } from './PayslipView';
 import { PayTransferPanel } from './PayTransferPanel';

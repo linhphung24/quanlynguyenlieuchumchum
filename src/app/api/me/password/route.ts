@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authedUser } from '@/lib/serverAuth';
 import { clearLoginFailures, loginBlocked, recordLoginFailure } from '@/lib/loginRateLimit';
-import { changeOwnPassword } from '@/services/profileService';
-import { revokeOtherRefreshTokens } from '@/services/mobileAuthService';
-import { revokeQuickLogins } from '@/services/quickLoginService';
+import { changeOwnPassword } from '@/lib/users/profileService';
+import { revokeOtherRefreshTokens } from '@/lib/mobile/mobileAuthService';
+import { revokeQuickLogins } from '@/lib/users/quickLoginService';
 
 export const dynamic = 'force-dynamic';
 

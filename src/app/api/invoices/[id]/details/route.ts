@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getInvoiceDetails } from '@/services/invoiceService';
+import { getInvoiceDetails } from '@/lib/services/invoiceService';
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {

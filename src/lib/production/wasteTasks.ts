@@ -13,7 +13,7 @@ import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { computeFgExpiry, getExpirySettings, type FgLot } from './fgExpiry';
 import { ensureSettingsTable } from './board';
 import { WorkflowStep, ensureWorkflowSchema } from './workflows';
-import { vnNow } from '@/services/zaloAlertService';
+import { vnNow } from '@/lib/services/zaloAlertService';
 
 const LAST_KEY = 'fg_waste_auto_last';
 const STATUS_KEY = 'fg_waste_auto_status';

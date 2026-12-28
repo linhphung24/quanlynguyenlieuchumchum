@@ -7,7 +7,7 @@
 import { executeQuery, executeNonQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { ensureHrSchema, parseJson } from './schema';
-import type { HrRequest, RequestType } from './requests';
+import type { HrRequest, RequestType } from './requestTypes';
 
 export interface HrZaloGroupConfig {
   enabled: boolean;

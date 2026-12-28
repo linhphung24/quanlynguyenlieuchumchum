@@ -5,7 +5,7 @@
  */
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
-import { getPermissionsByRole } from '@/services/permissionService';
+import { getPermissionsByRole } from '@/lib/services/permissionService';
 import { ensureHrSchema, parseJson } from './schema';
 import { getEmployee, listEmployees } from './config';
 import { addDays, isDateStr, vnDateStr, vnTimeStr } from './time';

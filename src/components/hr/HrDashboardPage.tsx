@@ -5,7 +5,8 @@ import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { Icon, IconName, Kpi, Spinner, btnIcon, cardCls, fmtMoney } from '@/components/shared/ui';
 import type { PageName } from '@/types';
-import { REQUEST_TYPE_LABELS, RequestType, monthLabel } from './hrTypes';
+import { monthLabel } from '@/lib/month';
+import { REQUEST_TYPE_LABELS, RequestType } from './hrTypes';
 
 interface Dash {
   today: string;

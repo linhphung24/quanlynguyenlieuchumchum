@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeQuery, sql } from '@/lib/db';
-import { ensurePosOrderSchema } from '@/lib/pos/orderSchema';
+import { ensurePosOrderSchema } from '@/lib/posOrderSchema';
 import { listStores } from '@/lib/stores';
 
 export const dynamic = 'force-dynamic';

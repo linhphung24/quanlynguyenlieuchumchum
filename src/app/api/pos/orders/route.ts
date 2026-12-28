@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeQuery, executeNonQuery, executeScalar, sql } from '@/lib/db';
 import { calcLine } from '@/lib/pos/orderLines';
-import { ensurePosOrderSchema } from '@/lib/pos/orderSchema';
+import { ensurePosOrderSchema } from '@/lib/posOrderSchema';
 import { ensureShiftSchema } from '@/lib/pos/shifts';
 import { resolveStoreId, storeErrorResponse } from '@/lib/stores';
 

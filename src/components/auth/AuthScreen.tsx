@@ -9,7 +9,7 @@ import DesktopWindowControls from '@/components/layout/DesktopWindowControls';
 /**
  * Màn đăng nhập.
  * - Người đã "Ghi nhớ trên máy này" hiện thành thẻ (ảnh + tên) → bấm thẻ, nhập mã PIN là vào (máy POS / máy quầy).
- * - Token máy lưu localStorage `cc_quick_logins`; PIN kiểm tra ở server (services/quickLoginService).
+ * - Token máy lưu localStorage `cc_quick_logins`; PIN kiểm tra ở server (lib/users/quickLoginService).
  */
 
 interface QuickEntry {

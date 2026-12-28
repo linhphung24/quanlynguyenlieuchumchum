@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ShopError } from '@/lib/shop/orders';
 import { shopRateOk } from '@/lib/shop/rateLimit';
 import { recordConsent } from '@/lib/shop/consentLog';
-import { CONSENT_REQUIRED } from '@/lib/site/consent';
+import { CONSENT_REQUIRED } from '@/lib/shop/consent';
 import { getShopCustomer } from '@/lib/shop/customerAuth';
 import { placeCakeOrder } from '@/lib/shop/cakes';
 import { extOf, saveUpload } from '@/lib/chat/files';

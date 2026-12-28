@@ -1,4 +1,4 @@
-import { getCompanyInfo } from '@/services/companyInfoService';
+import { getCompanyInfo } from '@/lib/services/companyInfoService';
 import { getShopSettings, type ShopSettings } from '@/lib/shop/settings';
 import { listStores } from '@/lib/stores';
 import { getBankAccount } from '@/lib/shop/payment';

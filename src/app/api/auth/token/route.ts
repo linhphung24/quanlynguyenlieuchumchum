@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate } from '@/services/userService';
-import { issueTokens, parseMobileApp } from '@/services/mobileAuthService';
+import { authenticate } from '@/lib/users/userService';
+import { issueTokens, parseMobileApp } from '@/lib/mobile/mobileAuthService';
 import { isAuthTokenConfigured } from '@/lib/authToken';
 import { logAudit } from '@/lib/audit';
 import { clearLoginFailures, loginBlocked, recordLoginFailure } from '@/lib/loginRateLimit';

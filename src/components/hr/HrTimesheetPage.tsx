@@ -9,6 +9,7 @@ import { fmtDate, todayStr, ceilMoney } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook } from '@/lib/excelReport';
 import HrImportPunchesModal from './HrImportPunchesModal';
 import HrReassignShiftsModal from './HrReassignShiftsModal';
+import { monthLabel, thisMonth } from '@/lib/month';
 import {
   EMPLOYMENT_LABELS,
   EmploymentType,
@@ -18,8 +19,6 @@ import {
   TsRow,
   WEEKDAY_SHORT,
   fmtMinutes,
-  monthLabel,
-  thisMonth,
   weekdayNum,
 } from './hrTypes';
 

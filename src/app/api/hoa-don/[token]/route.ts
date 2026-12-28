@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getRequestInfo, submitRequest, verifyRequestToken } from '@/lib/einvoice/customerRequest';
 import { shopRateOk } from '@/lib/shop/rateLimit';
 import { recordConsent } from '@/lib/shop/consentLog';
-import { CONSENT_REQUIRED } from '@/lib/site/consent';
+import { CONSENT_REQUIRED } from '@/lib/shop/consent';
 import { publicOrigin } from '@/lib/chat/common';
 
 export const dynamic = 'force-dynamic';

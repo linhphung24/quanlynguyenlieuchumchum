@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { getCompanyInfo } from '@/services/companyInfoService';
+import { getCompanyInfo } from '@/lib/services/companyInfoService';
 
 /**
  * Chính sách quyền riêng tư của app điện thoại "ChumChumBakery" (Google Play / App Store bắt buộc có URL công khai).

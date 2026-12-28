@@ -283,7 +283,7 @@ async function runTool(name: string, a: any): Promise<unknown> {
       };
     }
     case 'material_stock': {
-      const { getAllProducts } = await import('@/services/productService');
+      const { getAllProducts } = await import('@/lib/services/productService');
       const all: any[] = await getAllProducts('');
       const q = normalizeProductName(String(a?.search || ''));
       const list = all

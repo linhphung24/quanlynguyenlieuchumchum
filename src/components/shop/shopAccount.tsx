@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { SERIF, SIcon, useShopBase } from './shopCommon';
 import { ShopLogo } from './ShopLogo';
 import ConsentBox from './ConsentBox';
-import { CONSENT_REQUIRED } from '@/lib/site/consent';
+import { CONSENT_REQUIRED } from '@/lib/shop/consent';
 
 /** Tài khoản khách cửa hàng online (cookie httpOnly do server đặt) — dùng chung cho /dat-banh, /tai-khoan, header. */
 

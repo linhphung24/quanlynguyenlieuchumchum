@@ -5,7 +5,7 @@
  */
 import { executeQuery, executeNonQuery, getDbPool, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
-import { saveVoucher } from '@/services/cashVoucherService';
+import { saveVoucher } from '@/lib/services/cashVoucherService';
 import { ensureHrSchema, parseJson } from './schema';
 import { HrEmployee, listEmployees } from './config';
 import { computeTimesheet, TsRow } from './timesheet';

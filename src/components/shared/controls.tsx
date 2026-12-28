@@ -2,7 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon, IconName, btnIcon, btnSecondary, inputCls } from '@/components/shared/ui';
-import { monthLabel, shiftMonth, thisMonth } from '@/components/hr/hrTypes';
+import { monthLabel, shiftMonth, thisMonth } from '@/lib/month';
 
 /** Đóng khi bấm ra ngoài hoặc Esc. */
 function useDismiss(open: boolean, close: () => void) {

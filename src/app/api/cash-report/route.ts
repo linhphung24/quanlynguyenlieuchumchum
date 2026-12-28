@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCashReport } from '@/services/cashVoucherService';
+import { getCashReport } from '@/lib/services/cashVoucherService';
 import { toLocalDateStr } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';

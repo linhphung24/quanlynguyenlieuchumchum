@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getInventorySummary } from '@/services/summaryReportService';
+import { getInventorySummary } from '@/lib/services/summaryReportService';
 
 export async function GET(req: NextRequest) {
   try {

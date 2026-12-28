@@ -10,9 +10,9 @@ import { User } from '@/types';
 import { logAudit } from '@/lib/audit';
 import { UNASSIGNED_ROLE, USER_ROLES } from '@/lib/constants';
 import { ensureChatAccessColumn, parseChatAccess, serializeChatAccess } from '@/lib/chat/access';
-import { ensureMobileTilesColumn, parseMobileTiles, serializeMobileTiles } from '@/services/mobileAuthService';
-import { ensureProfileColumns } from '@/services/profileService';
-import { revokeQuickLogins } from '@/services/quickLoginService';
+import { ensureMobileTilesColumn, parseMobileTiles, serializeMobileTiles } from './mobileTiles';
+import { ensureProfileColumns } from '@/lib/users/profileService';
+import { revokeQuickLogins } from '@/lib/users/quickLoginService';
 
 let roleConstraintChecked = false;
 

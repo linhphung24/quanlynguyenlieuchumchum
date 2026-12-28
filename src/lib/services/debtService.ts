@@ -9,7 +9,7 @@ import {
 import { logAudit } from '@/lib/audit';
 import { ceilMoney } from '@/lib/utils';
 import { normalizeProductName, suggestProducts } from '@/lib/productMatch';
-import { isDateLocked } from '@/services/periodLockService';
+import { isDateLocked } from '@/lib/services/periodLockService';
 
 export async function getSupplierDebtSummary(
   fromDate: string,

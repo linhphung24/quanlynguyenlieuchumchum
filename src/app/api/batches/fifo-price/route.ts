@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getFifoPriceForProduct } from '@/services/fifoBatchService';
+import { getFifoPriceForProduct } from '@/lib/services/fifoBatchService';
 
 export async function GET(req: NextRequest) {
   try {

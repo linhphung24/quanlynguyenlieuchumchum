@@ -11,7 +11,7 @@
  *   PosShifts.TotalPaidIn/TotalPaidOut = tổng 2 nguồn này.
  */
 import { executeNonQuery, executeQuery, executeScalar, sql } from '@/lib/db';
-import { ensurePosOrderSchema } from '@/lib/pos/orderSchema';
+import { ensurePosOrderSchema } from '@/lib/posOrderSchema';
 import { ensureStoreColumns } from '@/lib/stores';
 
 /** TransactionRef của đơn chuyển khoản do thu ngân bấm "Xác nhận thủ công" (không có giao dịch ngân hàng đối chiếu). */

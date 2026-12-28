@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { remapOrphanProduct, RemapConflictMode } from '@/services/productRemapService';
+import { remapOrphanProduct, RemapConflictMode } from '@/lib/services/productRemapService';
 import { getCurrentUser, getSafeHeaderRole } from '@/lib/serverUtils';
 
 const ALLOWED_ROLES = ['admin', 'manager', 'ketoan', 'accountant'];

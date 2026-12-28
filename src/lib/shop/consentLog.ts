@@ -1,5 +1,5 @@
 import { executeNonQuery, sql } from '@/lib/db';
-import { consentText, POLICY_UPDATED, type ConsentKind } from '@/lib/site/consent';
+import { consentText, POLICY_UPDATED, type ConsentKind } from '@/lib/shop/consent';
 
 /** Bằng chứng khách đã đồng ý (Điều 6 NĐ 356/2025): ai, lúc nào, nội dung và phiên bản chính sách. Bảng tự tạo. */
 let ready: Promise<void> | null = null;

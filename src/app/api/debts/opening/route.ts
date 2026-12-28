@@ -3,7 +3,7 @@ import {
   getSupplierOpeningDebts,
   saveSupplierOpeningDebt,
   saveBulkSupplierOpeningDebts,
-} from '@/services/debtService';
+} from '@/lib/services/debtService';
 import { getCurrentUser } from '@/lib/serverUtils';
 
 export const dynamic = 'force-dynamic';

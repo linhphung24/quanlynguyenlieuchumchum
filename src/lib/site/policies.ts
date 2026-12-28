@@ -1,5 +1,5 @@
 import type { LegalInfo, PolicyFacts } from './legal';
-import { POLICY_UPDATED } from './consent';
+import { POLICY_UPDATED } from '@/lib/shop/consent';
 import { ceilMoney } from '@/lib/utils';
 import { VND_PER_POINT_EARN, VND_PER_POINT_REDEEM } from '@/lib/chat/loyalty';
 

@@ -15,7 +15,7 @@ import {
 } from '@/lib/hr/insuranceForms';
 import { fetchCompanyLines, buildReportSheet, fileName, writeWorkbook } from '@/lib/excelReport';
 import { fmtDate, todayStr } from '@/lib/utils';
-import { monthLabel } from './hrTypes';
+import { monthLabel } from '@/lib/month';
 import { PayPage } from './PayLock';
 import InsuranceFormEditor from './InsuranceFormEditor';
 

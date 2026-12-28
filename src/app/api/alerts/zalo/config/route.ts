@@ -3,8 +3,8 @@ import {
   getZaloNotificationConfig,
   saveZaloNotificationConfig,
   getLowStockProducts,
-} from '@/services/zaloAlertService';
-import { getAllProducts } from '@/services/productService';
+} from '@/lib/services/zaloAlertService';
+import { getAllProducts } from '@/lib/services/productService';
 
 export const dynamic = 'force-dynamic';
 

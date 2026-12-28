@@ -11,7 +11,7 @@
 import { createHash, randomBytes } from 'crypto';
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { hashPassword, verifyPassword } from '@/lib/password';
-import { ensureProfileColumns } from '@/services/profileService';
+import { ensureProfileColumns } from '@/lib/users/profileService';
 import { roleLabel } from '@/lib/constants';
 import { User } from '@/types';
 

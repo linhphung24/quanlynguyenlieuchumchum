@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   getAllRolePermissions,
   saveRolePermissions,
-} from '@/services/permissionService';
+} from '@/lib/services/permissionService';
 import { requirePermission } from '@/lib/serverAuth';
 
 export async function GET() {

@@ -15,7 +15,7 @@ const METHOD_LABELS: Record<Method, { label: string; hint: string }> = {
   webhook: { label: 'Webhook', hint: 'n8n, Make, bot riêng' },
 };
 
-// Giữ khớp MAX_SEND_TIMES trong services/zaloAlertService.ts
+// Giữ khớp MAX_SEND_TIMES trong lib/services/zaloAlertService.ts
 const MAX_SEND_TIMES = 12;
 const PRESET_TIMES = ['07:00', '08:00', '12:00', '15:00', '17:00', '20:00'];
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;

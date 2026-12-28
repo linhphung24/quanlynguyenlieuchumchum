@@ -5,7 +5,7 @@ import {
   getStockAging,
   getMinStockReport,
   getStockReconciliation,
-} from '@/services/inventoryReportService';
+} from '@/lib/services/inventoryReportService';
 
 export async function GET(req: NextRequest) {
   try {

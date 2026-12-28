@@ -10,7 +10,7 @@
  * Sau khi ghi: trừ kho thành phẩm (có thể âm — tiền đã thu) + phát hành hóa đơn máy tính tiền nền (như thanh toán thường).
  */
 import { executeNonQuery, executeQuery, getDbPool, sql } from '@/lib/db';
-import { ensurePosOrderSchema } from '@/lib/pos/orderSchema';
+import { ensurePosOrderSchema } from '@/lib/posOrderSchema';
 import { ensureShiftSchema, getOpenShift, refreshClosedShiftTotals } from '@/lib/pos/shifts';
 import { getPosStock } from '@/lib/pos/sellCheck';
 import { deductFgForPosOrder } from '@/lib/pos/fgSale';

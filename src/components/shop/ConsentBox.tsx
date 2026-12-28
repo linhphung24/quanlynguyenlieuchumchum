@@ -1,9 +1,9 @@
 'use client';
 
 import React from 'react';
-import { CONSENT_PARTS, type ConsentKind } from '@/lib/site/consent';
+import { CONSENT_PARTS, type ConsentKind } from '@/lib/shop/consent';
 
-/** Ô đồng ý bắt buộc trên form khách (KHÔNG tích sẵn). Câu chữ ở lib/site/consent.ts — server lưu đúng câu này. */
+/** Ô đồng ý bắt buộc trên form khách (KHÔNG tích sẵn). Câu chữ ở lib/shop/consent.ts — server lưu đúng câu này. */
 export default function ConsentBox({ kind, base, checked, onChange }: { kind: ConsentKind; base: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-[#5c4a3a]">

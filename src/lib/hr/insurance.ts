@@ -4,7 +4,7 @@
  */
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
-import { getCompanyInfo } from '@/services/companyInfoService';
+import { getCompanyInfo } from '@/lib/services/companyInfoService';
 import { ensureHrSchema, parseJson } from './schema';
 import { HrEmployee, listEmployees } from './config';
 import { getRules, monthRange } from './settings';

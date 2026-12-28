@@ -4,7 +4,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getSafeHeaderRole, getSafeHeaderUser } from '@/lib/serverUtils';
-import { getPermissionsByRole } from '@/services/permissionService';
+import { getPermissionsByRole } from '@/lib/services/permissionService';
 
 export type PermAction = 'view' | 'create' | 'edit' | 'delete';
 

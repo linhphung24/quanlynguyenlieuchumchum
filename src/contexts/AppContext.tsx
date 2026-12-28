@@ -47,7 +47,7 @@ interface AppContextValue {
     pass: string,
     opts?: { remember?: boolean; pin?: string; deviceName?: string }
   ) => Promise<{ success: boolean; error?: string; code?: string; quick?: { token: string; card: any } | null }>;
-  /** Đăng nhập nhanh bằng mã PIN trên máy đã ghi nhớ (xem services/quickLoginService) */
+  /** Đăng nhập nhanh bằng mã PIN trên máy đã ghi nhớ (xem lib/users/quickLoginService) */
   loginWithPin: (
     token: string,
     pin: string

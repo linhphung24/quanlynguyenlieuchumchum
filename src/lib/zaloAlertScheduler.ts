@@ -19,7 +19,7 @@ export function startZaloAlertScheduler() {
     if (running) return;
     running = true;
     try {
-      const { runScheduledZaloAlert } = await import('@/services/zaloAlertService');
+      const { runScheduledZaloAlert } = await import('@/lib/services/zaloAlertService');
       const res = await runScheduledZaloAlert('lich_hen_gio');
       if (!res.skipped) console.log(`[zalo-alert] ${res.slot}: ${res.message}`);
     } catch (err) {

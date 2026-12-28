@@ -1,5 +1,5 @@
 import { executeQuery, executeScalar, executeNonQuery, sql } from '@/lib/db';
-import { getAllProducts } from '@/services/productService';
+import { getAllProducts } from '@/lib/services/productService';
 import { logAudit } from '@/lib/audit';
 import { ZaloNotificationConfig, LowStockProductItem } from '@/types';
 

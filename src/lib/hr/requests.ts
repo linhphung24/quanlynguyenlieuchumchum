@@ -5,7 +5,7 @@
  */
 import { executeQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
-import { getPermissionsByRole } from '@/services/permissionService';
+import { getPermissionsByRole } from '@/lib/services/permissionService';
 import { ensureGroupSchema } from '@/lib/production/groups';
 import { ensureHrSchema, parseJson } from './schema';
 import { getEmployee, listShifts } from './config';
@@ -15,50 +15,7 @@ import { assertNotLocked, getRules, listHolidays } from './settings';
 import { addDays, isDateStr, isHhmm, vnDateStr } from './time';
 import { notifyHrUsers } from './push';
 import { notifyRequestToGroup } from './zaloGroup';
-
-export const REQUEST_TYPES = {
-  leave: 'Nghỉ phép năm',
-  unpaid: 'Nghỉ không lương',
-  late_early: 'Xin đi muộn / về sớm',
-  missing_punch: 'Quên chấm công',
-  shift_change: 'Đổi ca',
-  overtime: 'Làm thêm giờ',
-  business: 'Công tác',
-} as const;
-export type RequestType = keyof typeof REQUEST_TYPES;
-/** Loại đơn tính theo khoảng ngày (trừ ngày công). */
-export const DAY_TYPES: RequestType[] = ['leave', 'unpaid', 'business'];
-
-export interface HrRequest {
-  Id: number;
-  UserId: number;
-  UserName: string;
-  Type: RequestType;
-  TypeLabel: string;
-  FromDate: string;
-  ToDate: string;
-  HalfDay: boolean;
-  Days: number;
-  PunchKind: 'in' | 'out' | null;
-  PunchTime: string | null;
-  ShiftId: number | null;
-  ShiftName: string | null;
-  Minutes: number | null;
-  Reason: string;
-  Status: 'pending' | 'approved' | 'rejected' | 'cancelled';
-  DecidedBy: string | null;
-  DecidedAt: string | null;
-  DecisionNote: string | null;
-  CreatedAt: string;
-  /** Ảnh đính kèm (URL `/api/chat/files/...`). */
-  Attachments: string[];
-  /** Người tạo hộ (null = tự tạo). */
-  CreatedBy: string | null;
-  /** Đơn làm thêm giờ: khoảng giờ + nghỉ giữa giờ (phút). */
-  OtFrom: string | null;
-  OtTo: string | null;
-  BreakMinutes: number | null;
-}
+import { DAY_TYPES, HrRequest, REQUEST_TYPES, RequestType } from './requestTypes';
 
 const httpError = (message: string, status = 400) => Object.assign(new Error(message), { status });
 const d10 = (v: any) => (v ? new Date(v).toISOString().slice(0, 10) : '');

@@ -2,7 +2,7 @@
 
 import LegalFooter from './LegalFooter';
 import ConsentBox from './ConsentBox';
-import { CONSENT_REQUIRED } from '@/lib/site/consent';
+import { CONSENT_REQUIRED } from '@/lib/shop/consent';
 import { ShopLogo } from './ShopLogo';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {

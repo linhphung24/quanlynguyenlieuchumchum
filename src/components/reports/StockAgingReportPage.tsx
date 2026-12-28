@@ -8,7 +8,7 @@ import { toLocalDateStr } from '@/lib/utils';
 import { pageCls, toolbarCls, btnPrimary, tdCls, tfootCls, tableWrapCls, btnIcon, theadCls, thCls, KpiGrid, Kpi, Spinner, SearchInput, Icon } from '@/components/shared/ui';
 import { ItemName, Segmented } from '@/components/shared/controls';
 import { ceilMoney } from '@/lib/utils';
-// Giữ khớp với AGING_BUCKETS trong services/inventoryReportService.ts
+// Giữ khớp với AGING_BUCKETS trong lib/services/inventoryReportService.ts
 const BUCKETS = [
   { key: 'b30', label: '0–30 ngày' },
   { key: 'b60', label: '31–60 ngày' },

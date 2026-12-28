@@ -6,7 +6,7 @@ import crypto from 'crypto';
 import { executeQuery, executeNonQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { UNASSIGNED_ROLE } from '@/lib/constants';
-import { ensureProfileColumns } from '@/services/profileService';
+import { ensureProfileColumns } from '@/lib/users/profileService';
 import { ensureGroupSchema } from '@/lib/production/groups';
 import { ensureHrSchema, parseIdList, parseJson } from './schema';
 import { isDateStr, isHhmm } from './time';
@@ -709,7 +709,7 @@ export async function createEmployee(input: any, actor: string, opts: { canSalar
   }
   const dup = await executeQuery<any>('SELECT Id FROM Users WHERE Username = @U', { U: { type: sql.NVarChar(50), value: username } });
   if (dup.length) throw httpError(`Tên đăng nhập "${username}" đã có`);
-  const { saveUser } = await import('@/services/userService');
+  const { saveUser } = await import('@/lib/users/userService');
   await saveUser({ Username: username, FullName: fullName, Role: role as any }, String(acc.Password || ''), actor);
   const rows = await executeQuery<any>('SELECT Id FROM Users WHERE Username = @U', { U: { type: sql.NVarChar(50), value: username } });
   const id = Number(rows[0]?.Id);

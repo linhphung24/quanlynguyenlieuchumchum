@@ -11,7 +11,8 @@ import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { Badge, Icon, Modal, Spinner, btnPrimary, btnSecondary, fieldCls, labelCls, tdCls, thCls, theadCls } from '@/components/shared/ui';
 import { fmtDate, todayStr } from '@/lib/utils';
-import { TsRow, monthLabel } from './hrTypes';
+import { monthLabel } from '@/lib/month';
+import { TsRow } from './hrTypes';
 
 interface ParsedRow {
   code: string;

@@ -7,7 +7,7 @@ import DateInput from '@/components/shared/DateInput';
 import { Badge, Icon, Modal, Spinner, btnDanger, btnPrimary, btnSecondary, fieldCls, labelCls, rowIconBtnDanger, thCls } from '@/components/shared/ui';
 import { FORM_LABELS, FORM_STATUS_LABELS, FormStatus, FormType, cellText, formColumns, formFields } from '@/lib/hr/insuranceForms';
 import { fmtDate, todayStr } from '@/lib/utils';
-import { monthLabel } from './hrTypes';
+import { monthLabel } from '@/lib/month';
 import { FormDoc, exportForm, printForm } from './insurancePrint';
 
 const FORM_TONE = { draft: 'neutral', submitted: 'blue', accepted: 'green', rejected: 'red' } as const;

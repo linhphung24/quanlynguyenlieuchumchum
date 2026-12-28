@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/serverAuth';
 import { executeQuery } from '@/lib/db';
-import { getPermissionsByRole } from '@/services/permissionService';
+import { getPermissionsByRole } from '@/lib/services/permissionService';
 import { listGroups } from '@/lib/production/groups';
 import { onShiftUsers } from '@/lib/hr/punch';
 

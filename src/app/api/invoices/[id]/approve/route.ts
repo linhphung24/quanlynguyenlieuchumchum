@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { applyApproval } from '@/services/invoiceService';
+import { applyApproval } from '@/lib/services/invoiceService';
 import { getCurrentUser, getSafeHeaderRole } from '@/lib/serverUtils';
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {

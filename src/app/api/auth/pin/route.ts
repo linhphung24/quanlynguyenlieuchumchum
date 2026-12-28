@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getPermissionsByRole } from '@/services/permissionService';
+import { getPermissionsByRole } from '@/lib/services/permissionService';
 import { isAuthTokenConfigured } from '@/lib/authToken';
 import { setSessionCookie } from '@/lib/webSession';
 import { clearLoginFailures, loginBlocked, recordLoginFailure } from '@/lib/loginRateLimit';
-import { forgetDevice, loginWithPin } from '@/services/quickLoginService';
+import { forgetDevice, loginWithPin } from '@/lib/users/quickLoginService';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

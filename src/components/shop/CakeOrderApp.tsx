@@ -5,7 +5,7 @@ import { SERIF, SIcon, pushRecentOrder, useShopBase, vnd } from './shopCommon';
 import { AuthPanel, ShopAccountInfo, ShopTopBar, VerifyPhonePanel, shopInputCls, useShopAccount } from './shopAccount';
 import LegalFooter from './LegalFooter';
 import ConsentBox from './ConsentBox';
-import { CONSENT_REQUIRED } from '@/lib/site/consent';
+import { CONSENT_REQUIRED } from '@/lib/shop/consent';
 import DateInput from '@/components/shared/DateInput';
 import { CakeTimingRules, cakePickupSlots, earliestCakePickup, fmtHm, vnDayStart, vnMinuteOfDay } from '@/lib/shop/cakeTiming';
 

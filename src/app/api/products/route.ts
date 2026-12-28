@@ -5,7 +5,7 @@ import {
   deleteProduct,
   toggleProductAlert,
   bulkUpdateProductAlerts,
-} from '@/services/productService';
+} from '@/lib/services/productService';
 import { getCurrentUser } from '@/lib/serverUtils';
 
 export async function GET(req: NextRequest) {
