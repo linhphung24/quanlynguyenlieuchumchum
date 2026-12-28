@@ -2,6 +2,7 @@ import { getCompanyInfo } from '@/services/companyInfoService';
 import { getShopSettings, type ShopSettings } from '@/lib/shop/settings';
 import { listStores } from '@/lib/stores';
 import { getBankAccount } from '@/lib/shop/payment';
+import { getAiSettings } from '@/lib/ai/settings';
 
 /**
  * Thông tin pháp lý công khai của website bán hàng (chân trang shop + trang giới thiệu + trang chính sách).
@@ -56,11 +57,13 @@ export interface PolicyFacts {
   openTime: string;
   closeTime: string;
   cakeEnabled: boolean;
+  /** Trợ lý AI đang đọc hội thoại chat để soạn nháp cho nhân viên → phải nêu trong Chính sách bảo mật */
+  aiChat: boolean;
 }
 
 export async function getPolicyFacts(): Promise<{ legal: LegalInfo; facts: PolicyFacts }> {
   const s = await getShopSettings();
-  const [legal, bank] = await Promise.all([getLegalInfo(s), getBankAccount().catch(() => null)]);
+  const [legal, bank, ai] = await Promise.all([getLegalInfo(s), getBankAccount().catch(() => null), getAiSettings().catch(() => null)]);
   const hasBank = !!bank;
   return {
     legal,
@@ -74,6 +77,8 @@ export async function getPolicyFacts(): Promise<{ legal: LegalInfo; facts: Polic
       openTime: s.openTime,
       closeTime: s.closeTime,
       cakeEnabled: s.cakeEnabled,
+      // Không đọc được cấu hình → vẫn nêu (thà nói thừa còn hơn thiếu)
+      aiChat: !ai || (ai.enabled && (ai.chatSuggest || ai.chatOrder)),
     },
   };
 }

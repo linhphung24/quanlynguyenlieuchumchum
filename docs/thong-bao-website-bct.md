@@ -45,7 +45,7 @@ Việc của tiệm:
 
 - [ ] **Kế toán → Thông tin công ty**: tên, địa chỉ trụ sở, MST, điện thoại khớp đúng Giấy chứng nhận đăng ký DN
 - [ ] **Quản trị → Cửa hàng online → Cài đặt nhận đơn → Thông tin pháp lý**: ngày cấp, nơi cấp, người đại diện, email
-- [ ] Đọc lại 6 trang chính sách, sửa các cam kết trong `src/lib/site/policies.ts` cho đúng thực tế: báo lỗi trong **24 giờ**, hoàn tiền trong **7 ngày làm việc**, phản hồi khiếu nại **24 giờ**, giải quyết **7 ngày làm việc**, chính sách huỷ bánh theo mẫu
+- [ ] Đọc lại 8 trang chính sách, sửa các cam kết trong `src/lib/site/policies.ts` cho đúng thực tế: báo lỗi trong **24 giờ**, hoàn tiền trong **7 ngày làm việc**, phản hồi khiếu nại **24 giờ**, giải quyết **7 ngày làm việc**, chính sách huỷ bánh theo mẫu
 - [ ] Bật shop (Cài đặt → Nhận đơn), deploy, kiểm tra trang chạy được trên `https://shop.chumchumbakery.com`
 
 ## 5. Các bước nộp
@@ -55,6 +55,13 @@ Việc của tiệm:
 3. Khai Mẫu 01, đính kèm giấy chứng nhận ATTP → nộp.
 4. Theo dõi email và tài khoản trong 3 ngày làm việc; bổ sung nếu bị yêu cầu.
 5. Được xác nhận → lấy link trang xác nhận (và ảnh logo nếu hệ thống cấp ảnh riêng) → dán vào **Thông tin pháp lý → Link xác nhận**. Logo tự hiện ở chân trang.
+
+### Hồ sơ đã soạn sẵn (`docs/ho-so-bct/`)
+
+- `noi-dung-dien-form.txt`: nội dung dán vào từng ô văn bản trên online.gov.vn.
+- `bct-config.json`: thông tin pháp nhân để xuất 8 PDF. Chạy SAU khi deploy (PDF lấy từ trang thật):
+  `node .claude/skills/bct-compliance/scripts/export-pdfs.cjs --config docs/ho-so-bct/bct-config.json --base https://shop.chumchumbakery.com --out docs/ho-so-bct/pdf --city "Hà Nội" --channel msedge`
+- Ký, đóng dấu PDF trước khi tải lên; kèm Giấy chứng nhận ĐKDN, giấy tờ tên miền, Giấy chứng nhận ATTP.
 
 ## 6. Sau khi được xác nhận
 

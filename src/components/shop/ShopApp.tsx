@@ -1,6 +1,8 @@
 'use client';
 
 import LegalFooter from './LegalFooter';
+import ConsentBox from './ConsentBox';
+import { CONSENT_REQUIRED } from '@/lib/site/consent';
 import { ShopLogo } from './ShopLogo';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -286,9 +288,13 @@ export default function ShopApp() {
 
   if (!shop && !loadError) {
     return (
-      <div className="min-h-[100dvh] flex items-center justify-center text-sm text-[#8a7a6b]">
-        <span className="h-4 w-4 mr-2 rounded-full border-2 border-[#c8773a] border-t-transparent animate-spin" /> Đang tải...
-      </div>
+      <>
+        <div className="min-h-[100dvh] flex items-center justify-center text-sm text-[#8a7a6b]">
+          <span className="h-4 w-4 mr-2 rounded-full border-2 border-[#c8773a] border-t-transparent animate-spin" /> Đang tải...
+        </div>
+        {/* Có sẵn trong HTML gốc: thông tin doanh nghiệp + link chính sách */}
+        <LegalFooter />
+      </>
     );
   }
 
@@ -1121,6 +1127,8 @@ function CheckoutView({
   const [cakeMessage, setCakeMessage] = useState('');
   const payMode = shop.payMode || 'cod';
   const [payMethod, setPayMethod] = useState<'cod' | 'transfer'>(payMode === 'cod' ? 'cod' : 'transfer');
+  const base = useShopBase();
+  const [agree, setAgree] = useState(false);
   const [hp, setHp] = useState(''); // ô ẩn chống bot
   const [dayKey, setDayKey] = useState('');
   const [slot, setSlot] = useState('');
@@ -1156,6 +1164,7 @@ function CheckoutView({
     if (!/^(\+?84|0)\d{9}$/.test(phone.replace(/[\s.-]/g, ''))) return setError('Số điện thoại chưa đúng');
     if (method === 'delivery' && address.trim().length < 6) return setError('Vui lòng nhập địa chỉ giao hàng');
     if (!slot) return setError('Vui lòng chọn giờ nhận hàng');
+    if (!agree) return setError(CONSENT_REQUIRED);
     setSending(true);
     try {
       const res = await fetch('/api/shop/orders', {
@@ -1171,6 +1180,7 @@ function CheckoutView({
           cakeMessage,
           payMethod,
           website: hp,
+          agree,
           items: lines.map((l) => (l.unit ? { id: l.p.id, unitId: l.unit.id } : { id: l.p.id, qty: l.qty })),
         }),
       });
@@ -1347,6 +1357,7 @@ function CheckoutView({
       </div>
 
       <div className="border-t border-[#ece4d8] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-3 shrink-0">
+        <ConsentBox kind="order" base={base} checked={agree} onChange={setAgree} />
         {error && <p className="text-sm text-[#b4483a]">{error}</p>}
         <button type="submit" disabled={sending || !lines.length} className="w-full h-12 rounded-full bg-[#1a0f07] text-white text-sm font-semibold hover:bg-[#3a2616] disabled:opacity-50">
           {sending ? 'Đang gửi đơn...' : payMethod === 'transfer' ? `Đặt hàng & thanh toán · ${vnd(total)}` : `Đặt hàng · ${vnd(total)}`}

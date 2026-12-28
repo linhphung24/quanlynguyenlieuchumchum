@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ShopError } from '@/lib/shop/orders';
 import { shopRateOk } from '@/lib/shop/rateLimit';
+import { recordConsent } from '@/lib/shop/consentLog';
+import { CONSENT_REQUIRED } from '@/lib/site/consent';
 import { getShopCustomer } from '@/lib/shop/customerAuth';
 import { placeCakeOrder } from '@/lib/shop/cakes';
 import { extOf, saveUpload } from '@/lib/chat/files';
@@ -34,6 +36,7 @@ export async function POST(req: NextRequest) {
     } else {
       input = (await req.json().catch(() => ({}))) || {};
     }
+    if (input.agree !== true) throw new ShopError(CONSENT_REQUIRED);
     if (files.length > MAX_PHOTOS) throw new ShopError(`Gửi tối đa ${MAX_PHOTOS} ảnh tham khảo`);
     const IMG = ['jpg', 'jpeg', 'png', 'webp'];
     for (const f of files) {
@@ -47,7 +50,8 @@ export async function POST(req: NextRequest) {
       if (stored.kind !== 'image' || !IMG.includes(stored.ext)) throw new ShopError('Chỉ nhận ảnh JPG, PNG hoặc WEBP');
       photos.push({ url: stored.path, name: (f.name || 'anh').slice(0, 80) });
     }
-    const r = await placeCakeOrder(account, input, photos);
+    const { id, ...r } = await placeCakeOrder(account, input, photos);
+    await recordConsent('order', 'ChatOrders', id, r.phone);
     return NextResponse.json({ ok: true, ...r });
   } catch (e) {
     if (e instanceof ShopError) return NextResponse.json({ error: e.message }, { status: e.status });

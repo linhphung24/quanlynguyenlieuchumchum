@@ -2,21 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useShopBase } from './shopCommon';
+import { useServerLegal, type FooterLegal } from './LegalContext';
 
-interface Legal {
-  companyName: string;
-  address: string;
-  taxCode: string;
-  phone: string;
-  email: string;
-  bizRegDate: string;
-  bizRegPlace: string;
-  representative: string;
-  bctNoticeUrl: string;
-  bctLogoUrl: string;
-}
-
-let cache: Promise<{ legal: Legal; policies: { slug: string; title: string }[] } | null> | null = null;
+let cache: Promise<FooterLegal | null> | null = null;
 function loadLegal() {
   if (!cache) {
     cache = fetch('/api/shop/legal')
@@ -32,10 +20,11 @@ function loadLegal() {
  */
 export default function LegalFooter({ note }: { note?: React.ReactNode }) {
   const base = useShopBase();
-  const [data, setData] = useState<Awaited<ReturnType<typeof loadLegal>>>(null);
+  const fromServer = useServerLegal();
+  const [data, setData] = useState<FooterLegal | null>(fromServer);
   useEffect(() => {
-    loadLegal().then(setData);
-  }, []);
+    if (!fromServer) loadLegal().then(setData);
+  }, [fromServer]);
   const l = data?.legal;
 
   return (

@@ -473,5 +473,5 @@ export async function placeCakeOrder(account: ShopAccount, input: CakeOrderInput
       O: { type: sql.Int, value: order.id },
     }).catch((e) => console.error('[shop-cake] gắn ảnh mẫu vào việc lỗi', e));
   }
-  return { code: order.code, total: order.total, phone };
+  return { id: order.id, code: order.code, total: order.total, phone };
 }

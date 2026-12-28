@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ceilMoney } from '@/lib/utils';
+import ConsentBox from '@/components/shop/ConsentBox';
+import { CONSENT_REQUIRED } from '@/lib/site/consent';
 
 /**
  * Trang khách quét QR trên phiếu thanh toán → xuất hóa đơn công ty (trong 3 giờ sau thanh toán).
@@ -80,6 +82,7 @@ export default function InvoiceRequestPage({ params }: { params: { token: string
   const [loadError, setLoadError] = useState('');
   const [form, setForm] = useState<Form>(EMPTY);
   const [lookup, setLookup] = useState<{ state: 'idle' | 'loading' | 'found' | 'notfound' | 'error'; msg?: string }>({ state: 'idle' });
+  const [agree, setAgree] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<{ status: string; invNo: string | null; email: string; sandbox: boolean; draftSent?: boolean } | null>(null);
@@ -158,6 +161,7 @@ export default function InvoiceRequestPage({ params }: { params: { token: string
     if (!form.legalName.trim() || !form.address.trim()) return setError('Nhập tên và địa chỉ công ty');
     if (!/^[0-9+().\s-]{8,20}$/.test(form.phone.trim())) return setError('Nhập số điện thoại hợp lệ');
     if (!EMAIL_RE.test(form.email.trim())) return setError('Nhập email hợp lệ để nhận hóa đơn');
+    if (!agree) return setError(CONSENT_REQUIRED);
     setSubmitting(true);
     setError('');
     try {
@@ -165,7 +169,7 @@ export default function InvoiceRequestPage({ params }: { params: { token: string
       const res = await fetch(`/api/hoa-don/${encodeURIComponent(params.token)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, agree }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || 'Không xuất được hóa đơn');
@@ -347,6 +351,8 @@ export default function InvoiceRequestPage({ params }: { params: { token: string
         <Field label="Họ tên người mua" hint="Không bắt buộc">
           <input className={inputCls} value={form.fullName} onChange={set('fullName')} autoComplete="name" />
         </Field>
+
+        <ConsentBox kind="invoice" base="/shop" checked={agree} onChange={setAgree} />
 
         {error && <p className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700">{error}</p>}
 

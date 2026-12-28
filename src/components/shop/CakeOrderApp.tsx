@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SERIF, SIcon, pushRecentOrder, useShopBase, vnd } from './shopCommon';
 import { AuthPanel, ShopAccountInfo, ShopTopBar, VerifyPhonePanel, shopInputCls, useShopAccount } from './shopAccount';
 import LegalFooter from './LegalFooter';
+import ConsentBox from './ConsentBox';
+import { CONSENT_REQUIRED } from '@/lib/site/consent';
 import DateInput from '@/components/shared/DateInput';
 import { CakeTimingRules, cakePickupSlots, earliestCakePickup, fmtHm, vnDayStart, vnMinuteOfDay } from '@/lib/shop/cakeTiming';
 
@@ -132,6 +134,7 @@ export default function CakeOrderApp() {
 
   if (!shop) {
     return (
+      <>
       <div className="min-h-[100dvh] flex flex-col items-center justify-center gap-3 px-6 text-center">
         {error ? (
           <>
@@ -144,6 +147,8 @@ export default function CakeOrderApp() {
           <p className="text-sm text-[#8a7a6b]">Đang tải mẫu bánh...</p>
         )}
       </div>
+      <LegalFooter />
+      </>
     );
   }
 
@@ -455,6 +460,8 @@ function OrderForm({
 }) {
   const [name, setName] = useState(account.fullName);
   const [phone, setPhone] = useState(account.phone);
+  const base = useShopBase();
+  const [agree, setAgree] = useState(false);
   const [method, setMethod] = useState<'pickup' | 'delivery'>('pickup');
   const [address, setAddress] = useState(account.address);
   // Giờ sớm nhất tính lại mỗi phút (khách để trang mở lâu)
@@ -501,6 +508,7 @@ function OrderForm({
     if (method === 'delivery' && address.trim().length < 6) return setError('Vui lòng nhập địa chỉ giao hàng');
     if (!date || date < minDate || date > maxDate) return setError(`Chọn ngày nhận từ ${fmtDay(minDate)} đến ${fmtDay(maxDate)}`);
     if (!slot) return setError('Vui lòng chọn giờ nhận bánh');
+    if (!agree) return setError(CONSENT_REQUIRED);
     setSending(true);
     try {
       const fd = new FormData();
@@ -518,6 +526,7 @@ function OrderForm({
           deliveryAt: slot,
           cakeMessage: message,
           note,
+          agree,
         })
       );
       photos.forEach((f) => fd.append('photos', f));
@@ -711,6 +720,7 @@ function OrderForm({
         </div>
       </div>
       <div className="border-t border-[#ece4d8] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-3 shrink-0">
+        <ConsentBox kind="order" base={base} checked={agree} onChange={setAgree} />
         {error && <p className="text-sm text-[#b4483a]">{error}</p>}
         <button type="submit" disabled={sending} className="w-full h-12 rounded-full bg-[#1a0f07] text-white text-sm font-semibold hover:bg-[#3a2616] disabled:opacity-50">
           {sending ? 'Đang gửi đơn...' : `Đặt bánh · ${vnd(total)}`}

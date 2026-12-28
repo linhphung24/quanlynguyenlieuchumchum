@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { SERIF, SIcon, useShopBase } from './shopCommon';
 import { ShopLogo } from './ShopLogo';
+import ConsentBox from './ConsentBox';
+import { CONSENT_REQUIRED } from '@/lib/site/consent';
 
 /** Tài khoản khách cửa hàng online (cookie httpOnly do server đặt) — dùng chung cho /dat-banh, /tai-khoan, header. */
 
@@ -207,6 +209,8 @@ type AuthMode = 'login' | 'register' | 'reset';
  * Đăng nhập bằng tài khoản chưa xác minh → hiện bước xác minh trước khi onDone.
  */
 export function AuthPanel({ onDone, intro, initialMode = 'login' }: { onDone: (a: ShopAccountInfo) => void; intro?: string; initialMode?: 'login' | 'register' }) {
+  const base = useShopBase();
+  const [agree, setAgree] = useState(false);
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [phone, setPhone] = useState('');
   const [fullName, setFullName] = useState('');
@@ -268,11 +272,12 @@ export function AuthPanel({ onDone, intro, initialMode = 'login' }: { onDone: (a
       if (otp.length !== 6) return setError('Bấm "Gửi mã qua Zalo" rồi nhập mã 6 số');
       if (password.length < 6) return setError('Mật khẩu cần ít nhất 6 ký tự');
       if (password !== password2) return setError('Mật khẩu nhập lại chưa khớp');
+      if (mode === 'register' && !agree) return setError(CONSENT_REQUIRED);
     } else if (!password) return setError('Nhập mật khẩu');
     setSending(true);
     try {
       const body =
-        mode === 'reset' ? { action: 'reset', phone: p, otp, newPassword: password } : { action: mode, phone: p, password, fullName, otp, website: hp };
+        mode === 'reset' ? { action: 'reset', phone: p, otp, newPassword: password } : { action: mode, phone: p, password, fullName, otp, website: hp, agree };
       const { ok, status, data } = await postAccount(body);
       if (!ok || !data.account) {
         if (status === 409 && mode === 'register') switchMode('login');
@@ -354,6 +359,7 @@ export function AuthPanel({ onDone, intro, initialMode = 'login' }: { onDone: (a
         </>
       )}
       <input className="hidden" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} name="website" aria-hidden />
+      {mode === 'register' && <ConsentBox kind="account" base={base} checked={agree} onChange={setAgree} />}
       {error && <p className="text-sm text-[#b4483a]">{error}</p>}
       <button type="submit" disabled={sending} className="w-full h-12 rounded-full bg-[#1a0f07] text-white text-sm font-semibold hover:bg-[#3d2a1c] disabled:opacity-50">
         {sending ? 'Đang xử lý...' : mode === 'login' ? 'Đăng nhập' : mode === 'register' ? 'Tạo tài khoản' : 'Đặt mật khẩu mới'}
