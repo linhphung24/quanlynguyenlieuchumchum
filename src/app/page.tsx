@@ -2,8 +2,9 @@
 
 import React from 'react';
 import { useApp } from '@/contexts/AppContext';
-import { isChatOnlyRole, isPosOnlyRole } from '@/lib/constants';
+import { isChatOnlyRole, isPosOnlyRole, isUnassignedRole } from '@/lib/constants';
 import AuthScreen from '@/components/auth/AuthScreen';
+import NoAccessScreen from '@/components/auth/NoAccessScreen';
 import Nav from '@/components/layout/Nav';
 import Header from '@/components/layout/Header';
 import Toast from '@/components/shared/Toast';
@@ -98,6 +99,15 @@ export default function Home() {
     return (
       <>
         <AuthScreen />
+        <Toast />
+      </>
+    );
+  }
+
+  if (isUnassignedRole(user.Role)) {
+    return (
+      <>
+        <NoAccessScreen />
         <Toast />
       </>
     );

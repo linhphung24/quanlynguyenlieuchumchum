@@ -8,7 +8,7 @@ import {
 } from '@/lib/password';
 import { User } from '@/types';
 import { logAudit } from '@/lib/audit';
-import { APP_ROLES } from '@/lib/constants';
+import { UNASSIGNED_ROLE, USER_ROLES } from '@/lib/constants';
 import { ensureChatAccessColumn, parseChatAccess, serializeChatAccess } from '@/lib/chat/access';
 import { ensureMobileTilesColumn, parseMobileTiles, serializeMobileTiles } from '@/services/mobileAuthService';
 import { ensureProfileColumns } from '@/services/profileService';
@@ -18,7 +18,7 @@ let roleConstraintChecked = false;
 
 /**
  * Bảng Users có CHECK (Role IN (...)) từ script cũ → thêm vai trò mới (vd 'trucpage') sẽ bị chặn.
- * Lần đầu lưu tài khoản: nếu ràng buộc chưa chứa đủ APP_ROLES thì xoá và tạo lại.
+ * Lần đầu lưu tài khoản: nếu ràng buộc chưa chứa đủ USER_ROLES thì xoá và tạo lại.
  */
 async function ensureRoleConstraint(): Promise<void> {
   if (roleConstraintChecked) return;
@@ -28,7 +28,7 @@ async function ensureRoleConstraint(): Promise<void> {
      JOIN sys.columns c ON c.object_id = cc.parent_object_id AND c.column_id = cc.parent_column_id
      WHERE cc.parent_object_id = OBJECT_ID('Users') AND c.name = 'Role'`
   );
-  const allowed = [...APP_ROLES, 'banhang', 'accountant'];
+  const allowed = [...USER_ROLES, 'banhang', 'accountant'];
   const ok = rows.length === 0 || rows.every((r) => allowed.every((role) => (r.Definition || '').includes(`'${role}'`)));
   if (!ok) {
     for (const r of rows) {
@@ -102,7 +102,7 @@ export async function saveUser(
   plainPassword: string = '',
   currentUser: string = 'system'
 ): Promise<void> {
-  if (user.Role && ![...APP_ROLES, 'banhang', 'accountant'].includes(user.Role)) {
+  if (user.Role && ![...USER_ROLES, 'banhang', 'accountant'].includes(user.Role)) {
     throw Object.assign(new Error(`Vai trò không hợp lệ: ${user.Role}`), { status: 400 });
   }
   await ensureRoleConstraint();
@@ -117,7 +117,7 @@ export async function saveUser(
       User: { type: sql.NVarChar(50), value: user.Username || '' },
       Pass: { type: sql.NVarChar(255), value: hashPassword(plainPassword) },
       FullName: { type: sql.NVarChar(255), value: user.FullName || '' },
-      Role: { type: sql.NVarChar(20), value: user.Role || 'staff' },
+      Role: { type: sql.NVarChar(20), value: user.Role || UNASSIGNED_ROLE },
       CreatedBy: { type: sql.NVarChar(100), value: currentUser },
     });
 

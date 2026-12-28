@@ -5,6 +5,7 @@
 import crypto from 'crypto';
 import { executeQuery, executeNonQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
+import { UNASSIGNED_ROLE } from '@/lib/constants';
 import { ensureProfileColumns } from '@/services/profileService';
 import { ensureGroupSchema } from '@/lib/production/groups';
 import { ensureHrSchema, parseIdList, parseJson } from './schema';
@@ -695,7 +696,7 @@ export async function createEmployee(input: any, actor: string, opts: { canSalar
   const fullName = str(input?.FullName, 255);
   if (!fullName) throw httpError('Nhập họ và tên');
   if (!/^[A-Za-z0-9._@-]{3,50}$/.test(username)) throw httpError('Tên đăng nhập 3–50 ký tự, chỉ gồm chữ không dấu, số và . _ @ -');
-  const role = str(acc.Role, 20) || 'staff';
+  const role = str(acc.Role, 20) || UNASSIGNED_ROLE;
   if (role === 'admin' && opts.actorRole !== 'admin') throw httpError('Chỉ quản trị viên được tạo tài khoản quản trị', 403);
   // Kiểm tra trước khi tạo tài khoản → lỗi hồ sơ không để lại tài khoản "mồ côi"
   if (input?.Enabled !== false && !(parseIdList(Array.isArray(input?.ShiftIds) ? input.ShiftIds : []) || []).length) {

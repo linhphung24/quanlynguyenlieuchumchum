@@ -11,7 +11,7 @@ import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { btnIcon, Icon, IconName, Modal, Spinner, btnPrimary, btnSecondary, fieldCls, labelCls, rowIconBtnDanger, textareaCls } from '@/components/shared/ui';
 import DateInput from '@/components/shared/DateInput';
-import { APP_ROLES, roleLabel } from '@/lib/constants';
+import { UNASSIGNED_ROLE, USER_ROLES, roleLabel } from '@/lib/constants';
 import {
   HrAddress,
   HrCertificate,
@@ -172,7 +172,7 @@ export default function HrEmployeeForm({
   const [f, setF] = useState<Emp>(() =>
     value ? { ...value, Enabled: value.Configured ? value.Enabled : true, Profile: normalizeProfile(value.Profile) } : blankEmployee(suggestEmployeeCode(all))
   );
-  const [acc, setAcc] = useState({ Username: '', Password: '', Role: 'staff' });
+  const [acc, setAcc] = useState({ Username: '', Password: '', Role: UNASSIGNED_ROLE as string });
   const steps = useMemo(() => STEPS.filter((s) => s.id !== 'salary' || canSeeSalary), [canSeeSalary]);
   const [stepIdx, setStepIdx] = useState(0);
   const step = steps[stepIdx];
@@ -691,12 +691,13 @@ export default function HrEmployeeForm({
                 <div>
                   <label className={labelCls}>Vai trò (phân quyền)</label>
                   <select className={fieldCls} value={acc.Role} onChange={(e) => setAcc({ ...acc, Role: e.target.value })}>
-                    {APP_ROLES.filter((r) => r !== 'admin' || me?.Role === 'admin').map((r) => (
+                    {USER_ROLES.filter((r) => r !== 'admin' || me?.Role === 'admin').map((r) => (
                       <option key={r} value={r}>
                         {roleLabel(r)}
                       </option>
                     ))}
                   </select>
+                  {acc.Role === UNASSIGNED_ROLE && <p className="mt-1 text-xs text-[#7a6656]">Chưa vào được phân hệ nào. Chấm công trên app vẫn dùng được nếu bật ở dưới.</p>}
                 </div>
               </div>
             ) : (

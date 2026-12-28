@@ -282,6 +282,7 @@ String roleLabelOf(String role) => switch (role) {
   'staff' || 'banhang' => 'Nhân viên bán hàng',
   'trucpage' => 'Nhân viên trực page',
   'thobanh' => 'Thợ bánh (bếp)',
+  'none' => 'Chưa phân quyền',
   _ => role,
 };
 

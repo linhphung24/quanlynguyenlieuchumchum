@@ -29,7 +29,17 @@ export const MONTHS_VN = [
   'Tháng 12',
 ];
 
+/**
+ * Tài khoản mới tạo chưa được gán vai trò: đăng nhập được nhưng chưa vào phân hệ nào (web chặn ở page.tsx,
+ * API nghiệp vụ chặn ở middleware.ts). Quản lý chọn vai trò ở Quản trị → Người dùng thì mới có quyền.
+ */
+export const UNASSIGNED_ROLE = 'none';
+export function isUnassignedRole(role?: string | null): boolean {
+  return (role || '').toLowerCase() === UNASSIGNED_ROLE;
+}
+
 export const ROLE_LABELS: Record<string, string> = {
+  none: 'Chưa phân quyền',
   admin: 'Quản trị viên',
   manager: 'Quản lý',
   ketoan: 'Kế toán',
@@ -40,8 +50,11 @@ export const ROLE_LABELS: Record<string, string> = {
   thobanh: 'Thợ bánh (bếp)',
 };
 
-/** Vai trò chọn được khi tạo tài khoản / chỉnh ma trận quyền (thứ tự hiển thị). */
+/** Vai trò có quyền: dùng cho ma trận quyền (thứ tự hiển thị). Ô chọn vai trò của tài khoản dùng USER_ROLES. */
 export const APP_ROLES = ['admin', 'manager', 'ketoan', 'thukho', 'staff', 'trucpage', 'thobanh'] as const;
+
+/** Vai trò chọn được cho 1 tài khoản, "Chưa phân quyền" đứng đầu = mặc định khi tạo mới. */
+export const USER_ROLES = [UNASSIGNED_ROLE, ...APP_ROLES] as const;
 
 /**
  * Vai trò được SỬA ĐƠN POS ĐÃ THANH TOÁN và DUYỆT phát hành hóa đơn điện tử bán hàng: Quản lý, Kế toán, Thủ kho (+ admin).

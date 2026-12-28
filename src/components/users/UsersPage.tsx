@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { User } from '@/types';
-import { APP_ROLES, roleLabel } from '@/lib/constants';
+import { UNASSIGNED_ROLE, USER_ROLES, isUnassignedRole, roleLabel } from '@/lib/constants';
 import { useApp } from '@/contexts/AppContext';
 
 import {
@@ -48,7 +48,7 @@ const MOBILE_TILE_OPTIONS: { id: MobileTile; label: string; hint: string }[] = [
   { id: 'sales', label: 'Bán hàng và duyệt hóa đơn', hint: 'cần quyền Ca bán hàng' },
 ];
 
-const ROLE_TONES: Record<string, BadgeTone> = { admin: 'red', manager: 'amber' };
+const ROLE_TONES: Record<string, BadgeTone> = { admin: 'red', manager: 'amber', none: 'blue' };
 const fmtDay = (iso?: string) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
 
 /** Danh sách ô tích: dòng đầu = "tất cả / mặc định", tích thì các dòng dưới mờ đi. */
@@ -112,7 +112,7 @@ export default function UsersPage() {
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [position, setPosition] = useState('');
-  const [role, setRole] = useState<User['Role']>('staff');
+  const [role, setRole] = useState<User['Role']>(UNASSIGNED_ROLE);
   // Phân quyền tài khoản chat: null = tất cả
   const [chatAccess, setChatAccess] = useState<number[] | null>(null);
   /** Ô Dashboard app điện thoại: null = theo quyền vai trò */
@@ -171,7 +171,7 @@ export default function UsersPage() {
     setPassword('123456');
     setFullName('');
     setPosition('');
-    setRole('staff');
+    setRole(UNASSIGNED_ROLE);
     setChatAccess(null);
     setMobileTiles(null);
     setStoreAccess(null);
@@ -298,7 +298,7 @@ export default function UsersPage() {
           </span>
           <select className={inputCls} value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} aria-label="Lọc vai trò">
             <option value="">Mọi vai trò</option>
-            {APP_ROLES.map((r) => (
+            {USER_ROLES.map((r) => (
               <option key={r} value={r}>
                 {roleLabel(r)}
               </option>
@@ -342,8 +342,8 @@ export default function UsersPage() {
                   <td className={`${tdCls} whitespace-nowrap`}>
                     <Badge tone={ROLE_TONES[u.Role] || 'neutral'}>{roleLabel(u.Role) || 'Nhân viên bán hàng'}</Badge>
                   </td>
-                  <td className={tdCls}>{access(u.ChatAccountIds, u.Role === 'admin', accountName)}</td>
-                  {allStores.length > 1 && <td className={tdCls}>{access(u.StoreIds, u.Role === 'admin', storeLabel)}</td>}
+                  <td className={tdCls}>{isUnassignedRole(u.Role) ? <span className="text-[#7a6656]">Chưa có quyền</span> : access(u.ChatAccountIds, u.Role === 'admin', accountName)}</td>
+                  {allStores.length > 1 && <td className={tdCls}>{isUnassignedRole(u.Role) ? <span className="text-[#7a6656]">Chưa có quyền</span> : access(u.StoreIds, u.Role === 'admin', storeLabel)}</td>}
                   <td className={`${tdCls} whitespace-nowrap`}>
                     <span className="block tabular-nums">{fmtDay(u.CreatedAt)}</span>
                     {u.CreatedBy && <span className="block text-xs text-[#7a6656]">{u.CreatedBy}</span>}
@@ -423,12 +423,13 @@ export default function UsersPage() {
               <div className="sm:col-span-2">
                 <label className={labelCls} htmlFor="u-role">Vai trò</label>
                 <select id="u-role" value={role} onChange={(e) => setRole(e.target.value as any)} className={fieldCls}>
-                  {APP_ROLES.map((r) => (
+                  {USER_ROLES.map((r) => (
                     <option key={r} value={r}>
                       {roleLabel(r)}
                     </option>
                   ))}
                 </select>
+                {isUnassignedRole(role) && <p className="mt-1.5 text-xs text-[#7a6656]">Người này đăng nhập được nhưng chưa vào phân hệ nào. Chọn vai trò để cấp quyền.</p>}
               </div>
             </div>
 

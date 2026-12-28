@@ -24,7 +24,7 @@ import {
   toolbarCls,
 } from '@/components/shared/ui';
 import { KIND_LABELS, TASK_KINDS, TaskKind } from '@/components/production/taskTypes';
-import { APP_ROLES, roleLabel } from '@/lib/constants';
+import { UNASSIGNED_ROLE, USER_ROLES, roleLabel } from '@/lib/constants';
 import { fmtDate } from '@/lib/utils';
 
 const FEATURE = 'Menu_Workflows';
@@ -1384,9 +1384,9 @@ function NewUserModal({ onClose, onCreated }: { onClose: () => void; onCreated: 
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('thobanh');
+  const [role, setRole] = useState<string>(UNASSIGNED_ROLE);
   const [saving, setSaving] = useState(false);
-  const roles = APP_ROLES.filter((r) => r !== 'admin' || user?.Role === 'admin');
+  const roles = USER_ROLES.filter((r) => r !== 'admin' || user?.Role === 'admin');
 
   const submit = async () => {
     if (!fullName.trim() || !username.trim()) return toast('Nhập họ tên và tên đăng nhập', 'error');
@@ -1456,6 +1456,7 @@ function NewUserModal({ onClose, onCreated }: { onClose: () => void; onCreated: 
               </option>
             ))}
           </select>
+          {role === UNASSIGNED_ROLE && <p className="mt-1 text-xs text-[#7a6656]">Người này chưa xem được Công việc bếp cho tới khi được chọn vai trò.</p>}
         </div>
       </div>
     </Modal>
