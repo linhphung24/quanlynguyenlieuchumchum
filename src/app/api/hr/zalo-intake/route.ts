@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/serverAuth';
 import { hrError } from '@/lib/hr/apiUtil';
-import { listZaloGroups } from '@/lib/hr/zaloGroup';
+import { publicOrigin } from '@/lib/chat/common';
 import {
-  countIntakeReview, getIntakeConfig, intakeStaff, listIntake, listMembers, mapMember, resolveIntake, saveIntakeConfig, syncMembers, testRead,
+  connectBot, countIntakeReview, getIntakeConfig, intakeStaff, listIntake, listMembers, mapMember, publicBot, resolveIntake, saveIntakeConfig, seenGroups, testRead,
 } from '@/lib/hr/zaloIntake';
 
 export const dynamic = 'force-dynamic';
 
-/** AI đọc tin nhóm Zalo. ?count=1 (số tin cần xem) | ?items=review|all | (không) cấu hình + thành viên của nhóm (?threadId=). */
+/** Bot Zalo nhận đơn từ. ?count=1 (số tin cần xem) | ?items=review|all | (không) cấu hình, bot, nhóm, thành viên. */
 export async function GET(req: NextRequest) {
   const a = await requirePermission(req, 'Menu_HR', 'view');
   if (a instanceof NextResponse) return a;
@@ -16,32 +16,26 @@ export async function GET(req: NextRequest) {
     const q = req.nextUrl.searchParams;
     if (q.get('count')) return NextResponse.json({ count: await countIntakeReview() });
     if (q.get('items')) return NextResponse.json({ items: await listIntake(q.get('items') !== 'all') });
-    const config = await getIntakeConfig();
-    const threadId = Number(q.get('threadId')) || config.threadId;
-    const [groups, members, staff] = await Promise.all([
-      listZaloGroups(),
-      threadId ? listMembers(threadId).catch(() => []) : Promise.resolve([]),
-      intakeStaff(),
-    ]);
-    return NextResponse.json({ config, groups, members, staff });
+    const [config, bot, groups, members, staff] = await Promise.all([getIntakeConfig(), publicBot(), seenGroups(), listMembers(), intakeStaff()]);
+    return NextResponse.json({ config, bot, groups, members, staff });
   } catch (e) {
     return hrError(e);
   }
 }
 
-/** { action: 'config', config } | 'sync_members' {threadId} | 'map' {threadId, uid, userId, ignored} | 'test' {text} | 'resolve' {id, requestId} | 'dismiss' {id} */
+/** { action: 'connect_bot', token } | 'config' {config} | 'map' {uid, userId, ignored} | 'test' {text} | 'resolve' {id, requestId} | 'dismiss' {id} */
 export async function POST(req: NextRequest) {
   const a = await requirePermission(req, 'Menu_HR', 'edit');
   if (a instanceof NextResponse) return a;
   try {
     const b = await req.json().catch(() => null);
     switch (b?.action) {
+      case 'connect_bot':
+        return NextResponse.json({ bot: await connectBot(b.token, publicOrigin(req), a.user) });
       case 'config':
         return NextResponse.json({ config: await saveIntakeConfig(b.config, a.user) });
-      case 'sync_members':
-        return NextResponse.json({ count: await syncMembers(Number(b.threadId)) });
       case 'map':
-        await mapMember(Number(b.threadId), String(b.uid || ''), Number(b.userId) || null, !!b.ignored, a.user);
+        await mapMember(String(b.uid || ''), Number(b.userId) || null, !!b.ignored, a.user);
         return NextResponse.json({ ok: true });
       case 'test':
         return NextResponse.json(await testRead(b.text, a.user));

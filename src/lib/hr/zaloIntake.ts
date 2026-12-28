@@ -1,8 +1,10 @@
 /**
- * AI đọc tin xin phép trong nhóm Zalo (nhóm chọn ở Ca làm & Quy định → Quy định) → tạo đơn từ CHỜ DUYỆT.
- * Gọi từ `handleZcaMessage` (tin nhóm mới). Không chắc → trạng thái 'review' để quản lý xem ở trang Đơn từ.
+ * Bot Zalo nhận đơn từ: nhân viên nhắc tên bot (@) trong nhóm Công & Lương → AI đọc → tạo đơn từ CHỜ DUYỆT.
+ * Bot RIÊNG với bot cảnh báo tồn kho (mỗi bot chỉ có 1 webhook). Zalo chỉ gửi tin nhắc tên bot hoặc trả lời tin của bot.
+ * Không chắc → trạng thái 'review' để quản lý xem ở trang Đơn từ.
  * Thiết kế: docs/superpowers/specs/2026-12-28-ai-doc-tin-nhom-zalo-tao-don-design.md
  */
+import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { callAI, parseJsonLoose } from '@/lib/ai/client';
@@ -12,17 +14,16 @@ import { ensureHrSchema, parseJson } from './schema';
 import { getEmployee, listEmployees } from './config';
 import { approverIds, createRequest, getRequest, HrRequest, leaveBalance, RequestType, workingDates } from './requests';
 import { notifyHrUsers } from './push';
-import { getZaloGroupConfig, listZaloGroups } from './zaloGroup';
-import { INTAKE_RULES, IntakeItem, IntakeParsed, mayBeRequest, normalizeParsed, reviewReason } from './zaloIntakeParse';
+import { INTAKE_RULES, IntakeItem, IntakeParsed, normalizeParsed, reviewReason, stripMention } from './zaloIntakeParse';
 import { vnDateStr, vnTimeStr, weekdayOf } from './time';
 
-export const INTAKE_ACTOR = 'AI đọc nhóm Zalo';
+export const INTAKE_ACTOR = 'Bot Zalo';
 
 export interface IntakeConfig {
   enabled: boolean;
-  /** ChatThreads.Id của nhóm cần đọc. */
-  threadId: number | null;
-  /** Trả lời "Đã ghi nhận..." vào nhóm sau khi tạo đơn. */
+  /** `chat.id` của nhóm được nhận đơn (nhóm khác bị bỏ qua). */
+  chatId: string;
+  /** Bot trả lời vào nhóm. */
   reply: boolean;
 }
 
@@ -53,25 +54,22 @@ function ensureSchema(): Promise<void> {
     ready = ensureHrSchema()
       .then(() =>
         executeNonQuery(`
-      IF OBJECT_ID('HrZaloMembers') IS NULL
-        CREATE TABLE HrZaloMembers (
-          AccountId INT NOT NULL,
-          ZaloUid VARCHAR(50) NOT NULL,
+      IF OBJECT_ID('HrZaloBotMembers') IS NULL
+        CREATE TABLE HrZaloBotMembers (
+          ZaloUid VARCHAR(100) NOT NULL PRIMARY KEY,
           ZaloName NVARCHAR(200) NOT NULL,
           UserId INT NULL,
-          Ignored BIT NOT NULL CONSTRAINT DF_HrZaloMembers_Ignored DEFAULT 0,
+          Ignored BIT NOT NULL CONSTRAINT DF_HrZaloBotMembers_Ignored DEFAULT 0,
           UpdatedBy NVARCHAR(100) NULL,
-          UpdatedAt DATETIME2 NULL,
-          CONSTRAINT PK_HrZaloMembers PRIMARY KEY (AccountId, ZaloUid)
+          UpdatedAt DATETIME2 NULL
         );
-      IF OBJECT_ID('HrZaloIntake') IS NULL
+      IF OBJECT_ID('HrZaloBotIntake') IS NULL
       BEGIN
-        CREATE TABLE HrZaloIntake (
+        CREATE TABLE HrZaloBotIntake (
           Id INT IDENTITY(1,1) PRIMARY KEY,
-          MessageId BIGINT NOT NULL,
-          ThreadId INT NOT NULL,
-          AccountId INT NOT NULL,
-          ZaloUid VARCHAR(50) NOT NULL,
+          MsgId VARCHAR(100) NOT NULL,
+          ChatId VARCHAR(100) NOT NULL,
+          ZaloUid VARCHAR(100) NOT NULL,
           SenderName NVARCHAR(200) NOT NULL,
           Content NVARCHAR(2000) NOT NULL,
           SentAt DATETIME2 NOT NULL,
@@ -79,11 +77,12 @@ function ensureSchema(): Promise<void> {
           Parsed NVARCHAR(MAX) NULL,
           Note NVARCHAR(500) NULL,
           RequestIds NVARCHAR(200) NULL,
+          Asked BIT NOT NULL CONSTRAINT DF_HrZaloBotIntake_Asked DEFAULT 0,
           HandledBy NVARCHAR(100) NULL,
           HandledAt DATETIME2 NULL,
-          CreatedAt DATETIME2 NOT NULL CONSTRAINT DF_HrZaloIntake_At DEFAULT SYSUTCDATETIME()
+          CreatedAt DATETIME2 NOT NULL CONSTRAINT DF_HrZaloBotIntake_At DEFAULT SYSUTCDATETIME()
         );
-        CREATE UNIQUE INDEX UX_HrZaloIntake_Message ON HrZaloIntake (MessageId);
+        CREATE UNIQUE INDEX UX_HrZaloBotIntake_Msg ON HrZaloBotIntake (MsgId);
       END`)
       )
       .then(() => undefined)
@@ -97,36 +96,142 @@ function ensureSchema(): Promise<void> {
 
 // ───────────────────────── Cấu hình ─────────────────────────
 
-function normalizeConfig(raw: any): IntakeConfig {
-  const tid = Number(raw?.threadId);
-  return { enabled: !!raw?.enabled, threadId: Number.isInteger(tid) && tid > 0 ? tid : null, reply: raw?.reply === undefined ? true : !!raw.reply };
+async function readKey<T>(key: string, fallback: T): Promise<T> {
+  await ensureSchema();
+  const rows = await executeQuery<any>('SELECT Value FROM HrSettings WHERE [Key] = @K', { K: { type: sql.VarChar(50), value: key } });
+  return parseJson<T>(rows[0]?.Value, fallback);
+}
+
+async function writeKey(key: string, value: unknown, by: string) {
+  await executeNonQuery(
+    `UPDATE HrSettings SET Value = @V, UpdatedBy = @By, UpdatedAt = SYSUTCDATETIME() WHERE [Key] = @K;
+     IF @@ROWCOUNT = 0 INSERT INTO HrSettings ([Key], Value, UpdatedBy, UpdatedAt) VALUES (@K, @V, @By, SYSUTCDATETIME());`,
+    { K: { type: sql.VarChar(50), value: key }, V: { type: sql.NVarChar(sql.MAX), value: JSON.stringify(value) }, By: nv(100, by) }
+  );
 }
 
 export async function getIntakeConfig(): Promise<IntakeConfig> {
-  await ensureSchema();
-  const rows = await executeQuery<any>("SELECT Value FROM HrSettings WHERE [Key] = 'zalo_intake'");
-  return normalizeConfig(parseJson(rows[0]?.Value, null));
+  const r = await readKey<any>('zalo_intake', null);
+  return { enabled: !!r?.enabled, chatId: String(r?.chatId || ''), reply: r?.reply === undefined ? true : !!r.reply };
 }
 
 export async function saveIntakeConfig(input: any, actor: string): Promise<IntakeConfig> {
-  await ensureSchema();
-  const cfg = normalizeConfig(input);
-  if (cfg.enabled && !cfg.threadId) throw httpError('Chọn nhóm Zalo cần đọc');
-  if (cfg.threadId && !(await listZaloGroups()).some((g) => g.threadId === cfg.threadId)) throw httpError('Nhóm Zalo không còn trong Hộp thư — chọn lại');
+  const cfg: IntakeConfig = { enabled: !!input?.enabled, chatId: String(input?.chatId || '').slice(0, 100), reply: !!input?.reply };
+  if (cfg.chatId && !(await seenGroups()).some((x) => x.chatId === cfg.chatId)) throw httpError('Nhóm không có trong danh sách — tải lại trang rồi chọn lại');
   if (cfg.enabled) {
+    if (!(await getBot())) throw httpError('Kết nối bot trước');
+    if (!cfg.chatId) throw httpError('Chọn nhóm nhận đơn');
     const ai = await getAiSettings();
     if (!ai.enabled || !ai.apiKey) throw httpError('Trợ lý AI đang tắt hoặc chưa có khoá — bật ở Cài đặt kênh chat → Trợ lý AI trước');
   }
-  await executeNonQuery(
-    `UPDATE HrSettings SET Value = @V, UpdatedBy = @By, UpdatedAt = SYSUTCDATETIME() WHERE [Key] = 'zalo_intake';
-     IF @@ROWCOUNT = 0 INSERT INTO HrSettings ([Key], Value, UpdatedBy, UpdatedAt) VALUES ('zalo_intake', @V, @By, SYSUTCDATETIME());`,
-    { V: { type: sql.NVarChar(sql.MAX), value: JSON.stringify(cfg) }, By: nv(100, actor) }
-  );
-  await logAudit(actor, actor, 'update', 'HrZaloIntake', 'zalo_intake', JSON.stringify(cfg));
+  await writeKey('zalo_intake', cfg, actor);
+  await logAudit(actor, actor, 'update', 'HrZaloBotIntake', 'zalo_intake', JSON.stringify(cfg));
   return cfg;
 }
 
-// ───────────────────────── Thành viên nhóm ↔ nhân viên ─────────────────────────
+// ───────────────────────── Bot ─────────────────────────
+
+interface BotInfo {
+  token: string;
+  /** Zalo gửi kèm ở header `X-Bot-Api-Secret-Token`. */
+  secret: string;
+  id: string;
+  name: string;
+  connectedAt: string;
+  webhook: { ok: boolean; message: string };
+}
+
+const getBot = () => readKey<BotInfo | null>('zalo_intake_bot', null);
+
+/** Thông tin bot cho giao diện (không có token / khoá). */
+export async function publicBot() {
+  const b = await getBot();
+  return b ? { name: b.name, connectedAt: b.connectedAt, webhook: b.webhook } : null;
+}
+
+async function botApi(token: string, method: string, body: Record<string, unknown> = {}): Promise<any> {
+  let res: Response;
+  try {
+    res = await fetch(`${process.env.ZALO_BOT_API || 'https://bot-api.zaloplatforms.com'}/bot${token}/${method}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20000),
+      cache: 'no-store',
+    });
+  } catch {
+    // Không đưa lỗi gốc ra ngoài: có thể chứa URL kèm token
+    throw httpError('Không kết nối được máy chủ Zalo Bot', 502);
+  }
+  const data: any = await res.json().catch(() => null);
+  if (!res.ok || !data?.ok) throw httpError(`Zalo Bot báo lỗi: ${data?.description || data?.message || `HTTP ${res.status}`}`, 502);
+  return data.result;
+}
+
+/** Kiểm tra token rồi đăng ký webhook. `baseUrl` = địa chỉ công khai của server này. */
+export async function connectBot(tokenInput: string, baseUrl: string, actor: string) {
+  await ensureSchema();
+  const token = String(tokenInput || '').trim();
+  if (!/^\d+:[\w-]{10,}$/.test(token)) throw httpError('Bot Token không đúng dạng (VD 123456789:abcXYZ...)');
+  const alert = await executeQuery<any>('SELECT BotToken FROM ZaloNotificationConfigs').catch(() => [] as any[]);
+  if (alert.some((r) => String(r.BotToken || '').trim() === token)) {
+    throw httpError('Đây là bot đang gửi cảnh báo tồn kho. Tạo 1 bot khác, vì mỗi bot chỉ nhận tin về 1 nơi');
+  }
+  const me = await botApi(token, 'getMe');
+  if (me?.can_join_groups === false) throw httpError('Zalo chưa cho bot này vào nhóm');
+  const prev = await getBot();
+  const bot: BotInfo = {
+    token,
+    secret: randomBytes(32).toString('hex'),
+    id: String(me?.id || ''),
+    name: String(me?.display_name || me?.account_name || 'Bot'),
+    connectedAt: new Date().toISOString(),
+    webhook: { ok: false, message: '' },
+  };
+  // Lưu khoá trước: Zalo gọi thử webhook ngay trong lúc đăng ký
+  await writeKey('zalo_intake_bot', bot, actor);
+  try {
+    const r = await botApi(token, 'setWebhook', { url: `${baseUrl.replace(/\/+$/, '')}/api/hr/zalo-bot/webhook`, secret_token: bot.secret });
+    const v = r?.verification;
+    bot.webhook = { ok: v ? !!v.ok : true, message: v && !v.ok ? String(v.hint || v.outcome || 'Zalo không gọi được server') : '' };
+  } catch (e) {
+    await writeKey('zalo_intake_bot', prev, actor);
+    throw e;
+  }
+  await writeKey('zalo_intake_bot', bot, actor);
+  // Bot khác → mã nhóm / mã người dùng cũng khác
+  if (prev && prev.id !== bot.id) {
+    await writeKey('zalo_intake_groups', [], actor);
+    await writeKey('zalo_intake', { ...(await getIntakeConfig()), enabled: false, chatId: '' }, actor);
+    await executeNonQuery('DELETE FROM HrZaloBotMembers');
+  }
+  await logAudit(actor, actor, 'update', 'HrZaloBotIntake', 'bot', `Kết nối ${bot.name}`);
+  return publicBot();
+}
+
+export async function verifyBotSecret(header: string | null): Promise<boolean> {
+  const secret = (await getBot())?.secret;
+  if (!secret || !header) return false;
+  const h = (x: string) => createHash('sha256').update(x).digest();
+  return timingSafeEqual(h(secret), h(header));
+}
+
+// ───────────────────────── Nhóm + thành viên ─────────────────────────
+
+/** Zalo không cho biết tên nhóm → nhận diện bằng tin gần nhất. */
+export interface SeenGroup {
+  chatId: string;
+  lastSender: string;
+  lastText: string;
+  at: string;
+}
+
+export const seenGroups = () => readKey<SeenGroup[]>('zalo_intake_groups', []);
+
+async function rememberGroup(m: BotMessage) {
+  const rest = (await seenGroups()).filter((x) => x.chatId !== m.chatId);
+  await writeKey('zalo_intake_groups', [{ chatId: m.chatId, lastSender: m.senderName, lastText: m.content.slice(0, 80), at: m.sentAt.toISOString() }, ...rest].slice(0, 20), INTAKE_ACTOR);
+}
 
 export interface IntakeMember {
   ZaloUid: string;
@@ -135,48 +240,28 @@ export interface IntakeMember {
   Ignored: boolean;
 }
 
-async function threadAccount(threadId: number): Promise<{ accountId: number; platformId: string }> {
-  const rows = await executeQuery<any>(
-    `SELECT t.AccountId, c.PlatformUserId FROM ChatThreads t JOIN ChatContacts c ON c.Id = t.ContactId WHERE t.Id = @T AND c.PlatformUserId LIKE 'g:%'`,
-    { T: int(threadId) }
-  );
-  if (!rows[0]) throw httpError('Không tìm thấy nhóm Zalo', 404);
-  return { accountId: Number(rows[0].AccountId), platformId: rows[0].PlatformUserId };
-}
+const uidParam = (v: string) => ({ type: sql.VarChar(100), value: v.slice(0, 100) });
 
-async function upsertMember(accountId: number, uid: string, name: string) {
+async function upsertMember(uid: string, name: string) {
   await executeNonQuery(
-    `UPDATE HrZaloMembers SET ZaloName = CASE WHEN @N = '' THEN ZaloName ELSE @N END WHERE AccountId = @A AND ZaloUid = @Z;
-     IF @@ROWCOUNT = 0 INSERT INTO HrZaloMembers (AccountId, ZaloUid, ZaloName) VALUES (@A, @Z, @N);`,
-    { A: int(accountId), Z: { type: sql.VarChar(50), value: uid }, N: nv(200, name) }
+    `UPDATE HrZaloBotMembers SET ZaloName = CASE WHEN @N = '' THEN ZaloName ELSE @N END WHERE ZaloUid = @Z;
+     IF @@ROWCOUNT = 0 INSERT INTO HrZaloBotMembers (ZaloUid, ZaloName) VALUES (@Z, @N);`,
+    { Z: uidParam(uid), N: nv(200, name) }
   );
 }
 
-export async function listMembers(threadId: number): Promise<IntakeMember[]> {
+export async function listMembers(): Promise<IntakeMember[]> {
   await ensureSchema();
-  const { accountId } = await threadAccount(threadId);
-  const rows = await executeQuery<any>('SELECT ZaloUid, ZaloName, UserId, Ignored FROM HrZaloMembers WHERE AccountId = @A ORDER BY ZaloName', { A: int(accountId) });
+  const rows = await executeQuery<any>('SELECT ZaloUid, ZaloName, UserId, Ignored FROM HrZaloBotMembers ORDER BY ZaloName');
   return rows.map((r) => ({ ZaloUid: r.ZaloUid, ZaloName: r.ZaloName || r.ZaloUid, UserId: r.UserId ? Number(r.UserId) : null, Ignored: !!r.Ignored }));
 }
 
-/** Lấy thành viên hiện tại của nhóm từ Zalo. Trả số người. */
-export async function syncMembers(threadId: number): Promise<number> {
+export async function mapMember(uid: string, userId: number | null, ignored: boolean, actor: string) {
   await ensureSchema();
-  const { accountId, platformId } = await threadAccount(threadId);
-  const { listZaloGroupMembers } = await import('@/lib/chat/zaloPersonal');
-  const list = await listZaloGroupMembers(accountId, platformId);
-  for (const m of list) await upsertMember(accountId, m.uid, m.name);
-  return list.length;
-}
-
-export async function mapMember(threadId: number, uid: string, userId: number | null, ignored: boolean, actor: string) {
-  await ensureSchema();
-  const { accountId } = await threadAccount(threadId);
   if (userId && !(await getEmployee(userId))?.Enabled) throw httpError('Nhân viên chưa được bật chấm công');
   const rows = await executeQuery<any>(
-    `UPDATE HrZaloMembers SET UserId = @U, Ignored = @I, UpdatedBy = @By, UpdatedAt = SYSUTCDATETIME() OUTPUT inserted.ZaloName
-     WHERE AccountId = @A AND ZaloUid = @Z`,
-    { U: int(ignored ? null : userId), I: { type: sql.Bit, value: ignored }, By: nv(100, actor), A: int(accountId), Z: { type: sql.VarChar(50), value: uid } }
+    `UPDATE HrZaloBotMembers SET UserId = @U, Ignored = @I, UpdatedBy = @By, UpdatedAt = SYSUTCDATETIME() OUTPUT inserted.ZaloName WHERE ZaloUid = @Z`,
+    { U: int(ignored ? null : userId), I: { type: sql.Bit, value: ignored }, By: nv(100, actor), Z: uidParam(uid) }
   );
   if (!rows[0]) throw httpError('Không tìm thấy thành viên', 404);
   await logAudit(actor, actor, 'update', 'HrZaloMember', uid, `${rows[0].ZaloName} → ${ignored ? 'bỏ qua' : userId ? `nhân viên #${userId}` : 'chưa gắn'}`);
@@ -186,7 +271,7 @@ export async function mapMember(threadId: number, uid: string, userId: number | 
 
 const WEEKDAYS = ['', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
 
-async function readMessage(content: string, sentAt: Date, context: string[], user: string): Promise<IntakeParsed> {
+async function readMessage(content: string, sentAt: Date, user: string): Promise<IntakeParsed> {
   const mask = (await getAiSettings()).maskPhone ? maskPhones : (x: string) => x;
   const date = vnDateStr(sentAt);
   const r = await callAI({
@@ -201,8 +286,7 @@ async function readMessage(content: string, sentAt: Date, context: string[], use
         role: 'user',
         content:
           `Lúc gửi tin: ${WEEKDAYS[weekdayOf(date)]}, ${date} ${vnTimeStr(sentAt)} (giờ Việt Nam)\n\n` +
-          `Tin trước đó (cũ → mới):\n${context.length ? context.map(mask).join('\n') : '(không có)'}\n\n` +
-          `Tin cần xét của Người gửi:\n"""\n${mask(content.slice(0, 2000))}\n"""`,
+          `Tin của người gửi:\n"""\n${mask(content.slice(0, 2000))}\n"""`,
       },
     ],
   });
@@ -215,24 +299,8 @@ async function readMessage(content: string, sentAt: Date, context: string[], use
 export async function testRead(text: string, actor: string) {
   const content = String(text || '').trim();
   if (!content) throw httpError('Nhập nội dung tin cần thử');
-  const parsed = await readMessage(content, new Date(), [], actor);
-  return {
-    keyword: mayBeRequest(content),
-    parsed,
-    review: parsed.isRequest ? reviewReason(parsed, vnDateStr()) : null,
-  };
-}
-
-/** Tin trước đó trong nhóm (3 giờ, tối đa 5), không gửi tên người cho AI. */
-async function contextOf(threadId: number, messageId: number, senderName: string, sentAt: Date): Promise<string[]> {
-  const rows = await executeQuery<any>(
-    `SELECT TOP 5 SenderName, Direction, Content FROM ChatMessages
-     WHERE ThreadId = @T AND Id <> @M AND Content IS NOT NULL AND SentAt <= @S AND SentAt >= DATEADD(HOUR, -3, @S) ORDER BY SentAt DESC`,
-    { T: int(threadId), M: { type: sql.BigInt, value: messageId }, S: { type: sql.DateTime2, value: sentAt } }
-  );
-  return rows
-    .reverse()
-    .map((r) => `${r.Direction === 'out' ? 'Quản lý' : r.SenderName === senderName ? 'Người gửi' : 'Người khác'}: ${String(r.Content).slice(0, 300)}`);
+  const parsed = await readMessage(content, new Date(), actor);
+  return { parsed, review: parsed.isRequest ? reviewReason(parsed, vnDateStr())?.why || null : null };
 }
 
 // ───────────────────────── Tạo đơn ─────────────────────────
@@ -280,7 +348,7 @@ async function assertNoSame(userId: number, input: Record<string, any>) {
 }
 
 async function finish(id: number, status: IntakeStatus, note: string, parsed: IntakeParsed | null, requestIds: number[] = []) {
-  await executeNonQuery('UPDATE HrZaloIntake SET Status = @S, Note = @N, Parsed = @P, RequestIds = @R WHERE Id = @Id', {
+  await executeNonQuery('UPDATE HrZaloBotIntake SET Status = @S, Note = @N, Parsed = @P, RequestIds = @R WHERE Id = @Id', {
     S: { type: sql.VarChar(12), value: status },
     N: nv(500, note),
     P: { type: sql.NVarChar(sql.MAX), value: parsed ? JSON.stringify(parsed) : null },
@@ -300,110 +368,136 @@ function replyText(list: HrRequest[]): string {
   return `Đã ghi nhận đơn của ${list[0].UserName}: ${lines.join('; ')}. Đơn đang chờ duyệt.`;
 }
 
-export interface GroupMessage {
-  accountId: number;
-  threadId: number;
-  messageId: number;
+export interface BotMessage {
+  msgId: string;
+  chatId: string;
   zaloUid: string;
   senderName: string;
+  /** Đã bỏ "@Tên bot". */
   content: string;
+  mentioned: boolean;
   sentAt: Date;
+  /** Zalo không đưa nội dung (tin thoại, tài khoản đặc biệt) → quản lý tự xem trong nhóm. */
+  unreadable: boolean;
 }
 
-async function processMessage(m: GroupMessage) {
-  const cfg = await getIntakeConfig();
-  if (!cfg.enabled || cfg.threadId !== m.threadId || !m.zaloUid) return;
-  await upsertMember(m.accountId, m.zaloUid, m.senderName);
-  if (!mayBeRequest(m.content)) return;
+const HELP = 'Mình nhận tin xin nghỉ, đi muộn, về sớm, quên chấm công, làm thêm giờ, đi công tác. VD: "mai em xin nghỉ, nhà có việc".';
 
-  const mem = (
-    await executeQuery<any>('SELECT UserId, Ignored FROM HrZaloMembers WHERE AccountId = @A AND ZaloUid = @Z', {
-      A: int(m.accountId),
-      Z: { type: sql.VarChar(50), value: m.zaloUid },
-    })
-  )[0];
+async function processMessage(m: BotMessage) {
+  await rememberGroup(m);
+  const cfg = await getIntakeConfig();
+  if (!cfg.enabled || cfg.chatId !== m.chatId) return;
+  await upsertMember(m.zaloUid, m.senderName);
+  const mem = (await executeQuery<any>('SELECT UserId, Ignored FROM HrZaloBotMembers WHERE ZaloUid = @Z', { Z: uidParam(m.zaloUid) }))[0];
   if (mem?.Ignored) return;
 
-  // Giành tin: unique MessageId → 1 tin chỉ xử lý 1 lần
+  // Giành tin: unique MsgId → Zalo gửi lại cũng chỉ xử lý 1 lần
   const claimed = await executeQuery<any>(
-    `INSERT INTO HrZaloIntake (MessageId, ThreadId, AccountId, ZaloUid, SenderName, Content, SentAt, Status)
+    `INSERT INTO HrZaloBotIntake (MsgId, ChatId, ZaloUid, SenderName, Content, SentAt, Status)
      OUTPUT inserted.Id
-     SELECT @M, @T, @A, @Z, @N, @C, @S, 'processing' WHERE NOT EXISTS (SELECT 1 FROM HrZaloIntake WHERE MessageId = @M)`,
-    {
-      M: { type: sql.BigInt, value: m.messageId },
-      T: int(m.threadId),
-      A: int(m.accountId),
-      Z: { type: sql.VarChar(50), value: m.zaloUid },
-      N: nv(200, m.senderName),
-      C: nv(2000, m.content),
-      S: { type: sql.DateTime2, value: m.sentAt },
-    }
+     SELECT @M, @C, @Z, @N, @T, @S, 'processing' WHERE NOT EXISTS (SELECT 1 FROM HrZaloBotIntake WHERE MsgId = @M)`,
+    { M: uidParam(m.msgId), C: uidParam(m.chatId), Z: uidParam(m.zaloUid), N: nv(200, m.senderName), T: nv(2000, m.content), S: { type: sql.DateTime2, value: m.sentAt } }
   );
   if (!claimed[0]) return;
   const id = Number(claimed[0].Id);
 
   let parsed: IntakeParsed | null = null;
   const created: HrRequest[] = [];
-  const review = async (note: string) => {
+  let answer = '';
+  const review = async (note: string, ask?: string) => {
+    answer = ask
+      ? `${m.senderName} ơi, bạn cho mình biết thêm ${ask} nhé. Nhắc tên mình và nhắn lại cả câu.`
+      : `Đã nhận tin của ${m.senderName}. Quản lý sẽ xem lại rồi tạo đơn.`;
     await finish(id, 'review', note, parsed, created.map((r) => r.Id));
+    if (ask) await executeNonQuery('UPDATE HrZaloBotIntake SET Asked = 1 WHERE Id = @Id', { Id: int(id) });
     void approverIds(0)
       .then((ids) => notifyHrUsers(ids, 'Tin xin phép trong nhóm Zalo cần xem', `${m.senderName}: ${m.content.slice(0, 120)}`, { hr: 'approvals' }))
       .catch(() => {});
   };
 
   try {
-    parsed = await readMessage(m.content, m.sentAt, await contextOf(m.threadId, m.messageId, m.senderName, m.sentAt), INTAKE_ACTOR);
-    if (!parsed.isRequest) return await finish(id, 'ignored', parsed.note, parsed);
-    const why = reviewReason(parsed, vnDateStr(m.sentAt));
-    if (why) return await review(why);
-    const emp = mem?.UserId ? await getEmployee(Number(mem.UserId)) : null;
-    if (!emp) return await review('Chưa gắn người này với nhân viên nào');
-
-    const errors: string[] = [];
-    for (const item of parsed.items) {
-      try {
-        const input = toInput(item, m.content);
-        await pickLeaveType(emp.UserId, input);
-        await assertNoSame(emp.UserId, input);
-        const g = await getZaloGroupConfig();
-        created.push(
-          await createRequest(emp.UserId, emp.Name, input, {
-            createdBy: INTAKE_ACTOR,
-            skipGroupNotice: cfg.reply && g.threadId === m.threadId,
-          })
-        );
-      } catch (e) {
-        errors.push(`${dmy(item.from)}: ${(e as Error).message}`);
+    if (m.unreadable) await review('Zalo không gửi nội dung tin này cho bot — mở nhóm để xem');
+    else {
+      parsed = await readMessage(m.content, m.sentAt, INTAKE_ACTOR);
+      const why = parsed.isRequest ? reviewReason(parsed, vnDateStr(m.sentAt)) : null;
+      const emp = mem?.UserId ? await getEmployee(Number(mem.UserId)) : null;
+      if (!parsed.isRequest) {
+        await finish(id, 'ignored', parsed.note, parsed);
+        // Trả lời tin của bot kiểu "ok cảm ơn" thì im lặng
+        if (m.mentioned) answer = HELP;
+      } else if (why) await review(why.why, why.ask);
+      else if (!emp) await review('Chưa gắn người này với nhân viên nào');
+      else {
+        const errors: string[] = [];
+        for (const item of parsed.items) {
+          try {
+            const input = toInput(item, m.content);
+            await pickLeaveType(emp.UserId, input);
+            await assertNoSame(emp.UserId, input);
+            created.push(await createRequest(emp.UserId, emp.Name, input, { createdBy: INTAKE_ACTOR }));
+          } catch (e) {
+            errors.push(`${dmy(item.from)}: ${(e as Error).message}`);
+          }
+        }
+        if (errors.length) await review(errors.join('; '));
+        else {
+          await finish(id, 'created', '', parsed, created.map((r) => r.Id));
+          // Bot đã hỏi lại và người này vừa nhắn đủ → tin thiếu trước đó không cần quản lý xem nữa
+          await executeNonQuery(
+            `UPDATE HrZaloBotIntake SET Status = 'dismissed', HandledBy = @By, HandledAt = SYSUTCDATETIME()
+             WHERE ZaloUid = @Z AND Status = 'review' AND Asked = 1 AND Id < @Id AND SentAt >= DATEADD(HOUR, -12, @S)`,
+            { By: nv(100, INTAKE_ACTOR), Z: uidParam(m.zaloUid), Id: int(id), S: { type: sql.DateTime2, value: m.sentAt } }
+          );
+        }
+        if (created.length) answer = replyText(created) + (errors.length ? ' Phần còn lại quản lý sẽ xem.' : '');
       }
     }
-    if (errors.length) await review(errors.join('; '));
-    else await finish(id, 'created', '', parsed, created.map((r) => r.Id));
   } catch (e) {
-    console.error('[hr-zalo-intake] process', e);
+    console.error('[hr-zalo-bot] process', e);
     await review(`Lỗi khi AI đọc tin: ${(e as Error).message}`);
   }
 
-  if (created.length && cfg.reply) {
+  if (answer && cfg.reply) {
     try {
-      const { sendTextToThread } = await import('@/lib/chat/send');
-      await sendTextToThread(m.threadId, replyText(created), 'Nhân sự (tự động)');
+      const bot = await getBot();
+      if (bot) await botApi(bot.token, 'sendMessage', { chat_id: m.chatId, text: answer.slice(0, 2000) });
     } catch (e) {
-      // Đơn đã tạo — chỉ ghi lại việc không trả lời được
-      console.error('[hr-zalo-intake] reply', e);
-      await executeNonQuery("UPDATE HrZaloIntake SET Note = LEFT(ISNULL(Note, '') + @N, 500) WHERE Id = @Id", {
-        N: nv(300, ` Không trả lời được vào nhóm: ${(e as Error).message}`),
+      // Tin đã xử lý xong — chỉ ghi lại việc không trả lời được
+      console.error('[hr-zalo-bot] reply', (e as Error).message);
+      await executeNonQuery("UPDATE HrZaloBotIntake SET Note = LEFT(ISNULL(Note, '') + @N, 500) WHERE Id = @Id", {
+        N: nv(300, ` Bot không trả lời được vào nhóm: ${(e as Error).message}`),
         Id: int(id),
       });
     }
   }
 }
 
-const g = globalThis as unknown as { __hrZaloIntakeQueue?: Promise<void> };
+const g = globalThis as unknown as { __hrZaloBotQueue?: Promise<void> };
 
-/** Nhận tin nhóm mới. Xử lý tuần tự, không ném lỗi. */
-export function onZaloGroupMessage(m: GroupMessage): Promise<void> {
-  const run = (g.__hrZaloIntakeQueue || Promise.resolve()).then(() => processMessage(m)).catch((e) => console.error('[hr-zalo-intake]', e));
-  g.__hrZaloIntakeQueue = run;
+/** Sự kiện webhook của Zalo Bot (đã kiểm tra khoá). Xử lý tuần tự, không ném lỗi. */
+export function onBotUpdate(body: any): Promise<void> {
+  const event = String(body?.result?.event_name || body?.event_name || '');
+  const msg = body?.result?.message || body?.message;
+  const run = (g.__hrZaloBotQueue || Promise.resolve())
+    .then(async () => {
+      if (msg?.chat?.chat_type !== 'GROUP' || !msg.chat.id || !msg.message_id || !msg.from?.id || msg.from.is_bot) return;
+      const { content, mentioned } = stripMention(String(msg.text || msg.caption || ''), (await getBot())?.name || '');
+      const unreadable = !content && /unsupported|voice/.test(event);
+      if (!content && !unreadable) return;
+      const at = new Date(Number(msg.date));
+      await processMessage({
+        msgId: String(msg.message_id),
+        chatId: String(msg.chat.id),
+        zaloUid: String(msg.from.id),
+        senderName: String(msg.from.display_name || 'Thành viên').slice(0, 200),
+        content: content || '(Tin không đọc được nội dung)',
+        mentioned,
+        sentAt: isNaN(at.getTime()) ? new Date() : at,
+        unreadable,
+      });
+    })
+    .catch((e) => console.error('[hr-zalo-bot]', e));
+  g.__hrZaloBotQueue = run;
   return run;
 }
 
@@ -414,15 +508,15 @@ const NEED_REVIEW = "(i.Status = 'review' OR (i.Status = 'processing' AND i.Crea
 
 export async function countIntakeReview(): Promise<number> {
   await ensureSchema();
-  return Number((await executeQuery<any>(`SELECT COUNT(*) AS N FROM HrZaloIntake i WHERE ${NEED_REVIEW}`))[0]?.N) || 0;
+  return Number((await executeQuery<any>(`SELECT COUNT(*) AS N FROM HrZaloBotIntake i WHERE ${NEED_REVIEW}`))[0]?.N) || 0;
 }
 
 export async function listIntake(onlyReview: boolean): Promise<IntakeRow[]> {
   await ensureSchema();
   const rows = await executeQuery<any>(
     `SELECT TOP 200 i.*, m.UserId, COALESCE(NULLIF(u.FullName, ''), u.Username) AS UserName, CASE WHEN ${NEED_REVIEW} THEN 1 ELSE 0 END AS NeedReview
-     FROM HrZaloIntake i
-     LEFT JOIN HrZaloMembers m ON m.AccountId = i.AccountId AND m.ZaloUid = i.ZaloUid
+     FROM HrZaloBotIntake i
+     LEFT JOIN HrZaloBotMembers m ON m.ZaloUid = i.ZaloUid
      LEFT JOIN Users u ON u.Id = m.UserId
      ${onlyReview ? `WHERE ${NEED_REVIEW}` : ''} ORDER BY i.SentAt DESC`
   );
@@ -450,18 +544,24 @@ export async function listIntake(onlyReview: boolean): Promise<IntakeRow[]> {
 /** Quản lý xử lý xong 1 tin: đã tạo đơn (`requestId`) hoặc bỏ qua (null). */
 export async function resolveIntake(id: number, requestId: number | null, actor: string) {
   await ensureSchema();
-  if (requestId && !(await getRequest(requestId))) throw httpError('Không tìm thấy đơn', 404);
-  const cur = (await executeQuery<any>('SELECT RequestIds FROM HrZaloIntake WHERE Id = @Id', { Id: int(id) }))[0];
+  const req = requestId ? await getRequest(requestId) : null;
+  if (requestId && !req) throw httpError('Không tìm thấy đơn', 404);
+  const cur = (await executeQuery<any>('SELECT RequestIds, ZaloUid, Parsed FROM HrZaloBotIntake WHERE Id = @Id', { Id: int(id) }))[0];
   if (!cur) throw httpError('Không tìm thấy tin', 404);
   const ids = parseJson<number[]>(cur.RequestIds, []);
   if (requestId) ids.push(requestId);
   const rows = await executeQuery<any>(
-    `UPDATE HrZaloIntake SET Status = @S, RequestIds = @R, HandledBy = @By, HandledAt = SYSUTCDATETIME() OUTPUT inserted.Id
+    `UPDATE HrZaloBotIntake SET Status = @S, RequestIds = @R, HandledBy = @By, HandledAt = SYSUTCDATETIME() OUTPUT inserted.Id
      WHERE Id = @Id AND Status IN ('review', 'processing')`,
     { S: { type: sql.VarChar(12), value: requestId ? 'created' : 'dismissed' }, R: nv(200, ids.length ? JSON.stringify(ids) : null), By: nv(100, actor), Id: int(id) }
   );
   if (!rows[0]) throw httpError('Tin này đã được xử lý', 409);
-  await logAudit(actor, actor, 'update', 'HrZaloIntake', String(id), requestId ? `Tạo đơn #${requestId}` : 'Bỏ qua');
+  // Người này chưa gắn nhân viên → nhớ luôn theo đơn vừa tạo (trừ tin xin hộ người khác)
+  if (req && !parseJson<IntakeParsed | null>(cur.Parsed, null)?.forOther) {
+    const mem = (await listMembers()).find((x) => x.ZaloUid === cur.ZaloUid);
+    if (mem && !mem.UserId && !mem.Ignored) await mapMember(mem.ZaloUid, req.UserId, false, actor);
+  }
+  await logAudit(actor, actor, 'update', 'HrZaloBotIntake', String(id), requestId ? `Tạo đơn #${requestId}` : 'Bỏ qua');
 }
 
 /** Nhân viên để gắn (đang bật chấm công, chưa nghỉ việc). */

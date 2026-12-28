@@ -1,5 +1,7 @@
 # AI đọc tin nhóm Zalo và tạo đơn từ
 
+> **Đổi hướng 28/12/2026:** dùng Zalo Bot riêng thay cho đọc mọi tin bằng Zalo cá nhân. Nhân viên nhắc tên bot thì bot mới nhận tin, nên bỏ lọc từ khoá, bỏ đọc tin trước đó và bỏ "Lấy danh sách từ Zalo". Thiếu thông tin thì bot hỏi lại trong nhóm. Phần AI đọc, tạo đơn chờ duyệt và Tin cần xem giữ nguyên. Chi tiết hiện hành ở CLAUDE.md, mục "Bot Zalo nhận đơn từ trong nhóm".
+
 **Mục đích.** Nhân viên quen xin nghỉ bằng tin nhắn trong nhóm "CÔNG VÀ LƯƠNG". Hệ thống đọc tin đó và tạo đơn từ,
 quản lý không phải gõ lại. Quản lý vẫn là người duyệt.
 

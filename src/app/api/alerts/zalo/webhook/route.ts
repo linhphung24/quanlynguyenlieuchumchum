@@ -36,7 +36,9 @@ export async function POST(req: NextRequest) {
     const chatType = chat?.chat_type || 'PRIVATE';
     const senderName = from?.display_name || chat?.title || 'Quản lý Chum Chum';
 
-    if (chatId) {
+    // Tin nhắc bot trong 1 nhóm khác không được đổi nơi nhận cảnh báo đã cấu hình
+    const configured = chatType === 'GROUP' ? (await getZaloNotificationConfig()).ChatId : null;
+    if (chatId && !(configured && configured !== chatId)) {
       console.log(`[Zalo Webhook] Nhận tin nhắn từ ChatId: ${chatId} (${senderName}, Type: ${chatType})`);
 
       // Tự động lưu ChatId vào Database nếu cấu hình đang dùng Bot

@@ -284,30 +284,13 @@ async function handleZcaMessage(accountId: number, live: LiveSession, m: any, hi
     const gid = String(m.threadId || '');
     if (!gid) return;
     const g = await groupInfo(live, gid);
-    const saved = await saveMessage({
+    await saveMessage({
       ...base,
       platformUserId: ZALO_GROUP_PREFIX + gid,
       contactName: g.name,
       contactAvatar: g.avatar,
       senderName: out ? live.name : d.dName || null,
     });
-    // AI đọc tin xin phép của nhóm Công & Lương (nếu bật) — không chặn, không ném lỗi
-    if (saved.inserted && !out && !historical && mapped.content && (mapped.msgType === 'text' || mapped.msgType === 'image')) {
-      const content = mapped.content;
-      void import('@/lib/hr/zaloIntake')
-        .then((x) =>
-          x.onZaloGroupMessage({
-            accountId,
-            threadId: saved.threadId,
-            messageId: saved.messageId,
-            zaloUid: String(d.uidFrom || ''),
-            senderName: d.dName || '',
-            content,
-            sentAt: base.sentAt,
-          })
-        )
-        .catch((e) => console.error('[hr-zalo-intake]', e));
-    }
     return;
   }
   if (m.type !== ThreadType.User) return;
@@ -414,25 +397,6 @@ export async function reconnectZaloPersonal(accountId: number) {
 
 export function isZaloPersonalLive(accountId: number) {
   return state().live.has(accountId);
-}
-
-/** Thành viên hiện tại của 1 nhóm (`id` dạng `g:<groupId>`), không gồm chính tài khoản này. */
-export async function listZaloGroupMembers(accountId: number, id: string): Promise<{ uid: string; name: string }[]> {
-  const live = await requireLive(accountId);
-  const gid = id.slice(ZALO_GROUP_PREFIX.length);
-  const res: any = await live.api.getGroupInfo(gid);
-  const g = res?.gridInfoMap?.[gid];
-  if (!g) throw new Error('Không đọc được thông tin nhóm — tài khoản có thể không còn trong nhóm');
-  const raw: string[] = [...(g.memVerList || []), ...(g.memberIds || [])].map(String);
-  const uids = Array.from(new Set(raw.map((x) => x.replace(/_\d+$/, '')))).filter((x) => x && x !== live.ownId);
-  const out: { uid: string; name: string }[] = [];
-  for (let i = 0; i < uids.length; i += 50) {
-    const r: any = await live.api.getGroupMembersInfo(uids.slice(i, i + 50));
-    for (const [key, p] of Object.entries<any>(r?.profiles || {})) {
-      out.push({ uid: String(p?.id || key).replace(/_\d+$/, ''), name: p?.displayName || p?.zaloName || '' });
-    }
-  }
-  return out;
 }
 
 export async function stopZaloPersonal(accountId: number) {

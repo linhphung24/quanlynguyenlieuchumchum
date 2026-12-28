@@ -28,6 +28,8 @@ const PUBLIC_EXACT = new Set([
   // App bị đánh thức ở nền gửi kết quả kiểm tra Wi-Fi lúc hết ca — xác thực bằng token ký trong thông báo ngầm
   '/api/hr/attendance/presence',
   '/api/alerts/zalo/webhook',
+  // Bot Zalo nhận đơn từ (xác thực bằng khoá X-Bot-Api-Secret-Token trong route)
+  '/api/hr/zalo-bot/webhook',
 ]);
 // Tệp đính kèm chat phải công khai để Facebook / Zalo tải được (tên tệp ngẫu nhiên 128 bit)
 // Cửa hàng online cho khách (/shop): xem món, đặt hàng, tra cứu đơn — không đăng nhập (giới hạn tần suất trong route)

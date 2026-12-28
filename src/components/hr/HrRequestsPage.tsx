@@ -196,7 +196,7 @@ export default function HrRequestsPage() {
                   <td className={tdCls}>{describeRequest(r)}</td>
                   <td className={`${tdCls} max-w-[260px]`}>
                     {r.Reason}
-                    {r.CreatedBy && <div className="text-xs text-slate-500 mt-0.5">{r.CreatedBy === 'AI đọc nhóm Zalo' ? 'AI tạo từ tin nhóm Zalo' : `Tạo hộ bởi ${r.CreatedBy}`}</div>}
+                    {r.CreatedBy && <div className="text-xs text-slate-500 mt-0.5">{r.CreatedBy === 'Bot Zalo' ? 'Bot tạo từ tin nhóm Zalo' : `Tạo hộ bởi ${r.CreatedBy}`}</div>}
                     {!!r.Attachments?.length && (
                       <div className="flex gap-1 mt-1">
                         {r.Attachments.map((u) => (

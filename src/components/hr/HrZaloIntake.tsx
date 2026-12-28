@@ -9,14 +9,20 @@ import HrCreateRequestModal, { RequestPreset } from './HrCreateRequestModal';
 
 interface Config {
   enabled: boolean;
-  threadId: number | null;
+  chatId: string;
   reply: boolean;
 }
-interface Group {
-  threadId: number;
+interface Bot {
   name: string;
-  accountName: string;
-  accountStatus: string;
+  connectedAt: string;
+  webhook: { ok: boolean; message: string };
+}
+/** Zalo không cho biết tên nhóm → nhận diện bằng tin gần nhất. */
+interface Group {
+  chatId: string;
+  lastSender: string;
+  lastText: string;
+  at: string;
 }
 interface Member {
   ZaloUid: string;
@@ -30,7 +36,6 @@ interface Staff {
   EmployeeCode: string;
 }
 interface TestResult {
-  keyword: boolean;
   review: string | null;
   parsed: {
     isRequest: boolean;
@@ -68,12 +73,15 @@ const KIND_LABELS: Record<string, string> = {
 };
 const dmy = (d: string) => (d ? d.split('-').reverse().join('/') : 'chưa rõ ngày');
 
-/** Quy định → AI đọc tin nhóm Zalo và tạo đơn chờ duyệt. Lưu riêng. */
+/** Quy định → Bot Zalo nhận đơn: nhân viên nhắc tên bot trong nhóm → đơn chờ duyệt. Lưu riêng. */
 export function HrZaloIntakeSection({ canEdit }: { canEdit: boolean }) {
   const { toast } = useApp();
   const api = useChatApi();
   const [f, setF] = useState<Config | null>(null);
   const [orig, setOrig] = useState('');
+  const [bot, setBot] = useState<Bot | null>(null);
+  const [token, setToken] = useState('');
+  const [changing, setChanging] = useState(false);
   const [groups, setGroups] = useState<Group[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
@@ -85,9 +93,10 @@ export function HrZaloIntakeSection({ canEdit }: { canEdit: boolean }) {
 
   const load = useCallback(async () => {
     try {
-      const r = await api<{ config: Config; groups: Group[]; members: Member[]; staff: Staff[] }>(URL);
+      const r = await api<{ config: Config; bot: Bot | null; groups: Group[]; members: Member[]; staff: Staff[] }>(URL);
       setF(r.config);
       setOrig(JSON.stringify(r.config));
+      setBot(r.bot);
       setGroups(r.groups);
       setMembers(r.members);
       setStaff(r.staff);
@@ -123,31 +132,25 @@ export function HrZaloIntakeSection({ canEdit }: { canEdit: boolean }) {
   };
   const post = <T,>(body: Record<string, unknown>) => api<T>(URL, { method: 'POST', body });
 
-  const pickGroup = (threadId: number | null) => {
-    setF({ ...f, threadId });
-    setMembers([]);
-    if (threadId)
-      run(async () => {
-        setMembers((await api<{ members: Member[] }>(`${URL}?threadId=${threadId}`)).members);
-      });
-  };
+  const connect = () =>
+    run(async () => {
+      const r = await post<{ bot: Bot }>({ action: 'connect_bot', token });
+      setToken('');
+      setChanging(false);
+      await load();
+      toast(r.bot.webhook.ok ? `Đã kết nối ${r.bot.name}` : `Đã lưu bot nhưng Zalo chưa gọi được server: ${r.bot.webhook.message}`, r.bot.webhook.ok ? 'success' : 'error');
+    });
   const save = () =>
     run(async () => {
       await post({ action: 'config', config: f });
       toast('Đã lưu', 'success');
       setOrig(JSON.stringify(f));
     });
-  const sync = () =>
-    run(async () => {
-      const r = await post<{ count: number }>({ action: 'sync_members', threadId: f.threadId });
-      setMembers((await api<{ members: Member[] }>(`${URL}?threadId=${f.threadId}`)).members);
-      toast(`Đã lấy ${r.count} thành viên`, 'success');
-    });
   const map = (m: Member, value: string) =>
     run(async () => {
       const ignored = value === 'ignore';
       const userId = ignored ? null : Number(value) || null;
-      await post({ action: 'map', threadId: f.threadId, uid: m.ZaloUid, userId, ignored });
+      await post({ action: 'map', uid: m.ZaloUid, userId, ignored });
       setMembers((list) => list.map((x) => (x.ZaloUid === m.ZaloUid ? { ...x, UserId: userId, Ignored: ignored } : x)));
     });
   const test = () =>
@@ -158,36 +161,89 @@ export function HrZaloIntakeSection({ canEdit }: { canEdit: boolean }) {
 
   return (
     <section className="border-b border-slate-100 px-4 py-4 space-y-3">
-      <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wide">AI đọc tin nhóm Zalo và tạo đơn</h3>
-      <label className="flex items-center gap-2 text-xs">
-        <input type="checkbox" disabled={!canEdit} checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} />
-        Đọc tin xin nghỉ, đi muộn, quên chấm công... trong nhóm và tạo đơn chờ duyệt
-      </label>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className={labelCls}>Nhóm Zalo cần đọc</label>
-          <select className={fieldCls} disabled={!canEdit || busy} value={f.threadId ?? ''} onChange={(e) => pickGroup(Number(e.target.value) || null)}>
-            <option value="">Chọn nhóm</option>
-            {groups.map((g) => (
-              <option key={g.threadId} value={g.threadId}>
-                {g.name} · đọc bằng {g.accountName}
-                {g.accountStatus !== 'connected' ? ' (tài khoản mất kết nối)' : ''}
-              </option>
-            ))}
-          </select>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Không thấy nhóm: thêm số Zalo đang kết nối ở Chat vào nhóm, nhắn 1 tin trong nhóm rồi tải lại trang.
-          </p>
-        </div>
-        <label className="flex items-start gap-2 text-xs md:pt-6">
-          <input type="checkbox" className="mt-0.5" disabled={!canEdit} checked={f.reply} onChange={(e) => setF({ ...f, reply: e.target.checked })} />
-          Trả lời vào nhóm sau khi tạo đơn (&quot;Đã ghi nhận đơn của...&quot;)
-        </label>
-      </div>
+      <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wide">Bot Zalo nhận đơn trong nhóm</h3>
       <p className="text-xs text-slate-500">
-        Tin có từ khoá xin phép và vài tin ngay trước đó được gửi tới nhà cung cấp AI đang dùng. Tin AI không chắc sẽ nằm ở trang Đơn từ để bạn xem.
+        Nhân viên nhắc tên bot trong nhóm, VD &quot;@{bot?.name || 'Bot Nhân sự'} mai em xin nghỉ, nhà có việc&quot;. Bot tạo đơn chờ duyệt. Tin không nhắc bot thì bot không nhận được.
       </p>
-      {canEdit && (
+
+      {bot && !changing ? (
+        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+          <span className="font-semibold text-slate-900">{bot.name}</span>
+          <Badge tone={bot.webhook.ok ? 'green' : 'red'}>{bot.webhook.ok ? 'Đã kết nối' : 'Zalo chưa gọi được server'}</Badge>
+          {canEdit && (
+            <button className={btnSecondary} onClick={() => setChanging(true)}>
+              Kết nối lại hoặc đổi bot
+            </button>
+          )}
+          {!bot.webhook.ok && <span className="basis-full text-xs text-[#a35f2c]">{bot.webhook.message}</span>}
+        </div>
+      ) : canEdit ? (
+        <div className="space-y-2">
+          <ol className="list-decimal pl-5 text-xs text-slate-600 space-y-0.5">
+            <li>Trong Zalo, tìm OA &quot;Zalo Bot Manager&quot;, chọn Tạo bot. Tên phải bắt đầu bằng chữ Bot, VD &quot;Bot Nhân sự&quot;.</li>
+            <li>Zalo gửi Bot Token qua tin nhắn. Dán vào ô dưới rồi bấm Kết nối.</li>
+            <li>Mở Zalo Bot Creator, chọn bot, gửi link ở mục &quot;Mời Bot vào nhóm&quot; vào nhóm. Trưởng nhóm bấm link để thêm.</li>
+          </ol>
+          <div className="flex flex-wrap gap-2">
+            <input
+              className={`${fieldCls} flex-1 min-w-[14rem]`}
+              type="password"
+              autoComplete="off"
+              aria-label="Bot Token"
+              placeholder="Bot Token"
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+            />
+            <button className={btnPrimary} onClick={connect} disabled={busy || !token.trim()}>
+              Kết nối
+            </button>
+            {changing && (
+              <button className={btnSecondary} onClick={() => setChanging(false)}>
+                Huỷ
+              </button>
+            )}
+          </div>
+          <p className="text-xs text-slate-500">Dùng bot riêng, không dùng chung bot cảnh báo tồn kho.</p>
+        </div>
+      ) : (
+        <p className="text-xs text-slate-500">Chưa kết nối bot.</p>
+      )}
+
+      {bot && (
+        <>
+          <div className="max-w-xl">
+            <label className={labelCls} htmlFor="intake-group">
+              Nhóm nhận đơn
+            </label>
+            <div className="flex gap-2">
+              <select id="intake-group" className={fieldCls} disabled={!canEdit || busy} value={f.chatId} onChange={(e) => setF({ ...f, chatId: e.target.value })}>
+                <option value="">Chọn nhóm</option>
+                {groups.map((g) => (
+                  <option key={g.chatId} value={g.chatId}>
+                    Nhóm có {g.lastSender} nhắn &quot;{g.lastText}&quot; lúc {new Date(g.at).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                  </option>
+                ))}
+              </select>
+              <button className={btnSecondary} onClick={() => run(load)} disabled={busy}>
+                <Icon name="refresh" /> Tải lại
+              </button>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Không thấy nhóm: nhắn &quot;@{bot.name} xin chào&quot; trong nhóm rồi bấm Tải lại. Zalo không cho biết tên nhóm nên nhận ra nhóm qua tin gần nhất.
+            </p>
+          </div>
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" disabled={!canEdit} checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} />
+            Tạo đơn chờ duyệt từ tin nhắc bot
+          </label>
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" disabled={!canEdit} checked={f.reply} onChange={(e) => setF({ ...f, reply: e.target.checked })} />
+            Bot trả lời vào nhóm (đã ghi nhận đơn, hoặc hỏi lại khi thiếu thông tin)
+          </label>
+          <p className="text-xs text-slate-500">Nội dung tin nhắc bot được gửi tới nhà cung cấp AI đang dùng. Tin AI không chắc sẽ nằm ở trang Đơn từ để bạn xem.</p>
+        </>
+      )}
+      {bot && canEdit && (
         <div className="flex flex-wrap items-center gap-2">
           <button className={btnPrimary} onClick={save} disabled={!dirty || busy}>
             <Icon name="save" /> Lưu
@@ -200,20 +256,15 @@ export function HrZaloIntakeSection({ canEdit }: { canEdit: boolean }) {
       )}
       {showItems && <HrZaloIntakeModal canEdit={canEdit} onClose={() => setShowItems(false)} onChanged={() => {}} />}
 
-      {f.threadId && (
+      {bot && f.chatId && (
         <div className="space-y-2 pt-2">
           <div className="flex flex-wrap items-center gap-2">
             <h4 className="text-[13px] font-semibold text-slate-900">Ai là ai trong nhóm</h4>
             {unmapped > 0 && <Badge tone="amber">{unmapped} người chưa gắn</Badge>}
-            {canEdit && (
-              <button className={btnSecondary} onClick={sync} disabled={busy}>
-                <Icon name="refresh" /> Lấy danh sách từ Zalo
-              </button>
-            )}
             {members.length > 10 && <SearchInput value={q} onChange={setQ} placeholder="Tìm tên Zalo" />}
           </div>
           {members.length === 0 ? (
-            <p className="text-xs text-slate-500">Bấm &quot;Lấy danh sách từ Zalo&quot; rồi chọn nhân viên cho từng người. Chỉ cần làm 1 lần.</p>
+            <p className="text-xs text-slate-500">Ai nhắc bot lần đầu sẽ hiện ở đây để bạn chọn nhân viên. Tin của người chưa gắn nằm ở Tin cần xem, tạo đơn từ đó thì hệ thống nhớ luôn người.</p>
           ) : (
             <div className="max-h-96 overflow-auto rounded-xl border border-slate-200">
               <table className="w-full text-[13px]">
@@ -255,7 +306,7 @@ export function HrZaloIntakeSection({ canEdit }: { canEdit: boolean }) {
         </div>
       )}
 
-      {canEdit && (
+      {bot && canEdit && (
         <div className="space-y-2 pt-2">
           <label className={labelCls} htmlFor="intake-test">
             Thử 1 câu (không tạo đơn, không gửi vào nhóm)
@@ -289,7 +340,6 @@ export function HrZaloIntakeSection({ canEdit }: { canEdit: boolean }) {
                   </p>
                 ))}
               {result.parsed.isRequest && <p>{result.review ? `Sẽ đưa vào Tin cần xem: ${result.review}` : 'Sẽ tự tạo đơn chờ duyệt.'}</p>}
-              {result.parsed.isRequest && !result.keyword && <p>Tin này không có từ khoá xin phép nên thực tế sẽ bị bỏ qua.</p>}
             </div>
           )}
         </div>
