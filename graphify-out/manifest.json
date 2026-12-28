@@ -348,9 +348,9 @@
     "semantic_hash": ""
   },
   "src/app/api/alerts/zalo/webhook/route.ts": {
-    "mtime": 1792650678.0278325,
-    "seen": 1794793255.727389,
-    "ast_hash": "4d779e91b695c311497ab8f3d24bb858",
+    "mtime": 1798432126.2385101,
+    "seen": 1798432417.791802,
+    "ast_hash": "7ee7bd1e4df06a37d799fcb0f967c0e2",
     "semantic_hash": ""
   },
   "src/app/api/audit-logs/route.ts": {
@@ -1422,9 +1422,9 @@
     "semantic_hash": ""
   },
   "src/lib/chat/zaloPersonal.ts": {
-    "mtime": 1798428683.466421,
-    "seen": 1798429081.3360765,
-    "ast_hash": "3e60df2ed3dc8c10f996272ef1aa9ea6",
+    "mtime": 1798432126.1455696,
+    "seen": 1798432417.9258015,
+    "ast_hash": "0c71ed66c3ce3e3d715ecfaa6d5e962c",
     "semantic_hash": ""
   },
   "src/lib/constants.ts": {
@@ -1506,9 +1506,9 @@
     "semantic_hash": ""
   },
   "src/middleware.ts": {
-    "mtime": 1797501369.8162785,
-    "seen": 1797501508.5225315,
-    "ast_hash": "ecd3ec0a6b50ca629e5d1ec886e9ac58",
+    "mtime": 1798432126.2385101,
+    "seen": 1798432417.9548013,
+    "ast_hash": "e92f206b994b3ff9775a919d04a9ad54",
     "semantic_hash": ""
   },
   "src/services/accountingDashboardService.ts": {
@@ -3684,9 +3684,9 @@
     "semantic_hash": ""
   },
   "src/components/hr/HrRequestsPage.tsx": {
-    "mtime": 1798428744.5889616,
-    "seen": 1798429081.3085625,
-    "ast_hash": "21b5f76087b0a682b272edcd935e1515",
+    "mtime": 1798432181.895885,
+    "seen": 1798432417.8758008,
+    "ast_hash": "f07e32be9273cc1c7e5f173eb3012dd7",
     "semantic_hash": ""
   },
   "src/components/hr/HrRulesTabs.tsx": {
@@ -3732,9 +3732,9 @@
     "semantic_hash": ""
   },
   "src/lib/hr/requests.ts": {
-    "mtime": 1798428683.468832,
-    "seen": 1798429081.3440766,
-    "ast_hash": "031ab426068d63297916f627911dc3cf",
+    "mtime": 1798432126.1455696,
+    "seen": 1798432417.9358006,
+    "ast_hash": "4e35e5131b59b08f748262a6c83f3e7f",
     "semantic_hash": ""
   },
   "src/lib/hr/schedules.ts": {
@@ -5310,33 +5310,39 @@
     "semantic_hash": ""
   },
   "src/app/api/hr/zalo-intake/route.ts": {
-    "mtime": 1798428683.6577783,
-    "seen": 1798429081.2745402,
-    "ast_hash": "b1963a83974b7a396f3d31a58a5ac13e",
+    "mtime": 1798432126.3961625,
+    "seen": 1798432417.8278022,
+    "ast_hash": "85fe1fc57405f5d52d2780c9ded7ac5b",
     "semantic_hash": ""
   },
   "src/components/hr/HrZaloIntake.tsx": {
-    "mtime": 1798428773.9826765,
-    "seen": 1798429081.3095648,
-    "ast_hash": "4254d9a65bbef2b7c52a7305e6278b7c",
+    "mtime": 1798432181.895885,
+    "seen": 1798432417.8768003,
+    "ast_hash": "75ff8c3c00076dc5f662352f94941aa1",
     "semantic_hash": ""
   },
   "src/lib/hr/zaloIntake.ts": {
-    "mtime": 1798428744.4377773,
-    "seen": 1798429081.3450768,
-    "ast_hash": "2ed2717ede7a0c1998445a6f1b7c3377",
+    "mtime": 1798432264.8205395,
+    "seen": 1798432417.9377997,
+    "ast_hash": "7643eb6f0db8eea8ba51c827b602b4fa",
     "semantic_hash": ""
   },
   "src/lib/hr/zaloIntakeParse.ts": {
-    "mtime": 1798428683.5150132,
-    "seen": 1798429081.3450768,
-    "ast_hash": "51a33c3e1d292e5063ffaff1dc86d837",
+    "mtime": 1798432126.2371967,
+    "seen": 1798432417.9377997,
+    "ast_hash": "f21e067d273b361cacd6f4ab93fd3f34",
     "semantic_hash": ""
   },
   "docs/superpowers/specs/2026-12-28-ai-doc-tin-nhom-zalo-tao-don-design.md": {
-    "mtime": 1798428683.1608324,
-    "seen": 1798429081.3750937,
-    "ast_hash": "74d7fee63ed94cc20bd0c4ca2ff5f6c1",
+    "mtime": 1798432399.1782134,
+    "seen": 1798432417.981802,
+    "ast_hash": "7526440b19b40c036a84f401ec63e7a8",
+    "semantic_hash": ""
+  },
+  "src/app/api/hr/zalo-bot/webhook/route.ts": {
+    "mtime": 1798432126.3446157,
+    "seen": 1798432417.8268,
+    "ast_hash": "a4892a5d8bf26306385c5e26c4666a25",
     "semantic_hash": ""
   },
   "desktop/pos/package-lock.json": {
