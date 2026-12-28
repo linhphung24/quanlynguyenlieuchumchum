@@ -105,7 +105,7 @@ class _MaterialRequestScreenState extends State<MaterialRequestScreen> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: const Color(Brand.cream), borderRadius: BorderRadius.circular(10)),
             child: const Text(
-              'Phiếu gọi gửi cho Tổ kho. Kho bàn giao xong bạn sẽ nhận thông báo để chụp ảnh và xác nhận số lượng — '
+              'Phiếu gọi gửi cho Tổ kho. Kho bàn giao xong bạn sẽ nhận thông báo để chụp ảnh và xác nhận số lượng, '
               'hệ thống tự lập phiếu xuất kho chờ kế toán duyệt.',
               style: TextStyle(color: Color(Brand.brown)),
             ),
@@ -180,7 +180,7 @@ class _MaterialRequestScreenState extends State<MaterialRequestScreen> {
               children: [
                 Text(l.m.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                 Text(
-                  'Tồn kho ${_fmt(l.m.stock)} ${l.m.unit}${over ? ' — gọi nhiều hơn tồn' : ''}',
+                  'Tồn kho ${_fmt(l.m.stock)} ${l.m.unit}${over ? ', gọi nhiều hơn tồn' : ''}',
                   style: TextStyle(fontSize: 12, color: over ? Color(Brand.danger) : Color(Brand.muted)),
                 ),
               ],

@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 export function generateMetadata({ params }: { params: { slug: string } }): Metadata {
   const l = POLICY_LINKS.find((x) => x.slug === params.slug);
-  return { title: `${l?.title || 'Chính sách'} — Chum Chum Bakery` };
+  return { title: `${l?.title || 'Chính sách'} | Chum Chum Bakery` };
 }
 
 export default async function PolicyPage({ params }: { params: { slug: string } }) {

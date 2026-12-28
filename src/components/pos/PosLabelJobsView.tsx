@@ -7,7 +7,8 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
-import { Badge, Icon, Spinner, btnPrimary, btnSecondary } from '@/components/shared/ui';
+import { Segmented } from '@/components/shared/controls';
+import { Badge, Icon, Spinner, btnPrimary, btnSecondary, toolbarCls } from '@/components/shared/ui';
 import { LabelData, LabelTemplate, hsdFor, printLabels } from '@/lib/labelPrint';
 import { isEncodable128 } from '@/lib/barcode128';
 import { unitBarcode } from '@/lib/production/unitCode';
@@ -133,11 +134,11 @@ export default function PosLabelJobsView({
       x.missing.forEach((m) => missing.add(m));
     }
     if (!all.length) {
-      toast(`Không có tem nào in được — ${Array.from(missing).join(', ')} chưa có mã vạch (đặt ở Menu bán)`, 'error');
+      toast(`Không có tem nào in được: ${Array.from(missing).join(', ')} chưa có mã vạch (đặt ở Menu bán)`, 'error');
       return;
     }
     if (all.length > 2000) {
-      toast('Tối đa 2000 tem mỗi lần in — in từng phiếu', 'error');
+      toast('Tối đa 2000 tem mỗi lần in. Hãy in từng phiếu', 'error');
       return;
     }
     setBusy(true);
@@ -175,7 +176,7 @@ export default function PosLabelJobsView({
 
   return (
     <>
-      <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+      <div className={toolbarCls}>
         <div className="flex flex-wrap items-center gap-2">
           {modeSwitch}
           {tab === 'pending' && (
@@ -190,22 +191,15 @@ export default function PosLabelJobsView({
             <Icon name="settings" /> Mẫu tem
           </button>
         </div>
-        <div className="inline-flex rounded-md border border-slate-300 overflow-hidden text-xs">
-          {(
-            [
-              ['pending', 'Chờ in'],
-              ['done', 'Đã in / bỏ qua (3 ngày)'],
-            ] as const
-          ).map(([k, label]) => (
-            <button
-              key={k}
-              className={`h-8 px-3 ${tab === k ? 'bg-[#1a0f07] text-white font-medium' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
-              onClick={() => setTab(k)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          label="Trạng thái tem"
+          options={[
+            ['pending', 'Chờ in'],
+            ['done', 'Đã in 3 ngày qua'],
+          ]}
+        />
       </div>
 
       <div className="flex-1 overflow-auto custom-scrollbar p-4">
@@ -214,7 +208,7 @@ export default function PosLabelJobsView({
         ) : !jobs.length ? (
           <div className="py-16 text-center text-sm text-slate-400">
             {tab === 'pending'
-              ? 'Chưa có tem chờ in. Bếp xong bước có “Đẩy tem cần in” (Quản trị → Quy trình sản xuất) thì tem hiện ở đây.'
+              ? 'Chưa có tem chờ in. Bếp làm xong bánh thì tem hiện ở đây.'
               : 'Không có phiếu tem nào trong 3 ngày qua'}
           </div>
         ) : (
@@ -227,16 +221,16 @@ export default function PosLabelJobsView({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="font-semibold text-slate-900 truncate">{j.TaskTitle || j.TaskCode}</div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-xs text-slate-500">
                           {j.TaskCode} · xong “{j.StepLabel}” · {j.CreatedBy || ''} {fmtTime(j.CreatedAt)}
                         </div>
                       </div>
                       <div className="text-right shrink-0">
                         <div className="text-2xl font-extrabold text-slate-900 leading-none">{j.TotalLabels}</div>
-                        <div className="text-[11px] text-slate-500">tem</div>
+                        <div className="text-xs text-slate-500">tem</div>
                       </div>
                     </div>
-                    <div className="mt-1 text-[11px] text-slate-500">NSX {fmtDay(j.ProducedDate)}</div>
+                    <div className="mt-1 text-xs text-slate-500">NSX {fmtDay(j.ProducedDate)}</div>
                   </div>
                   <ul className="px-4 py-2 text-sm divide-y divide-slate-100 flex-1">
                     {j.Items.map((it) => (
@@ -244,7 +238,7 @@ export default function PosLabelJobsView({
                         <span className="text-slate-800">
                           {byId.get(it.menuItemId)?.Name || it.name}
                           {it.unitIds?.length ? (
-                            <span className="ml-1.5 text-[11px] text-[#8a4f22]">tem từng chiếc</span>
+                            <span className="ml-1.5 text-xs text-[#8a4f22]">tem từng chiếc</span>
                           ) : null}
                           {missing.includes(it.name) && (
                             <Badge tone="amber" title="Đặt Mã món hoặc Mã vạch ở Menu bán">
@@ -271,7 +265,7 @@ export default function PosLabelJobsView({
                       </>
                     ) : (
                       <>
-                        <span className="text-[11px] text-slate-500 mr-auto">
+                        <span className="text-xs text-slate-500 mr-auto">
                           {j.Status === 'printed' ? 'Đã in' : 'Bỏ qua'} · {j.PrintedBy || ''} {fmtTime(j.PrintedAt)}
                         </span>
                         <button className={btnSecondary} onClick={() => doPrint([j])} disabled={busy}>

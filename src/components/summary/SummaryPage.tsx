@@ -1,14 +1,14 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { TongHopRow } from '@/types';
 import { useApp } from '@/contexts/AppContext';
-import { safeHeaderValue, fmtDate, todayStr, ceilMoney } from '@/lib/utils';
+import { safeHeaderValue, fmtDate, todayStr } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook, type CellValue } from '@/lib/excelReport';
-import type { PeriodMovement } from '@/services/summaryReportService';
+import type { PeriodMovement } from '@/lib/services/summaryReportService';
 import StockCardModal from './StockCardModal';
-import * as ui from '@/components/shared/ui';
-import { SearchInput } from '@/components/shared/ui';
+import { pageCls, toolbarCls, tableWrapCls, tfootCls, btnPrimary, btnIcon, tdCls, KpiGrid, Kpi, Badge, Spinner, SearchInput, Icon, fmtMoney as fmt, fmtQty } from '@/components/shared/ui';
+import { ItemName, MonthNav, ToolMenu } from '@/components/shared/controls';
 
 export default function SummaryPage() {
   const { user, toast } = useApp();
@@ -18,6 +18,7 @@ export default function SummaryPage() {
   const [rows, setRows] = useState<TongHopRow[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
+  const [negativeOnly, setNegativeOnly] = useState(false);
 
   // Stock card state
   const [selectedProductForStockCard, setSelectedProductForStockCard] = useState<string | null>(null);
@@ -28,10 +29,16 @@ export default function SummaryPage() {
   const [periodLockedAt, setPeriodLockedAt] = useState<string | null>(null);
   const [locking, setLocking] = useState(false);
 
+  // Đổi tháng nhanh: chỉ nhận kết quả của lần gọi sau cùng (số liệu + trạng thái khoá sổ đúng tháng đang xem)
+  const statusSeq = useRef(0);
+  const loadSeq = useRef(0);
+
   const loadPeriodStatus = useCallback(async () => {
+    const seq = ++statusSeq.current;
     try {
       const res = await fetch(`/api/periods?year=${year}&month=${month}`);
       const data = await res.json();
+      if (seq !== statusSeq.current) return;
       setPeriodLocked(Boolean(data.isLocked));
       setPeriodLockedBy(data.lockedBy || null);
       setPeriodLockedAt(data.lockedAt || null);
@@ -41,17 +48,19 @@ export default function SummaryPage() {
   }, [year, month]);
 
   const loadSummary = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     try {
       const res = await fetch(`/api/summary?year=${year}&month=${month}`);
       const data = await res.json();
+      if (seq !== loadSeq.current) return;
       if (data.summary) {
         setRows(data.summary);
       }
     } catch (err) {
       console.error(err);
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, [year, month]);
 
@@ -304,206 +313,129 @@ export default function SummaryPage() {
     }
   };
 
-  const fmt = (n: number) => ceilMoney(n).toLocaleString('vi-VN');
-  const fmtQty = (n: number) => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 4 });
   const canLock = ['admin', 'manager', 'ketoan'].includes(user?.Role || '');
   const lastDay = new Date(year, month, 0).getDate();
-  const yearOptions = Array.from({ length: now.getFullYear() - 2024 + 2 }, (_, i) => 2024 + i);
   const negativeCount = filteredRows.filter((r) => r.TonCuoi < 0 || r.TonDau < 0).length;
+  const shownRows = negativeOnly ? filteredRows.filter((r) => r.TonCuoi < 0 || r.TonDau < 0) : filteredRows;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] text-[#1a0f07] overflow-hidden">
-      {/* Toolbar */}
-      <div className={ui.toolbarCls}>
+    <div className={pageCls}>
+      <div className={toolbarCls}>
         <div className="flex flex-wrap items-center gap-2">
+          <MonthNav
+            value={`${year}-${String(month).padStart(2, '0')}`}
+            onChange={(m) => {
+              const [y, mo] = m.split('-').map(Number);
+              setYear(y);
+              setMonth(mo);
+            }}
+          />
+          {periodLocked && (
+            <Badge tone="red" title={periodLockedBy ? `Khoá bởi ${periodLockedBy}` : undefined}>
+              Đã khoá sổ{periodLockedBy ? ` · ${periodLockedBy}` : ''}
+            </Badge>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchInput value={search} onChange={setSearch} placeholder="Mã, tên hàng, danh mục" className="w-52" />
+          <button onClick={loadSummary} title="Nạp lại" aria-label="Nạp lại" className={btnIcon}>
+            <Icon name="refresh" />
+          </button>
+          <ToolMenu
+            items={[
+              {
+                icon: periodLocked ? 'unlock' : 'lock',
+                label: periodLocked ? `Mở khoá sổ ${month}/${year}` : `Khoá sổ ${month}/${year}`,
+                hint: periodLocked ? 'Cho sửa lại chứng từ của tháng này' : 'Chặn thêm, sửa, xoá chứng từ kho và thu chi trong tháng',
+                hidden: !canLock,
+                disabled: locking || loading,
+                onClick: handleTogglePeriodLock,
+              },
+            ]}
+          />
           <button
             onClick={exportExcel}
-            disabled={filteredRows.length === 0 || exporting}
+            disabled={filteredRows.length === 0 || exporting || loading}
             className={btnPrimary}
-            title="Tổng hợp NXT + sổ chi tiết từng mặt hàng + danh sách phát sinh"
+            title="Tổng hợp, sổ chi tiết từng mặt hàng và danh sách phát sinh"
           >
-            <Icon name="download" />
-            {exporting ? 'Đang xuất...' : 'Xuất Excel'}
+            <Icon name="download" /> {exporting ? 'Đang xuất...' : 'Xuất Excel'}
           </button>
-
-          <div className="h-5 w-px bg-slate-200 mx-1" />
-
-          {/* Khoá sổ kỳ */}
-          {periodLocked ? (
-            <span
-              className="h-8 px-2.5 rounded-md bg-rose-50 text-rose-700 text-xs font-medium flex items-center gap-1.5"
-              title={periodLockedBy ? `Khoá bởi ${periodLockedBy}` : undefined}
-            >
-              <Icon name="lock" />
-              Đã khoá sổ {month}/{year}
-              {periodLockedBy && <span className="font-normal text-rose-500">· {periodLockedBy}</span>}
-            </span>
-          ) : (
-            <span className="h-8 px-2.5 rounded-md bg-slate-100 text-slate-600 text-xs flex items-center gap-1.5">
-              <Icon name="unlock" />
-              Kỳ đang mở
-            </span>
-          )}
-          {canLock && (
-            <button
-              onClick={handleTogglePeriodLock}
-              disabled={locking}
-              className={`${btnSecondary} ${periodLocked ? '' : 'hover:text-rose-700 hover:border-rose-300'}`}
-            >
-              {locking ? (periodLocked ? 'Đang mở...' : 'Đang khoá...') : periodLocked ? 'Mở khoá sổ' : `Khoá sổ ${month}/${year}`}
-            </button>
-          )}
-
-          <button onClick={loadSummary} title="Nạp lại" className={btnIcon}>
-            <span className={loading ? 'animate-spin' : ''}>
-              <Icon name="refresh" />
-            </span>
-          </button>
-        </div>
-
-        {/* Bộ lọc */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className={inputCls}>
-            {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-              <option key={m} value={m}>
-                Tháng {m}
-              </option>
-            ))}
-          </select>
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))} className={inputCls}>
-            {yearOptions.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-
-          <SearchInput value={search} onChange={setSearch} placeholder="Tìm mã, tên hàng, danh mục..." className="w-56" />
         </div>
       </div>
 
-      {/* KPI */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 px-4 md:px-5 pb-3">
-        <Kpi label="Tồn đầu kỳ" value={`${fmt(totals.tienDau)} ₫`} hint={`Ngày 01/${String(month).padStart(2, '0')}/${year}`} tone="text-slate-900" />
-        <Kpi label="Nhập trong kỳ" value={`${fmt(totals.tienNhap)} ₫`} hint="Phiếu nhập đã duyệt" tone="text-slate-900" />
-        <Kpi label="Xuất trong kỳ" value={`${fmt(totals.tienXuat)} ₫`} hint="Theo giá xuất FIFO" tone="text-slate-900" />
-        <Kpi
-          label="Tồn cuối kỳ"
-          value={`${fmt(totals.tienCuoi)} ₫`}
-          hint={
-            negativeCount > 0
-              ? `${filteredRows.length} mặt hàng · ${negativeCount} dòng tồn âm`
-              : `${filteredRows.length} mặt hàng · đến ${lastDay}/${String(month).padStart(2, '0')}/${year}`
-          }
-          tone="text-[#c8773a]"
-        />
-      </div>
+      <KpiGrid>
+        <Kpi label="Tồn đầu kỳ" value={`${fmt(totals.tienDau)} ₫`} hint={`Ngày 01/${String(month).padStart(2, '0')}/${year}`} />
+        <Kpi label="Nhập trong kỳ" value={`${fmt(totals.tienNhap)} ₫`} hint="Phiếu nhập đã duyệt" />
+        <Kpi label="Xuất trong kỳ" value={`${fmt(totals.tienXuat)} ₫`} hint="Theo giá xuất từng lô" />
+        <Kpi label="Tồn cuối kỳ" value={`${fmt(totals.tienCuoi)} ₫`} hint={`Đến ${lastDay}/${String(month).padStart(2, '0')}/${year}`} variant="warn" />
+      </KpiGrid>
 
-      {/* Bảng NXT */}
-      <div className="flex-1 overflow-auto custom-scrollbar bg-white">
-        <table className="w-full text-left text-xs border-collapse min-w-[1280px]">
-          <thead className="sticky top-0 bg-slate-50 text-slate-500 z-10 text-[11px] uppercase tracking-wide">
+      {!loading && negativeCount > 0 && (
+        <div className="shrink-0 px-4 md:px-5 py-2 bg-[#fbd9d6] text-[#8c1d16] text-[13px] flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>
+            <b>{negativeCount} mặt hàng tồn âm.</b> Thường do thiếu phiếu nhập hoặc tồn đầu kỳ khai sai.
+          </span>
+          <button className="font-bold underline underline-offset-2" onClick={() => setNegativeOnly((v) => !v)}>
+            {negativeOnly ? 'Xem tất cả' : 'Chỉ xem các mặt hàng này'}
+          </button>
+        </div>
+      )}
+
+      <div className={tableWrapCls}>
+        <table className="w-full text-left text-[13px] border-collapse min-w-[70rem]">
+          <thead className="sticky top-0 bg-white text-[#5b4a3b] z-10 text-xs">
             <tr>
-              <th rowSpan={2} className="px-3 py-2 w-10 text-center font-medium border-b border-slate-200">#</th>
-              <th rowSpan={2} className="px-3 py-2 w-24 font-medium border-b border-slate-200">Mã hàng</th>
-              <th rowSpan={2} className="px-3 py-2 font-medium border-b border-slate-200">Tên hàng</th>
-              <th rowSpan={2} className="px-3 py-2 w-14 text-center font-medium border-b border-slate-200">ĐVT</th>
-              <th rowSpan={2} className="px-3 py-2 w-24 text-right font-medium border-b border-slate-200">Đơn giá</th>
-              <th colSpan={2} className={groupTh}>Tồn đầu kỳ</th>
-              <th colSpan={2} className={groupTh}>Nhập trong kỳ</th>
-              <th colSpan={2} className={groupTh}>Xuất trong kỳ</th>
-              <th colSpan={2} className={groupTh}>Tồn cuối kỳ</th>
-              <th rowSpan={2} className="px-3 py-2 w-20 border-b border-slate-200" />
+              <th rowSpan={2} className="px-3 md:pl-5 py-2 font-bold align-bottom border-b-2 border-[#1a0f07]">Tên hàng</th>
+              <th rowSpan={2} className="px-2 py-2 w-14 font-bold align-bottom border-b-2 border-[#1a0f07]">ĐVT</th>
+              <th rowSpan={2} className="px-2 py-2 w-24 text-right font-bold align-bottom border-b-2 border-[#1a0f07]">Đơn giá</th>
+              {['Tồn đầu kỳ', 'Nhập', 'Xuất', 'Tồn cuối kỳ'].map((g) => (
+                <th key={g} colSpan={2} className="px-2 pt-2 pb-0.5 text-center font-bold border-l border-[#e6dccf]">
+                  {g}
+                </th>
+              ))}
             </tr>
-            <tr className="text-[10px]">
+            <tr>
               {['dau', 'nhap', 'xuat', 'cuoi'].map((k) => (
                 <React.Fragment key={k}>
-                  <th className={`${subTh} w-20 border-l border-slate-200`}>SL</th>
-                  <th className={`${subTh} w-28`}>Tiền</th>
+                  <th className="px-2 pb-2 w-20 text-right font-semibold border-b-2 border-b-[#1a0f07] border-l border-l-[#e6dccf]">SL</th>
+                  <th className="px-2 pb-2 w-28 text-right font-semibold border-b-2 border-[#1a0f07]">Tiền</th>
                 </React.Fragment>
               ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {loading ? (
+            {loading || shownRows.length === 0 ? (
               <tr>
-                <td colSpan={14} className="p-8 text-center text-slate-400">
-                  <div className="flex items-center justify-center gap-2">
-                    <span className="w-4 h-4 border-2 border-slate-300 border-t-[#c8773a] rounded-full animate-spin" />
-                    <span>Đang tổng hợp...</span>
-                  </div>
-                </td>
-              </tr>
-            ) : filteredRows.length === 0 ? (
-              <tr>
-                <td colSpan={14} className="p-8 text-center text-slate-400">
-                  Không có phát sinh hàng hoá trong tháng {month}/{year}.
+                <td colSpan={11} className="p-8 text-center text-slate-500">
+                  {loading ? <Spinner label="Đang tổng hợp..." /> : search ? 'Không có mặt hàng nào khớp từ khoá.' : `Tháng ${month}/${year} chưa có tồn hay phát sinh nào.`}
                 </td>
               </tr>
             ) : (
-              filteredRows.map((r, i) => (
-                <tr key={r.ProductId ?? `${r.Name}-${i}`} className="group hover:bg-slate-50 transition-colors">
-                  <td className="px-3 py-2 text-center text-slate-400">{i + 1}</td>
-                  <td className="px-3 py-2 font-mono text-slate-500">{r.Code || '—'}</td>
-                  <td className="px-3 py-2">
-                    <button
-                      onClick={() => setSelectedProductForStockCard(r.Name)}
-                      className="text-left font-medium text-slate-800 hover:text-[#c8773a] hover:underline"
-                      title="Xem thẻ kho"
-                    >
-                      {r.Name}
-                    </button>
-                    {r.Category && <div className="text-[11px] text-slate-400">{r.Category}</div>}
+              shownRows.map((r, i) => (
+                <tr key={r.ProductId ?? `${r.Name}-${i}`} className="hover:bg-slate-50">
+                  <td className="px-3 md:pl-5 py-2">
+                    <ItemName name={r.Name} code={r.Code} sub={r.Category} onClick={() => setSelectedProductForStockCard(r.Name)} title="Xem thẻ kho" />
                   </td>
-                  <td className="px-3 py-2 text-center text-slate-600">{r.Unit}</td>
-                  <td className="px-3 py-2 text-right font-mono text-slate-500">{fmt(r.DonGia)}</td>
-
-                  <QtyCell value={r.TonDau} fmtQty={fmtQty} />
-                  <td className="px-3 py-2 text-right font-mono text-slate-600">{fmt(r.TienDau)}</td>
-
-                  <QtyCell value={r.Nhap} fmtQty={fmtQty} />
-                  <td className="px-3 py-2 text-right font-mono text-slate-600">
-                    {r.TienNhap ? fmt(r.TienNhap) : <span className="text-slate-300">—</span>}
-                  </td>
-
-                  <QtyCell value={r.Xuat} fmtQty={fmtQty} />
-                  <td className="px-3 py-2 text-right font-mono text-slate-600">
-                    {r.TienXuat ? fmt(r.TienXuat) : <span className="text-slate-300">—</span>}
-                  </td>
-
-                  <QtyCell value={r.TonCuoi} fmtQty={fmtQty} strong />
-                  <td className={`px-3 py-2 text-right font-mono font-semibold ${r.TienCuoi < 0 ? 'text-rose-700' : 'text-slate-900'}`}>
-                    {fmt(r.TienCuoi)}
-                  </td>
-
-                  <td className="px-2 py-1.5 text-center">
-                    <button
-                      onClick={() => setSelectedProductForStockCard(r.Name)}
-                      className="px-2 py-0.5 rounded border border-slate-300 bg-white text-slate-600 hover:border-[#c8773a] hover:text-[#c8773a] text-[11px] font-medium opacity-70 group-hover:opacity-100 transition"
-                      title="Xem thẻ kho chi tiết từng ngày"
-                    >
-                      Thẻ kho
-                    </button>
-                  </td>
+                  <td className="px-2 py-2 text-slate-600">{r.Unit}</td>
+                  <td className="px-2 py-2 text-right tabular-nums text-slate-600">{fmt(r.DonGia)}</td>
+                  <Pair qty={r.TonDau} money={r.TienDau} />
+                  <Pair qty={r.Nhap} money={r.TienNhap} />
+                  <Pair qty={r.Xuat} money={r.TienXuat} />
+                  <Pair qty={r.TonCuoi} money={r.TienCuoi} strong />
                 </tr>
               ))
             )}
           </tbody>
-          {!loading && filteredRows.length > 0 && (
-            <tfoot className="sticky bottom-0 bg-slate-50 border-t border-slate-200">
+          {!loading && shownRows.length > 0 && !negativeOnly && (
+            <tfoot className={tfootCls}>
               <tr>
-                <td colSpan={5} className="px-3 py-2 text-right text-[11px] uppercase tracking-wide text-slate-500">
-                  Cộng {filteredRows.length} mặt hàng
-                </td>
-                <td className="border-l border-slate-200" />
-                <td className="px-3 py-2 text-right font-mono font-semibold text-slate-800">{fmt(totals.tienDau)}</td>
-                <td className="border-l border-slate-200" />
-                <td className="px-3 py-2 text-right font-mono font-semibold text-slate-800">{fmt(totals.tienNhap)}</td>
-                <td className="border-l border-slate-200" />
-                <td className="px-3 py-2 text-right font-mono font-semibold text-slate-800">{fmt(totals.tienXuat)}</td>
-                <td className="border-l border-slate-200" />
-                <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">{fmt(totals.tienCuoi)}</td>
-                <td />
+                <td colSpan={3} className={`${tdCls} md:pl-5 font-semibold`}>{fmtQty(filteredRows.length)} mặt hàng</td>
+                {[totals.tienDau, totals.tienNhap, totals.tienXuat, totals.tienCuoi].map((v, k) => (
+                  <td key={k} colSpan={2} className="px-2 py-2.5 text-right tabular-nums font-bold border-l border-[#e6dccf]">
+                    {fmt(v)}
+                  </td>
+                ))}
               </tr>
             </tfoot>
           )}
@@ -524,65 +456,16 @@ export default function SummaryPage() {
   );
 }
 
-const inputCls = ui.inputCls;
-const btnPrimary = ui.btnPrimary;
-const btnSecondary = ui.btnSecondary;
-const btnIcon = ui.btnIcon;
-const groupTh = 'px-3 pt-2 pb-1 text-center font-medium text-slate-600 border-l border-slate-200';
-const subTh = 'px-3 pb-1.5 pt-0.5 text-right font-medium border-b border-slate-200';
-
-// Ô số lượng: trống thì gạch mờ, âm tô đỏ (dữ liệu lệch — xem Đối chiếu tồn kho)
-function QtyCell({
-  value,
-  fmtQty,
-  strong,
-}: {
-  value: number;
-  fmtQty: (n: number) => string;
-  strong?: boolean;
-}) {
-  const v = Number(value) || 0;
+/** 1 cặp ô Số lượng + Tiền. Trống khi không phát sinh; số lượng âm tô đỏ (dữ liệu lệch — xem Đối chiếu tồn kho). */
+function Pair({ qty, money, strong }: { qty: number; money: number; strong?: boolean }) {
+  const v = Number(qty) || 0;
+  const bad = v < 0 ? 'bg-[#fbd9d6]/60 text-[#8c1d16] font-bold' : strong ? 'font-bold' : '';
   return (
-    <td
-      className={`px-3 py-2 text-right font-mono border-l border-slate-100 ${
-        v < 0 ? 'text-rose-700 bg-rose-50/60' : strong ? 'font-semibold text-slate-900' : 'text-slate-800'
-      }`}
-      title={v < 0 ? 'Tồn âm — dữ liệu lệch, kiểm tra ở Đối chiếu tồn kho' : undefined}
-    >
-      {v === 0 && !strong ? <span className="text-slate-300">—</span> : fmtQty(v)}
-    </td>
-  );
-}
-
-function Kpi({ label, value, hint, tone }: { label: string; value: React.ReactNode; hint: string; tone: string }) {
-  return <ui.Kpi label={label} value={value} hint={hint} tone={tone} />;
-}
-
-// Icon đơn sắc (stroke = currentColor), không dùng thư viện ngoài
-const ICON_PATHS = {
-  download: ['M12 3v12', 'M7 10l5 5 5-5', 'M4 15v5h16v-5'],
-  lock: ['M6 11h12v9H6z', 'M8 11V8a4 4 0 0 1 8 0v3'],
-  unlock: ['M6 11h12v9H6z', 'M8 11V8a4 4 0 0 1 7.5-2'],
-  refresh: ['M20 11a8 8 0 1 0-2.3 5.7', 'M20 4v7h-7'],
-  search: ['M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', 'M20 20l-4-4'],
-};
-
-function Icon({ name }: { name: keyof typeof ICON_PATHS }) {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {ICON_PATHS[name].map((d) => (
-        <path key={d} d={d} />
-      ))}
-    </svg>
+    <>
+      <td className={`px-2 py-2 text-right tabular-nums border-l border-slate-100 ${bad}`} title={v < 0 ? 'Tồn âm, kiểm tra ở Đối chiếu tồn kho' : undefined}>
+        {v === 0 && !strong ? '' : fmtQty(v)}
+      </td>
+      <td className={`px-2 py-2 text-right tabular-nums ${v < 0 ? bad : strong ? 'font-semibold' : 'text-slate-600'}`}>{!money && !strong ? '' : fmt(money)}</td>
+    </>
   );
 }

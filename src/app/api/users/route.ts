@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAllUsers, saveUser, deleteUser } from '@/services/userService';
+import { getAllUsers, saveUser, deleteUser } from '@/lib/users/userService';
 import { executeQuery, sql } from '@/lib/db';
 import { requirePermission } from '@/lib/serverAuth';
 

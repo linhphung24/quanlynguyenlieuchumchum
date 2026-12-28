@@ -162,7 +162,7 @@ class _StepScreenState extends State<StepScreen> {
         if (_step.photoPerUnit && _photos.length < _step.minPhotos) {
           showSnack(
             context,
-            'Đã chụp chiếc ${_photos.length}/${_step.minPhotos} — chụp chiếc tiếp theo'
+            'Đã chụp chiếc ${_photos.length}/${_step.minPhotos}, chụp chiếc tiếp theo'
             '${_canPartial ? ' (chưa đủ bánh: bấm huỷ ở camera rồi "Bàn giao trước")' : ''}',
           );
           await _camera();
@@ -223,7 +223,7 @@ class _StepScreenState extends State<StepScreen> {
     List<num>? counted;
     if (_step.countStock) {
       if (_countLeft > 0) {
-        showSnack(context, 'Còn $_countLeft món chưa kiểm — tick "Khớp" hoặc nhập số thực tế', error: true);
+        showSnack(context, 'Còn $_countLeft món chưa kiểm, tick "Khớp" hoặc nhập số thực tế', error: true);
         return;
       }
       final vals = <num>[];
@@ -240,7 +240,7 @@ class _StepScreenState extends State<StepScreen> {
           if (vals[i] != t.items[i].qty) i,
       ];
       if (diffs.isNotEmpty && _note.text.trim().isEmpty) {
-        showSnack(context, 'Có ${diffs.length} món lệch số — ghi lý do lệch ở ô Ghi chú', error: true);
+        showSnack(context, 'Có ${diffs.length} món lệch số, ghi lý do lệch ở ô Ghi chú', error: true);
         return;
       }
       final ok = await showDialog<bool>(
@@ -306,7 +306,7 @@ class _StepScreenState extends State<StepScreen> {
       }
       // Chuyển hàng: nhận khác số gửi = báo cáo lệch gửi quản lý → bắt buộc lý do
       if (transfer && mismatch && _note.text.trim().isEmpty) {
-        showSnack(context, 'Số nhận khác số gửi — ghi lý do lệch ở ô ghi chú (báo cáo gửi quản lý)', error: true);
+        showSnack(context, 'Số nhận khác số gửi, ghi lý do lệch ở ô ghi chú (báo cáo gửi quản lý)', error: true);
         return;
       }
       final ok = await showDialog<bool>(
@@ -332,7 +332,7 @@ class _StepScreenState extends State<StepScreen> {
                           '${_num(vals[i])} ${items[i].unit ?? ''}',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: vals[i] != items[i].qty ? Color(Brand.warn) : Colors.black87,
+                            color: vals[i] != items[i].qty ? Color(Brand.warn) : Color(Brand.brown),
                           ),
                         ),
                       ],
@@ -352,7 +352,7 @@ class _StepScreenState extends State<StepScreen> {
                       ? (mismatch
                             ? 'Kho cửa hàng được cộng đúng số thực nhận. Phiếu được đánh dấu LỆCH và báo quản lý xử lý.'
                             : 'Kho cửa hàng được cộng đúng số đã nhận.')
-                      : 'Bấm Xác nhận là hoàn tất — hệ thống tự lập phiếu xuất kho nguyên liệu, chờ kế toán duyệt.',
+                      : 'Bấm Xác nhận là hoàn tất, hệ thống tự lập phiếu xuất kho nguyên liệu, chờ kế toán duyệt.',
                   style: const TextStyle(fontSize: 13, color: Color(Brand.muted)),
                 ),
               ],
@@ -415,7 +415,7 @@ class _StepScreenState extends State<StepScreen> {
       if (split != null) {
         showSnack(
           context,
-          'Đã bàn giao ${photos.length} chiếc — ${split['units']} chiếc còn lại ở việc ${split['code']}',
+          'Đã bàn giao ${photos.length} chiếc, ${split['units']} chiếc còn lại ở việc ${split['code']}',
         );
       }
       Navigator.of(context).pop(
@@ -445,7 +445,7 @@ class _StepScreenState extends State<StepScreen> {
         Icon(icon, size: 18, color: color ?? Color(Brand.muted)),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(text, style: TextStyle(color: color ?? Colors.black87)),
+          child: Text(text, style: TextStyle(color: color ?? Color(Brand.brown))),
         ),
       ],
     ),
@@ -488,7 +488,7 @@ class _StepScreenState extends State<StepScreen> {
                 Icons.send_outlined,
                 t.hasThread
                     ? 'Ảnh sẽ tự gửi vào hội thoại của khách để khách xem và chốt'
-                    : 'Đơn không gắn hội thoại chat — cần gửi ảnh cho khách thủ công',
+                    : 'Đơn không gắn hội thoại chat, cần gửi ảnh cho khách thủ công',
               ),
             if (_step.stock != 'none')
               _info(
@@ -500,7 +500,7 @@ class _StepScreenState extends State<StepScreen> {
                 Icons.photo_camera_outlined,
                 'Chụp riêng TỪNG chiếc: ${_step.minPhotos} bánh = ${_step.minPhotos} ảnh (đã chụp ${_photos.length}). '
                 'Mỗi ảnh hiện lên web để khách chọn đúng chiếc.'
-                '${_canPartial ? ' Chưa xong đủ bánh thì chụp số đã xong rồi bấm "Bàn giao trước" — phần còn lại tự tách thành việc mới.' : ''}',
+                '${_canPartial ? ' Chưa xong đủ bánh thì chụp số đã xong rồi bấm "Bàn giao trước", phần còn lại tự tách thành việc mới.' : ''}',
                 color: _photos.length < _step.minPhotos ? const Color(Brand.orange) : Color(Brand.good),
               ),
             if (_step.countStock) ...[
@@ -605,7 +605,9 @@ class _StepScreenState extends State<StepScreen> {
                             suffixText: t.items[i].unit,
                             enabledBorder: OutlineInputBorder(
                               borderSide: BorderSide(
-                                color: _parse(_recv[i].text) != t.items[i].qty ? Color(Brand.orange) : Colors.black26,
+                                color: _parse(_recv[i].text) != t.items[i].qty
+                                    ? Color(Brand.orange)
+                                    : Color(Brand.faint),
                               ),
                             ),
                           ),
@@ -774,7 +776,10 @@ class _StepScreenState extends State<StepScreen> {
             child: Text(
               '${_num(it.qty)}${(it.unit ?? '').isEmpty ? '' : ' ${it.unit}'}',
               textAlign: TextAlign.right,
-              style: TextStyle(fontWeight: FontWeight.w600, color: it.qty < 0 ? Color(Brand.danger) : Colors.black87),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: it.qty < 0 ? Color(Brand.danger) : Color(Brand.brown),
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -791,7 +796,7 @@ class _StepScreenState extends State<StepScreen> {
                 hintText: '—',
                 border: const OutlineInputBorder(),
                 enabledBorder: OutlineInputBorder(
-                  borderSide: BorderSide(color: diff != null ? Color(Brand.dangerMid) : Colors.black26),
+                  borderSide: BorderSide(color: diff != null ? Color(Brand.dangerMid) : Color(Brand.faint)),
                 ),
               ),
             ),
@@ -823,8 +828,8 @@ class _StepScreenState extends State<StepScreen> {
           bottom: 4,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(color: Color(Brand.muted), borderRadius: BorderRadius.circular(8)),
-            child: Text('Chiếc ${i + 1}', style: const TextStyle(color: Colors.white, fontSize: 11)),
+            decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(8)),
+            child: Text('Chiếc ${i + 1}', style: const TextStyle(color: Colors.white, fontSize: 12)),
           ),
         ),
       if (!_sending)
@@ -835,7 +840,7 @@ class _StepScreenState extends State<StepScreen> {
             onTap: () => setState(() => _photos.removeAt(i)),
             child: Container(
               padding: const EdgeInsets.all(3),
-              decoration: const BoxDecoration(color: Color(Brand.muted), shape: BoxShape.circle),
+              decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
               child: const Icon(Icons.close, size: 16, color: Colors.white),
             ),
           ),
@@ -881,7 +886,7 @@ class _StepScreenState extends State<StepScreen> {
         children: [
           Icon(Icons.add_a_photo_outlined, color: Color(Brand.orange), size: 30),
           SizedBox(height: 4),
-          Text('Thêm ảnh', style: TextStyle(color: Color(Brand.orange), fontSize: 12)),
+          Text('Thêm ảnh', style: TextStyle(color: Color(Brand.link), fontSize: 12)),
         ],
       ),
     ),

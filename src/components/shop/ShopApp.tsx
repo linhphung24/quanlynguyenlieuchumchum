@@ -1,6 +1,8 @@
 'use client';
 
 import LegalFooter from './LegalFooter';
+import ConsentBox from './ConsentBox';
+import { CONSENT_REQUIRED } from '@/lib/shop/consent';
 import { ShopLogo } from './ShopLogo';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -286,9 +288,13 @@ export default function ShopApp() {
 
   if (!shop && !loadError) {
     return (
-      <div className="min-h-[100dvh] flex items-center justify-center text-sm text-[#8a7a6b]">
-        <span className="h-4 w-4 mr-2 rounded-full border-2 border-[#c8773a] border-t-transparent animate-spin" /> Đang tải...
-      </div>
+      <>
+        <div className="min-h-[100dvh] flex items-center justify-center text-sm text-[#8a7a6b]">
+          <span className="h-4 w-4 mr-2 rounded-full border-2 border-[#c8773a] border-t-transparent animate-spin" /> Đang tải...
+        </div>
+        {/* Có sẵn trong HTML gốc: thông tin doanh nghiệp + link chính sách */}
+        <LegalFooter />
+      </>
     );
   }
 
@@ -315,8 +321,8 @@ export default function ShopApp() {
             <a href={`${base}/dat-banh`} className="flex h-10 px-3 sm:px-4 items-center gap-2 rounded-full text-sm text-[#5c4a3a] hover:bg-[#f3ebdf]" aria-label="Đặt bánh theo mẫu">
               <SIcon name="cake" size={17} /> <span className="hidden md:inline">Đặt bánh theo mẫu</span>
             </a>
-            <a href={`${base}/tai-khoan`} className="h-10 w-10 flex items-center justify-center rounded-full text-[#5c4a3a] hover:bg-[#f3ebdf]" aria-label="Tài khoản" title="Tài khoản">
-              <SIcon name="user" size={18} />
+            <a href={`${base}/tai-khoan`} className="h-10 px-3 sm:px-4 flex items-center gap-2 rounded-full text-sm text-[#5c4a3a] hover:bg-[#f3ebdf]" aria-label="Tài khoản">
+              <SIcon name="user" size={17} /> <span className="hidden md:inline">Tài khoản</span>
             </a>
             <a href={`${base}/don-hang`} className="hidden sm:flex h-10 px-4 items-center gap-2 rounded-full text-sm text-[#5c4a3a] hover:bg-[#f3ebdf]">
               <SIcon name="receipt" size={17} /> Tra cứu đơn
@@ -327,7 +333,7 @@ export default function ShopApp() {
             <button onClick={openCart} className="relative h-10 pl-3 pr-4 flex items-center gap-2 rounded-full bg-[#1a0f07] text-white text-sm font-medium hover:bg-[#3d2a1c] transition-colors">
               <SIcon name="bag" size={18} />
               <span className="hidden sm:inline">Giỏ hàng</span>
-              <span className="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-[#c8773a] text-[11px] leading-5 text-center tabular-nums">{count}</span>
+              <span className="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-white text-[#1a0f07] font-semibold text-xs leading-5 text-center tabular-nums">{count}</span>
             </button>
           </div>
         </div>
@@ -335,8 +341,7 @@ export default function ShopApp() {
 
       {/* Hero */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-6">
-        <p className="text-[11px] uppercase tracking-[0.25em] text-[#c8773a] font-semibold mb-3">Đặt bánh online</p>
-        <h1 className={`${SERIF} text-3xl sm:text-5xl font-semibold leading-[1.08] tracking-tight max-w-3xl`}>{shop.tagline || shop.name}</h1>
+        <h1 className={`${SERIF} text-3xl sm:text-5xl font-semibold leading-[1.08] tracking-tight max-w-3xl`}>{(shop.tagline || shop.name).replace(/\s+[—–]\s+/g, ', ')}</h1>
         <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[#5c4a3a]">
           <span className="flex items-center gap-2">
             <SIcon name="clock" size={16} className="text-[#c8773a]" /> Nhận hàng {shop.openTime} – {shop.closeTime}
@@ -389,7 +394,7 @@ export default function ShopApp() {
                 </nav>
               )}
               <label className="relative flex-1 min-w-[10rem] sm:max-w-xs sm:ml-auto">
-                <SIcon name="search" size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#a8988a]" />
+                <SIcon name="search" size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7a6a5b]" />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -405,7 +410,7 @@ export default function ShopApp() {
           </div>
 
           {loadError && (
-            <p className="max-w-6xl mx-auto px-4 sm:px-6 mt-4 text-xs text-[#a8988a]">
+            <p className="max-w-6xl mx-auto px-4 sm:px-6 mt-4 text-xs text-[#7a6a5b]">
               Không cập nhật được số lượng mới nhất.{' '}
               <button className="underline" onClick={load}>
                 Thử lại
@@ -417,10 +422,10 @@ export default function ShopApp() {
           {cakeCat && (
             <section id="banh-gato" className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 scroll-mt-32">
               <h2 className={`${SERIF} text-3xl sm:text-4xl font-semibold tracking-tight`}>Bánh gato</h2>
-              <p className="mt-1 text-sm text-[#5c4a3a]">Ảnh chụp thật từng chiếc đang có tại tiệm — chọn đúng chiếc bạn thích.</p>
+              <p className="mt-1 text-sm text-[#5c4a3a]">Ảnh chụp thật từng chiếc đang có tại tiệm. Chọn đúng chiếc bạn thích.</p>
               {tiers.length === 0 ? (
                 <div className="mt-5 rounded-2xl border border-dashed border-[#d9cbb8] bg-white/60 px-5 py-8 text-center text-sm text-[#5c4a3a]">
-                  {q ? 'Không có bánh gato phù hợp.' : 'Hiện chưa có bánh gato bày sẵn — tiệm cập nhật ảnh ngay khi bánh ra lò.'}
+                  {q ? 'Không có bánh gato phù hợp.' : 'Hiện chưa có bánh gato bày sẵn. Tiệm cập nhật ảnh ngay khi bánh ra lò.'}
                   {shop.phone && (
                     <span className="block mt-1">
                       Đặt bánh theo mẫu / theo size: gọi{' '}
@@ -450,7 +455,7 @@ export default function ShopApp() {
                           }`}
                         >
                           {price ? `Bánh ${tierLabel(price)}` : 'Tất cả'}
-                          <span className={`ml-1.5 text-xs tabular-nums ${on ? 'text-white/70' : 'text-[#a8988a]'}`}>{n}</span>
+                          <span className={`ml-1.5 text-xs tabular-nums ${on ? 'text-white/70' : 'text-[#7a6a5b]'}`}>{n}</span>
                         </button>
                       );
                     })}
@@ -694,9 +699,9 @@ function ProductCard({ p, qty, limit, onOpen, onQty }: { p: ShopProduct; qty: nu
       <button type="button" onClick={onOpen} className="block w-full text-left">
         <div className={`relative aspect-[4/5] rounded-2xl overflow-hidden bg-[#f3ebdf] ${soldOut ? 'grayscale opacity-60' : ''}`}>
           <ProductImage p={byUnit && !p.imageUrl ? { name: p.name, imageUrl: p.units![0].photoUrl } : p} className="transition-transform duration-500 group-hover:scale-[1.03]" />
-          {soldOut && <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-[11px] font-medium">Hết hàng</span>}
+          {soldOut && <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-medium">Hết hàng</span>}
           {byUnit && (
-            <span className="absolute left-3 bottom-3 rounded-full bg-white/90 px-3 py-1 text-[11px] font-medium">
+            <span className="absolute left-3 bottom-3 rounded-full bg-white/90 px-3 py-1 text-xs font-medium">
               {p.units!.length} chiếc · chọn theo ảnh{qty ? ` · đã chọn ${qty}` : ''}
             </span>
           )}
@@ -709,7 +714,7 @@ function ProductCard({ p, qty, limit, onOpen, onQty }: { p: ShopProduct; qty: nu
           </button>
           <p className="mt-1 text-sm font-semibold tabular-nums">
             {vnd(p.price)}
-            {p.unit && <span className="font-normal text-[#a8988a]"> / {p.unit}</span>}
+            {p.unit && <span className="font-normal text-[#7a6a5b]"> / {p.unit}</span>}
           </p>
           <p className="mt-0.5 text-xs">
             <StockHint p={p} />
@@ -719,7 +724,7 @@ function ProductCard({ p, qty, limit, onOpen, onQty }: { p: ShopProduct; qty: nu
           <button
             type="button"
             onClick={() => (byUnit ? onOpen() : onQty(1))}
-            className="shrink-0 h-9 w-9 rounded-full bg-[#1a0f07] text-white flex items-center justify-center hover:bg-[#c8773a] transition-colors"
+            className="shrink-0 h-9 w-9 rounded-full bg-[#1a0f07] text-white flex items-center justify-center hover:bg-[#3d2a1c] transition-colors"
             aria-label={`Thêm ${p.name} vào giỏ`}
           >
             <SIcon name="plus" size={18} />
@@ -760,10 +765,10 @@ function CakeUnitCard({
         className={`relative block w-full aspect-[4/5] rounded-2xl overflow-hidden bg-[#f3ebdf] ring-2 ring-offset-2 ring-offset-[#fbf8f3] ${selected ? 'ring-[#c8773a]' : 'ring-transparent'}`}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={unit.photoUrl} alt={`${p.name} — chiếc ${index}`} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
-        <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold tabular-nums">#{index}</span>
+        <img src={unit.photoUrl} alt={`${p.name}, chiếc ${index}`} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+        <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold tabular-nums">#{index}</span>
         {selected && (
-          <span className="absolute right-3 top-3 h-7 w-7 rounded-full bg-[#c8773a] text-white flex items-center justify-center">
+          <span className="absolute right-3 top-3 h-7 w-7 rounded-full bg-[#1a0f07] text-white flex items-center justify-center">
             <SIcon name="check" size={16} />
           </span>
         )}
@@ -777,7 +782,7 @@ function CakeUnitCard({
           type="button"
           onClick={onToggle}
           className={`shrink-0 h-9 px-3.5 rounded-full text-sm font-medium text-white transition-colors ${
-            selected ? 'bg-[#c8773a] hover:bg-[#b0652d]' : 'bg-[#1a0f07] hover:bg-[#c8773a]'
+            selected ? 'bg-[#8a4f22] hover:bg-[#6b3a10]' : 'bg-[#1a0f07] hover:bg-[#3d2a1c]'
           }`}
           aria-pressed={selected}
         >
@@ -819,11 +824,11 @@ function UnitSheet({
           </button>
         </div>
         <div className="flex-1 p-6 md:p-8 flex flex-col overflow-y-auto">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-[#c8773a] font-semibold">Bánh {tierLabel(p.price)}</p>
+          <p className="text-sm text-[#5c4a3a]">Bánh {tierLabel(p.price)}</p>
           <h2 className={`${SERIF} mt-2 text-2xl font-semibold leading-tight`}>{p.name}</h2>
           <p className="mt-3 text-lg font-semibold tabular-nums">{vnd(p.price)}</p>
           {p.description && <p className="mt-4 text-sm leading-relaxed text-[#5c4a3a] whitespace-pre-line">{p.description}</p>}
-          <p className="mt-4 text-xs text-[#a8988a]">Ảnh chụp thật chiếc bánh này tại tiệm — bạn nhận đúng chiếc đã chọn.</p>
+          <p className="mt-4 text-xs text-[#7a6a5b]">Ảnh chụp thật chiếc bánh này tại tiệm. Bạn nhận đúng chiếc đã chọn.</p>
           <div className="flex-1" />
           <button
             onClick={() => {
@@ -884,11 +889,11 @@ function ProductSheet({
           </button>
         </div>
         <div className="flex-1 p-6 md:p-8 flex flex-col overflow-y-auto">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-[#c8773a] font-semibold">{p.category}</p>
+          <p className="text-sm text-[#5c4a3a]">{p.category}</p>
           <h2 className={`${SERIF} mt-2 text-3xl font-semibold leading-tight`}>{p.name}</h2>
           <p className="mt-3 text-lg font-semibold tabular-nums">
             {vnd(p.price)}
-            {p.unit && <span className="text-sm font-normal text-[#a8988a]"> / {p.unit}</span>}
+            {p.unit && <span className="text-sm font-normal text-[#7a6a5b]"> / {p.unit}</span>}
           </p>
           <p className="mt-1 text-sm">
             <StockHint p={p} />
@@ -896,7 +901,7 @@ function ProductSheet({
           {p.description && <p className="mt-5 text-sm leading-relaxed text-[#5c4a3a] whitespace-pre-line">{p.description}</p>}
           {units.length > 0 && (
             <div className="mt-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8a7a6b] mb-2">
+              <p className="text-sm font-semibold text-[#1a0f07] mb-2">
                 Chọn chiếc bánh bạn thích ({units.length} chiếc đang bày)
               </p>
               <div className="grid grid-cols-3 gap-2">
@@ -916,10 +921,10 @@ function ProductSheet({
                       aria-label={`Chiếc ${i + 1}`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={u.photoUrl} alt={`${p.name} — chiếc ${i + 1}`} loading="lazy" className="h-full w-full object-cover" />
+                      <img src={u.photoUrl} alt={`${p.name}, chiếc ${i + 1}`} loading="lazy" className="h-full w-full object-cover" />
                       <span
-                        className={`absolute right-1.5 top-1.5 h-6 w-6 rounded-full flex items-center justify-center text-[11px] font-semibold ${
-                          on ? 'bg-[#c8773a] text-white' : 'bg-white/90 text-[#1a0f07]'
+                        className={`absolute right-1.5 top-1.5 h-6 w-6 rounded-full flex items-center justify-center text-xs font-semibold ${
+                          on ? 'bg-[#1a0f07] text-white' : 'bg-white/90 text-[#1a0f07]'
                         }`}
                       >
                         {on ? <SIcon name="check" size={14} /> : i + 1}
@@ -928,13 +933,13 @@ function ProductSheet({
                   );
                 })}
               </div>
-              <p className="mt-2 text-xs text-[#a8988a]">Ảnh chụp thật từng chiếc tại tiệm — bạn nhận đúng chiếc đã chọn.</p>
+              <p className="mt-2 text-xs text-[#7a6a5b]">Ảnh chụp thật từng chiếc tại tiệm. Bạn nhận đúng chiếc đã chọn.</p>
             </div>
           )}
           <div className="flex-1" />
           {units.length > 0 ? (
             <button onClick={onClose} className="mt-8 h-12 rounded-full bg-[#1a0f07] text-white text-sm font-semibold hover:bg-[#3d2a1c] transition-colors">
-              {picked ? `Đã chọn ${picked} chiếc · ${vnd(picked * p.price)} — Xong` : 'Đóng'}
+              {picked ? `Xong, ${picked} chiếc · ${vnd(picked * p.price)}` : 'Đóng'}
             </button>
           ) : soldOut ? (
             <p className="mt-8 text-sm text-[#8a7a6b]">Món này tạm hết, tiệm sẽ cập nhật khi có mẻ mới.</p>
@@ -946,7 +951,7 @@ function ProductSheet({
               </button>
             </div>
           )}
-          {!soldOut && !units.length && limit < p.available && <p className="mt-2 text-xs text-[#a8988a]">Tối đa {limit} / đơn</p>}
+          {!soldOut && !units.length && limit < p.available && <p className="mt-2 text-xs text-[#7a6a5b]">Tối đa {limit} / đơn</p>}
         </div>
       </div>
     </div>
@@ -1035,7 +1040,7 @@ function CartView({
         {notice && (
           <div className="mt-4 rounded-2xl bg-[#f3ebdf] px-4 py-3 text-sm text-[#5c4a3a] flex gap-3">
             <span className="flex-1">{notice}</span>
-            <button onClick={onDismissNotice} aria-label="Ẩn" className="text-[#a8988a] hover:text-[#1a0f07]">
+            <button onClick={onDismissNotice} aria-label="Ẩn" className="text-[#7a6a5b] hover:text-[#1a0f07]">
               <SIcon name="x" size={16} />
             </button>
           </div>
@@ -1058,7 +1063,7 @@ function CartView({
                 <div className="flex-1 min-w-0 flex flex-col">
                   <div className="flex justify-between gap-2">
                     <p className="text-sm font-medium leading-snug">{p.name}</p>
-                    <button onClick={() => (unit ? onRemoveUnit(unit.id) : onQty(p, 0))} className="text-[#a8988a] hover:text-[#b4483a] h-6 w-6 -mr-1 flex items-center justify-center shrink-0" aria-label="Bỏ khỏi giỏ">
+                    <button onClick={() => (unit ? onRemoveUnit(unit.id) : onQty(p, 0))} className="text-[#7a6a5b] hover:text-[#b4483a] h-6 w-6 -mr-1 flex items-center justify-center shrink-0" aria-label="Bỏ khỏi giỏ">
                       <SIcon name="x" size={15} />
                     </button>
                   </div>
@@ -1122,6 +1127,8 @@ function CheckoutView({
   const [cakeMessage, setCakeMessage] = useState('');
   const payMode = shop.payMode || 'cod';
   const [payMethod, setPayMethod] = useState<'cod' | 'transfer'>(payMode === 'cod' ? 'cod' : 'transfer');
+  const base = useShopBase();
+  const [agree, setAgree] = useState(false);
   const [hp, setHp] = useState(''); // ô ẩn chống bot
   const [dayKey, setDayKey] = useState('');
   const [slot, setSlot] = useState('');
@@ -1157,6 +1164,7 @@ function CheckoutView({
     if (!/^(\+?84|0)\d{9}$/.test(phone.replace(/[\s.-]/g, ''))) return setError('Số điện thoại chưa đúng');
     if (method === 'delivery' && address.trim().length < 6) return setError('Vui lòng nhập địa chỉ giao hàng');
     if (!slot) return setError('Vui lòng chọn giờ nhận hàng');
+    if (!agree) return setError(CONSENT_REQUIRED);
     setSending(true);
     try {
       const res = await fetch('/api/shop/orders', {
@@ -1172,6 +1180,7 @@ function CheckoutView({
           cakeMessage,
           payMethod,
           website: hp,
+          agree,
           items: lines.map((l) => (l.unit ? { id: l.p.id, unitId: l.unit.id } : { id: l.p.id, qty: l.qty })),
         }),
       });
@@ -1200,7 +1209,7 @@ function CheckoutView({
         </div>
 
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8a7a6b] mb-3">Hình thức nhận</p>
+          <p className="text-sm font-semibold text-[#1a0f07] mb-3">Hình thức nhận</p>
           <div className="grid grid-cols-2 gap-2">
             {(['pickup', 'delivery'] as const).map((m) => {
               const disabled = m === 'delivery' && !shop.allowDelivery;
@@ -1238,7 +1247,7 @@ function CheckoutView({
         </div>
 
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8a7a6b] mb-3">{method === 'delivery' ? 'Giờ giao' : 'Giờ đến lấy'}</p>
+          <p className="text-sm font-semibold text-[#1a0f07] mb-3">{method === 'delivery' ? 'Giờ giao' : 'Giờ đến lấy'}</p>
           {days.length === 0 ? (
             <p className="text-sm text-[#8a7a6b]">Hiện chưa có giờ nhận phù hợp, vui lòng gọi tiệm.</p>
           ) : (
@@ -1265,7 +1274,7 @@ function CheckoutView({
                     type="button"
                     onClick={() => setSlot(s.iso)}
                     className={`h-10 rounded-lg border text-sm tabular-nums transition-colors ${
-                      slot === s.iso ? 'border-[#c8773a] bg-[#c8773a] text-white font-semibold' : 'border-[#ece4d8] bg-white hover:border-[#c8a27c]'
+                      slot === s.iso ? 'border-[#1a0f07] bg-[#1a0f07] text-white font-semibold' : 'border-[#ece4d8] bg-white hover:border-[#c8a27c]'
                     }`}
                   >
                     {s.label}
@@ -1277,7 +1286,7 @@ function CheckoutView({
         </div>
 
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8a7a6b] mb-3">Chữ viết trên bánh</p>
+          <p className="text-sm font-semibold text-[#1a0f07] mb-3">Chữ viết trên bánh</p>
           <input
             className={inputCls}
             placeholder="Vd: Happy Birthday Mẹ (để trống nếu không viết)"
@@ -1320,7 +1329,7 @@ function CheckoutView({
 
         {payMode !== 'cod' && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8a7a6b] mb-3">Thanh toán</p>
+            <p className="text-sm font-semibold text-[#1a0f07] mb-3">Thanh toán</p>
             <div className={`grid gap-2 ${payMode === 'both' ? 'grid-cols-2' : 'grid-cols-1'}`}>
               {(payMode === 'both' ? (['transfer', 'cod'] as const) : (['transfer'] as const)).map((m) => (
                 <button
@@ -1338,7 +1347,7 @@ function CheckoutView({
             </div>
             {payMethod === 'transfer' && (
               <p className="mt-2 text-xs text-[#8a7a6b]">
-                Sau khi đặt, quét mã QR bằng app ngân hàng — đơn tự xác nhận khi tiệm nhận được tiền
+                Sau khi đặt, quét mã QR bằng app ngân hàng. Đơn tự xác nhận khi tiệm nhận được tiền
                 {shop.payTimeoutMinutes ? ` (giữ đơn ${shop.payTimeoutMinutes} phút)` : ''}.
                 {method === 'delivery' && !shop.shippingFee ? ' Phí giao hàng trả khi nhận.' : ''}
               </p>
@@ -1348,8 +1357,9 @@ function CheckoutView({
       </div>
 
       <div className="border-t border-[#ece4d8] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-3 shrink-0">
+        <ConsentBox kind="order" base={base} checked={agree} onChange={setAgree} />
         {error && <p className="text-sm text-[#b4483a]">{error}</p>}
-        <button type="submit" disabled={sending || !lines.length} className="w-full h-12 rounded-full bg-[#c8773a] text-white text-sm font-semibold hover:bg-[#b0652d] disabled:opacity-50">
+        <button type="submit" disabled={sending || !lines.length} className="w-full h-12 rounded-full bg-[#1a0f07] text-white text-sm font-semibold hover:bg-[#3a2616] disabled:opacity-50">
           {sending ? 'Đang gửi đơn...' : payMethod === 'transfer' ? `Đặt hàng & thanh toán · ${vnd(total)}` : `Đặt hàng · ${vnd(total)}`}
         </button>
       </div>
@@ -1383,7 +1393,7 @@ function DoneView({ placed, shop, onClose }: { placed: Placed; shop: ShopInfo; o
           </div>
         )}
         <div className="mt-8 rounded-2xl bg-white border border-[#ece4d8] p-5">
-          <p className="text-xs uppercase tracking-[0.2em] text-[#8a7a6b]">Mã đơn</p>
+          <p className="text-sm text-[#5c4a3a]">Mã đơn</p>
           <p className="mt-1 text-2xl font-semibold tracking-wide tabular-nums">{placed.code}</p>
           <p className="mt-2 text-sm text-[#5c4a3a]">Tổng cộng {vnd(placed.total)}</p>
         </div>

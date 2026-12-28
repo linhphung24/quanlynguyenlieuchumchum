@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAllBatches } from '@/services/fifoBatchService';
+import { getAllBatches } from '@/lib/services/fifoBatchService';
 
 export async function GET(req: NextRequest) {
   try {

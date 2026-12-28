@@ -184,7 +184,7 @@ export function HrMobileDevicesTab({ canEdit }: { canEdit: boolean }) {
                     <div className="flex items-center gap-1.5">
                       <Icon name="phone" /> {d.DeviceName || '—'}
                     </div>
-                    <div className="text-[11px] text-[#7a6656]">{PLATFORM[d.Platform] || d.Platform}</div>
+                    <div className="text-xs text-[#7a6656]">{PLATFORM[d.Platform] || d.Platform}</div>
                   </td>
                   <td className={tdCls}>
                     <code className="text-xs bg-[#f4efe8] px-1.5 py-0.5 rounded select-all">{d.DeviceId}</code>
@@ -201,7 +201,7 @@ export function HrMobileDevicesTab({ canEdit }: { canEdit: boolean }) {
                   <td className={tdCls}>
                     <Badge tone={STATUS[d.Status].tone}>{STATUS[d.Status].label}</Badge>
                     {d.DecidedBy && (
-                      <div className="text-[11px] text-[#7a6656] mt-0.5">
+                      <div className="text-xs text-[#7a6656] mt-0.5">
                         {d.DecidedBy} · {fmtDT(d.DecidedAt)}
                         {d.Note ? ` · ${d.Note}` : ''}
                       </div>

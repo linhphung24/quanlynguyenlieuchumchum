@@ -40,7 +40,7 @@ export default function ManualInvoiceModal({ vatRate, onClose, onDone }: { vatRa
 
   const submit = async () => {
     if (!parsed.length) return toast('Nhập ít nhất 1 dòng hàng có tên và số lượng', 'error');
-    if (!confirm(`Phát hành hóa đơn ${fmtMoney(total)} đ? Hóa đơn đã phát hành không sửa được.`)) return;
+    if (!confirm(`Phát hành hóa đơn ${fmtMoney(total)} ₫? Hóa đơn đã phát hành không sửa được.`)) return;
     setBusy(true);
     try {
       const r = await einvoiceApi<{ invoice: EInvoice }>('/api/einvoices', { method: 'POST', body: { source: 'manual', code, lines: parsed, buyer } });
@@ -57,7 +57,7 @@ export default function ManualInvoiceModal({ vatRate, onClose, onDone }: { vatRa
   return (
     <Modal
       title="Lập hóa đơn"
-      subtitle="Cho đơn sỉ / khách mua ngoài POS và chat — đơn giá đã gồm thuế"
+      subtitle="Cho đơn sỉ và khách mua ngoài quầy. Đơn giá đã gồm thuế"
       onClose={onClose}
       width="max-w-3xl"
       footer={
@@ -66,36 +66,36 @@ export default function ManualInvoiceModal({ vatRate, onClose, onDone }: { vatRa
             Đóng
           </button>
           <button className={btnPrimary} onClick={submit} disabled={busy || !parsed.length}>
-            <Icon name="send" /> {busy ? 'Đang phát hành...' : `Phát hành ${fmtMoney(total)} đ`}
+            <Icon name="send" /> {busy ? 'Đang phát hành...' : `Phát hành ${fmtMoney(total)} ₫`}
           </button>
         </>
       }
     >
-      <div className="p-5 space-y-5 text-xs">
-        <div className="w-60">
-          <label className={labelCls}>Mã đơn / ghi chú tham chiếu</label>
-          <input className={fieldCls} value={code} onChange={(e) => setCode(e.target.value)} placeholder="vd đơn sỉ 25/11" />
+      <div className="p-4 md:p-5 space-y-5 text-[13px]">
+        <div className="sm:w-60">
+          <label className={labelCls}>Mã đơn hoặc ghi chú</label>
+          <input className={fieldCls} value={code} onChange={(e) => setCode(e.target.value)} placeholder="VD: đơn sỉ 25/11" />
         </div>
 
         <div>
-          <p className="font-semibold text-slate-700 mb-2">Hàng hóa</p>
-          <div className="space-y-1.5">
-            <div className="hidden sm:grid grid-cols-[1fr_80px_70px_110px_100px_28px] gap-2 text-[10px] uppercase text-slate-500">
+          <h3 className="font-extrabold mb-2">Hàng hóa</h3>
+          <div className="divide-y divide-slate-100 sm:divide-y-0">
+            <div className="hidden sm:grid grid-cols-[1fr_80px_70px_110px_110px_32px] gap-2 text-xs font-semibold text-[#5b4a3b] pb-1.5 border-b border-[#ddd0c1]">
               <span>Tên hàng</span>
               <span>ĐVT</span>
               <span className="text-right">SL</span>
-              <span className="text-right">Đơn giá (gồm thuế)</span>
+              <span className="text-right">Đơn giá</span>
               <span className="text-right">Thành tiền</span>
               <span />
             </div>
             {lines.map((l, i) => (
-              <div key={i} className="grid grid-cols-[1fr_80px_70px_110px_100px_28px] gap-2 items-center">
-                <input className={fieldCls} value={l.name} onChange={(e) => setLine(i, 'name', e.target.value)} placeholder="Tên hàng" />
-                <input className={fieldCls} value={l.unit} onChange={(e) => setLine(i, 'unit', e.target.value)} />
-                <input className={`${fieldCls} text-right`} value={l.qty} onChange={(e) => setLine(i, 'qty', e.target.value)} inputMode="decimal" />
-                <input className={`${fieldCls} text-right`} value={l.price} onChange={(e) => setLine(i, 'price', e.target.value)} inputMode="numeric" />
-                <span className="text-right font-mono">{fmtMoney(Math.round((Number(l.qty.replace(',', '.')) || 0) * (Number(l.price.replace(/[.\s]/g, '')) || 0)))}</span>
-                <button className={rowIconBtnDanger} onClick={() => setLines((p) => (p.length > 1 ? p.filter((_, j) => j !== i) : [emptyLine()]))} title="Xoá dòng">
+              <div key={i} className="grid grid-cols-3 sm:grid-cols-[1fr_80px_70px_110px_110px_32px] gap-2 items-center py-3 sm:py-1">
+                <input className={`${fieldCls} col-span-3 sm:col-span-1`} aria-label={`Tên hàng dòng ${i + 1}`} value={l.name} onChange={(e) => setLine(i, 'name', e.target.value)} placeholder="Tên hàng" />
+                <input className={fieldCls} value={l.unit} onChange={(e) => setLine(i, 'unit', e.target.value)} aria-label="Đơn vị tính" placeholder="ĐVT" />
+                <input className={`${fieldCls} text-right`} value={l.qty} onChange={(e) => setLine(i, 'qty', e.target.value)} aria-label="Số lượng" placeholder="SL" inputMode="decimal" />
+                <input className={`${fieldCls} text-right`} value={l.price} onChange={(e) => setLine(i, 'price', e.target.value)} aria-label="Đơn giá đã gồm thuế" placeholder="Đơn giá" inputMode="numeric" />
+                <span className="col-span-2 sm:col-span-1 text-right tabular-nums font-semibold">{fmtMoney(Math.round((Number(l.qty.replace(',', '.')) || 0) * (Number(l.price.replace(/[.\s]/g, '')) || 0)))}</span>
+                <button className={`${rowIconBtnDanger} justify-self-end`} aria-label={`Xoá dòng ${i + 1}`} onClick={() => setLines((p) => (p.length > 1 ? p.filter((_, j) => j !== i) : [emptyLine()]))} title="Xoá dòng">
                   <Icon name="trash" />
                 </button>
               </div>
@@ -107,13 +107,13 @@ export default function ManualInvoiceModal({ vatRate, onClose, onDone }: { vatRa
         </div>
 
         <div>
-          <p className="font-semibold text-slate-700 mb-2">Người mua</p>
+          <h3 className="font-extrabold mb-2">Người mua</h3>
           <BuyerFields value={buyer} onChange={setBuyer} />
         </div>
 
         {preview && (
           <div>
-            <p className="font-semibold text-slate-700 mb-1">Xem trước (thuế GTGT {vatRate}%)</p>
+            <h3 className="font-extrabold mb-1">Xem trước (thuế GTGT {vatRate}%)</h3>
             <PreviewTable preview={preview} vatRate={vatRate} />
           </div>
         )}

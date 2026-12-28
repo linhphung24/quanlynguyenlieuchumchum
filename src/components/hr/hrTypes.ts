@@ -242,6 +242,7 @@ export interface HrRules {
   rateIncludesAllowances: boolean;
   otHolidayMultiplier: number;
   holidayWorkMultiplier: number;
+  hourlyHolidayExtra: number;
   showZeroLines: boolean;
   payslipNote: string;
   remindEnabled: boolean;
@@ -438,6 +439,22 @@ export interface Payslip {
   EmployeeStatus: 'confirmed' | 'feedback' | null;
   EmployeeNote: string | null;
   EmployeeAt: string | null;
+  /** Đã chuyển khoản lương (kế toán / quản lý bấm xác nhận); TransferInfo = tài khoản đã nhận lúc đó. */
+  TransferredAt: string | null;
+  TransferredBy: string | null;
+  TransferInfo: string | null;
+  /** Hồ sơ đã có số tài khoản nhận lương. */
+  HasBank?: boolean;
+}
+export interface PayTransfer {
+  userId: number;
+  amount: number;
+  account: string;
+  bankName: string;
+  holder: string;
+  content: string;
+  svg: string | null;
+  bankUnknown: boolean;
 }
 export interface Payroll {
   Id: number;
@@ -473,16 +490,6 @@ export interface PayAdjustment {
 }
 
 /** Tháng hiện tại theo giờ máy, dạng YYYY-MM. */
-export const thisMonth = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-};
-export const monthLabel = (m: string) => `${m.slice(5, 7)}/${m.slice(0, 4)}`;
-export const shiftMonth = (m: string, n: number) => {
-  const [y, mo] = m.split('-').map(Number);
-  const d = new Date(y, mo - 1 + n, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-};
 /** Ngày dd/mm/yyyy → yyyy-mm-dd theo giờ máy (không dùng toISOString). */
 export const localDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const addDaysStr = (date: string, n: number) => {

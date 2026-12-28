@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { PosOrder, PosReceiptTemplate, PosPaymentSettings } from '@/types';
-import { fmtPrice } from '@/lib/utils';
+import { fmtVnd } from '@/lib/utils';
 import { playPaymentSuccessSound } from './sound';
 import {
   broadcastCustomerOrder,
@@ -221,13 +221,10 @@ export default function PosQrPaymentModal({
         {/* Header */}
         <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-lg bg-[#fdf6ec] text-[#c8773a] flex items-center justify-center shrink-0">
-              <Icon name="qr" size={20} />
-            </span>
             <div className="min-w-0">
-              <h3 className="font-semibold text-base text-slate-900 leading-tight">Thanh toán chuyển khoản QR</h3>
-              <p className="text-xs text-slate-500 mt-0.5 truncate">
-                {order.TableName ? `Bàn: ${order.TableName}` : 'Đơn mang về'} · #{order.OrderCode}
+              <h3 className="font-bold text-lg text-slate-900 leading-tight">Chuyển khoản QR</h3>
+              <p className="text-sm text-slate-600 mt-0.5 truncate">
+                {order.TableName ? (/^bàn/i.test(order.TableName) ? order.TableName : `Bàn ${order.TableName}`) : 'Đơn mang về'} · #{order.OrderCode}
               </p>
             </div>
           </div>
@@ -253,7 +250,7 @@ export default function PosQrPaymentModal({
               </div>
 
               <div>
-                <label className="block text-xs text-slate-500 mb-1">Ngân hàng</label>
+                <label className="block text-sm text-slate-700 mb-1">Ngân hàng</label>
                 <select
                   value={editBankBin}
                   onChange={(e) => {
@@ -272,18 +269,18 @@ export default function PosQrPaymentModal({
               </div>
 
               <div>
-                <label className="block text-xs text-slate-500 mb-1">Số tài khoản</label>
+                <label className="block text-sm text-slate-700 mb-1">Số tài khoản</label>
                 <input
                   type="text"
                   value={editAccountNumber}
                   onChange={(e) => setEditAccountNumber(e.target.value)}
-                  className={`${tInput} w-full font-mono font-semibold`}
+                  className={`${tInput} w-full tabular-nums font-semibold`}
                   placeholder="Nhập số tài khoản"
                 />
               </div>
 
               <div>
-                <label className="block text-xs text-slate-500 mb-1">Tên chủ tài khoản</label>
+                <label className="block text-sm text-slate-700 mb-1">Tên chủ tài khoản</label>
                 <input
                   type="text"
                   value={editAccountHolder}
@@ -306,7 +303,7 @@ export default function PosQrPaymentModal({
                   disabled={savingQuickSettings}
                   className={`${tBtnPrimary} flex-1 min-h-12`}
                 >
-                  {savingQuickSettings ? 'Đang lưu...' : 'Lưu & Đổi QR ngay'}
+                  {savingQuickSettings ? 'Đang lưu...' : 'Lưu và đổi mã QR'}
                 </button>
               </div>
             </form>
@@ -315,24 +312,20 @@ export default function PosQrPaymentModal({
               <div className="w-20 h-20 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4">
                 <Icon name="check" size={40} />
               </div>
-              <h4 className="text-xl font-semibold text-slate-800">Đã thanh toán thành công</h4>
+              <h4 className="text-xl font-bold text-slate-900">Đã nhận tiền</h4>
               <p className="text-sm text-slate-500 mt-1">
-                Số tiền: <strong className="text-emerald-600">{fmtPrice(order.FinalAmount)} đ</strong>
+                Số tiền: <strong className="text-emerald-600">{fmtVnd(order.FinalAmount)} đ</strong>
               </p>
               <span className="mt-4 px-3 py-1 bg-emerald-50 text-emerald-700 text-xs font-semibold rounded-full border border-emerald-200 flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                Hệ thống đang tự động in hóa đơn & giải phóng bàn...
+                Đang in hóa đơn và trả bàn
               </span>
             </div>
           ) : (
             <>
-              {/* Amount badge */}
-              <div className="w-full bg-[#fdf6ec] border border-[#f0dcc6] rounded-xl p-3.5 short:p-2.5 text-center mb-3 short:mb-2">
-                <span className="text-xs text-slate-500 block mb-0.5">Số tiền cần thanh toán</span>
-                <span className="text-3xl font-bold font-mono text-slate-900">
-                  {fmtPrice(order.FinalAmount)} <span className="text-lg font-semibold text-slate-500">đ</span>
-                </span>
-              </div>
+              <p className="mb-3 short:mb-2 text-[32px] leading-tight font-extrabold tracking-tight tabular-nums text-slate-900">
+                {fmtVnd(order.FinalAmount)} đ
+              </p>
 
               {/* QR Image Frame */}
               <div className="relative p-2.5 bg-white rounded-xl border border-slate-200 flex flex-col items-center">
@@ -348,43 +341,25 @@ export default function PosQrPaymentModal({
                   />
                 )}
 
-                {/* Live pulsing listening pill */}
-                <div className="mt-2 px-3 py-1 bg-emerald-50 border border-emerald-200 rounded-full flex items-center gap-2 text-xs font-medium text-emerald-700">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                  <span>Đang tự động nhận diện chuyển khoản (1-2s)...</span>
-                </div>
               </div>
+              <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-emerald-800">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-700 motion-safe:animate-pulse" />
+                Đang chờ tiền về, nhận được sẽ tự in hóa đơn
+              </p>
 
-              {/* Account details */}
-              <div className="w-full mt-3 bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm space-y-1.5 text-slate-700">
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500">Ngân hàng:</span>
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold">{bankName}</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowQuickSettings(true)}
-                      className="min-h-9 px-2 rounded-lg text-xs text-[#a35f2c] hover:bg-[#fdf6ec] font-semibold flex items-center gap-1"
-                    >
-                      <Icon name="settings" size={13} />
-                      Đổi
-                    </button>
-                  </div>
+              {/* Tài khoản nhận — gọn 2 dòng, để thu ngân đối chiếu khi khách không quét được */}
+              <div className="w-full mt-3 border-t border-slate-200 pt-3 flex items-center justify-between gap-3 text-sm">
+                <div className="min-w-0">
+                  <p className="font-semibold text-slate-900 tabular-nums">
+                    {bankName} {accountNumber}
+                  </p>
+                  <p className="text-slate-700">
+                    <span className="uppercase">{accountHolder}</span>, nội dung <b className="text-slate-900">{transferContent}</b>
+                  </p>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Số tài khoản:</span>
-                  <span className="font-mono font-bold text-slate-900">{accountNumber}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Chủ tài khoản:</span>
-                  <span className="font-semibold uppercase">{accountHolder}</span>
-                </div>
-                <div className="flex justify-between border-t border-slate-200 pt-1">
-                  <span className="text-slate-500">Nội dung CK:</span>
-                  <span className="font-mono font-bold text-[#a35f2c] bg-[#fdf6ec] px-1.5 py-0.5 rounded">
-                    {transferContent}
-                  </span>
-                </div>
+                <button type="button" onClick={() => setShowQuickSettings(true)} className={`${tBtnSecondary} shrink-0 !px-3`}>
+                  Đổi
+                </button>
               </div>
 
               {/* Actions */}
@@ -395,7 +370,7 @@ export default function PosQrPaymentModal({
                   className={`${tBtnSecondary} min-h-14`}
                 >
                   <Icon name="monitor" size={18} />
-                  <span>Màn hình phụ</span>
+                  <span>Màn hình khách</span>
                 </button>
 
                 <button
@@ -409,7 +384,7 @@ export default function PosQrPaymentModal({
                   ) : (
                     <Icon name="check" size={18} />
                   )}
-                  <span>Xác nhận thủ công</span>
+                  <span>Đã nhận tiền</span>
                 </button>
               </div>
             </>

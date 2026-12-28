@@ -71,7 +71,7 @@ export interface ShopSettings {
 export const DEFAULT_SHOP_SETTINGS: ShopSettings = {
   enabled: false,
   name: 'Chum Chum Bakery',
-  tagline: 'Bánh làm mỗi ngày — đặt online, nhận tại tiệm hoặc giao tận nơi',
+  tagline: 'Bánh làm mỗi ngày, đặt online, nhận tại tiệm hoặc giao tận nơi',
   notice: '',
   phone: '',
   address: '',

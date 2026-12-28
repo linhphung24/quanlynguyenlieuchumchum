@@ -3,7 +3,7 @@ import {
   getAllAccountingPeriods,
   getPeriodStatus,
   setPeriodLock,
-} from '@/services/periodLockService';
+} from '@/lib/services/periodLockService';
 import { getCurrentUser } from '@/lib/serverUtils';
 
 export async function GET(req: NextRequest) {

@@ -15,23 +15,26 @@ export const fieldCls =
   'w-full h-9 bg-white border border-[#ddd0c1] rounded-lg px-3 text-[13px] text-[#1a0f07] placeholder-[#a8968a] focus:outline-none focus:border-[#c8773a] focus:ring-2 focus:ring-[#c8773a]/20 disabled:bg-[#f7f2ec] disabled:text-[#7a6656]';
 export const textareaCls =
   'w-full bg-white border border-[#ddd0c1] rounded-lg px-3 py-2 text-[13px] text-[#1a0f07] placeholder-[#a8968a] focus:outline-none focus:border-[#c8773a] focus:ring-2 focus:ring-[#c8773a]/20';
-export const labelCls = 'block text-[11px] font-semibold text-[#5b4a3b] mb-1';
+export const labelCls = 'block text-xs font-semibold text-[#5b4a3b] mb-1';
 export const btnPrimary =
-  'h-9 px-4 bg-[#1a0f07] hover:bg-[#3a2616] text-white text-[13px] font-bold rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
+  'h-9 px-4 bg-[#1a0f07] hover:bg-[#3a2616] text-white text-[13px] font-bold whitespace-nowrap rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
 /** Nút nhấn mạnh màu cam — dùng cho hành động "tiền / duyệt" nổi bật nhất trang (tối đa 1). */
 export const btnAccent =
-  'h-9 px-4 bg-[#c8773a] hover:bg-[#b0652d] text-white text-[13px] font-bold rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
+  'h-9 px-4 bg-[#c8773a] hover:bg-[#b0652d] text-white text-[13px] font-bold whitespace-nowrap rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
 export const btnSecondary =
-  'h-9 px-3.5 bg-white hover:bg-[#f7f2ec] text-[#1a0f07] border border-[#d6c7b6] text-[13px] font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
+  'h-9 px-3.5 bg-white hover:bg-[#f7f2ec] text-[#1a0f07] border border-[#d6c7b6] text-[13px] font-semibold whitespace-nowrap rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
 export const btnDanger =
-  'h-9 px-3.5 bg-white hover:bg-[#fbd9d6] text-[#1a0f07] hover:text-[#8c1d16] border border-[#d6c7b6] hover:border-[#f0aaa4] text-[13px] font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
+  'h-9 px-3.5 bg-white hover:bg-[#fbd9d6] text-[#1a0f07] hover:text-[#8c1d16] border border-[#d6c7b6] hover:border-[#f0aaa4] text-[13px] font-semibold whitespace-nowrap rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none';
 export const btnIcon =
   'h-9 w-9 shrink-0 bg-white hover:bg-[#f7f2ec] text-[#5b4a3b] border border-[#d6c7b6] rounded-lg flex items-center justify-center transition-colors disabled:opacity-40';
 export const rowIconBtn = 'p-1.5 rounded-md text-[#7a6656] hover:text-[#1a0f07] hover:bg-[#f4efe8] transition-colors';
 export const rowIconBtnDanger = 'p-1.5 rounded-md text-[#7a6656] hover:text-[#8c1d16] hover:bg-[#fbd9d6] transition-colors';
 
 export const toolbarCls = 'px-4 md:px-5 py-3 bg-[#f4efe8] flex flex-wrap items-center justify-between gap-3';
-export const pageCls = `flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] ${INK} overflow-hidden`;
+export const pageCls = `flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] ${INK} overflow-y-auto md:overflow-hidden`;
+/** Khung cuộn của bảng: máy tính cuộn trong khung, điện thoại cả trang cùng cuộn. */
+export const tableWrapCls = 'flex-none md:flex-1 overflow-x-auto md:overflow-auto custom-scrollbar bg-white md:[&_tr>*:first-child]:pl-5';
+export const tfootCls = 'sticky bottom-0 bg-[#faf6f1] border-t border-[#ddd0c1]';
 export const theadCls = 'sticky top-0 bg-white text-[#5b4a3b] border-b-2 border-[#1a0f07] z-10 text-[11px] uppercase tracking-wide';
 export const thCls = 'px-3 py-2.5 font-bold';
 export const tdCls = 'px-3 py-2.5';
@@ -47,7 +50,7 @@ export function Divider() {
 }
 
 export function KpiGrid({ children, cols = 4 }: { children: React.ReactNode; cols?: 2 | 3 | 4 | 5 | 6 }) {
-  const colCls = { 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4', 5: 'md:grid-cols-5', 6: 'md:grid-cols-3 lg:grid-cols-6' }[cols];
+  const colCls = { 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4', 5: 'md:grid-cols-3 xl:grid-cols-5', 6: 'md:grid-cols-3 lg:grid-cols-6' }[cols];
   return <div className={`grid grid-cols-2 ${colCls} gap-3 px-4 md:px-5 pb-3 bg-[#f4efe8]`}>{children}</div>;
 }
 
@@ -86,6 +89,9 @@ export function Kpi({
   active?: boolean;
   onClick?: () => void;
 }) {
+  // Số dài (tiền từ 9 chữ số) thu nhỏ để không tràn khỏi ô khi màn hẹp
+  const len = typeof value === 'string' ? value.length : 0;
+  const size = len >= 15 ? 'text-[17px] md:text-lg xl:text-2xl 2xl:text-[28px]' : len >= 10 ? 'text-xl md:text-lg xl:text-2xl 2xl:text-[28px]' : 'text-2xl md:text-[28px]';
   const v = KPI_VARIANTS[variant ?? variantFromTone(tone)];
   // Lớp ép kiểu '!' trong tone cũ (vd '!text-sm' cho giá trị dài) vẫn áp cho dòng số
   const force = (tone || '').split(/\s+/).filter((c) => c.startsWith('!')).join(' ');
@@ -95,11 +101,11 @@ export function Kpi({
         {label}
         {onClick && <span aria-hidden> →</span>}
       </p>
-      <p className={`mt-0.5 text-2xl md:text-[28px] font-extrabold tracking-tight leading-tight tabular-nums ${v.value} ${force}`}>{value}</p>
-      {hint && <p className={`text-[11px] mt-0.5 opacity-80 ${v.label}`}>{hint}</p>}
+      <p className={`mt-0.5 ${size} font-extrabold tracking-tight leading-tight tabular-nums ${v.value} ${force}`}>{value}</p>
+      {hint && <p className={`text-xs mt-0.5 opacity-90 ${v.label}`}>{hint}</p>}
     </>
   );
-  const base = `text-left rounded-2xl px-4 py-3.5 min-w-0 ${v.box}`;
+  const base = `flex flex-col justify-start text-left rounded-2xl px-4 py-3.5 min-w-0 ${v.box}`;
   if (!onClick) return <div className={base}>{body}</div>;
   return (
     <button
@@ -124,7 +130,7 @@ const BADGE_TONES: Record<BadgeTone, string> = {
 
 export function Badge({ tone = 'neutral', children, title }: { tone?: BadgeTone; children: React.ReactNode; title?: string }) {
   return (
-    <span title={title} className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${BADGE_TONES[tone]}`}>
+    <span title={title} className={`inline-block px-2 py-0.5 rounded-md text-xs font-bold whitespace-nowrap ${BADGE_TONES[tone]}`}>
       {children}
     </span>
   );
@@ -261,7 +267,7 @@ export function Modal({
           </button>
         </div>
         <div className="flex-1 overflow-y-auto custom-scrollbar">{children}</div>
-        {footer && <div className="px-5 py-3 border-t border-[#efe6db] bg-[#faf6f1] flex items-center justify-end gap-2">{footer}</div>}
+        {footer && <div className="px-5 py-3 border-t border-[#efe6db] bg-[#faf6f1] flex flex-wrap items-center justify-end gap-2">{footer}</div>}
       </div>
     </div>
   );
@@ -271,6 +277,7 @@ export function Modal({
 const ICON_PATHS = {
   plus: ['M12 5v14', 'M5 12h14'],
   minus: ['M5 12h14'],
+  dots: ['M5 11.2a.8.8 0 1 0 0 1.6a.8.8 0 1 0 0-1.6z', 'M12 11.2a.8.8 0 1 0 0 1.6a.8.8 0 1 0 0-1.6z', 'M19 11.2a.8.8 0 1 0 0 1.6a.8.8 0 1 0 0-1.6z'],
   edit: ['M4 20h4L19 9l-4-4L4 16z', 'M13 7l4 4'],
   trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13'],
   x: ['M6 6l12 12', 'M18 6L6 18'],
@@ -331,6 +338,8 @@ const ICON_PATHS = {
   cash: ['M3 7h18v10H3z', 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z', 'M6 12h0', 'M18 12h0'],
   coffee: ['M5 9h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z', 'M16 11h2a2 2 0 0 1 0 4h-2', 'M9 3v3', 'M12 3v3'],
   chat: ['M4 5h16v11H9l-5 4z'],
+  clip: ['M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.4 3.4 0 0 1 4.8 4.8L9.5 17a1.7 1.7 0 0 1-2.4-2.4L14.5 7.2'],
+  pin: ['M12 21s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z', 'M12 6.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z'],
   plug: ['M9 3v5', 'M15 3v5', 'M6 8h12v3a6 6 0 0 1-12 0z', 'M12 17v4'],
   logout: ['M14 4h5v16h-5', 'M10 8l-4 4 4 4', 'M6 12h10'],
   flow: ['M5 4h6v5H5z', 'M13 15h6v5h-6z', 'M8 9v3h8v3'],

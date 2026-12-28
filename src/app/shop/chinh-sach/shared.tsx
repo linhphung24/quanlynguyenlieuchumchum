@@ -21,7 +21,7 @@ export function PolicyShell({ base, legal, active, children }: { base: string; l
           <a href={base || '/'} aria-label="Chum Chum Bakery" className="block">
             <ShopLogo />
           </a>
-          <a href={base || '/'} className="rounded-full bg-[#c8773a] px-4 py-2 text-sm font-medium text-white">
+          <a href={base || '/'} className="rounded-full bg-[#1a0f07] px-4 py-2 text-sm font-medium text-white">
             Đặt bánh
           </a>
         </div>

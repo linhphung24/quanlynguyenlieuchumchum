@@ -19,7 +19,7 @@ export function startZaloAlertScheduler() {
     if (running) return;
     running = true;
     try {
-      const { runScheduledZaloAlert } = await import('@/services/zaloAlertService');
+      const { runScheduledZaloAlert } = await import('@/lib/services/zaloAlertService');
       const res = await runScheduledZaloAlert('lich_hen_gio');
       if (!res.skipped) console.log(`[zalo-alert] ${res.slot}: ${res.message}`);
     } catch (err) {
@@ -79,6 +79,14 @@ export function startZaloAlertScheduler() {
       if (r.punched) console.log(`[hr-auto-out] punched ${r.punched}`);
     } catch (err) {
       console.error('[hr-auto-out] scheduler error', err);
+    }
+    // Nhắc hợp đồng nhân sự sắp hết hạn (30 / 15 / 7 ngày, quá hạn), 1 lần / ngày từ 08:00
+    try {
+      const { runContractReminders } = await import('@/lib/hr/contracts');
+      const r = await runContractReminders();
+      if (r.contracts) console.log(`[hr-contract] ${r.contracts} hợp đồng, gửi ${r.sent} thiết bị`);
+    } catch (err) {
+      console.error('[hr-contract] scheduler error', err);
     }
     // Nhắc chấm công vào / ra ca (thông báo đẩy app)
     try {

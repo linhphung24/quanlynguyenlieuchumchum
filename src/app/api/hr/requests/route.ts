@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRights } from '@/lib/serverAuth';
 import { actorOf, hrError } from '@/lib/hr/apiUtil';
-import { approverIds, createRequest, isApprover, leaveBalance, listRequests, REQUEST_TYPES } from '@/lib/hr/requests';
+import { approverIds, createRequest, isApprover, leaveBalance, listRequests } from '@/lib/hr/requests';
+import { REQUEST_TYPES } from '@/lib/hr/requestTypes';
 import { saveUpload, MAX_FILE_BYTES } from '@/lib/chat/files';
 import { getEmployee, listShifts } from '@/lib/hr/config';
 import { vnDateStr } from '@/lib/hr/time';

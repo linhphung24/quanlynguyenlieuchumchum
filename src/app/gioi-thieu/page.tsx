@@ -1,4 +1,4 @@
-import { getCompanyInfo } from '@/services/companyInfoService';
+import { getCompanyInfo } from '@/lib/services/companyInfoService';
 import { listStores, type Store } from '@/lib/stores';
 import { getShopItems, type ShopItem } from '@/lib/shop/catalog';
 import { publicCakeCatalog } from '@/lib/shop/cakes';

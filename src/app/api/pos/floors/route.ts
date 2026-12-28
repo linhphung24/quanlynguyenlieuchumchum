@@ -5,7 +5,7 @@ import {
   saveFloor,
   deleteFloor,
   toggleFloorActive,
-} from '@/services/posTableService';
+} from '@/lib/pos/posTableService';
 import { getCurrentUser, getSafeHeaderRole } from '@/lib/serverUtils';
 import { resolveStoreId, storeErrorResponse } from '@/lib/stores';
 

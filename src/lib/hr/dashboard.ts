@@ -9,6 +9,7 @@ import { listPunches, shiftsForDate, onShiftUsers } from './punch';
 import { listSchedules } from './schedules';
 import { approvedRequests } from './requests';
 import { listHolidays, monthRange } from './settings';
+import { expiringContracts } from './contracts';
 import { addDays, vnDateStr } from './time';
 
 export async function hrDashboard() {
@@ -16,8 +17,7 @@ export async function hrDashboard() {
   const today = vnDateStr();
   const month = today.slice(0, 7);
   const { from, to } = monthRange(month);
-  const in30 = addDays(today, 30);
-  const [employees, shifts, schedules, punches, leaves, holidays, onShift, pending, payrolls] = await Promise.all([
+  const [employees, shifts, schedules, punches, leaves, holidays, onShift, pending, payrolls, expiring] = await Promise.all([
     listEmployees(),
     listShifts(),
     listSchedules(today, today),
@@ -27,6 +27,7 @@ export async function hrDashboard() {
     onShiftUsers(),
     executeQuery<any>(`SELECT Type, COUNT(*) AS N FROM HrRequests WHERE Status = 'pending' GROUP BY Type`),
     executeQuery<any>(`SELECT TOP 1 YearMonth, Status, TotalNet FROM HrPayrolls ORDER BY YearMonth DESC`),
+    expiringContracts(),
   ]);
 
   const active = employees.filter((e) => e.Configured && !e.NotStaff && (!e.EndDate || e.EndDate >= today));
@@ -55,10 +56,7 @@ export async function hrDashboard() {
     .filter((e) => e.Birthday && e.Birthday.slice(5, 7) === month.slice(5, 7))
     .map((e) => ({ UserId: e.UserId, Name: e.Name, Birthday: e.Birthday!, Department: e.Department }))
     .sort((a, b) => a.Birthday.slice(8).localeCompare(b.Birthday.slice(8)));
-  const contracts = active
-    .filter((e) => e.ContractEnd && e.ContractEnd >= today && e.ContractEnd <= in30)
-    .map((e) => ({ UserId: e.UserId, Name: e.Name, ContractEnd: e.ContractEnd!, ContractNo: e.ContractNo }))
-    .sort((a, b) => a.ContractEnd.localeCompare(b.ContractEnd));
+  const contracts = expiring.map((c) => ({ UserId: c.UserId, Name: c.UserName, ContractEnd: addDays(today, c.DaysLeft ?? 0), ContractNo: c.ContractNo }));
   const pendingByType: Record<string, number> = {};
   for (const r of pending) pendingByType[r.Type] = Number(r.N) || 0;
 
@@ -75,6 +73,8 @@ export async function hrDashboard() {
     newHires: active.filter((e) => e.StartDate && e.StartDate >= from && e.StartDate <= to).length,
     leavers: employees.filter((e) => e.Configured && e.EndDate && e.EndDate >= from && e.EndDate <= to).length,
     birthdays,
-    lastPayroll: payrolls[0] ? { month: String(payrolls[0].YearMonth), status: payrolls[0].Status, total: Number(payrolls[0].TotalNet) || 0 } : null,
+    lastPayroll: payrolls[0]
+      ? { month: String(payrolls[0].YearMonth), status: String(payrolls[0].Status), total: (Number(payrolls[0].TotalNet) || 0) as number | null }
+      : null,
   };
 }

@@ -6,7 +6,7 @@ import { useChatApi } from '@/components/chat/chatClient';
 import DateInput from '@/components/shared/DateInput';
 import { Modal, Spinner, btnPrimary, btnSecondary, inputCls, labelCls, theadCls, thCls } from '@/components/shared/ui';
 import { todayStr } from '@/lib/utils';
-import { monthLabel } from './hrTypes';
+import { monthLabel } from '@/lib/month';
 
 interface UserSummary {
   userId: number;
@@ -39,7 +39,7 @@ function Change({ a, b }: { a: number; b: number }) {
   if (a === b) return <span className="text-slate-500">{b}</span>;
   return (
     <span>
-      <span className="text-slate-400 line-through mr-1">{a}</span>
+      <span className="text-slate-500 line-through mr-1">{a}</span>
       <b className={b > a ? 'text-rose-700' : 'text-emerald-700'}>{b}</b>
     </span>
   );

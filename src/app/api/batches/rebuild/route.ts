@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { rebuildAllFifoBatches, previewFifoRebuild, FifoRebuildPlan } from '@/services/fifoBatchService';
-import { getInventorySummary } from '@/services/summaryReportService';
+import { rebuildAllFifoBatches, previewFifoRebuild, FifoRebuildPlan } from '@/lib/services/fifoBatchService';
+import { getInventorySummary } from '@/lib/services/summaryReportService';
 import { executeQuery } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { getCurrentUser } from '@/lib/serverUtils';

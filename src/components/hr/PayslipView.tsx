@@ -31,9 +31,9 @@ function Row({ label, note, value, strong }: { label: React.ReactNode; note?: st
     <div className={`flex justify-between gap-4 px-3 py-1.5 border-b border-slate-100 ${strong ? 'font-semibold text-slate-900' : ''}`}>
       <div className="min-w-0">
         <div>{label}</div>
-        {note && <div className="text-[10px] text-slate-400">{note}</div>}
+        {note && <div className="text-xs text-slate-500">{note}</div>}
       </div>
-      <div className="font-mono whitespace-nowrap text-right">{value}</div>
+      <div className="tabular-nums whitespace-nowrap text-right">{value}</div>
     </div>
   );
 }
@@ -49,7 +49,7 @@ export function PayslipView({ d }: { d: PayslipDetail }) {
   const sameInsurance = !!d.insuranceSalary && d.insuranceSalary === d.baseSalary && d.salaryType === 'monthly';
 
   return (
-    <div className="text-xs border border-slate-200 rounded overflow-hidden">
+    <div className="text-[13px] border border-[#e6dccf] rounded-xl overflow-hidden">
       <div className="px-3 py-2.5 text-center border-b border-slate-200">
         <div className="text-sm font-semibold text-slate-900 uppercase">Phiếu lương tháng {d.month.slice(5, 7)}/{d.month.slice(0, 4)}</div>
         <div className="text-slate-600 mt-0.5">
@@ -81,7 +81,7 @@ export function PayslipView({ d }: { d: PayslipDetail }) {
             value={
               <>
                 {fmtN(actual)}
-                <span className="text-slate-400 font-sans"> | Ngày lễ </span>
+                <span className="text-slate-500"> | Ngày lễ </span>
                 {fmtN(holidays)}
               </>
             }
@@ -92,8 +92,8 @@ export function PayslipView({ d }: { d: PayslipDetail }) {
         label="Giờ tăng ca"
         value={
           <>
-            {fmtN(d.otNormalHours ?? d.otHours)} <span className="text-slate-400 font-sans">(thường) | </span>
-            {fmtN(d.otHolidayHours)} <span className="text-slate-400 font-sans">(lễ)</span>
+            {fmtN(d.otNormalHours ?? d.otHours)} <span className="text-slate-500">(thường) | </span>
+            {fmtN(d.otHolidayHours)} <span className="text-slate-500">(lễ)</span>
           </>
         }
       />
@@ -115,12 +115,12 @@ export function PayslipView({ d }: { d: PayslipDetail }) {
 
       <div className="flex justify-between items-center px-3 py-2.5 bg-[#fdf6ec] border-t border-slate-200 text-sm font-semibold text-slate-900">
         <span>4. Tiền thực nhận</span>
-        <span className="font-mono text-[#a35f2c]">{fmtMoney(d.net)} đ</span>
+        <span className="tabular-nums text-[#a35f2c]">{fmtMoney(d.net)} đ</span>
       </div>
 
       {d.warnings?.length > 0 && <p className="px-3 py-2 text-[#a35f2c] border-t border-slate-100">Lưu ý: {d.warnings.join(' · ')}</p>}
       {d.note && <p className="px-3 py-2 text-slate-500 border-t border-slate-100 whitespace-pre-line">{d.note}</p>}
-      {!d.version && <p className="px-3 pb-2 text-[10px] text-slate-400">Loại lương: {SALARY_TYPE_LABELS[d.salaryType]} · phiếu tính theo mẫu cũ, tính lại bảng lương để có đủ chỉ tiêu.</p>}
+      {!d.version && <p className="px-3 pb-2 text-xs text-slate-500">Loại lương: {SALARY_TYPE_LABELS[d.salaryType]} · phiếu tính theo mẫu cũ, tính lại bảng lương để có đủ chỉ tiêu.</p>}
     </div>
   );
 }

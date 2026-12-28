@@ -448,9 +448,9 @@ class TransferDiscrepancy {
 const shortageLabels = {
   'loss': 'Ghi hao hụt (mất / hỏng khi vận chuyển)',
   'return': 'Trả lại kho đi (chưa gửi / để quên)',
-  'found': 'Cửa hàng đếm sót — nhận thêm vào kho đến',
+  'found': 'Cửa hàng đếm sót, nhận thêm vào kho đến',
 };
-const surplusLabels = {'source': 'Kho đi gửi thừa — trừ thêm kho đi', 'dest': 'Cửa hàng đếm nhầm — trừ lại kho đến'};
+const surplusLabels = {'source': 'Kho đi gửi thừa, trừ thêm kho đi', 'dest': 'Cửa hàng đếm nhầm, trừ lại kho đến'};
 const priorityLabels = ['Thấp', 'Bình thường', 'Cao', 'Gấp'];
 
 /// Đơn vị gợi ý khi nhập món (giống cách ghi trên Trello: 5h = 5 hộp, 15 lốc).

@@ -1,62 +1,46 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { toLocalDateStr, fmtDate, ceilMoney } from '@/lib/utils';
+import React, { useState, useEffect, useCallback } from 'react';
+import { fmtDate } from '@/lib/utils';
 import { CashReportData, CompanyInfo } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import CashReportPrintModal from './CashReportPrintModal';
 import CashOpeningModal from './CashOpeningModal';
-import DateInput from '@/components/shared/DateInput';
-import * as ui from '@/components/shared/ui';
-import { SearchInput } from '@/components/shared/ui';
 import SupplierPicker from '@/components/shared/SupplierPicker';
+import { FilterMenu } from '@/components/shared/controls';
+import { PeriodPicker, usePeriod } from '@/components/shared/period';
+import {
+  Icon,
+  Kpi,
+  KpiGrid,
+  SearchInput,
+  Spinner,
+  btnIcon,
+  btnPrimary,
+  btnSecondary,
+  fmtMoney,
+  labelCls,
+  pageCls,
+  tableWrapCls,
+  tdCls,
+  tfootCls,
+  thCls,
+  theadCls,
+  toolbarCls,
+} from '@/components/shared/ui';
 
 export default function CashReportPage() {
   const { toast, setActivePage } = useApp();
+  const period = usePeriod('this_month');
+  const { from: fromDate, to: toDate } = period;
 
-  // Data states
   const [data, setData] = useState<CashReportData | null>(null);
   const [companyInfo, setCompanyInfo] = useState<CompanyInfo | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  // Filters
-  const [period, setPeriod] = useState<string>('this_month');
-  const [fromDate, setFromDate] = useState<string>('');
-  const [toDate, setToDate] = useState<string>('');
-  const [keyword, setKeyword] = useState<string>('');
+  const [loading, setLoading] = useState(true);
+  const [keyword, setKeyword] = useState('');
   const [supplierFilter, setSupplierFilter] = useState<number | null>(null);
-
-  // Modals
   const [printModalOpen, setPrintModalOpen] = useState(false);
   const [openingModalOpen, setOpeningModalOpen] = useState(false);
-
-  // Initialize dates
-  useEffect(() => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = now.getMonth();
-
-    if (period === 'today') {
-      const today = toLocalDateStr(now);
-      setFromDate(today);
-      setToDate(today);
-    } else if (period === 'this_month') {
-      const start = toLocalDateStr(new Date(y, m, 1));
-      const end = toLocalDateStr(new Date(y, m + 1, 0));
-      setFromDate(start);
-      setToDate(end);
-    } else if (period === 'last_month') {
-      const start = toLocalDateStr(new Date(y, m - 1, 1));
-      const end = toLocalDateStr(new Date(y, m, 0));
-      setFromDate(start);
-      setToDate(end);
-    } else if (period === 'this_year') {
-      const start = toLocalDateStr(new Date(y, 0, 1));
-      const end = toLocalDateStr(new Date(y, 11, 31));
-      setFromDate(start);
-      setToDate(end);
-    }
-  }, [period]);
 
   // Load company info
   useEffect(() => {
@@ -68,7 +52,6 @@ export default function CashReportPage() {
 
   // Fetch cash report
   const loadReport = useCallback(async () => {
-    if (!fromDate || !toDate) return;
     setLoading(true);
     try {
       const params = new URLSearchParams({ fromDate, toDate });
@@ -77,12 +60,10 @@ export default function CashReportPage() {
 
       const res = await fetch(`/api/cash-report?${params.toString()}`);
       const json = await res.json();
-      if (json.report) {
-        setData(json.report);
-      }
+      if (!res.ok || !json.report) throw new Error(json.error || 'Không tải được sổ quỹ');
+      setData(json.report);
     } catch (err) {
-      console.error(err);
-      toast('Lỗi khi tải báo cáo sổ quỹ tiền mặt', 'error');
+      toast((err as Error).message, 'error');
     } finally {
       setLoading(false);
     }
@@ -177,163 +158,150 @@ export default function CashReportPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast('Đã xuất báo cáo sổ quỹ tiền mặt ra file Excel thành công', 'success');
+    toast('Đã xuất sổ quỹ ra file CSV, mở được bằng Excel', 'success');
   };
 
-  const fmt = (n: number) => ceilMoney(n).toLocaleString('vi-VN');
   const thuCount = data?.items.filter((i) => i.Type === 'thu').length || 0;
   const chiCount = data?.items.filter((i) => i.Type === 'chi').length || 0;
+  const closing = data?.closingCash || 0;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] text-[#1a0f07] overflow-hidden print:h-auto print:overflow-visible print:bg-white print:p-0 print:m-0 print:block">
-      <div className="print:hidden no-print flex flex-col flex-1 min-h-0 overflow-hidden">
-        {/* Toolbar */}
-        <div className={ui.toolbarCls}>
+    <div className={`${pageCls} print:h-auto print:overflow-visible print:bg-white print:p-0 print:m-0 print:block`}>
+      <div className="print:hidden no-print flex flex-col flex-none md:flex-1 md:min-h-0">
+        <div className={toolbarCls}>
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => setPrintModalOpen(true)} disabled={!data} className={btnPrimary}>
-              <Icon name="print" />
-              In sổ quỹ
+              <Icon name="print" /> In sổ quỹ
             </button>
             <button onClick={handleExportCSV} disabled={!data || data.items.length === 0} className={btnSecondary}>
-              <Icon name="download" />
-              Excel
+              <Icon name="download" /> Xuất Excel
             </button>
             <button onClick={() => setOpeningModalOpen(true)} className={btnSecondary}>
-              <Icon name="edit" />
-              Tồn quỹ đầu kỳ
+              <Icon name="edit" /> Tồn quỹ ban đầu
             </button>
-
-            <div className="h-5 w-px bg-slate-200 mx-1" />
-
             <button onClick={() => setActivePage('vouchers')} className={btnSecondary}>
-              <Icon name="book" />
-              Phiếu thu / chi
+              <Icon name="cash" /> Phiếu thu chi
             </button>
-            <button onClick={loadReport} title="Nạp lại" className={btnIcon}>
-              <span className={loading ? 'animate-spin' : ''}>
-                <Icon name="refresh" />
-              </span>
+            <button onClick={loadReport} title="Nạp lại" aria-label="Nạp lại" className={btnIcon}>
+              <Icon name="refresh" />
             </button>
           </div>
-
-          {/* Bộ lọc */}
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <select value={period} onChange={(e) => setPeriod(e.target.value)} className={inputCls}>
-              <option value="today">Hôm nay</option>
-              <option value="this_month">Tháng này</option>
-              <option value="last_month">Tháng trước</option>
-              <option value="this_year">Năm nay</option>
-              <option value="custom">Tùy chọn...</option>
-            </select>
-
-            {period === 'custom' && (
-              <div className="flex items-center gap-1">
-                <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={inputCls} />
-                <span className="text-slate-400">–</span>
-                <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} className={inputCls} />
+          <div className="flex flex-wrap items-center gap-2">
+            <PeriodPicker period={period} />
+            <FilterMenu count={supplierFilter ? 1 : 0} onClear={() => setSupplierFilter(null)}>
+              <div>
+                <label className={labelCls}>Nhà cung cấp</label>
+                <SupplierPicker value={supplierFilter} onChange={(id) => setSupplierFilter(id)} className="w-full" />
               </div>
-            )}
-
-            <SupplierPicker value={supplierFilter} onChange={(id) => setSupplierFilter(id)} className="w-56" />
-            <SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm số phiếu, đối tác, lý do..." className="w-56" />
+            </FilterMenu>
+            <SearchInput value={keyword} onChange={setKeyword} placeholder="Số phiếu, đối tượng, lý do" className="w-52" />
           </div>
         </div>
 
-        {/* KPI */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 px-4 md:px-5 pb-3">
-          <Kpi label="Tồn quỹ đầu kỳ" value={`${fmt(data?.openingCash || 0)} ₫`} hint="Số dư trước kỳ này" tone="text-slate-900" />
-          <Kpi label="Tổng thu trong kỳ" value={`${fmt(data?.totalThu || 0)} ₫`} hint={`${thuCount} phiếu thu`} tone="text-emerald-700" />
-          <Kpi label="Tổng chi trong kỳ" value={`${fmt(data?.totalChi || 0)} ₫`} hint={`${chiCount} phiếu chi`} tone="text-rose-700" />
+        <KpiGrid cols={4}>
+          <Kpi label="Tồn quỹ đầu kỳ" value={`${fmtMoney(data?.openingCash || 0)} ₫`} hint={`Trước ngày ${fmtDate(fromDate)}`} />
+          <Kpi label="Thu trong kỳ" value={`${fmtMoney(data?.totalThu || 0)} ₫`} hint={`${thuCount} phiếu thu`} variant={data?.totalThu ? 'good' : 'plain'} />
+          <Kpi label="Chi trong kỳ" value={`${fmtMoney(data?.totalChi || 0)} ₫`} hint={`${chiCount} phiếu chi`} />
           <Kpi
             label="Tồn quỹ cuối kỳ"
-            value={`${fmt(data?.closingCash || 0)} ₫`}
-            hint="= Đầu kỳ + Thu − Chi"
-            tone={(data?.closingCash || 0) < 0 ? 'text-rose-700' : 'text-[#c8773a]'}
+            value={`${fmtMoney(closing)} ₫`}
+            hint={closing < 0 ? 'Quỹ âm, cần kiểm tra lại phiếu' : 'Đầu kỳ + thu − chi'}
+            variant={closing < 0 ? 'danger' : 'warn'}
           />
-        </div>
+        </KpiGrid>
 
-        {/* Sổ quỹ */}
-        <div className="flex-1 overflow-y-auto custom-scrollbar bg-white">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="sticky top-0 bg-white text-[#5b4a3b] border-b-2 border-[#1a0f07] z-10 text-[11px] uppercase tracking-wide font-bold">
+        <div className={tableWrapCls}>
+          <table className="w-full text-left text-[13px] border-collapse">
+            <thead className={theadCls}>
               <tr>
-                <th className="px-3 py-2 w-10 text-center font-medium">#</th>
-                <th className="px-3 py-2 w-24 font-medium">Ngày</th>
-                <th className="px-3 py-2 w-28 font-medium">Số phiếu</th>
-                <th className="px-3 py-2 font-medium">Đối tượng nộp / nhận</th>
-                <th className="px-3 py-2 font-medium">Lý do</th>
-                <th className="px-3 py-2 w-32 text-right font-medium">Thu</th>
-                <th className="px-3 py-2 w-32 text-right font-medium">Chi</th>
-                <th className="px-3 py-2 w-36 text-right font-medium">Tồn quỹ</th>
+                <th className={`${thCls} md:w-28`}>
+                  <span className="hidden md:inline">Ngày</span>
+                  <span className="md:hidden">Phiếu</span>
+                </th>
+                <th className={`${thCls} w-28 hidden md:table-cell`}>Số phiếu</th>
+                <th className={`${thCls} hidden md:table-cell`}>Đối tượng</th>
+                <th className={`${thCls} hidden xl:table-cell`}>Lý do</th>
+                <th className={`${thCls} w-32 text-right hidden md:table-cell`}>Thu</th>
+                <th className={`${thCls} w-32 text-right hidden md:table-cell`}>Chi</th>
+                <th className={`${thCls} text-right md:hidden`}>Thu / chi</th>
+                <th className={`${thCls} md:w-36 md:pr-5 text-right`}>Tồn quỹ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {loading ? (
+              {!data ? (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-slate-400">
-                    <div className="flex items-center justify-center gap-2">
-                      <span className="w-4 h-4 border-2 border-slate-300 border-t-[#c8773a] rounded-full animate-spin" />
-                      <span>Đang tải...</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : !data ? (
-                <tr>
-                  <td colSpan={8} className="p-8 text-center text-slate-400">
-                    Chưa có số liệu báo cáo.
+                  <td colSpan={8} className="p-8 text-center text-slate-500">
+                    {loading ? <Spinner /> : 'Chưa có số liệu.'}
                   </td>
                 </tr>
               ) : (
                 <>
-                  <tr className="bg-slate-50/60 text-slate-500">
-                    <td className="px-3 py-2" />
-                    <td className="px-3 py-2">{fmtDate(data.fromDate)}</td>
-                    <td className="px-3 py-2" colSpan={3}>
+                  <tr className="bg-[#faf6f1]">
+                    <td className={`${tdCls} text-slate-600 tabular-nums`}>
+                      {fmtDate(data.fromDate)}
+                      <span className="block md:hidden text-xs">Tồn quỹ đầu kỳ</span>
+                    </td>
+                    <td colSpan={2} className={`${tdCls} hidden md:table-cell text-slate-600`}>
                       Tồn quỹ đầu kỳ
                     </td>
-                    <td className="px-3 py-2" />
-                    <td className="px-3 py-2" />
-                    <td className="px-3 py-2 text-right font-mono font-semibold text-slate-800">{fmt(data.openingCash)}</td>
+                    <td className="hidden xl:table-cell" />
+                    <td colSpan={2} className="hidden md:table-cell" />
+                    <td className="md:hidden" />
+                    <td className={`${tdCls} md:pr-5 text-right tabular-nums font-semibold`}>{fmtMoney(data.openingCash)}</td>
                   </tr>
-
                   {data.items.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="p-6 text-center text-slate-400">
-                        Không có phát sinh thu chi trong kỳ {fmtDate(data.fromDate)} – {fmtDate(data.toDate)}.
+                      <td colSpan={8} className="p-8 text-center text-slate-500">
+                        Không có phiếu thu chi nào khớp bộ lọc.
                       </td>
                     </tr>
                   ) : (
-                    data.items.map((it, idx) => (
-                      <tr key={it.Id} className="hover:bg-slate-50">
-                        <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
-                        <td className="px-3 py-2 text-slate-600">{it.VoucherDate ? fmtDate(it.VoucherDate) : ''}</td>
-                        <td className="px-3 py-2 font-mono font-medium text-slate-800">{it.Code}</td>
-                        <td className="px-3 py-2 font-medium text-slate-800 truncate max-w-xs">
-                          {it.Partner || it.Receiver || '—'}
-                        </td>
-                        <td className="px-3 py-2 text-slate-600 truncate max-w-sm">{it.Reason}</td>
-                        <td className="px-3 py-2 text-right font-mono text-emerald-700">
-                          {it.ThuAmount > 0 ? fmt(it.ThuAmount) : <span className="text-slate-300">—</span>}
-                        </td>
-                        <td className="px-3 py-2 text-right font-mono text-rose-700">
-                          {it.ChiAmount > 0 ? fmt(it.ChiAmount) : <span className="text-slate-300">—</span>}
-                        </td>
-                        <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900">{fmt(it.RunningBalance)}</td>
-                      </tr>
-                    ))
+                    data.items.map((it) => {
+                      const isThu = it.ThuAmount > 0;
+                      const who = it.Partner || it.Receiver;
+                      return (
+                        <tr key={it.Id} className="align-top hover:bg-slate-50">
+                          <td className={`${tdCls} text-slate-600 tabular-nums`}>
+                            <span className="hidden md:inline">{it.VoucherDate ? fmtDate(it.VoucherDate) : ''}</span>
+                            <span className="md:hidden">
+                              <span className="block font-semibold text-[#1a0f07]">{it.Code}</span>
+                              <span className="block text-xs">{it.VoucherDate ? fmtDate(it.VoucherDate) : ''}</span>
+                              <span className="block text-xs">{who}</span>
+                            </span>
+                          </td>
+                          <td className={`${tdCls} hidden md:table-cell font-semibold tabular-nums whitespace-nowrap`}>{it.Code}</td>
+                          <td className={`${tdCls} hidden md:table-cell max-w-[18rem]`}>
+                            <span className="block truncate font-medium">{who || <span className="font-normal text-slate-500">Chưa ghi</span>}</span>
+                            {it.Reason && <span className="block xl:hidden text-xs text-slate-600 truncate">{it.Reason}</span>}
+                          </td>
+                          <td className={`${tdCls} hidden xl:table-cell max-w-[24rem] truncate text-slate-600`}>{it.Reason}</td>
+                          <td className={`${tdCls} hidden md:table-cell text-right tabular-nums text-emerald-700`}>{isThu ? fmtMoney(it.ThuAmount) : ''}</td>
+                          <td className={`${tdCls} hidden md:table-cell text-right tabular-nums`}>{it.ChiAmount > 0 ? fmtMoney(it.ChiAmount) : ''}</td>
+                          <td className={`${tdCls} md:hidden text-right tabular-nums whitespace-nowrap ${isThu ? 'text-emerald-700' : ''}`}>
+                            {isThu ? `+${fmtMoney(it.ThuAmount)}` : `−${fmtMoney(it.ChiAmount)}`}
+                          </td>
+                          <td className={`${tdCls} md:pr-5 text-right tabular-nums font-semibold ${it.RunningBalance < 0 ? 'text-rose-700' : ''}`}>
+                            {fmtMoney(it.RunningBalance)}
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </>
               )}
             </tbody>
-            {data && !loading && (
-              <tfoot className="sticky bottom-0 bg-slate-50 border-t border-slate-200">
-                <tr>
-                  <td colSpan={5} className="px-3 py-2 text-right text-[11px] uppercase tracking-wide text-slate-500">
-                    Cộng phát sinh · tồn cuối kỳ {fmtDate(data.toDate)}
+            {data && (
+              <tfoot className={tfootCls}>
+                <tr className="font-semibold">
+                  <td className={`${tdCls} md:hidden`}>Cuối kỳ</td>
+                  <td className="md:hidden" />
+                  <td colSpan={3} className={`${tdCls} md:!pl-5 hidden md:table-cell`}>
+                    Cộng {data.items.length} phiếu, tồn đến {fmtDate(data.toDate)}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono font-semibold text-emerald-700">{fmt(data.totalThu)}</td>
-                  <td className="px-3 py-2 text-right font-mono font-semibold text-rose-700">{fmt(data.totalChi)}</td>
-                  <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">{fmt(data.closingCash)}</td>
+                  <td className="hidden xl:table-cell" />
+                  <td className={`${tdCls} hidden md:table-cell text-right tabular-nums text-emerald-700`}>{fmtMoney(data.totalThu)}</td>
+                  <td className={`${tdCls} hidden md:table-cell text-right tabular-nums`}>{fmtMoney(data.totalChi)}</td>
+                  <td className={`${tdCls} md:pr-5 text-right tabular-nums font-bold`}>{fmtMoney(data.closingCash)}</td>
                 </tr>
               </tfoot>
             )}
@@ -341,66 +309,10 @@ export default function CashReportPage() {
         </div>
       </div>
 
-      {/* Print Modal */}
       {printModalOpen && data && (
-        <CashReportPrintModal
-          isOpen={printModalOpen}
-          onClose={() => setPrintModalOpen(false)}
-          report={data}
-          companyInfo={companyInfo}
-        />
+        <CashReportPrintModal isOpen onClose={() => setPrintModalOpen(false)} report={data} companyInfo={companyInfo} />
       )}
-
-      {/* Opening Cash Modal */}
-      {openingModalOpen && (
-        <CashOpeningModal
-          isOpen={openingModalOpen}
-          onClose={() => setOpeningModalOpen(false)}
-          onSaved={loadReport}
-        />
-      )}
+      {openingModalOpen && <CashOpeningModal isOpen onClose={() => setOpeningModalOpen(false)} onSaved={loadReport} />}
     </div>
-  );
-}
-
-const inputCls = ui.inputCls;
-const btnPrimary = ui.btnPrimary;
-const btnSecondary = ui.btnSecondary;
-const btnIcon = ui.btnIcon;
-
-function Kpi({ label, value, hint, tone }: { label: string; value: React.ReactNode; hint: string; tone: string }) {
-  return <ui.Kpi label={label} value={value} hint={hint} tone={tone} />;
-}
-
-// Icon đơn sắc (stroke = currentColor), không dùng thư viện ngoài
-const ICON_PATHS = {
-  plus: ['M12 5v14', 'M5 12h14'],
-  minus: ['M5 12h14'],
-  edit: ['M4 20h4L19 9l-4-4L4 16z', 'M13 7l4 4'],
-  trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13'],
-  print: ['M7 9V3h10v6', 'M7 17H4v-7h16v7h-3', 'M7 14h10v7H7z'],
-  book: ['M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z', 'M4 17a3 3 0 0 1 3-3h11'],
-  download: ['M12 3v12', 'M7 10l5 5 5-5', 'M4 15v5h16v-5'],
-  refresh: ['M20 11a8 8 0 1 0-2.3 5.7', 'M20 4v7h-7'],
-  search: ['M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', 'M20 20l-4-4'],
-};
-
-function Icon({ name }: { name: keyof typeof ICON_PATHS }) {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {ICON_PATHS[name].map((d) => (
-        <path key={d} d={d} />
-      ))}
-    </svg>
   );
 }

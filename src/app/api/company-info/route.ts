@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCompanyInfo, saveCompanyInfo } from '@/services/companyInfoService';
+import { getCompanyInfo, saveCompanyInfo } from '@/lib/services/companyInfoService';
 import { getCurrentUser } from '@/lib/serverUtils';
 
 export async function GET() {

@@ -4,8 +4,10 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import * as XLSX from 'xlsx';
 
-import { pageCls, toolbarCls, inputCls, btnPrimary, btnIcon, theadCls, thCls, KpiGrid, Kpi, Badge, BadgeTone, Spinner, SearchInput, Icon } from '@/components/shared/ui';
-import { ceilMoney } from '@/lib/utils';
+import { pageCls, toolbarCls, inputCls, tdCls, tfootCls, tableWrapCls, btnPrimary, btnIcon, theadCls, thCls, KpiGrid, Kpi, Badge, BadgeTone, Spinner, SearchInput, Icon } from '@/components/shared/ui';
+import { ItemName } from '@/components/shared/controls';
+import { ceilMoney, toLocalDateStr } from '@/lib/utils';
+
 type Status = 'out' | 'low' | 'ok' | 'unset';
 
 interface Row {
@@ -33,7 +35,7 @@ const qty = (n: number) => Number(n).toLocaleString('vi-VN', { maximumFractionDi
 const money = (n: number) => ceilMoney(n).toLocaleString('vi-VN');
 
 export default function MinStockReportPage() {
-  const { toast } = useApp();
+  const { toast, setActivePage } = useApp();
   const [rows, setRows] = useState<Row[]>([]);
   const [filter, setFilter] = useState<'need' | Status | 'all'>('need');
   const [search, setSearch] = useState('');
@@ -99,7 +101,7 @@ export default function MinStockReportPage() {
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'DuoiDinhMuc');
-    XLSX.writeFile(wb, `TonKho_DuoiDinhMuc_${new Date().toISOString().split('T')[0]}.xlsx`);
+    XLSX.writeFile(wb, `TonKho_DuoiDinhMuc_${toLocalDateStr(new Date())}.xlsx`);
   };
 
   const toggleFilter = (key: typeof filter) => setFilter((cur) => (cur === key ? 'all' : key));
@@ -112,12 +114,12 @@ export default function MinStockReportPage() {
             <Icon name="download" />
             Xuất Excel
           </button>
-          <button onClick={load} title="Nạp lại" className={btnIcon}>
-            <span className={loading ? 'animate-spin' : ''}>
-              <Icon name="refresh" />
-            </span>
+          <button onClick={load} title="Nạp lại" aria-label="Nạp lại" className={btnIcon}>
+            <Icon name="refresh" />
           </button>
-          <span className="text-[11px] text-slate-400 ml-1">Định mức sửa ở Danh mục SP/NVL</span>
+          <button onClick={() => setActivePage('products')} className="text-[13px] font-semibold underline underline-offset-2 ml-1">
+            Sửa mức tối thiểu ở Kho hàng
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -130,7 +132,7 @@ export default function MinStockReportPage() {
             ))}
             <option value="all">Tất cả ({rows.length})</option>
           </select>
-          <SearchInput value={search} onChange={setSearch} placeholder="Tìm mã, tên hàng, NCC..." className="w-52" />
+          <SearchInput value={search} onChange={setSearch} placeholder="Mã, tên hàng, NCC" className="w-52" />
         </div>
       </div>
 
@@ -138,76 +140,69 @@ export default function MinStockReportPage() {
         <Kpi
           label="Cần nhập thêm"
           value={counts.out + counts.low}
-          hint={filter === 'need' ? 'Đang lọc · bấm để bỏ lọc' : 'Hết hàng + dưới định mức'}
-          tone={counts.out + counts.low > 0 ? 'text-[#c8773a]' : 'text-slate-400'}
+          hint={filter === 'need' ? 'Đang lọc, bấm để bỏ lọc' : 'Hết hàng + dưới định mức'}
+          variant={counts.out + counts.low > 0 ? 'warn' : 'plain'}
           active={filter === 'need'}
           onClick={() => toggleFilter('need')}
         />
         <Kpi
           label="Hết hàng"
           value={counts.out}
-          hint={filter === 'out' ? 'Đang lọc · bấm để bỏ lọc' : 'Tồn ≤ 0'}
-          tone={counts.out > 0 ? 'text-rose-700' : 'text-slate-400'}
+          hint={filter === 'out' ? 'Đang lọc, bấm để bỏ lọc' : 'Tồn từ 0 trở xuống'}
+          tone={counts.out > 0 ? 'text-rose-700' : 'text-slate-500'}
           active={filter === 'out'}
           onClick={() => toggleFilter('out')}
         />
         <Kpi
           label="Chưa đặt định mức"
           value={counts.unset}
-          hint={filter === 'unset' ? 'Đang lọc · bấm để bỏ lọc' : 'Không cảnh báo được'}
-          tone={counts.unset > 0 ? 'text-slate-900' : 'text-slate-400'}
+          hint={filter === 'unset' ? 'Đang lọc, bấm để bỏ lọc' : 'Không cảnh báo được'}
+          tone={counts.unset > 0 ? 'text-slate-900' : 'text-slate-500'}
           active={filter === 'unset'}
           onClick={() => toggleFilter('unset')}
         />
         <Kpi label="Dự toán tiền nhập bổ sung" value={`${money(totalShortage)} ₫`} hint="Theo giá vốn, các dòng đang hiển thị" />
       </KpiGrid>
 
-      <div className="flex-1 overflow-auto custom-scrollbar bg-white">
-        <table className="w-full text-left text-xs border-collapse min-w-[1100px]">
+      <div className={tableWrapCls}>
+        <table className="w-full text-left text-[13px] border-collapse min-w-[58rem]">
           <thead className={theadCls}>
             <tr>
-              <th className={`${thCls} w-10 text-center`}>#</th>
-              <th className={`${thCls} w-24`}>Mã hàng</th>
               <th className={thCls}>Tên hàng</th>
               <th className={`${thCls} w-40`}>Nhà cung cấp</th>
-              <th className={`${thCls} w-14 text-center`}>ĐVT</th>
-              <th className={`${thCls} w-24 text-right`}>Tồn hiện tại</th>
+              <th className={`${thCls} w-32 text-right`}>Hiện còn</th>
               <th className={`${thCls} w-24 text-right`}>Định mức</th>
-              <th className={`${thCls} w-24 text-right`}>Cần bổ sung</th>
+              <th className={`${thCls} w-28 whitespace-nowrap text-right`}>Cần nhập</th>
               <th className={`${thCls} w-28 text-right`}>Giá vốn</th>
-              <th className={`${thCls} w-32 text-right`}>Dự toán tiền</th>
+              <th className={`${thCls} w-32 whitespace-nowrap text-right`}>Tiền dự kiến</th>
               <th className={`${thCls} w-32 text-center`}>Tình trạng</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={11} className="p-8 text-center">
+                <td colSpan={8} className="p-8 text-center">
                   <Spinner />
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={11} className="p-8 text-center text-slate-400">
+                <td colSpan={8} className="p-8 text-center text-slate-500">
                   Không có mặt hàng phù hợp.
                 </td>
               </tr>
             ) : (
               filtered.map((r, i) => (
                 <tr key={r.Name} className="hover:bg-slate-50">
-                  <td className="px-3 py-2 text-center text-slate-400">{i + 1}</td>
-                  <td className="px-3 py-2 font-mono text-slate-500">{r.Code || '—'}</td>
-                  <td className="px-3 py-2">
-                    <div className="font-medium text-slate-800">{r.Name}</div>
-                    {r.Category && <div className="text-[11px] text-slate-400">{r.Category}</div>}
+                  <td className={`${tdCls} md:pl-5`}>
+                    <ItemName name={r.Name} code={r.Code} sub={r.Category} />
                   </td>
-                  <td className="px-3 py-2 text-slate-600 truncate max-w-[10rem]">{r.Supplier || '—'}</td>
-                  <td className="px-3 py-2 text-center text-slate-600">{r.Unit}</td>
-                  <td className={`px-3 py-2 text-right font-mono font-semibold ${r.Status === 'out' ? 'text-rose-700' : 'text-slate-900'}`}>{qty(r.StockQty)}</td>
-                  <td className="px-3 py-2 text-right font-mono text-slate-500">{r.MinStock ? qty(r.MinStock) : <span className="text-slate-300">—</span>}</td>
-                  <td className="px-3 py-2 text-right font-mono font-semibold text-[#c8773a]">{r.Shortage ? qty(r.Shortage) : ''}</td>
-                  <td className="px-3 py-2 text-right font-mono text-slate-500">{money(r.CostPrice)}</td>
-                  <td className="px-3 py-2 text-right font-mono text-slate-900">{r.ShortageValue ? money(r.ShortageValue) : ''}</td>
+                  <td className="px-3 py-2 text-slate-600 truncate max-w-[10rem]">{r.Supplier}</td>
+                  <td className={`px-3 py-2 text-right tabular-nums font-semibold ${r.Status === 'out' ? 'text-rose-700' : 'text-slate-900'}`}>{qty(r.StockQty)} <span className="font-normal text-slate-600">{r.Unit}</span></td>
+                  <td className="px-3 py-2 text-right tabular-nums text-slate-500">{r.MinStock ? qty(r.MinStock) : ''}</td>
+                  <td className="px-3 py-2 text-right tabular-nums font-bold">{r.Shortage ? qty(r.Shortage) : ''}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-slate-500">{money(r.CostPrice)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-slate-900">{r.ShortageValue ? money(r.ShortageValue) : ''}</td>
                   <td className="px-3 py-2 text-center">
                     <Badge tone={STATUS_META[r.Status].tone}>{STATUS_META[r.Status].label}</Badge>
                   </td>
@@ -216,12 +211,12 @@ export default function MinStockReportPage() {
             )}
           </tbody>
           {!loading && filtered.length > 0 && (
-            <tfoot className="sticky bottom-0 bg-slate-50 border-t border-slate-200">
+            <tfoot className={tfootCls}>
               <tr>
-                <td colSpan={9} className="px-3 py-2 text-right text-[11px] uppercase tracking-wide text-slate-500">
+                <td colSpan={6} className="px-3 py-2.5 text-[13px] font-semibold">
                   Cộng {filtered.length} mặt hàng
                 </td>
-                <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">{money(totalShortage)}</td>
+                <td className="px-3 py-2 text-right tabular-nums font-bold text-slate-900">{money(totalShortage)}</td>
                 <td />
               </tr>
             </tfoot>

@@ -3,8 +3,10 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import * as XLSX from 'xlsx';
+import { toLocalDateStr } from '@/lib/utils';
 
-import { pageCls, toolbarCls, inputCls, btnPrimary, btnIcon, theadCls, thCls, KpiGrid, Kpi, Badge, BadgeTone, Spinner, SearchInput, Icon } from '@/components/shared/ui';
+import { pageCls, toolbarCls, inputCls, tdCls, tfootCls, tableWrapCls, btnPrimary, btnIcon, theadCls, thCls, KpiGrid, Kpi, Badge, BadgeTone, Spinner, SearchInput, Icon } from '@/components/shared/ui';
+import { ItemName } from '@/components/shared/controls';
 import { ceilMoney } from '@/lib/utils';
 type Status = 'expired' | 'near' | 'ok' | 'none';
 
@@ -110,7 +112,7 @@ export default function StockExpiryReportPage() {
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'TonKho_HSD');
-    XLSX.writeFile(wb, `TonKho_theo_HSD_${new Date().toISOString().split('T')[0]}.xlsx`);
+    XLSX.writeFile(wb, `TonKho_theo_HSD_${toLocalDateStr(new Date())}.xlsx`);
   };
 
   return (
@@ -121,10 +123,8 @@ export default function StockExpiryReportPage() {
             <Icon name="download" />
             Xuất Excel
           </button>
-          <button onClick={load} title="Nạp lại" className={btnIcon}>
-            <span className={loading ? 'animate-spin' : ''}>
-              <Icon name="refresh" />
-            </span>
+          <button onClick={load} title="Nạp lại" aria-label="Nạp lại" className={btnIcon}>
+            <Icon name="refresh" />
           </button>
         </div>
 
@@ -145,7 +145,7 @@ export default function StockExpiryReportPage() {
               </option>
             ))}
           </select>
-          <SearchInput value={search} onChange={setSearch} placeholder="Tìm mã, tên hàng hoặc số lô..." />
+          <SearchInput value={search} onChange={setSearch} placeholder="Mã, tên hàng, số phiếu" />
         </div>
       </div>
 
@@ -153,86 +153,83 @@ export default function StockExpiryReportPage() {
         {(Object.keys(STATUS_META) as Status[]).map((k) => (
           <Kpi
             key={k}
-            label={`${STATUS_META[k].label}${k === 'near' ? ` (≤ ${nearDays} ngày)` : ''}`}
+            label={`${STATUS_META[k].label}${k === 'near' ? ` (trong ${nearDays} ngày)` : ''}`}
             value={
               <>
                 {stats[k].count} <span className="text-xs font-normal text-slate-500">lô</span>
               </>
             }
             hint={`${money(stats[k].value)} ₫${status === k ? ' · đang lọc' : ''}`}
-            tone={stats[k].count > 0 ? STATUS_META[k].kpiTone : 'text-slate-400'}
+            tone={stats[k].count > 0 ? STATUS_META[k].kpiTone : 'text-slate-500'}
             active={status === k}
             onClick={() => setStatus(status === k ? 'all' : k)}
           />
         ))}
       </KpiGrid>
 
-      <div className="flex-1 overflow-auto custom-scrollbar bg-white">
-        <table className="w-full text-left text-xs border-collapse min-w-[1150px]">
+      <div className={tableWrapCls}>
+        <table className="w-full text-left text-[13px] border-collapse min-w-[50rem]">
           <thead className={theadCls}>
             <tr>
-              <th className={`${thCls} w-10 text-center`}>#</th>
-              <th className={`${thCls} w-24`}>Mã hàng</th>
-              <th className={thCls}>Tên hàng</th>
-              <th className={`${thCls} w-32`}>Số lô (CT nhập)</th>
-              <th className={`${thCls} w-24 text-center`}>Ngày nhập</th>
-              <th className={`${thCls} w-24 text-center`}>NSX</th>
-              <th className={`${thCls} w-24 text-center`}>HSD</th>
-              <th className={`${thCls} w-20 text-right`}>Còn (ngày)</th>
-              <th className={`${thCls} w-24 text-right`}>Tồn lô</th>
-              <th className={`${thCls} w-14 text-center`}>ĐVT</th>
-              <th className={`${thCls} w-28 text-right`}>Giá trị</th>
-              <th className={`${thCls} w-28 text-center`}>Tình trạng</th>
+              <th className={`${thCls} md:pl-5`}>Tên hàng</th>
+              <th className={`${thCls} w-44`}>Nhập từ phiếu</th>
+              <th className={`${thCls} w-32`}>Hạn dùng</th>
+              <th className={`${thCls} w-36`}>Tình trạng</th>
+              <th className={`${thCls} w-32 text-right`}>Còn lại</th>
+              <th className={`${thCls} md:pr-5 w-32 text-right`}>Giá trị</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={12} className="p-8 text-center">
+                <td colSpan={6} className="p-8 text-center">
                   <Spinner />
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={12} className="p-8 text-center text-slate-400">
+                <td colSpan={6} className="p-8 text-center text-slate-500">
                   Không có lô hàng còn tồn phù hợp.
                 </td>
               </tr>
             ) : (
               filtered.map((r, i) => (
                 <tr key={r.BatchId} className="hover:bg-slate-50">
-                  <td className="px-3 py-2 text-center text-slate-400">{i + 1}</td>
-                  <td className="px-3 py-2 font-mono text-slate-500">{r.ProductCode || '—'}</td>
-                  <td className="px-3 py-2 font-medium text-slate-800">{r.ProductName}</td>
-                  <td className="px-3 py-2 font-mono text-slate-600">{r.InvoiceCode}</td>
-                  <td className="px-3 py-2 text-center text-slate-600">{dmy(r.InvoiceDate)}</td>
-                  <td className="px-3 py-2 text-center text-slate-500">{dmy(r.MfgDate)}</td>
-                  <td className="px-3 py-2 text-center font-medium text-slate-800">{dmy(r.ExpDate)}</td>
-                  <td
-                    className={`px-3 py-2 text-right font-mono font-semibold ${
-                      r.Status === 'expired' ? 'text-rose-700' : r.Status === 'near' ? 'text-[#c8773a]' : 'text-slate-600'
-                    }`}
-                  >
-                    {r.DaysLeft === null ? '—' : r.DaysLeft}
+                  <td className={`${tdCls} md:pl-5`}>
+                    <ItemName name={r.ProductName} code={r.ProductCode} />
                   </td>
-                  <td className="px-3 py-2 text-right font-mono text-slate-900">{qty(r.RemainingQty)}</td>
-                  <td className="px-3 py-2 text-center text-slate-600">{r.Unit}</td>
-                  <td className="px-3 py-2 text-right font-mono text-slate-900">{money(r.Value)}</td>
-                  <td className="px-3 py-2 text-center">
-                    <Badge tone={STATUS_META[r.Status].tone}>{STATUS_META[r.Status].label}</Badge>
+                  <td className={`${tdCls} tabular-nums whitespace-nowrap`}>
+                    {r.InvoiceCode}
+                    <span className="block text-xs text-slate-500">{dmy(r.InvoiceDate)}</span>
                   </td>
+                  <td className={`${tdCls} tabular-nums`}>
+                    {r.ExpDate ? dmy(r.ExpDate) : ''}
+                    {r.MfgDate && <span className="block text-xs text-slate-500">NSX {dmy(r.MfgDate)}</span>}
+                  </td>
+                  <td className={tdCls}>
+                    <Badge tone={STATUS_META[r.Status].tone}>
+                      {r.DaysLeft === null || r.Status === 'none'
+                        ? STATUS_META[r.Status].label
+                        : r.DaysLeft < 0
+                          ? `Quá hạn ${-r.DaysLeft} ngày`
+                          : `Còn ${r.DaysLeft} ngày`}
+                    </Badge>
+                  </td>
+                  <td className={`${tdCls} text-right tabular-nums whitespace-nowrap`}>
+                    <b>{qty(r.RemainingQty)}</b> {r.Unit}
+                  </td>
+                  <td className={`${tdCls} md:pr-5 text-right tabular-nums`}>{money(r.Value)}</td>
                 </tr>
               ))
             )}
           </tbody>
           {!loading && filtered.length > 0 && (
-            <tfoot className="sticky bottom-0 bg-slate-50 border-t border-slate-200">
+            <tfoot className={tfootCls}>
               <tr>
-                <td colSpan={10} className="px-3 py-2 text-right text-[11px] uppercase tracking-wide text-slate-500">
-                  Cộng {filtered.length} lô · sắp theo HSD gần nhất (FEFO)
+                <td colSpan={5} className="px-3 py-2.5 text-[13px] font-semibold">
+                  {filtered.length} lô, hạn gần nhất ở trên
                 </td>
-                <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">{money(totalValue)}</td>
-                <td />
+                <td className="px-3 md:pr-5 py-2.5 text-right tabular-nums font-bold">{money(totalValue)}</td>
               </tr>
             </tfoot>
           )}

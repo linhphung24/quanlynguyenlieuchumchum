@@ -41,7 +41,7 @@ class _AccountScreenState extends State<AccountScreen> {
       if (!mounted) return;
       setState(
         () => _error = e is ApiException && e.status == 404
-            ? 'Server chưa hỗ trợ hồ sơ cá nhân — báo quản trị viên cập nhật server.'
+            ? 'Server chưa hỗ trợ hồ sơ cá nhân, báo quản trị viên cập nhật server.'
             : errorMessage(e),
       );
     } finally {
@@ -195,7 +195,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 ),
               _Section(
                 title: 'Thông tin tài khoản',
-                footer: 'Họ tên, vai trò và chức vụ do quản trị viên đổi trên web (Quản trị → Người dùng).',
+                footer: 'Họ tên, vai trò và chức vụ do quản trị viên đổi trên web (Quản trị > Người dùng).',
                 children: [
                   _InfoRow(Icons.alternate_email, 'Tên đăng nhập', '${p?['Username'] ?? s.user['Username'] ?? ''}'),
                   _InfoRow(Icons.badge_outlined, 'Họ và tên', '${p?['FullName'] ?? s.user['FullName'] ?? ''}'),
@@ -259,7 +259,7 @@ class _RoleChip extends StatelessWidget {
     ),
     child: Text(
       text,
-      style: const TextStyle(color: Color(Brand.orange), fontWeight: FontWeight.w600, fontSize: 13),
+      style: const TextStyle(color: Color(Brand.link), fontWeight: FontWeight.w600, fontSize: 13),
     ),
   );
 }

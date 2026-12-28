@@ -4,7 +4,12 @@ export const toLocalDateStr = (d: Date) =>
 
 export const todayStr = () => toLocalDateStr(new Date())
 
+/** Nhận 'yyyy-mm-dd' hoặc mốc giờ ISO (đổi sang ngày theo giờ máy) */
 export const fmtDate = (d: string) => {
+  if (d.includes('T')) {
+    const t = new Date(d)
+    if (!isNaN(t.getTime())) return `${String(t.getDate()).padStart(2, '0')}/${String(t.getMonth() + 1).padStart(2, '0')}/${t.getFullYear()}`
+  }
   const [y, m, dd] = d.split('-')
   return `${dd}/${m}/${y}`
 }

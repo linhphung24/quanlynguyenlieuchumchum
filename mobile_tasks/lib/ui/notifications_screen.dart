@@ -103,7 +103,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (mounted) {
         setState(
           () => _error = e is ApiException && e.status == 404
-              ? 'Server chưa hỗ trợ thông báo — cần cập nhật server'
+              ? 'Server chưa hỗ trợ thông báo, cần cập nhật server'
               : errorMessage(e),
         );
       }

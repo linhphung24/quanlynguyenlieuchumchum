@@ -113,7 +113,7 @@ export default function EditPaidOrderModal({ orderId, onClose, onSaved }: { orde
 
   const submit = async () => {
     if (!lines.length) return toast('Đơn phải còn ít nhất 1 món', 'error');
-    if (lines.some((l) => !l.menuItemId)) return toast('Có món không thuộc Menu bán — xoá dòng đó rồi chọn lại món', 'error');
+    if (lines.some((l) => !l.menuItemId)) return toast('Có món không thuộc Menu bán. Xoá dòng đó rồi chọn lại món', 'error');
     if (reason.trim().length < 3) return toast('Ghi lý do sửa đơn', 'error');
     if (method === 'cash' && cashReceived !== '' && Number(cashReceived) < finalAmount) return toast('Tiền khách đưa nhỏ hơn tổng đơn', 'error');
     setSaving(true);
@@ -182,12 +182,12 @@ export default function EditPaidOrderModal({ orderId, onClose, onSaved }: { orde
               )}
               {closedShift && canEdit && (
                 <p className="text-sm text-[#a35f2c] bg-[#fdf6ec] border border-[#ecd3b8] rounded-xl px-4 py-3">
-                  Đơn thuộc ca {order.ShiftCode} đã chốt — sửa xong, doanh thu và chênh lệch két / chuyển khoản của ca đó được tính lại.
+                  Đơn thuộc ca {order.ShiftCode} đã chốt. Sửa xong, doanh thu và chênh lệch két / chuyển khoản của ca đó được tính lại.
                 </p>
               )}
               {einvoice && (
                 <p className="text-sm text-[#a35f2c] bg-[#fdf6ec] border border-[#ecd3b8] rounded-xl px-4 py-3">
-                  Đơn đã có hóa đơn điện tử{einvoice.InvNo ? ` số ${einvoice.InvNo}` : ''} — chỉ đổi được hình thức thanh toán. Đổi món / số tiền cần lập hóa đơn thay thế.
+                  Đơn đã có hóa đơn điện tử{einvoice.InvNo ? ` số ${einvoice.InvNo}` : ''} nên chỉ đổi được hình thức thanh toán. Đổi món / số tiền cần lập hóa đơn thay thế.
                 </p>
               )}
 
@@ -205,7 +205,7 @@ export default function EditPaidOrderModal({ orderId, onClose, onSaved }: { orde
                   <div className="flex flex-wrap items-center gap-3">
                     <label className="text-sm text-slate-600">Khách đưa</label>
                     <input
-                      className={`${tInput} w-40 font-mono text-right`}
+                      className={`${tInput} w-40 tabular-nums text-right`}
                       type="number"
                       inputMode="numeric"
                       value={cashReceived}
@@ -214,7 +214,7 @@ export default function EditPaidOrderModal({ orderId, onClose, onSaved }: { orde
                       disabled={!canEdit}
                     />
                     <span className="text-sm text-slate-600">
-                      Thối lại: <b className="font-mono">{fmtMoney(Math.max(0, cashReceived === '' ? 0 : change))}đ</b>
+                      Thối lại: <b className="tabular-nums">{fmtMoney(Math.max(0, cashReceived === '' ? 0 : change))}đ</b>
                     </span>
                   </div>
                 )}
@@ -255,7 +255,7 @@ export default function EditPaidOrderModal({ orderId, onClose, onSaved }: { orde
                             >
                               −
                             </button>
-                            <span className="w-9 text-center font-mono text-base font-bold">{l.qty}</span>
+                            <span className="w-9 text-center tabular-nums text-base font-bold">{l.qty}</span>
                             <button
                               type="button"
                               className={`${tIconBtn} bg-[#fdf6ec] hover:bg-[#f7e6d2] text-[#a35f2c]`}
@@ -268,7 +268,7 @@ export default function EditPaidOrderModal({ orderId, onClose, onSaved }: { orde
                           <div className="flex items-center gap-1">
                             <span className="text-xs text-slate-500">CK</span>
                             <input
-                              className={`${tInput} w-16 text-center font-mono px-1`}
+                              className={`${tInput} w-16 text-center tabular-nums px-1`}
                               type="number"
                               inputMode="decimal"
                               min={0}
@@ -282,8 +282,8 @@ export default function EditPaidOrderModal({ orderId, onClose, onSaved }: { orde
                             <span className="text-xs text-slate-500">%</span>
                           </div>
                           <div className="w-24 text-right">
-                            <p className="font-mono text-sm font-bold text-slate-900">{fmtMoney(c.subtotal)}</p>
-                            {c.discount > 0 && <p className="font-mono text-xs text-rose-600">−{fmtMoney(c.discount)}</p>}
+                            <p className="tabular-nums text-sm font-bold text-slate-900">{fmtMoney(c.subtotal)}</p>
+                            {c.discount > 0 && <p className="tabular-nums text-xs text-rose-600">−{fmtMoney(c.discount)}</p>}
                           </div>
                           <button
                             type="button"
@@ -315,7 +315,7 @@ export default function EditPaidOrderModal({ orderId, onClose, onSaved }: { orde
                       </div>
                     );
                   })}
-                  {!lines.length && <p className="p-4 text-sm text-slate-400 text-center">Chưa có món — bấm “Thêm / đổi món”</p>}
+                  {!lines.length && <p className="p-4 text-sm text-slate-400 text-center">Chưa có món. Bấm “Thêm / đổi món”</p>}
                 </div>
               </section>
 
@@ -355,7 +355,7 @@ export default function EditPaidOrderModal({ orderId, onClose, onSaved }: { orde
                   {data.edits.map((e: any) => (
                     <div key={e.Id} className="text-xs text-slate-600 border-l-2 border-slate-200 pl-3">
                       <p>
-                        <b>{e.EditedBy}</b> · {new Date(e.EditedAt).toLocaleString('vi-VN')} — {e.Reason}
+                        <b>{e.EditedBy}</b> · {new Date(e.EditedAt).toLocaleString('vi-VN')}, {e.Reason}
                       </p>
                       <p className="text-slate-500">{e.Summary}</p>
                     </div>
@@ -388,7 +388,7 @@ function Row({ label, value, hint, strong, tone }: { label: string; value: strin
         {label}
         {hint && <span className="block text-xs text-slate-400">{hint}</span>}
       </span>
-      <span className={`font-mono ${strong ? 'text-lg font-bold text-slate-900' : 'font-semibold'} ${tone || ''}`}>{value}</span>
+      <span className={`tabular-nums ${strong ? 'text-lg font-bold text-slate-900' : 'font-semibold'} ${tone || ''}`}>{value}</span>
     </div>
   );
 }
@@ -443,12 +443,12 @@ function MenuPicker({ onPick, onClose }: { onPick: (m: MenuItem) => void; onClos
               className="relative min-h-20 text-left p-3 rounded-xl border border-slate-200 bg-white hover:border-[#c8773a] active:bg-[#fdf6ec] touch-manipulation"
             >
               {added[m.Id] ? (
-                <span className="absolute -top-2 -right-2 h-7 min-w-7 px-1 rounded-full bg-[#c8773a] text-white text-sm font-bold flex items-center justify-center">
+                <span className="absolute -top-2 -right-2 h-7 min-w-7 px-1 rounded-full bg-[#1a0f07] text-white text-sm font-bold flex items-center justify-center">
                   +{added[m.Id]}
                 </span>
               ) : null}
               <p className="text-sm font-semibold text-slate-800 leading-tight line-clamp-2">{m.Name}</p>
-              <p className="text-sm font-mono text-[#a35f2c] mt-1">{fmtMoney(m.Price)}đ</p>
+              <p className="text-sm tabular-nums text-[#a35f2c] mt-1">{fmtMoney(m.Price)}đ</p>
             </button>
           ))}
           {!shown.length && <p className="col-span-full text-center text-sm text-slate-400 py-10">Không có món</p>}

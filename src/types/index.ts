@@ -179,7 +179,7 @@ export interface User {
   Id: number;
   Username: string;
   FullName: string;
-  Role: 'admin' | 'manager' | 'ketoan' | 'thukho' | 'staff' | 'banhang' | 'trucpage' | 'thobanh';
+  Role: 'admin' | 'manager' | 'ketoan' | 'thukho' | 'staff' | 'banhang' | 'trucpage' | 'thobanh' | 'none';
   /** Tài khoản chat (ChatAccounts.Id) được xem/trả lời. null/undefined = tất cả */
   ChatAccountIds?: number[] | null;
   /** Ô hiện trên Dashboard app điện thoại (chat/tasks/sales). null/undefined = theo quyền vai trò */
@@ -390,6 +390,8 @@ export type PageName =
   | 'hr-requests'
   | 'hr-timesheet'
   | 'hr-payroll'
+  | 'hr-contracts'
+  | 'hr-insurance'
   | 'hr-dashboard';
 
 export interface PosFloor {

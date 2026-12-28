@@ -11,7 +11,8 @@ import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { Badge, Icon, Modal, Spinner, btnPrimary, btnSecondary, fieldCls, labelCls, tdCls, thCls, theadCls } from '@/components/shared/ui';
 import { fmtDate, todayStr } from '@/lib/utils';
-import { TsRow, monthLabel } from './hrTypes';
+import { monthLabel } from '@/lib/month';
+import { TsRow } from './hrTypes';
 
 interface ParsedRow {
   code: string;
@@ -323,7 +324,7 @@ export default function HrImportPunchesModal({
                   <Icon name="upload" size={22} />
                 </div>
                 <p className="text-sm font-semibold text-[#a35f2c]">{fileName || 'Tải lên file xlsx'}</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">Hoặc kéo và thả tệp vào đây (tối đa 5 MB) · dùng tệp ở tab &quot;Tải tệp tin mẫu&quot;</p>
+                <p className="text-xs text-slate-500 mt-0.5">Hoặc kéo và thả tệp vào đây (tối đa 5 MB) · dùng tệp ở tab &quot;Tải tệp tin mẫu&quot;</p>
               </>
             )}
           </div>
@@ -344,7 +345,7 @@ export default function HrImportPunchesModal({
                 </label>
               </div>
               <div className="border border-slate-200 rounded-md max-h-[45vh] overflow-auto">
-                <table className="w-full text-xs">
+                <table className="w-full text-[13px]">
                   <thead className={theadCls}>
                     <tr className="text-left">
                       <th className={thCls}>Dòng</th>
@@ -359,21 +360,21 @@ export default function HrImportPunchesModal({
                   <tbody>
                     {shown.map((r) => (
                       <tr key={r.row} className="border-b border-slate-100">
-                        <td className={`${tdCls} text-slate-400`}>{r.row}</td>
-                        <td className={`${tdCls} font-mono`}>{r.code}</td>
+                        <td className={`${tdCls} text-slate-500`}>{r.row}</td>
+                        <td className={`${tdCls} tabular-nums`}>{r.code}</td>
                         <td className={tdCls}>{r.name}</td>
-                        <td className={`${tdCls} font-mono`}>{r.date ? fmtDate(r.date) : ''}</td>
-                        <td className={`${tdCls} font-mono`}>{r.in || ''}</td>
-                        <td className={`${tdCls} font-mono`}>{r.out || ''}</td>
+                        <td className={`${tdCls} tabular-nums`}>{r.date ? fmtDate(r.date) : ''}</td>
+                        <td className={`${tdCls} tabular-nums`}>{r.in || ''}</td>
+                        <td className={`${tdCls} tabular-nums`}>{r.out || ''}</td>
                         <td className={tdCls}>
                           <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge>
-                          {r.message && <span className="ml-1.5 text-[11px] text-slate-500">{r.message}</span>}
+                          {r.message && <span className="ml-1.5 text-xs text-slate-500">{r.message}</span>}
                         </td>
                       </tr>
                     ))}
                     {!shown.length && (
                       <tr>
-                        <td colSpan={7} className="p-4 text-center text-slate-400">
+                        <td colSpan={7} className="p-4 text-center text-slate-500">
                           Không có dòng cần xem
                         </td>
                       </tr>
@@ -385,7 +386,7 @@ export default function HrImportPunchesModal({
           )}
         </div>
       ) : (
-        <div className="p-5 space-y-3 text-xs">
+        <div className="p-5 space-y-3 text-[13px]">
           <div>
             <label className={labelCls}>Phạm vi</label>
             <div className={`${fieldCls} flex items-center bg-slate-50`}>
@@ -396,10 +397,10 @@ export default function HrImportPunchesModal({
             <input type="checkbox" className="mt-0.5" checked={withDays} onChange={(e) => setWithDays(e.target.checked)} />
             <span>
               Kèm sẵn các ngày đã qua của tháng {monthLabel(month)} (mỗi nhân viên mỗi ngày 1 dòng, chỉ cần điền giờ)
-              <span className="block text-[11px] text-slate-500">Không tick: mỗi nhân viên 1 dòng, tự điền ngày và thêm dòng.</span>
+              <span className="block text-xs text-slate-500">Không tick: mỗi nhân viên 1 dòng, tự điền ngày và thêm dòng.</span>
             </span>
           </label>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             Cột: Mã nhân viên · Họ tên · Ngày (dd/mm/yyyy) · Giờ vào (HH:mm) · Giờ ra (HH:mm) · Ghi chú. Dòng không điền giờ sẽ được bỏ qua khi tải lên.
           </p>
         </div>

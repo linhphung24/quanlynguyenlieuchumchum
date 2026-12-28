@@ -2,8 +2,9 @@
 
 import React from 'react';
 import { useApp } from '@/contexts/AppContext';
-import { isChatOnlyRole, isPosOnlyRole } from '@/lib/constants';
+import { isChatOnlyRole, isPosOnlyRole, isUnassignedRole } from '@/lib/constants';
 import AuthScreen from '@/components/auth/AuthScreen';
+import NoAccessScreen from '@/components/auth/NoAccessScreen';
 import Nav from '@/components/layout/Nav';
 import Header from '@/components/layout/Header';
 import Toast from '@/components/shared/Toast';
@@ -71,6 +72,8 @@ const HrSchedulePage = dynamic(() => import('@/components/hr/HrSchedulePage'), {
 const HrRequestsPage = dynamic(() => import('@/components/hr/HrRequestsPage'), { loading: () => <PageLoading /> });
 const HrTimesheetPage = dynamic(() => import('@/components/hr/HrTimesheetPage'), { loading: () => <PageLoading /> });
 const HrPayrollPage = dynamic(() => import('@/components/hr/HrPayrollPage'), { loading: () => <PageLoading /> });
+const HrContractsPage = dynamic(() => import('@/components/hr/HrContractsPage'), { loading: () => <PageLoading /> });
+const HrInsurancePage = dynamic(() => import('@/components/hr/HrInsurancePage'), { loading: () => <PageLoading /> });
 const ShopAdminPage = dynamic(() => import('@/components/admin/ShopAdminPage'), { loading: () => <PageLoading /> });
 const EInvoicesPage = dynamic(() => import('@/components/einvoices/EInvoicesPage'), { loading: () => <PageLoading /> });
 const ExpenseApprovalPage = dynamic(() => import('@/components/vouchers/ExpenseApprovalPage'), { loading: () => <PageLoading /> });
@@ -96,6 +99,15 @@ export default function Home() {
     return (
       <>
         <AuthScreen />
+        <Toast />
+      </>
+    );
+  }
+
+  if (isUnassignedRole(user.Role)) {
+    return (
+      <>
+        <NoAccessScreen />
         <Toast />
       </>
     );
@@ -231,6 +243,10 @@ export default function Home() {
         return <HrTimesheetPage />;
       case 'hr-payroll':
         return <HrPayrollPage />;
+      case 'hr-contracts':
+        return <HrContractsPage />;
+      case 'hr-insurance':
+        return <HrInsurancePage />;
       case 'admin-shop':
         return <ShopAdminPage />;
       case 'admin-delivery':

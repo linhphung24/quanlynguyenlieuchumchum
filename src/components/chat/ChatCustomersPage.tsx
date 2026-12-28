@@ -5,15 +5,17 @@ import { useApp } from '@/contexts/AppContext';
 import { CHANNEL_META, Channel, OPEN_THREAD_KEY, RANK_META, SEGMENT_META, fmtDateTime, initialsOf, useChatApi, vnd } from './chatClient';
 import CustomerPanel from './CustomerPanel';
 import ChatOrderModal, { OrderPrefill } from './ChatOrderModal';
-import { SearchInput } from '@/components/shared/ui';
+import { btnIcon, Icon, Kpi, KpiGrid, SearchInput, selectedRowCls, Spinner, theadCls, thCls } from '@/components/shared/ui';
 
 const SEGMENT_HINT: Record<string, string> = {
   vip: 'Hạng VIP / Kim cương',
-  loyal: '≥ 3 đơn hoàn thành',
-  new: 'Mới mua 1–2 đơn',
-  at_risk: '> 60 ngày chưa quay lại',
-  lead: 'Chưa mua — từ chat',
+  loyal: 'Từ 3 đơn hoàn thành',
+  new: 'Mới mua 1 đến 2 đơn',
+  at_risk: 'Hơn 60 ngày chưa quay lại',
+  lead: 'Đã nhắn, chưa mua',
 };
+
+const selectCls = 'h-9 px-2.5 rounded-lg border border-[#ddd0c1] bg-white text-[13px] text-[#1a0f07] focus:outline-none focus:border-[#c8773a]';
 
 export default function ChatCustomersPage() {
   const { toast, setActivePage } = useApp();
@@ -55,35 +57,10 @@ export default function ChatCustomersPage() {
   return (
     <div className="h-full flex bg-slate-50">
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Thẻ phân loại */}
-        <div className="p-4 grid grid-cols-2 md:grid-cols-6 gap-2">
-          <button
-            onClick={() => setSegment('')}
-            className={`text-left rounded-xl border p-3 bg-white ${segment === '' ? 'border-teal-500 ring-2 ring-teal-500/20' : 'border-slate-200'}`}
-          >
-            <div className="text-lg font-bold text-slate-800">{totalAll}</div>
-            <div className="text-[11px] text-slate-500">Tất cả khách</div>
-          </button>
-          {Object.entries(SEGMENT_META).map(([k, m]) => (
-            <button
-              key={k}
-              onClick={() => setSegment(segment === k ? '' : k)}
-              title={SEGMENT_HINT[k]}
-              className={`text-left rounded-xl border p-3 bg-white ${segment === k ? 'border-teal-500 ring-2 ring-teal-500/20' : 'border-slate-200'}`}
-            >
-              <div className="text-lg font-bold text-slate-800">{segmentCounts[k] || 0}</div>
-              <div className="text-[11px]">
-                <span className={`px-1.5 py-0.5 rounded border ${m.cls}`}>{m.label}</span>
-              </div>
-              <div className="text-[10px] text-slate-400 mt-1">{SEGMENT_HINT[k]}</div>
-            </button>
-          ))}
-        </div>
-
         {/* Bộ lọc */}
-        <div className="px-4 pb-3 flex flex-wrap gap-2">
+        <div className="px-3 md:px-4 py-3 bg-white border-b border-[#e6dccf] flex flex-wrap items-center gap-2">
           <SearchInput value={search} onChange={setSearch} placeholder="Tên, SĐT, mã KH…" className="w-60" />
-          <select className="px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" value={rank} onChange={(e) => setRank(e.target.value)}>
+          <select className={selectCls} value={rank} onChange={(e) => setRank(e.target.value)}>
             <option value="">Mọi hạng</option>
             {Object.entries(RANK_META).map(([k, m]) => (
               <option key={k} value={k}>
@@ -91,7 +68,7 @@ export default function ChatCustomersPage() {
               </option>
             ))}
           </select>
-          <select className="px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" value={channel} onChange={(e) => setChannel(e.target.value)}>
+          <select className={selectCls} value={channel} onChange={(e) => setChannel(e.target.value)}>
             <option value="">Mọi kênh</option>
             {(Object.keys(CHANNEL_META) as Channel[]).map((c) => (
               <option key={c} value={c}>
@@ -99,7 +76,7 @@ export default function ChatCustomersPage() {
               </option>
             ))}
           </select>
-          <select className="px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" value={tag} onChange={(e) => setTag(e.target.value)}>
+          <select className={selectCls} value={tag} onChange={(e) => setTag(e.target.value)}>
             <option value="">Mọi thẻ</option>
             {tags.map((t) => (
               <option key={t} value={t}>
@@ -110,29 +87,45 @@ export default function ChatCustomersPage() {
         </div>
 
         {/* Bảng */}
-        <div className="flex-1 overflow-auto px-2 md:px-4 pb-4">
-          <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-slate-50 text-slate-500 text-[11px] uppercase">
+        <div className="flex-1 overflow-auto pb-4">
+          <div className="pt-3">
+          <KpiGrid cols={6}>
+            <Kpi label="Tất cả khách" value={totalAll} active={segment === ''} onClick={() => setSegment('')} />
+            {Object.entries(SEGMENT_META).map(([k, m]) => (
+              <Kpi
+                key={k}
+                label={m.label}
+                value={segmentCounts[k] || 0}
+                hint={SEGMENT_HINT[k]}
+                variant={k === 'at_risk' && segmentCounts[k] ? 'warn' : 'plain'}
+                active={segment === k}
+                onClick={() => setSegment(segment === k ? '' : k)}
+              />
+            ))}
+          </KpiGrid>
+          </div>
+          <div className="mx-3 md:mx-4 bg-white rounded-2xl overflow-x-auto">
+            <table className="w-full text-[13px] tabular-nums">
+              <thead className={theadCls}>
                 <tr>
-                  <th className="text-left px-3 py-2">Khách hàng</th>
-                  <th className="text-left px-3 py-2">Phân loại</th>
-                  <th className="text-right px-3 py-2">Điểm</th>
-                  <th className="text-right px-3 py-2 hidden md:table-cell">Đã chi</th>
-                  <th className="text-right px-3 py-2 hidden md:table-cell">Số đơn</th>
-                  <th className="text-left px-3 py-2 hidden lg:table-cell">Mua gần nhất</th>
+                  <th className={`${thCls} text-left`}>Khách hàng</th>
+                  <th className={`${thCls} text-left`}>Phân loại</th>
+                  <th className={`${thCls} text-right`}>Điểm</th>
+                  <th className={`${thCls} text-right hidden md:table-cell`}>Đã chi</th>
+                  <th className={`${thCls} text-right hidden md:table-cell`}>Số đơn</th>
+                  <th className={`${thCls} text-left hidden lg:table-cell`}>Mua gần nhất</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="text-center py-8 text-slate-400">
-                      Đang tải…
+                    <td colSpan={6} className="text-center py-8 text-slate-500">
+                      <Spinner label="Đang tải khách hàng" />
                     </td>
                   </tr>
                 ) : items.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="text-center py-8 text-slate-400">
+                    <td colSpan={6} className="text-center py-8 text-slate-500">
                       Không có khách hàng phù hợp.
                     </td>
                   </tr>
@@ -144,7 +137,7 @@ export default function ChatCustomersPage() {
                       <tr
                         key={c.Id}
                         onClick={() => setSelected(c.Id)}
-                        className={`border-t border-slate-100 cursor-pointer ${selected === c.Id ? 'bg-teal-50' : 'hover:bg-slate-50'}`}
+                        className={`border-t border-slate-100 cursor-pointer ${selected === c.Id ? selectedRowCls : 'hover:bg-[#faf6f1]'}`}
                       >
                         <td className="px-3 py-2">
                           <div className="flex items-center gap-2">
@@ -152,37 +145,33 @@ export default function ChatCustomersPage() {
                               // eslint-disable-next-line @next/next/no-img-element
                               <img src={c.AvatarUrl} alt="" className="w-8 h-8 rounded-full object-cover" />
                             ) : (
-                              <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-[10px] font-bold">{initialsOf(c.Name)}</div>
+                              <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-bold">{initialsOf(c.Name)}</div>
                             )}
                             <div className="min-w-0">
-                              <div className="font-semibold text-slate-800 truncate">{c.Name}</div>
-                              <div className="text-[10px] text-slate-500 flex items-center gap-1">
+                              <div className="text-sm font-bold text-[#1a0f07] truncate">{c.Name}</div>
+                              <div className="text-xs text-slate-500 whitespace-nowrap">
                                 {c.CustomerCode} · {c.Phone}
-                                {(c.Channels || []).map((ch: Channel) => (
-                                  <span key={ch} title={CHANNEL_META[ch]?.short}>
-                                    {CHANNEL_META[ch]?.icon}
-                                  </span>
-                                ))}
+                                {(c.Channels || []).length > 0 && ` · ${(c.Channels as Channel[]).map((ch) => CHANNEL_META[ch]?.short).filter(Boolean).join(', ')}`}
                               </div>
                             </div>
                           </div>
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex flex-wrap gap-1">
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded border ${r.cls}`}>{r.label}</span>
-                            {sg && <span className={`text-[10px] px-1.5 py-0.5 rounded border ${sg.cls}`}>{sg.label}</span>}
+                            <span className={`text-xs px-1.5 py-0.5 rounded border ${r.cls}`}>{r.label}</span>
+                            {sg && sg.label !== r.label && <span className={`text-xs px-1.5 py-0.5 rounded border ${sg.cls}`}>{sg.label}</span>}
                             {(c.Tags || '')
                               .split(',')
                               .filter(Boolean)
                               .slice(0, 3)
                               .map((t: string) => (
-                                <span key={t} className="text-[10px] px-1.5 py-0.5 rounded border border-slate-200 text-slate-500">
+                                <span key={t} className="text-xs px-1.5 py-0.5 rounded border border-slate-200 text-slate-500">
                                   #{t}
                                 </span>
                               ))}
                           </div>
                         </td>
-                        <td className="px-3 py-2 text-right font-semibold text-amber-700">{c.Points}</td>
+                        <td className="px-3 py-2 text-right font-bold">{c.Points}</td>
                         <td className="px-3 py-2 text-right hidden md:table-cell">{vnd(c.TotalSpent)}</td>
                         <td className="px-3 py-2 text-right hidden md:table-cell">{c.OrderCount}</td>
                         <td className="px-3 py-2 hidden lg:table-cell text-slate-500">{c.LastOrderAt ? fmtDateTime(c.LastOrderAt) : '—'}</td>
@@ -197,10 +186,11 @@ export default function ChatCustomersPage() {
       </div>
 
       {selected && (
-        <aside className="w-full max-w-sm border-l border-slate-200 bg-white overflow-y-auto fixed inset-y-0 right-0 z-40 shadow-xl lg:static lg:shadow-none">
-          <div className="flex justify-end p-2">
-            <button onClick={() => setSelected(null)} className="text-slate-400 hover:text-slate-700 px-2 text-lg">
-              ×
+        <aside className="w-full max-w-sm border-l border-slate-200 bg-white overflow-y-auto fixed inset-y-0 right-0 z-40 shadow-xl xl:static xl:shadow-none xl:w-96">
+          <div className="sticky top-0 z-10 bg-white flex items-center justify-between pl-4 pr-2 py-2 border-b border-[#e6dccf]">
+            <span className="text-base font-extrabold text-[#1a0f07]">Hồ sơ khách</span>
+            <button onClick={() => setSelected(null)} className={btnIcon} aria-label="Đóng hồ sơ">
+              <Icon name="x" />
             </button>
           </div>
           <CustomerPanel

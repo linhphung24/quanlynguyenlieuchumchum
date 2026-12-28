@@ -1,4 +1,5 @@
 import type { LegalInfo, PolicyFacts } from './legal';
+import { POLICY_UPDATED } from '@/lib/shop/consent';
 import { ceilMoney } from '@/lib/utils';
 import { VND_PER_POINT_EARN, VND_PER_POINT_REDEEM } from '@/lib/chat/loyalty';
 
@@ -8,7 +9,7 @@ import { VND_PER_POINT_EARN, VND_PER_POINT_REDEEM } from '@/lib/chat/loyalty';
  * Phần phụ thuộc cấu hình (thanh toán, giao hàng, giờ mở cửa) đọc từ Cài đặt cửa hàng online.
  * Các con số cam kết dưới đây là bản đề xuất — chủ tiệm xem lại và sửa cho đúng trước khi nộp hồ sơ.
  */
-export const POLICY_UPDATED = '22/12/2026';
+export { POLICY_UPDATED };
 /** Khách báo bánh lỗi / sai đơn trong vòng bao nhiêu giờ kể từ khi nhận */
 export const REPORT_WINDOW_HOURS = 24;
 /** Hoàn tiền trong bao nhiêu ngày làm việc kể từ khi tiệm xác nhận */
@@ -31,6 +32,7 @@ export interface Policy {
 
 export const POLICY_LINKS: { slug: string; title: string }[] = [
   { slug: 'dieu-kien-giao-dich', title: 'Điều kiện giao dịch chung' },
+  { slug: 'dieu-kien-cung-cap', title: 'Điều kiện cung cấp hàng hóa' },
   { slug: 'gia', title: 'Chính sách giá' },
   { slug: 'thanh-toan', title: 'Chính sách thanh toán' },
   { slug: 'giao-hang', title: 'Chính sách giao hàng' },
@@ -80,7 +82,7 @@ export function buildPolicy(slug: string, l: LegalInfo, f: PolicyFacts): Policy 
           {
             heading: '2. Phạm vi áp dụng',
             blocks: [
-              'Điều kiện này áp dụng cho mọi đơn hàng đặt qua website của Chum Chum Bakery (bánh có sẵn trên quầy và bánh đặt theo mẫu). Khi đặt hàng, khách hàng được coi là đã đọc và đồng ý với điều kiện giao dịch chung cùng các chính sách thanh toán, giao hàng, đổi trả, bảo mật và giải quyết khiếu nại được công bố trên website.',
+              'Điều kiện này áp dụng cho mọi đơn hàng đặt qua website của Chum Chum Bakery (bánh có sẵn trên quầy và bánh đặt theo mẫu). Trước khi gửi đơn, khách hàng đọc và tự tích ô đồng ý với điều kiện giao dịch chung, chính sách đổi trả & hoàn tiền và chính sách bảo mật; website không tích sẵn và không nhận đơn khi khách chưa đồng ý.',
             ],
           },
           {
@@ -136,6 +138,64 @@ export function buildPolicy(slug: string, l: LegalInfo, f: PolicyFacts): Policy 
             ],
           },
           { heading: '8. Liên hệ', blocks: [contact] },
+        ],
+      };
+
+    case 'dieu-kien-cung-cap':
+      return {
+        slug,
+        title: 'Điều kiện và hạn chế trong việc cung cấp hàng hóa',
+        summary: 'Đối tượng khách hàng, phạm vi giao hàng, lưu ý khi dùng bánh và các trường hợp từ chối đơn.',
+        sections: [
+          {
+            heading: '1. Đối tượng khách hàng',
+            blocks: [
+              [
+                'Cá nhân từ đủ 18 tuổi có năng lực hành vi dân sự đầy đủ hoặc tổ chức hoạt động hợp pháp tại Việt Nam.',
+                'Người dưới 18 tuổi đặt hàng cần có sự đồng ý của cha mẹ hoặc người giám hộ.',
+              ],
+            ],
+          },
+          {
+            heading: '2. Phạm vi và thời gian cung cấp',
+            blocks: [
+              [
+                f.allowDelivery
+                  ? 'Nhận tại cửa hàng, hoặc giao tận nơi trong khu vực mà nhân viên cửa hàng / đối tác vận chuyển nhận giao được. Địa chỉ ngoài phạm vi giao được cửa hàng báo lại để khách đổi hình thức nhận hoặc huỷ đơn miễn phí.'
+                  : 'Hiện cửa hàng chỉ nhận đơn lấy tại cửa hàng.',
+                `Website nhận đơn 24/7 khi cửa hàng đang mở nhận đơn online; giao và trả bánh trong khung giờ ${f.openTime}–${f.closeTime}.`,
+                'Số lượng bánh có sẵn giới hạn theo tủ bánh thực tế; website không nhận đơn vượt số lượng còn lại.',
+                f.cakeEnabled ? 'Bánh đặt theo mẫu cần đặt trước theo thời gian chuẩn bị hiển thị khi chọn giờ nhận.' : '',
+              ].filter(Boolean),
+            ],
+          },
+          {
+            heading: '3. Điều kiện bảo quản và sử dụng',
+            blocks: [
+              [
+                'Bánh là thực phẩm tươi, dùng trong thời hạn ghi trên tem hoặc theo hướng dẫn của cửa hàng. Bánh kem cần bảo quản lạnh.',
+                'Bánh có thể chứa bột mì (gluten), trứng, sữa, đậu nành, các loại hạt. Khách bị dị ứng hoặc ăn kiêng vui lòng hỏi cửa hàng về thành phần trước khi đặt.',
+                'Phụ kiện trang trí, nến, que cắm không ăn được; vui lòng bỏ ra trước khi cho trẻ nhỏ dùng bánh.',
+              ],
+            ],
+          },
+          {
+            heading: '4. Trường hợp từ chối hoặc ngừng cung cấp',
+            blocks: [
+              [
+                'Thông tin đặt hàng không chính xác hoặc cửa hàng không liên lạc được với khách.',
+                'Đơn có dấu hiệu gian lận thanh toán, đặt giả.',
+                'Nội dung chữ, hình ảnh yêu cầu trên bánh vi phạm pháp luật, trái thuần phong mỹ tục hoặc xâm phạm quyền của người khác.',
+                'Hết hàng, hết nguyên liệu hoặc sự kiện bất khả kháng.',
+              ],
+              'Khi từ chối, cửa hàng báo lý do cho khách và hoàn lại đầy đủ khoản tiền đã thanh toán.',
+            ],
+          },
+          {
+            heading: '5. Hàng hóa không kinh doanh',
+            blocks: ['Website chỉ bán bánh, đồ uống và phụ kiện đi kèm của cửa hàng; không kinh doanh hàng hóa bị cấm hoặc hạn chế kinh doanh.'],
+          },
+          { heading: '6. Liên hệ', blocks: [contact] },
         ],
       };
 
@@ -320,10 +380,24 @@ export function buildPolicy(slug: string, l: LegalInfo, f: PolicyFacts): Policy 
               [
                 'Khách hàng vui lòng kiểm tra bánh (đúng mẫu, đúng lời chúc, tình trạng bánh) ngay khi nhận.',
                 'Bánh bị móp, đổ vỡ do vận chuyển hoặc sai đơn: chụp ảnh và báo ngay cho cửa hàng để được làm lại hoặc hoàn tiền theo Chính sách đổi trả & hoàn tiền.',
-                'Bánh kem cần bảo quản lạnh và giữ thăng bằng khi di chuyển; cửa hàng không chịu trách nhiệm với hư hỏng phát sinh sau khi khách đã nhận bánh.',
+                'Bánh kem cần bảo quản lạnh và giữ thăng bằng khi di chuyển; cửa hàng không chịu trách nhiệm với hư hỏng do bảo quản, di chuyển sau khi khách đã nhận bánh nguyên vẹn.',
               ],
             ],
           },
+          ...(f.allowDelivery
+            ? [
+                {
+                  heading: '5. Trách nhiệm về chứng từ hàng hóa khi giao nhận',
+                  blocks: [
+                    [
+                      'Cửa hàng: đóng gói bánh, cung cấp thông tin đơn hàng và chứng từ hợp pháp của hàng hóa cho người giao và khách hàng (bản giấy hoặc bản điện tử); xuất hóa đơn điện tử theo quy định.',
+                      'Đối tác vận chuyển: giao bánh nguyên vẹn tới đúng địa chỉ, giữ và bàn giao chứng từ đi kèm (nếu có), xác nhận đã giao hàng.',
+                      'Bánh thất lạc, hư hỏng trong quá trình giao: cửa hàng là đầu mối làm lại bánh hoặc hoàn tiền cho khách, sau đó tự làm việc với đối tác vận chuyển.',
+                    ],
+                  ],
+                },
+              ]
+            : []),
         ],
       };
 
@@ -366,6 +440,10 @@ export function buildPolicy(slug: string, l: LegalInfo, f: PolicyFacts): Policy 
               `Tiền được hoàn bằng chuyển khoản vào tài khoản do khách cung cấp (hoặc tiền mặt tại cửa hàng) trong vòng ${REFUND_DAYS} ngày làm việc kể từ khi cửa hàng xác nhận yêu cầu hoàn tiền hợp lệ.`,
             ],
           },
+          {
+            heading: '5. Quyền theo pháp luật',
+            blocks: ['Chính sách này không hạn chế các quyền khác của khách hàng theo Luật Bảo vệ quyền lợi người tiêu dùng.'],
+          },
         ],
       };
 
@@ -382,6 +460,7 @@ export function buildPolicy(slug: string, l: LegalInfo, f: PolicyFacts): Policy 
                 'Thông tin đặt hàng: họ tên, số điện thoại, địa chỉ nhận hàng, thời gian nhận, lời chúc trên bánh, ghi chú và ảnh tham khảo khách gửi.',
                 'Thông tin tài khoản (nếu đăng ký): số điện thoại, họ tên, email, ngày sinh, địa chỉ do khách cung cấp; mật khẩu được lưu dưới dạng mã hóa một chiều.',
                 'Thông tin xuất hóa đơn (nếu yêu cầu): mã số thuế, tên đơn vị, địa chỉ, email nhận hóa đơn.',
+                'Nội dung trao đổi với cửa hàng qua Zalo, Facebook Messenger khi khách nhắn tin cho cửa hàng.',
                 'Lịch sử đơn hàng, điểm tích lũy và thông tin thanh toán (số tiền, nội dung chuyển khoản). Cửa hàng không thu thập, không lưu số thẻ hay mật khẩu ngân hàng.',
               ],
             ],
@@ -395,6 +474,7 @@ export function buildPolicy(slug: string, l: LegalInfo, f: PolicyFacts): Policy 
                 'Xuất hóa đơn điện tử, tích điểm và chăm sóc khách hàng thân thiết.',
                 'Giải quyết khiếu nại và thực hiện nghĩa vụ theo quy định của pháp luật.',
               ],
+              'Cửa hàng xin đồng ý bằng ô tích tại form đặt hàng, tạo tài khoản và yêu cầu hóa đơn, đồng thời lưu lại thời điểm và nội dung khách đã đồng ý. Thông tin không được dùng để gửi quảng cáo khi chưa có sự đồng ý riêng của khách.',
             ],
           },
           {
@@ -411,8 +491,14 @@ export function buildPolicy(slug: string, l: LegalInfo, f: PolicyFacts): Policy 
                 'Đối tác vận chuyển (tên, số điện thoại, địa chỉ người nhận) để giao hàng.',
                 'Đơn vị cung cấp hóa đơn điện tử để lập và gửi hóa đơn.',
                 'Nền tảng nhắn tin (Zalo, Facebook) khi cửa hàng liên hệ khách qua các kênh này.',
+                ...(transfer ? ['Ngân hàng và dịch vụ tạo mã VietQR (số tiền, mã đơn hàng) khi khách chọn chuyển khoản.'] : []),
+                ...(f.allowDelivery ? ['Dịch vụ bản đồ (chỉ địa chỉ giao hàng) để xác định vị trí giao.'] : []),
+                ...(f.aiChat
+                  ? ['Nhà cung cấp dịch vụ trí tuệ nhân tạo (AI) để soạn nháp câu trả lời và đơn hàng từ nội dung nhắn tin. Nhân viên cửa hàng luôn xem lại trước khi gửi; AI không tự trả lời khách.']
+                  : []),
                 'Cơ quan nhà nước có thẩm quyền khi có yêu cầu theo quy định của pháp luật.',
               ],
+              `Bên trong cửa hàng, chỉ nhân viên bán hàng, chăm sóc khách hàng, giao hàng, kế toán và quản lý được phân quyền mới xem được. Một số dịch vụ nêu trên (Facebook${f.aiChat ? ', AI' : ''}${f.allowDelivery ? ', bản đồ' : ''}) có thể đặt máy chủ ở nước ngoài.`,
             ],
           },
           {
@@ -430,7 +516,14 @@ export function buildPolicy(slug: string, l: LegalInfo, f: PolicyFacts): Policy 
           {
             heading: '7. Quyền của khách hàng',
             blocks: [
-              'Khách hàng có quyền xem, chỉnh sửa thông tin tại mục Tài khoản, yêu cầu cung cấp, đính chính, hạn chế xử lý hoặc xoá dữ liệu cá nhân, rút lại sự đồng ý theo quy định về bảo vệ dữ liệu cá nhân. Mọi yêu cầu vui lòng gửi về:',
+              'Khách hàng có quyền xem, chỉnh sửa thông tin tại mục Tài khoản, yêu cầu cung cấp, đính chính, hạn chế xử lý hoặc xoá dữ liệu cá nhân, rút lại sự đồng ý và khiếu nại theo Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15. Thời hạn cửa hàng xử lý kể từ khi nhận yêu cầu hợp lệ:',
+              [
+                'Phản hồi đã nhận và hướng dẫn thủ tục: 2 ngày làm việc.',
+                'Xem, chỉnh sửa, cung cấp dữ liệu: 10 ngày (15 ngày nếu cần phối hợp với bên thứ ba).',
+                'Rút lại đồng ý, hạn chế hoặc phản đối xử lý: 15 ngày (20 ngày nếu cần phối hợp với bên thứ ba).',
+                'Xoá dữ liệu: 20 ngày (30 ngày nếu cần phối hợp với bên thứ ba).',
+              ],
+              'Yêu cầu phức tạp có thể được gia hạn một lần theo quy định và cửa hàng sẽ báo lý do. Rút lại đồng ý không ảnh hưởng tới việc xử lý trước đó; đơn đang thực hiện có thể phải huỷ nếu thiếu thông tin giao nhận. Đơn vị thu thập và quản lý thông tin, nơi nhận yêu cầu:',
               contact,
             ],
           },
@@ -445,7 +538,17 @@ export function buildPolicy(slug: string, l: LegalInfo, f: PolicyFacts): Policy 
         sections: [
           { heading: '1. Kênh tiếp nhận', blocks: ['Khách hàng gửi phản ánh, khiếu nại kèm mã đơn hàng và hình ảnh (nếu có) qua:', contact] },
           {
-            heading: '2. Quy trình xử lý',
+            heading: '2. Hỗ trợ trực tuyến',
+            blocks: [
+              [
+                l.phone ? `Điện thoại / Zalo ${l.phone}: ${f.openTime}–${f.closeTime} hằng ngày.` : '',
+                l.email ? `Email ${l.email}: nhận 24/7.` : '',
+                'Tra cứu tình trạng đơn hàng trên website bằng mã đơn và số điện thoại: 24/7.',
+              ].filter(Boolean),
+            ],
+          },
+          {
+            heading: '3. Quy trình xử lý',
             blocks: [
               [
                 `Bước 1: Cửa hàng tiếp nhận và phản hồi khách trong vòng ${COMPLAINT_REPLY_HOURS} giờ.`,
@@ -455,7 +558,7 @@ export function buildPolicy(slug: string, l: LegalInfo, f: PolicyFacts): Policy 
             ],
           },
           {
-            heading: '3. Giải quyết tranh chấp',
+            heading: '4. Giải quyết tranh chấp',
             blocks: [
               'Cửa hàng ưu tiên giải quyết bằng thương lượng, hòa giải. Trường hợp không thỏa thuận được, các bên có thể đề nghị cơ quan quản lý nhà nước về bảo vệ quyền lợi người tiêu dùng hỗ trợ hoặc giải quyết tại Tòa án có thẩm quyền theo quy định của pháp luật Việt Nam.',
             ],

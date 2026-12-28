@@ -1,6 +1,6 @@
 [package]
 name = "chumchum-pos"
-version = "1.0.2"
+version = "1.0.3"
 description = "ChumChum POS - app may ban hang"
 edition = "2021"
 

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAllRecipes, saveRecipe, deleteRecipe } from '@/services/recipeService';
+import { getAllRecipes, saveRecipe, deleteRecipe } from '@/lib/services/recipeService';
 import { getCurrentUser } from '@/lib/serverUtils';
 
 export async function GET() {

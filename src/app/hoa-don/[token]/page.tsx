@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ceilMoney } from '@/lib/utils';
+import ConsentBox from '@/components/shop/ConsentBox';
+import { CONSENT_REQUIRED } from '@/lib/shop/consent';
 
 /**
  * Trang khách quét QR trên phiếu thanh toán → xuất hóa đơn công ty (trong 3 giờ sau thanh toán).
@@ -55,7 +57,7 @@ function Shell({ children, shopName }: { children: React.ReactNode; shopName?: s
   return (
     <main className="mx-auto max-w-md px-4 pt-6 pb-10">
       <header className="mb-5">
-        <p className="text-xs tracking-[0.2em] uppercase text-[#c8773a] font-semibold">{shopName || 'Chum Chum Bakery'}</p>
+        <p className="text-sm text-[#5b4a3b]">{shopName || 'Chum Chum Bakery'}</p>
         <h1 className="text-2xl font-semibold mt-1" style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}>
           Xuất hóa đơn công ty
         </h1>
@@ -80,6 +82,7 @@ export default function InvoiceRequestPage({ params }: { params: { token: string
   const [loadError, setLoadError] = useState('');
   const [form, setForm] = useState<Form>(EMPTY);
   const [lookup, setLookup] = useState<{ state: 'idle' | 'loading' | 'found' | 'notfound' | 'error'; msg?: string }>({ state: 'idle' });
+  const [agree, setAgree] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<{ status: string; invNo: string | null; email: string; sandbox: boolean; draftSent?: boolean } | null>(null);
@@ -158,6 +161,7 @@ export default function InvoiceRequestPage({ params }: { params: { token: string
     if (!form.legalName.trim() || !form.address.trim()) return setError('Nhập tên và địa chỉ công ty');
     if (!/^[0-9+().\s-]{8,20}$/.test(form.phone.trim())) return setError('Nhập số điện thoại hợp lệ');
     if (!EMAIL_RE.test(form.email.trim())) return setError('Nhập email hợp lệ để nhận hóa đơn');
+    if (!agree) return setError(CONSENT_REQUIRED);
     setSubmitting(true);
     setError('');
     try {
@@ -165,7 +169,7 @@ export default function InvoiceRequestPage({ params }: { params: { token: string
       const res = await fetch(`/api/hoa-don/${encodeURIComponent(params.token)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, agree }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || 'Không xuất được hóa đơn');
@@ -296,7 +300,7 @@ export default function InvoiceRequestPage({ params }: { params: { token: string
             lookup.state === 'loading'
               ? 'Đang tra cứu...'
               : lookup.state === 'found'
-              ? 'Đã tự điền tên và địa chỉ — kiểm tra lại giúp tiệm'
+              ? 'Đã tự điền tên và địa chỉ. Kiểm tra lại giúp tiệm'
               : lookup.state === 'notfound'
               ? 'Không tìm thấy MST, vui lòng kiểm tra lại hoặc nhập tay tên và địa chỉ'
               : lookup.state === 'error'
@@ -348,12 +352,14 @@ export default function InvoiceRequestPage({ params }: { params: { token: string
           <input className={inputCls} value={form.fullName} onChange={set('fullName')} autoComplete="name" />
         </Field>
 
+        <ConsentBox kind="invoice" base="/shop" checked={agree} onChange={setAgree} />
+
         {error && <p className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700">{error}</p>}
 
         <button
           type="submit"
           disabled={submitting || lookup.state === 'loading'}
-          className="w-full py-3.5 rounded-xl bg-[#c8773a] hover:bg-[#b0652d] text-white text-base font-semibold transition-colors disabled:opacity-50"
+          className="w-full py-3.5 rounded-xl bg-[#1a0f07] hover:bg-[#3a2616] text-white text-base font-semibold transition-colors disabled:opacity-50"
         >
           {submitting ? 'Đang xuất hóa đơn...' : 'Xuất hóa đơn'}
         </button>

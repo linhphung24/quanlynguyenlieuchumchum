@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authedUser } from '@/lib/serverAuth';
-import { executeQuery, sql } from '@/lib/db';
-import { verifyPassword } from '@/lib/password';
-import { clearLoginFailures, loginBlocked, recordLoginFailure } from '@/lib/loginRateLimit';
 import { hrError } from '@/lib/hr/apiUtil';
+import { checkOwnPassword } from '@/lib/hr/payLock';
 import { myPayslips } from '@/lib/hr/payroll';
 
 export const dynamic = 'force-dynamic';
@@ -22,20 +20,10 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const a = authedUser(req);
   if (!a.userId) return NextResponse.json({ error: 'Chưa đăng nhập' }, { status: 401 });
-  const key = `me#${a.userId}`;
-  if (loginBlocked(req, key)) {
-    return NextResponse.json({ error: 'Nhập sai mật khẩu quá nhiều lần. Vui lòng thử lại sau 15 phút.' }, { status: 429 });
-  }
   try {
     const b = await req.json().catch(() => ({}));
-    const rows = await executeQuery<{ PasswordHash: string }>('SELECT PasswordHash FROM Users WHERE Id = @Id', {
-      Id: { type: sql.Int, value: a.userId },
-    });
-    if (!rows[0] || !verifyPassword(String(b?.password ?? ''), rows[0].PasswordHash)) {
-      recordLoginFailure(req, key);
-      return NextResponse.json({ error: 'Mật khẩu không đúng', code: 'wrong_password' }, { status: 400 });
-    }
-    clearLoginFailures(req, key);
+    const bad = await checkOwnPassword(req, a.userId, b?.password);
+    if (bad) return bad;
     return NextResponse.json({ payslips: await myPayslips(a.userId) });
   } catch (e) {
     return hrError(e);

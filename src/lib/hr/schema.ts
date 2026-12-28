@@ -268,6 +268,8 @@ const SCHEMA_V2 = `
     ALTER TABLE HrShifts ADD BreakStart CHAR(5) NULL, BreakEnd CHAR(5) NULL;
   IF COL_LENGTH('HrShifts', 'NoPunch') IS NULL
     ALTER TABLE HrShifts ADD NoPunch BIT NOT NULL CONSTRAINT DF_HrShifts_NoPunch DEFAULT 0;
+  IF COL_LENGTH('HrPayslips', 'TransferredAt') IS NULL
+    ALTER TABLE HrPayslips ADD TransferredAt DATETIME2 NULL, TransferredBy NVARCHAR(100) NULL, TransferInfo NVARCHAR(300) NULL;
   IF COL_LENGTH('Users', 'HrExcluded') IS NULL
     ALTER TABLE Users ADD HrExcluded BIT NOT NULL CONSTRAINT DF_Users_HrExcluded DEFAULT 0;
   IF OBJECT_ID('HrStatusHistory') IS NULL

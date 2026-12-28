@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Xuất hóa đơn — Chum Chum Bakery',
+  title: 'Xuất hóa đơn | Chum Chum Bakery',
   description: 'Xuất hóa đơn điện tử cho đơn hàng tại Chum Chum Bakery',
   // Trang công khai cho khách: không dùng manifest / biểu tượng app nội bộ, không cho máy tìm kiếm lập chỉ mục
   manifest: null,

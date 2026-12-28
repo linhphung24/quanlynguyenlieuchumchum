@@ -67,7 +67,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       if (mounted) {
         setState(
           () => _error = e is ApiException && e.status == 404
-              ? 'Server chưa hỗ trợ chấm công — cần cập nhật server'
+              ? 'Server chưa hỗ trợ chấm công, cần cập nhật server'
               : errorMessage(e),
         );
       }
@@ -96,13 +96,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         '/api/hr/attendance/device',
         data: {'deviceId': await _deviceId(), 'deviceName': deviceName(), 'platform': _platform},
       );
-      if (mounted) showSnack(context, 'Đã gửi yêu cầu — chờ quản lý xác minh');
+      if (mounted) showSnack(context, 'Đã gửi yêu cầu, chờ quản lý xác minh');
       _load();
     } catch (e) {
       if (mounted) {
         showSnack(
           context,
-          e is ApiException && e.status == 404 ? 'Server chưa hỗ trợ — cần cập nhật server' : errorMessage(e),
+          e is ApiException && e.status == 404 ? 'Server chưa hỗ trợ, cần cập nhật server' : errorMessage(e),
           error: true,
         );
       }
@@ -150,7 +150,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           imageQuality: 70,
         );
         if (selfie == null) {
-          if (mounted) showSnack(context, 'Chưa chụp ảnh — chưa chấm công', error: true);
+          if (mounted) showSnack(context, 'Chưa chụp ảnh, chưa chấm công', error: true);
           return;
         }
       }
@@ -238,7 +238,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   Future<Position?> _position({required bool required}) async {
     Never fail(String m) => throw ApiException(m);
     if (!await Geolocator.isLocationServiceEnabled()) {
-      if (required) fail('Điện thoại đang tắt định vị (GPS) — bật lên rồi chấm lại');
+      if (required) fail('Điện thoại đang tắt định vị (GPS), bật lên rồi chấm lại');
       return null;
     }
     var p = await Geolocator.checkPermission();
@@ -247,7 +247,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       if (required) {
         fail(
           p == LocationPermission.deniedForever
-              ? 'App chưa được cấp quyền vị trí — vào Cài đặt điện thoại → ChumChumBakery → Vị trí'
+              ? 'App chưa được cấp quyền vị trí, vào Cài đặt điện thoại > ChumChumBakery > Vị trí'
               : 'Cần cho phép app dùng vị trí để chấm công',
         );
       }
@@ -260,7 +260,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     } catch (_) {
       final last = await Geolocator.getLastKnownPosition();
       if (last != null && DateTime.now().difference(last.timestamp).inMinutes < 2) return last;
-      if (required) fail('Không lấy được vị trí — ra chỗ thoáng hoặc bật Wi-Fi rồi thử lại');
+      if (required) fail('Không lấy được vị trí, ra chỗ thoáng hoặc bật Wi-Fi rồi thử lại');
       return null;
     }
   }
@@ -301,7 +301,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             title: const Text('Cho phép vị trí "Luôn luôn"'),
             content: const Text(
               'Để hệ thống tự chấm ra khi bạn quên, app cần kiểm tra Wi-Fi cửa hàng lúc hết ca kể cả khi app đang tắt.\n\n'
-              'Mở Cài đặt → Quyền → Vị trí → chọn "Luôn cho phép" (iPhone: "Luôn luôn").',
+              'Mở Cài đặt > Quyền > Vị trí > chọn "Luôn cho phép" (iPhone: "Luôn luôn").',
             ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(c), child: const Text('Để sau')),
@@ -480,7 +480,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                         children: [
                           Icon(Icons.fingerprint, size: 56),
                           SizedBox(height: 6),
-                          Text('CHẤM CÔNG', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                          Text('Chấm công', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                         ],
                       ),
               ),
@@ -574,12 +574,17 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   ? (autoOut
                         ? 'Hết ca mà quên chấm ra, hệ thống kiểm tra máy còn bắt Wi-Fi cửa hàng rồi mới tự chấm ra. Về trước giờ hết ca thì KHÔNG được chấm hộ.'
                         : 'Máy này đã được xác minh.')
-                  : 'Gửi yêu cầu để quản lý xác minh máy này${autoOut ? ' — máy đã xác minh được tự chấm ra khi hết ca nếu bạn quên chấm' : ''}.'
+                  : 'Gửi yêu cầu để quản lý xác minh máy này${autoOut ? ', máy đã xác minh được tự chấm ra khi hết ca nếu bạn quên chấm' : ''}.'
                         '${_policy['requireVerifiedDevice'] == true ? ' Tiệm chỉ cho chấm công từ máy đã xác minh.' : ''}',
               style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
             ),
             // Android không xin quyền vị trí nền (bỏ khỏi manifest cho Google Play) → chỉ iPhone mới bật được
-            if (status == 'approved' && autoOut && !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS && _locPerm != null && _locPerm != LocationPermission.always)
+            if (status == 'approved' &&
+                autoOut &&
+                !kIsWeb &&
+                defaultTargetPlatform == TargetPlatform.iOS &&
+                _locPerm != null &&
+                _locPerm != LocationPermission.always)
               Container(
                 margin: const EdgeInsets.only(top: 8),
                 padding: const EdgeInsets.all(10),
@@ -588,7 +593,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Chưa bật vị trí "Luôn cho phép" — lúc hết ca app không kiểm tra được Wi-Fi cửa hàng nên hệ thống sẽ KHÔNG tự chấm ra giúp bạn.',
+                      'Chưa bật vị trí "Luôn cho phép", lúc hết ca app không kiểm tra được Wi-Fi cửa hàng nên hệ thống sẽ KHÔNG tự chấm ra giúp bạn.',
                       style: TextStyle(fontSize: 12, color: Color(Brand.warn)),
                     ),
                     TextButton.icon(

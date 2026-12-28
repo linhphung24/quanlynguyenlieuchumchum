@@ -11,7 +11,7 @@ import React, {
 } from 'react';
 import { User, RolePermission, PageName, Toast, AppModule } from '@/types';
 import { isDesktopApp } from '@/lib/desktop';
-import { canApproveExpense, canAskData, canReviewSales, isChatOnlyRole, isPosOnlyRole, isProductionOnlyRole } from '@/lib/constants';
+import { canApproveExpense, canAskData, canReviewSales, isChatOnlyRole, isPosOnlyRole, isProductionOnlyRole, isUnassignedRole } from '@/lib/constants';
 
 /** Dấu "đã đăng nhập trong lần mở app máy POS này" (sessionStorage) */
 const DESKTOP_SESSION_KEY = 'cc_desktop_session';
@@ -47,12 +47,14 @@ interface AppContextValue {
     pass: string,
     opts?: { remember?: boolean; pin?: string; deviceName?: string }
   ) => Promise<{ success: boolean; error?: string; code?: string; quick?: { token: string; card: any } | null }>;
-  /** Đăng nhập nhanh bằng mã PIN trên máy đã ghi nhớ (xem services/quickLoginService) */
+  /** Đăng nhập nhanh bằng mã PIN trên máy đã ghi nhớ (xem lib/users/quickLoginService) */
   loginWithPin: (
     token: string,
     pin: string
   ) => Promise<{ success: boolean; error?: string; code?: string; left?: number; card?: any }>;
   logout: () => void;
+  /** Đọc lại vai trò + quyền mới nhất từ server; trả vai trò hiện tại (null = chưa đọc được / hết phiên) */
+  refreshSession: () => Promise<string | null>;
   initialized: boolean;
   /** Menu trái dạng ngăn kéo trên màn hình nhỏ (< md) */
   navOpen: boolean;
@@ -138,6 +140,8 @@ const PAGE_FEATURE_MAP: Record<PageName, string> = {
   'hr-requests': 'Menu_HR',
   'hr-timesheet': 'Menu_HR',
   'hr-payroll': 'Menu_Payroll',
+  'hr-contracts': 'Menu_HR',
+  'hr-insurance': 'Menu_Payroll',
 };
 
 const VALID_PAGES: PageName[] = [
@@ -197,6 +201,8 @@ const VALID_PAGES: PageName[] = [
   'hr-requests',
   'hr-timesheet',
   'hr-payroll',
+  'hr-contracts',
+  'hr-insurance',
 ];
 
 function getInitialTabFromUrl(): PageName | null {
@@ -303,6 +309,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const availableModules = useMemo<AppModule[]>(() => {
     if (!user) return [];
     const role = (user.Role || '').toLowerCase();
+    if (isUnassignedRole(role)) return [];
     const chatAllowed =
       role === 'admin' ||
       !!permissions['Menu_ChatInbox']?.canView ||
@@ -437,7 +444,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Cửa hàng được dùng + cửa hàng của máy này (tải lại khi đổi người đăng nhập)
   useEffect(() => {
-    if (!user) {
+    if (!user || isUnassignedRole(user.Role)) {
       setStores([]);
       setStoreId(null);
       return;
@@ -484,6 +491,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const initModuleAndPageForUser = useCallback(
     (userRole: string, permissionsMap?: Record<string, PermissionEntry>) => {
+      if (isUnassignedRole(userRole)) return; // chưa có phân hệ nào để mở
       let targetPage: PageName | null = getInitialTabFromUrl() || getInitialTabFromStorage();
       const posOnly = isPosOnlyRole(userRole);
       const chatOnly = isChatOnlyRole(userRole);
@@ -580,26 +588,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Phiên web nằm trong cookie httpOnly (server cấp khi đăng nhập). Kiểm tra lại khi mở trang, gia hạn định kỳ
   // và khi quay lại tab; server trả vai trò/quyền mới nhất. Cookie hết hạn / tài khoản bị xoá → về màn đăng nhập.
   const userId = user?.Id;
+  const roleRef = useRef<string | undefined>(undefined);
+  roleRef.current = user?.Role;
+  const refreshSession = useCallback(async (): Promise<string | null> => {
+    try {
+      const res = await fetch('/api/auth/session', { cache: 'no-store' });
+      if (res.status === 401) {
+        setUser(null);
+        setPermissions({});
+        localStorage.removeItem('chumchum_session');
+        toast('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.', 'info');
+        return null;
+      }
+      if (!res.ok) return null; // lỗi mạng / server tạm thời: giữ nguyên, lần sau thử lại
+      const data = await res.json();
+      // Vừa được cấp vai trò → mở trang đầu tiên của vai trò đó
+      if (isUnassignedRole(roleRef.current) && !isUnassignedRole(data.user.Role)) {
+        initModuleAndPageForUser(data.user.Role, data.permissions || {});
+      }
+      setUser(data.user);
+      setPermissions(data.permissions || {});
+      localStorage.setItem('chumchum_session', JSON.stringify({ user: data.user, permissions: data.permissions }));
+      return data.user.Role;
+    } catch {
+      return null;
+    }
+  }, [toast, initModuleAndPageForUser]);
   useEffect(() => {
     if (!userId) return;
     let last = 0;
-    const check = async () => {
+    const check = () => {
       last = Date.now();
-      try {
-        const res = await fetch('/api/auth/session', { cache: 'no-store' });
-        if (res.status === 401) {
-          setUser(null);
-          setPermissions({});
-          localStorage.removeItem('chumchum_session');
-          toast('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.', 'info');
-          return;
-        }
-        if (!res.ok) return; // lỗi mạng / server tạm thời: giữ nguyên, lần sau thử lại
-        const data = await res.json();
-        setUser(data.user);
-        setPermissions(data.permissions || {});
-        localStorage.setItem('chumchum_session', JSON.stringify({ user: data.user, permissions: data.permissions }));
-      } catch {}
+      void refreshSession();
     };
     check();
     const iv = setInterval(check, 30 * 60 * 1000);
@@ -611,7 +631,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearInterval(iv);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [userId, toast]);
+  }, [userId, refreshSession]);
 
   // Sync state with browser back/forward buttons
   useEffect(() => {
@@ -741,6 +761,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (page: PageName): boolean => {
       if (!user) return false;
       if (user.Role === 'admin') return true;
+      if (isUnassignedRole(user.Role)) return false;
       // Theo VAI TRÒ, không theo ma trận quyền: chỉ Quản lý / Kế toán / Thủ kho
       if (page === 'sales-review') return canReviewSales(user.Role);
       if (page === 'expense-review') return canApproveExpense(user.Role);
@@ -773,6 +794,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         login,
         loginWithPin,
         logout,
+        refreshSession,
         initialized,
         navOpen,
         setNavOpen,

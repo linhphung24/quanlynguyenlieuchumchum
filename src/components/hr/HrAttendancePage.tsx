@@ -24,6 +24,7 @@ import {
   theadCls,
   toolbarCls,
 } from '@/components/shared/ui';
+import { Tabs } from '@/components/shared/controls';
 import { fmtDate, todayStr } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook } from '@/lib/excelReport';
 import { AttendanceDay, METHOD_LABELS, Punch, fmtMinutes, fmtTime } from './hrTypes';
@@ -192,22 +193,12 @@ export default function HrAttendancePage() {
   return (
     <div className={pageCls}>
       <div className={toolbarCls}>
-        <div className="flex items-center gap-1 text-xs">
-          {(['today', 'log'] as const).map((v) => (
-            <button
-              key={v}
-              onClick={() => setView(v)}
-              className={`px-3 py-1.5 border-b-2 ${view === v ? 'border-[#c8773a] text-slate-900 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
-            >
-              {v === 'today' ? 'Hôm nay' : 'Nhật ký chấm công'}
-            </button>
-          ))}
-        </div>
+        <Tabs value={view} onChange={setView} options={[['today', 'Hôm nay'], ['log', 'Nhật ký chấm công']]} />
         <div className="flex items-center gap-2 flex-wrap">
           {view === 'log' && (
             <>
               <DateInput className={inputCls} value={from} onChange={(e) => setFrom(e.target.value)} />
-              <span className="text-slate-400">→</span>
+              <span className="text-[13px] text-slate-500">đến</span>
               <DateInput className={inputCls} value={to} onChange={(e) => setTo(e.target.value)} />
             </>
           )}
@@ -229,7 +220,7 @@ export default function HrAttendancePage() {
             <Kpi
               label="Đang trong ca"
               value={`${onShift}/${total}`}
-              tone="text-emerald-700"
+              tone={onShift ? 'text-emerald-700' : undefined}
               active={boardFilter === 'on'}
               onClick={() => setBoardFilter(boardFilter === 'on' ? 'all' : 'on')}
             />
@@ -255,7 +246,7 @@ export default function HrAttendancePage() {
                 <Spinner />
               </div>
             ) : (
-              <table className="w-full text-xs">
+              <table className="w-full min-w-[56rem] text-[13px]">
                 <thead className={theadCls}>
                   <tr className="text-left">
                     <th className={thCls}>Nhân viên</th>
@@ -272,7 +263,7 @@ export default function HrAttendancePage() {
                 <tbody className="divide-y divide-slate-100">
                   {board.length === 0 && (
                     <tr>
-                      <td colSpan={9} className="p-8 text-center text-slate-400">
+                      <td colSpan={9} className="p-8 text-center text-slate-500">
                         Chưa có nhân viên nào bật chấm công — thiết lập ở trang Nhân viên chấm công.
                       </td>
                     </tr>
@@ -281,7 +272,7 @@ export default function HrAttendancePage() {
                     <tr key={r.UserId} className="hover:bg-slate-50">
                       <td className={tdCls}>
                         <div className="font-semibold text-slate-900">{r.Name}</div>
-                        <div className="text-[11px] text-slate-500">{r.Department}</div>
+                        <div className="text-xs text-slate-500">{r.Department}</div>
                       </td>
                       <td className={tdCls}>
                         {r.OnShift ? (
@@ -289,15 +280,15 @@ export default function HrAttendancePage() {
                         ) : r.Today ? (
                           <Badge>Đã về</Badge>
                         ) : (
-                          <span className="text-slate-400">Chưa chấm</span>
+                          <span className="text-slate-500">Chưa chấm</span>
                         )}
                       </td>
                       <td className={tdCls}>{r.Today?.Shifts.join(', ')}</td>
-                      <td className={`${tdCls} font-mono`}>{fmtTime(r.Today?.FirstIn)}</td>
-                      <td className={`${tdCls} font-mono`}>{fmtTime(r.Today?.LastOut)}</td>
-                      <td className={`${tdCls} text-right font-mono`}>{r.Today ? fmtMinutes(r.Today.Minutes) : ''}</td>
-                      <td className={`${tdCls} text-right font-mono ${r.Today?.LateMinutes ? 'text-rose-700' : ''}`}>{r.Today?.LateMinutes || ''}</td>
-                      <td className={`${tdCls} text-right font-mono ${r.Today?.EarlyMinutes ? 'text-rose-700' : ''}`}>{r.Today?.EarlyMinutes || ''}</td>
+                      <td className={`${tdCls} tabular-nums`}>{fmtTime(r.Today?.FirstIn)}</td>
+                      <td className={`${tdCls} tabular-nums`}>{fmtTime(r.Today?.LastOut)}</td>
+                      <td className={`${tdCls} text-right tabular-nums`}>{r.Today ? fmtMinutes(r.Today.Minutes) : ''}</td>
+                      <td className={`${tdCls} text-right tabular-nums ${r.Today?.LateMinutes ? 'text-rose-700' : ''}`}>{r.Today?.LateMinutes || ''}</td>
+                      <td className={`${tdCls} text-right tabular-nums ${r.Today?.EarlyMinutes ? 'text-rose-700' : ''}`}>{r.Today?.EarlyMinutes || ''}</td>
                       <td className={tdCls}>
                         {r.LastPunch && (
                           <button className="text-left hover:underline" onClick={() => setPhoto(r.LastPunch)}>
@@ -321,7 +312,7 @@ export default function HrAttendancePage() {
               <Spinner />
             </div>
           ) : (
-            <table className="w-full text-xs">
+            <table className="w-full min-w-[56rem] text-[13px]">
               <thead className={theadCls}>
                 <tr className="text-left">
                   <th className={thCls}>Ngày công</th>
@@ -339,7 +330,7 @@ export default function HrAttendancePage() {
               <tbody className="divide-y divide-slate-100">
                 {punches.length === 0 && (
                   <tr>
-                    <td colSpan={10} className="p-8 text-center text-slate-400">
+                    <td colSpan={10} className="p-8 text-center text-slate-500">
                       Không có lượt chấm trong khoảng ngày này
                     </td>
                   </tr>
@@ -347,14 +338,14 @@ export default function HrAttendancePage() {
                 {punches.map((p) => (
                   <tr key={p.Id} className={`hover:bg-slate-50 ${p.IsVoid ? 'opacity-50 line-through' : ''}`}>
                     <td className={tdCls}>{fmtDate(p.WorkDate)}</td>
-                    <td className={`${tdCls} font-mono`}>{fmtTime(p.PunchAt)}</td>
+                    <td className={`${tdCls} tabular-nums`}>{fmtTime(p.PunchAt)}</td>
                     <td className={`${tdCls} font-semibold`}>{p.UserName}</td>
                     <td className={tdCls}>{p.Kind === 'in' ? <Badge tone="green">Vào</Badge> : <Badge>Ra</Badge>}</td>
                     <td className={tdCls}>{p.ShiftName || (p.OffShift ? <span className="text-[#a35f2c]">Ngoài ca</span> : '')}</td>
                     <td className={`${tdCls} ${p.Method === 'photo' ? 'text-amber-700' : ''}`} title={p.Method === 'photo' ? 'Chấm bằng ảnh ngoài vùng — kiểm tra ảnh' : undefined}>
                       {p.LocationName} · {methodText(p)}
                     </td>
-                    <td className={`${tdCls} text-right font-mono ${p.LateMinutes || p.EarlyMinutes ? 'text-rose-700' : ''}`}>
+                    <td className={`${tdCls} text-right tabular-nums ${p.LateMinutes || p.EarlyMinutes ? 'text-rose-700' : ''}`}>
                       {p.LateMinutes ? `muộn ${p.LateMinutes}p` : p.EarlyMinutes ? `sớm ${p.EarlyMinutes}p` : ''}
                     </td>
                     <td className={tdCls}>
@@ -363,7 +354,7 @@ export default function HrAttendancePage() {
                         <img src={p.SelfieUrl} alt="" className="w-9 h-9 object-cover rounded cursor-pointer" onClick={() => setPhoto(p)} />
                       )}
                     </td>
-                    <td className={`${tdCls} text-[11px] text-slate-500`}>
+                    <td className={`${tdCls} text-xs text-slate-500`}>
                       {[p.DeviceName, p.Note, p.IsVoid ? `Huỷ bởi ${p.VoidBy}: ${p.VoidReason}` : ''].filter(Boolean).join(' · ')}
                     </td>
                     <td className={`${tdCls} text-right`}>
@@ -387,12 +378,12 @@ export default function HrAttendancePage() {
           onClose={() => setPhoto(null)}
         >
           <div className="p-5">
-            <div className="space-y-2 text-xs">
+            <div className="space-y-2 text-[13px]">
               {photo.SelfieUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={photo.SelfieUrl} alt="" className="w-full max-h-[60vh] object-contain rounded bg-slate-100" />
               ) : (
-                <p className="text-slate-400">Không có ảnh selfie</p>
+                <p className="text-slate-500">Không có ảnh selfie</p>
               )}
               <p>
                 {photo.LocationName} · {methodText(photo)}
@@ -458,7 +449,7 @@ function VoidModal({ punch, onClose, onDone }: { punch: Punch; onClose: () => vo
       <div className="p-5">
         <label className={labelCls}>Lý do *</label>
         <input className={fieldCls} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Chấm nhầm, chấm hộ..." autoFocus />
-        <p className="mt-2 text-[11px] text-slate-500">Lượt chấm không bị xoá, chỉ đánh dấu huỷ để còn dấu vết.</p>
+        <p className="mt-2 text-xs text-slate-500">Lượt chấm không bị xoá, chỉ đánh dấu huỷ để còn dấu vết.</p>
       </div>
     </Modal>
   );

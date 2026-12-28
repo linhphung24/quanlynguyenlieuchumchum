@@ -80,7 +80,19 @@ ThemeData buildAppTheme() {
     error: const Color(0xFFB3261E),
   );
   final base = ThemeData(useMaterial3: true, colorScheme: scheme, visualDensity: VisualDensity.compact);
-  final text = base.textTheme.apply(bodyColor: ink, displayColor: ink);
+  // Material mặc định giãn chữ 0,25–0,5: tiếng Việt có dấu nhìn rời rạc → về 0
+  TextStyle? tight(TextStyle? t) => t?.copyWith(letterSpacing: 0);
+  final raw = base.textTheme.apply(bodyColor: ink, displayColor: ink);
+  final text = raw.copyWith(
+    bodyLarge: tight(raw.bodyLarge),
+    bodyMedium: tight(raw.bodyMedium),
+    bodySmall: tight(raw.bodySmall),
+    titleMedium: tight(raw.titleMedium),
+    titleSmall: tight(raw.titleSmall),
+    labelLarge: tight(raw.labelLarge),
+    labelMedium: tight(raw.labelMedium),
+    labelSmall: tight(raw.labelSmall),
+  );
   final shape12 = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
   return base.copyWith(
     scaffoldBackgroundColor: bg,
@@ -123,7 +135,7 @@ ThemeData buildAppTheme() {
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: orange,
+        backgroundColor: ink,
         foregroundColor: Colors.white,
         elevation: 0,
         minimumSize: const Size(40, 42),
@@ -147,7 +159,7 @@ ThemeData buildAppTheme() {
       ),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: orange,
+      backgroundColor: ink,
       foregroundColor: Colors.white,
       elevation: 2,
     ),
@@ -174,7 +186,11 @@ ThemeData buildAppTheme() {
     chipTheme: base.chipTheme.copyWith(
       backgroundColor: Colors.white,
       selectedColor: ink,
-      labelStyle: const TextStyle(color: ink, fontWeight: FontWeight.w600),
+      // FilterChip lấy labelStyle cả khi đang chọn → màu chữ phải đổi theo trạng thái (nền chọn là nâu đậm)
+      labelStyle: TextStyle(
+        color: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : ink),
+        fontWeight: FontWeight.w600,
+      ),
       secondaryLabelStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
       checkmarkColor: Colors.white,
       side: const BorderSide(color: line),
@@ -202,7 +218,7 @@ ThemeData buildAppTheme() {
       indicatorColor: const Color(0xFFFFE7C7),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (s) => TextStyle(
-          fontSize: 11,
+          fontSize: 12,
           color: ink,
           fontWeight: s.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500,
         ),

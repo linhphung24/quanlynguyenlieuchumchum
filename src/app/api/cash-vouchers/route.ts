@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getVouchers, saveVoucher } from '@/services/cashVoucherService';
+import { getVouchers, saveVoucher } from '@/lib/services/cashVoucherService';
 import { getCurrentUser } from '@/lib/serverUtils';
 
 export async function GET(req: NextRequest) {

@@ -13,13 +13,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
-import { Icon, Spinner, fmtMoney, SearchInput } from '@/components/shared/ui';
+import { Icon, Spinner, fmtMoney, SearchInput, pageCls, toolbarCls } from '@/components/shared/ui';
 import TaskDrawer from '@/components/production/TaskDrawer';
 import CallShipModal from '@/components/delivery/CallShipModal';
 import { SHIP_STATUS_LABELS } from '@/components/delivery/DeliverySection';
 import StepModal, { StepResult } from '@/components/production/StepModal';
 import { Task, TaskRights, WorkerGroup, WorkflowStep, canDoStep, currentStepLabel, fmtDue, fmtItem, fmtShort } from '@/components/production/taskTypes';
-import { tBtnPrimary, tBtnSecondary, tBtnDanger, tChip, tIconBtn, tInput } from './posUi';
+import { tBtnPrimary, tBtnSecondary, tBtnDanger, tIconBtn, tInput } from './posUi';
 import DateInput from '@/components/shared/DateInput';
 import ChatOrderModal from '@/components/chat/ChatOrderModal';
 
@@ -173,7 +173,7 @@ export default function PosWebOrdersPage() {
       if (!map.has(key)) {
         map.set(key, {
           key,
-          label: making ? 'Chờ hoàn thành — bếp đang làm' : s ? `Chờ: ${s.label}` : 'Xong các bước',
+          label: making ? 'Bếp đang làm' : s ? `Chờ: ${s.label}` : 'Xong các bước',
           tasks: [],
         });
         order.push(key);
@@ -260,10 +260,10 @@ Kiểm tra app ngân hàng trước khi xác nhận.`)) return;
   const count = (k: Tab) => byTab[k].length;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden">
+    <div className={pageCls}>
       {/* Toolbar */}
-      <div className="px-4 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      <div className={toolbarCls}>
+        <div className="flex flex-wrap items-center gap-2">
           {canCreateOrder && (
             <button className={tBtnPrimary} onClick={() => setCreating(true)}>
               <span className="flex items-center gap-2">
@@ -271,19 +271,26 @@ Kiểm tra app ngân hàng trước khi xác nhận.`)) return;
               </span>
             </button>
           )}
-          {(
+          <div className="flex p-1 gap-1 rounded-2xl bg-[#eae1d6]">
+            {(
             [
               ['pickup', 'Lấy tại cửa hàng', 'store'],
               ['delivery', 'Đi ship', 'truck'],
             ] as const
           ).map(([k, label, icon]) => (
-            <button key={k} className={tChip(tab === k)} onClick={() => setTab(k)}>
-              <span className="flex items-center gap-2">
+            <button
+              key={k}
+              aria-pressed={tab === k}
+              className={`min-h-10 px-3 rounded-xl text-sm font-bold touch-manipulation text-[#1a0f07] ${tab === k ? 'bg-white' : 'hover:bg-[#f4efe8]'}`}
+              onClick={() => setTab(k)}
+            >
+              <span className="flex items-center gap-2 whitespace-nowrap">
                 <Icon name={icon} size={16} /> {label}
-                <span className={`min-w-[22px] px-1.5 rounded-full text-xs ${tab === k ? 'bg-white/25' : 'bg-slate-100'}`}>{count(k)}</span>
+                <span className={`min-w-[22px] px-1.5 rounded-full text-xs ${tab === k ? 'bg-[#1a0f07] text-white' : 'bg-white'}`}>{count(k)}</span>
               </span>
             </button>
           ))}
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select className={tInput} value={channel} onChange={(e) => setChannel(e.target.value as ChannelFilter)} title="Nguồn đơn">
@@ -309,7 +316,7 @@ Kiểm tra app ngân hàng trước khi xác nhận.`)) return;
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto custom-scrollbar p-4">
+      <div className="flex-none md:flex-1 md:overflow-y-auto custom-scrollbar px-4 md:px-5 pb-5">
         {loading && !tasks.length ? (
           <div className="h-40 flex items-center justify-center text-xs">
             <Spinner />
@@ -324,8 +331,8 @@ Kiểm tra app ngân hàng trước khi xác nhận.`)) return;
             {sections.map((sec) => (
               <section key={sec.key}>
                 {sec.label && (
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">
-                    {sec.label} <span className="text-slate-400">({sec.tasks.length})</span>
+                  <h3 className="text-base font-extrabold text-[#1a0f07] mb-2">
+                    {sec.label} <span className="font-semibold text-[#7a6656]">{sec.tasks.length}</span>
                   </h3>
                 )}
                 <div className="grid gap-3 grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3">
@@ -428,29 +435,29 @@ function OrderCard({
   const canShip = t.DeliveryMethod === 'delivery' && t.Status !== 'cancelled' && !t.IsFinished && !shipActive && ['done', 'received'].includes(t.Status);
 
   return (
-    <div className={`bg-white rounded-xl border ${overdue ? 'border-rose-300' : 'border-slate-200'} flex flex-col`}>
-      <button className="text-left p-4 flex-1 hover:bg-slate-50/60 rounded-t-xl" onClick={onOpen}>
+    <div className={`bg-white rounded-2xl border-2 ${overdue ? 'border-[#e08b84]' : 'border-transparent'} flex flex-col`}>
+      <button className="text-left p-4 flex-1 hover:bg-[#faf6f1] rounded-2xl" onClick={onOpen}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-sm font-semibold text-[#a35f2c]">{t.OrderCode || t.Code}</span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="tabular-nums text-sm font-semibold text-[#8a4f22]">{t.OrderCode || t.Code}</span>
               {t.Order && (
-                <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                <span className="text-xs px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                   {channelOf(t) ? CHANNEL_LABELS[channelOf(t)] || channelOf(t) : 'Trực tiếp'}
                 </span>
               )}
-              {t.Status === 'cancelled' && <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Đã huỷ</span>}
+              {t.Status === 'cancelled' && <span className="text-xs px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Đã huỷ</span>}
               {pay === 'transfer' &&
                 (t.Order?.PaidAt ? (
-                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">Đã chuyển khoản</span>
+                  <span className="text-xs px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">Đã chuyển khoản</span>
                 ) : (
-                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">
+                  <span className="text-xs px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">
                     Chờ chuyển khoản{t.Order && t.Order.Deposit > 0 ? ` · thiếu ${fmtMoney(t.Order.Total - t.Order.Deposit)} đ` : ''}
                   </span>
                 ))}
-              {pay === 'cod' && <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">Trả khi nhận</span>}
+              {pay === 'cod' && <span className="text-xs px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">Trả khi nhận</span>}
               {t.Order?.ShopKind === 'design' && (
-                <span className="text-[11px] px-1.5 py-0.5 rounded bg-[#fdf6ec] text-[#a35f2c] border border-[#f0dcc6]">Bánh theo mẫu</span>
+                <span className="text-xs px-1.5 py-0.5 rounded bg-[#fdf6ec] text-[#a35f2c] border border-[#f0dcc6]">Bánh theo mẫu</span>
               )}
             </div>
             <div className="mt-1 font-semibold text-base text-slate-800 truncate">{t.CustomerName || 'Khách online'}</div>
@@ -464,7 +471,7 @@ function OrderCard({
             <div className={`text-sm font-semibold ${overdue ? 'text-rose-600' : 'text-slate-700'}`}>
               {t.Status === 'delivered' ? `Giao ${fmtShort(t.DeliveredAt)}` : fmtDue(t.DueAt)}
             </div>
-            {t.Order && <div className="text-sm font-mono text-slate-700 mt-0.5">{fmtMoney(t.Order.Total)} đ</div>}
+            {t.Order && <div className="text-sm tabular-nums text-slate-700 mt-0.5">{fmtMoney(t.Order.Total)} đ</div>}
           </div>
         </div>
 
@@ -481,14 +488,14 @@ function OrderCard({
           {t.Items.map((i, k) => (
             <li key={k}>
               {fmtItem(i)}
-              {i.note && <span className="text-xs text-slate-500"> — {i.note}</span>}
+              {i.note && <span className="text-xs text-slate-500">, {i.note}</span>}
             </li>
           ))}
         </ul>
 
         {cake && (
-          <div className="mt-2 text-sm px-2.5 py-1.5 rounded-lg bg-[#fdf6ec] border border-[#f0dcc6] text-[#7a4520]">
-            <span className="text-[11px] uppercase tracking-wide text-[#a35f2c] mr-1.5">Chữ trên bánh</span>
+          <div className="mt-2 text-sm px-2.5 py-1.5 rounded-lg bg-[#ffe7c7] text-[#6b3a10]">
+            <span className="font-semibold mr-1">Chữ trên bánh:</span>
             {cake}
           </div>
         )}
@@ -510,7 +517,7 @@ function OrderCard({
         </div>
         <div className="mt-1 text-xs text-slate-500">
           {currentStepLabel(t)} · {doneCount}/{steps.length} bước
-          {isDesignMaking(t) && ` · ${t.AssignedGroupName || 'bếp'} đang làm${t.Priority >= 2 ? ' · ưu tiên Cao' : ''}`}
+          {isDesignMaking(t) && ` · ${t.AssignedGroupName || 'bếp'} đang làm${t.Priority >= 2 ? ' · ưu tiên cao' : ''}`}
         </div>
         {t.NotifyError && <div className="mt-1 text-xs text-rose-600">Chưa gửi được ảnh cho khách: {t.NotifyError}</div>}
         {ship && (

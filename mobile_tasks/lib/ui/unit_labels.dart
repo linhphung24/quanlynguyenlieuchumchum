@@ -75,9 +75,9 @@ class _UnitTile extends StatelessWidget {
                 CachedNetworkImage(
                   imageUrl: unit.photoUrl,
                   fit: BoxFit.cover,
-                  placeholder: (_, _) => Container(color: Colors.black12),
+                  placeholder: (_, _) => Container(color: Color(Brand.line)),
                   errorWidget: (_, _, _) =>
-                      Container(color: Colors.black12, child: const Icon(Icons.broken_image_outlined)),
+                      Container(color: Color(Brand.line), child: const Icon(Icons.broken_image_outlined)),
                 ),
                 Positioned(
                   left: 6,
@@ -198,7 +198,7 @@ class UnitLabelsScreen extends StatelessWidget {
             child: Text(
               '${justTaken ? 'Đã lưu ảnh. ' : ''}$title\n'
               'Dán tem có mã đúng như dưới ảnh lên đúng chiếc bánh trong ảnh. '
-              'Tem in ở quầy (POS → In tem mã vạch → Tem chờ in).',
+              'Tem in ở quầy (POS > In tem mã vạch > Tem chờ in).',
               style: const TextStyle(color: Color(Brand.warn), fontWeight: FontWeight.w600),
             ),
           ),

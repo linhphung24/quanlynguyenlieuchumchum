@@ -1,12 +1,15 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Recipe, RecipeIngredient, Product } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import { DecimalInput } from '@/components/shared/DecimalInput';
+import {
+  pageCls, toolbarCls, fieldCls, labelCls, btnPrimary, btnSecondary, btnDanger, btnIcon, theadCls, thCls, tdCls, tfootCls, rowIconBtnDanger, selectedRowCls,
+  Icon, Modal, SearchInput, Spinner, fmtMoney, fmtQty,
+} from '@/components/shared/ui';
+import { fmtDate } from '@/lib/utils';
 
-import { Icon } from '@/components/shared/ui';
-import { ceilMoney } from '@/lib/utils';
 export default function RecipesPage() {
   const { hasPermission, toast } = useApp();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -16,6 +19,15 @@ export default function RecipesPage() {
 
   // Modal
   const [modalOpen, setModalOpen] = useState(false);
+  // Id công thức đang sửa, 0 = thêm mới. KHÔNG suy từ selectedRecipe: danh sách tự chọn dòng đầu
+  // nên trước đây "Thêm công thức" lưu đè lên công thức đầu tiên.
+  const [editingId, setEditingId] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [ingredientsOf, setIngredientsOf] = useState<number | null>(null);
+  const [search, setSearch] = useState('');
+  const [mobileDetail, setMobileDetail] = useState(false);
+  const selectedIdRef = useRef<number | null>(null);
+  selectedIdRef.current = selectedRecipe?.Id ?? null;
   const [recipeName, setRecipeName] = useState('');
   const [baseYield, setBaseYield] = useState(1);
   const [formIngredients, setFormIngredients] = useState<RecipeIngredient[]>([]);
@@ -28,7 +40,7 @@ export default function RecipesPage() {
       if (data.recipes) {
         setRecipes(data.recipes);
         if (data.recipes.length > 0) {
-          const cur = data.recipes.find((r: Recipe) => r.Id === selectedRecipe?.Id);
+          const cur = data.recipes.find((r: Recipe) => r.Id === selectedIdRef.current);
           setSelectedRecipe(cur || data.recipes[0]);
         } else {
           setSelectedRecipe(null);
@@ -37,8 +49,10 @@ export default function RecipesPage() {
       }
     } catch (err) {
       console.error(err);
+    } finally {
+      setLoading(false);
     }
-  }, [selectedRecipe?.Id]);
+  }, []);
 
   useEffect(() => {
     loadRecipes();
@@ -52,13 +66,22 @@ export default function RecipesPage() {
       setIngredients([]);
       return;
     }
+    let stale = false; // đã chọn công thức khác thì bỏ kết quả về muộn
     fetch(`/api/recipes/${selectedRecipe.Id}/ingredients`)
       .then((r) => r.json())
-      .then((d) => setIngredients(d.ingredients || []));
+      .then((d) => {
+        if (stale) return;
+        setIngredients(d.ingredients || []);
+        setIngredientsOf(selectedRecipe.Id);
+      })
+      .catch((err) => console.error(err));
+    return () => {
+      stale = true;
+    };
   }, [selectedRecipe]);
 
   const handleOpenAdd = () => {
-    setSelectedRecipe(null);
+    setEditingId(0);
     setRecipeName('');
     setBaseYield(1);
     setFormIngredients([{ RecipeId: 0, ProductName: '', Amount: 100, Unit: 'g', Price: 0 }]);
@@ -66,6 +89,7 @@ export default function RecipesPage() {
   };
 
   const handleOpenEdit = async (r: Recipe) => {
+    setEditingId(r.Id);
     setRecipeName(r.Name);
     setBaseYield(r.BaseYield);
     try {
@@ -85,7 +109,7 @@ export default function RecipesPage() {
   const handleAddIngredientRow = () => {
     setFormIngredients([
       ...formIngredients,
-      { RecipeId: selectedRecipe?.Id || 0, ProductName: '', Amount: 100, Unit: 'g', Price: 0 },
+      { RecipeId: editingId, ProductName: '', Amount: 100, Unit: 'g', Price: 0 },
     ]);
   };
 
@@ -136,7 +160,7 @@ export default function RecipesPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           recipe: {
-            Id: selectedRecipe?.Id || 0,
+            Id: editingId,
             Name: recipeName,
             BaseYield: baseYield,
           },
@@ -178,308 +202,260 @@ export default function RecipesPage() {
     }
   };
 
-  const totalCost = useMemo(() => {
-    return ingredients.reduce((sum, ing) => sum + ing.Amount * ing.Price, 0);
-  }, [ingredients]);
+  const ready = !!selectedRecipe && ingredientsOf === selectedRecipe.Id;
+  const rows = ready ? ingredients : [];
+  const totalCost = rows.reduce((sum, ing) => sum + ing.Amount * ing.Price, 0);
+  const formCost = formIngredients.reduce((sum, ing) => sum + (ing.Amount || 0) * (ing.Price || 0), 0);
+  const shownRecipes = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return q ? recipes.filter((r) => r.Name.toLowerCase().includes(q)) : recipes;
+  }, [recipes, search]);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden">
-      {/* Toolbar */}
-      <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handleOpenAdd}
-            className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
-          >
-            <span>Thêm công thức</span>
+    <div className={pageCls}>
+      <div className={toolbarCls}>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={handleOpenAdd} className={btnPrimary}>
+            <Icon name="plus" /> Thêm công thức
           </button>
+          <button onClick={loadRecipes} className={btnIcon} title="Nạp lại" aria-label="Nạp lại">
+            <Icon name="refresh" />
+          </button>
+        </div>
+        <SearchInput value={search} onChange={setSearch} placeholder="Tìm tên bánh" />
+      </div>
 
-          {selectedRecipe && (
+      {recipes.length === 0 ? (
+        <div className="flex-1 bg-white flex flex-col items-center justify-center gap-3 p-8 text-center text-[13px] text-slate-600">
+          {loading ? (
+            <Spinner />
+          ) : (
             <>
-              <button
-                onClick={() => handleOpenEdit(selectedRecipe)}
-                className="h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
-              >
-                <span>Sửa</span>
-              </button>
-              <button
-                onClick={() => handleDelete(selectedRecipe)}
-                className="h-8 px-3 bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-300 hover:border-rose-300 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
-              >
-                <span>Xóa</span>
+              <p className="max-w-sm">Chưa có công thức nào. Nhập nguyên liệu của một loại bánh để biết giá vốn và lập phiếu xuất theo mẻ.</p>
+              <button onClick={handleOpenAdd} className={btnSecondary}>
+                Nhập công thức đầu tiên
               </button>
             </>
           )}
-
-          <button
-            onClick={loadRecipes}
-            className="h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
-          >
-            <span>Nạp lại</span>
-          </button>
         </div>
-        <div className="text-xs text-slate-500">
-          Tổng số công thức: <strong className="text-slate-800">{recipes.length}</strong>
-        </div>
-      </div>
-
-      {/* Main Split: Left Recipes List (40%) & Right Ingredients Detail (60%) */}
-      <div className="flex-1 flex min-h-0 overflow-hidden">
-        {/* Left List */}
-        <div className="w-2/5 border-r border-slate-200 overflow-y-auto custom-scrollbar bg-white">
-          <div className="p-3 bg-slate-100 text-slate-700 text-xs font-semibold uppercase tracking-wider border-b border-slate-200">
-            Danh sách Công thức bánh ({recipes.length})
-          </div>
-          <div className="divide-y divide-slate-100">
-            {recipes.map((r) => {
+      ) : (
+        <div className="flex-none md:flex-1 flex md:min-h-0 bg-white">
+          <ul className={`${mobileDetail ? 'hidden' : 'block'} md:block w-full md:w-80 xl:w-96 shrink-0 md:overflow-y-auto custom-scrollbar md:border-r border-[#e6dccf] divide-y divide-slate-100`}>
+            {shownRecipes.map((r) => {
               const isSelected = selectedRecipe?.Id === r.Id;
               return (
-                <div
-                  key={r.Id}
-                  onClick={() => setSelectedRecipe(r)}
-                  className={`p-3.5 cursor-pointer transition-colors ${
-                    isSelected ? 'bg-[#fdf6ec] text-[#a35f2c] border-l-4 border-amber-500 pl-3' : 'hover:bg-slate-50 text-slate-700'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-semibold text-sm text-slate-800">{r.Name}</span>
-                    <span className="text-[11px] px-2 py-0.5 rounded bg-[#f7e9d7] text-[#a35f2c] font-mono font-medium">
-                      Cơ sở: {r.BaseYield} mẻ
+                <li key={r.Id}>
+                  <button
+                    onClick={() => {
+                      setSelectedRecipe(r);
+                      setMobileDetail(true);
+                    }}
+                    aria-current={isSelected}
+                    className={`w-full text-left px-4 md:px-5 py-3 ${isSelected ? selectedRowCls : 'hover:bg-slate-50'}`}
+                  >
+                    <span className="block text-sm font-bold">{r.Name}</span>
+                    <span className="block text-xs text-slate-500 mt-0.5">
+                      Công thức cho {fmtQty(r.BaseYield)} mẻ/chiếc
+                      {r.UpdatedAt ? ` · sửa ${fmtDate(r.UpdatedAt.split('T')[0])}` : ''}
                     </span>
-                  </div>
-                  <div className="text-[11px] text-slate-400">
-                    Cập nhật: {r.UpdatedAt ? r.UpdatedAt.split('T')[0] : '—'}
-                  </div>
-                </div>
+                  </button>
+                </li>
               );
             })}
-          </div>
-        </div>
+            {!shownRecipes.length && <li className="p-6 text-center text-[13px] text-slate-500">Không có bánh nào tên như vậy.</li>}
+          </ul>
 
-        {/* Right Ingredients Table */}
-        <div className="w-3/5 flex flex-col bg-slate-50 overflow-hidden">
-          <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs font-bold text-[#a35f2c]">
-              Định mức Nguyên vật liệu (BOM) — {selectedRecipe?.Name || 'Chưa chọn công thức'}
-            </span>
-            {selectedRecipe && (
-              <span className="text-xs text-slate-600">
-                Ước tính giá thành: <strong className="font-mono text-emerald-700 font-bold">{ceilMoney(totalCost).toLocaleString('vi-VN')} ₫</strong> / {selectedRecipe.BaseYield} mẻ
-              </span>
-            )}
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
-            <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] uppercase tracking-wide">
-                    <th className="px-3 py-2 font-medium w-12 text-center">#</th>
-                    <th className="px-3 py-2 font-medium">Tên nguyên liệu</th>
-                    <th className="px-3 py-2 font-medium w-28 text-right">Định mức</th>
-                    <th className="px-3 py-2 font-medium w-20 text-center">ĐVT</th>
-                    <th className="px-3 py-2 font-medium w-32 text-right">Đơn giá vốn (₫)</th>
-                    <th className="px-3 py-2 font-medium w-36 text-right">Thành tiền (₫)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {ingredients.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="p-8 text-center text-slate-400 italic">
-                        Công thức này chưa có nguyên liệu nào.
-                      </td>
-                    </tr>
-                  ) : (
-                    ingredients.map((ing, i) => (
-                      <tr key={i} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="px-3 py-2 text-center text-slate-400">{i + 1}</td>
-                        <td className="px-3 py-2 font-medium text-slate-800">{ing.ProductName}</td>
-                        <td className="px-3 py-2 text-right font-mono font-semibold text-[#a35f2c]">
-                          {Number(ing.Amount).toLocaleString('vi-VN', { maximumFractionDigits: 4 })}
-                        </td>
-                        <td className="px-3 py-2 text-center text-slate-600">{ing.Unit}</td>
-                        <td className="px-3 py-2 text-right font-mono text-slate-600">
-                          {ceilMoney(Number(ing.Price)).toLocaleString('vi-VN')}
-                        </td>
-                        <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900">
-                          {ceilMoney((Number(ing.Amount) * Number(ing.Price))).toLocaleString('vi-VN')}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Recipe Add / Edit Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="bg-white border border-slate-200 text-slate-800 w-full max-w-3xl max-h-[92vh] flex flex-col rounded-lg shadow-xl overflow-hidden">
-            <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
-              <h2 className="text-sm font-semibold text-slate-900">
-                {selectedRecipe ? 'Sửa Công Thức Bánh' : 'Thêm Công Thức Mới'}
-              </h2>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="h-7 w-7 shrink-0 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center" title="Đóng"
-              >
-                <Icon name="x" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-6 space-y-5 custom-scrollbar">
-              <div className="grid grid-cols-3 gap-4">
-                <div className="col-span-2">
-                  <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                    Tên bánh / Sản phẩm *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={recipeName}
-                    onChange={(e) => setRecipeName(e.target.value)}
-                    placeholder="VD: Bánh mì hoa cúc 500g"
-                    className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-                  />
+          {selectedRecipe && (
+            <section className={`${mobileDetail ? 'flex' : 'hidden'} md:flex flex-1 min-w-0 flex-col`}>
+              <div className="px-4 md:px-5 py-3 border-b border-[#efe6db] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-start gap-2 min-w-0">
+                  <button className={`${btnIcon} md:hidden`} onClick={() => setMobileDetail(false)} title="Về danh sách" aria-label="Về danh sách">
+                    <span className="rotate-180">
+                      <Icon name="chevronRight" />
+                    </span>
+                  </button>
+                  <div className="min-w-0">
+                    <h2 className="text-lg font-extrabold leading-tight">{selectedRecipe.Name}</h2>
+                    <p className="text-[13px] text-slate-600">
+                      Giá vốn nguyên liệu <b className="text-[#1a0f07] tabular-nums">{fmtMoney(selectedRecipe.BaseYield ? totalCost / selectedRecipe.BaseYield : totalCost)} ₫</b> mỗi mẻ/chiếc
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 uppercase mb-1">
-                    Cơ sở (mẻ/chiếc)
-                  </label>
-                  <DecimalInput
-                    min={0.01}
-                    step={1}
-                    value={baseYield}
-                    onChange={(val) => setBaseYield(val || 1)}
-                    className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-center text-slate-800 focus:outline-none focus:border-[#c8773a]"
-                    placeholder="1"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    Định mức Nguyên vật liệu (BOM)
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={handleAddIngredientRow}
-                    className="px-3 py-1 bg-[#fdf6ec] hover:bg-[#f7e9d7] text-[#a35f2c] border border-[#e8c9a8] rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
-                  >
-                    <span>Thêm nguyên liệu</span>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => handleOpenEdit(selectedRecipe)} className={btnSecondary}>
+                    <Icon name="edit" /> Sửa
+                  </button>
+                  <button onClick={() => handleDelete(selectedRecipe)} className={btnDanger}>
+                    <Icon name="trash" /> Xoá
                   </button>
                 </div>
+              </div>
 
-                <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] uppercase tracking-wide">
-                        <th className="p-2 text-center w-10">#</th>
-                        <th className="p-2">Nguyên liệu</th>
-                        <th className="p-2 w-28 text-right">Định mức</th>
-                        <th className="p-2 w-24 text-center" title="Đơn vị tính mặc định theo sản phẩm (không sửa)">
-                          ĐVT mặc định
-                        </th>
-                        <th className="p-2 w-28 text-right">Đơn giá (₫)</th>
-                        <th className="p-2 w-10 text-center"></th>
+              <div className="flex-1 md:min-h-0 overflow-auto custom-scrollbar">
+                <table className="w-full text-left text-[13px] border-collapse">
+                  <thead className={theadCls}>
+                    <tr>
+                      <th className={`${thCls} md:pl-5`}>Nguyên liệu</th>
+                      <th className={`${thCls} w-32 text-right`}>Lượng dùng</th>
+                      <th className={`${thCls} w-32 text-right hidden md:table-cell`}>Đơn giá vốn</th>
+                      <th className={`${thCls} w-32 text-right md:pr-5`}>Thành tiền</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {rows.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="p-8 text-center text-slate-500">
+                          {ready ? 'Công thức này chưa có nguyên liệu.' : <Spinner />}
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {formIngredients.map((ing, idx) => (
-                        <tr key={idx} className="hover:bg-slate-50">
-                          <td className="px-3 py-2 text-center text-slate-400">{idx + 1}</td>
-                          <td className="px-3 py-2">
-                            <input
-                              type="text"
-                              list="prodRecipeList"
-                              value={ing.ProductName}
-                              onChange={(e) => handleProductSelect(idx, e.target.value)}
-                              placeholder="Tên nguyên liệu"
-                              className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-                            />
+                    ) : (
+                      rows.map((ing, i) => (
+                        <tr key={i} className="hover:bg-slate-50">
+                          <td className={`${tdCls} md:pl-5 font-semibold`}>{ing.ProductName}</td>
+                          <td className={`${tdCls} text-right tabular-nums whitespace-nowrap`}>
+                            {fmtQty(Number(ing.Amount))} {ing.Unit}
                           </td>
-                          <td className="px-3 py-2 text-right">
-                            <DecimalInput
-                              min={0}
-                              value={ing.Amount}
-                              onChange={(val) => {
-                                const next = [...formIngredients];
-                                next[idx].Amount = val;
-                                setFormIngredients(next);
-                              }}
-                              className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-right text-slate-800 font-semibold focus:outline-none focus:border-[#c8773a]"
-                              placeholder="0"
-                            />
-                          </td>
-                          <td className="px-3 py-2 text-center">
-                            <input
-                              type="text"
-                              readOnly
-                              tabIndex={-1}
-                              value={ing.Unit || '—'}
-                              title="Đơn vị tính mặc định theo danh mục (không thể sửa)"
-                              className="w-full bg-slate-100 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center text-slate-700 font-semibold cursor-not-allowed select-none focus:outline-none"
-                            />
-                          </td>
-                          <td className="px-3 py-2 text-right">
-                            <DecimalInput
-                              min={0}
-                              value={ing.Price}
-                              onChange={(val) => {
-                                const next = [...formIngredients];
-                                next[idx].Price = val;
-                                setFormIngredients(next);
-                              }}
-                              className="w-full bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs text-right text-slate-800 focus:outline-none focus:border-[#c8773a]"
-                              placeholder="0"
-                            />
-                          </td>
-                          <td className="px-3 py-2 text-center">
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveIngredientRow(idx)}
-                              className="p-1 rounded text-slate-400 hover:text-rose-700 hover:bg-rose-50" title="Xoá dòng"
-                            >
-                              <Icon name="x" />
-                            </button>
-                          </td>
+                          <td className={`${tdCls} text-right tabular-nums text-slate-600 hidden md:table-cell`}>{fmtMoney(Number(ing.Price))}</td>
+                          <td className={`${tdCls} text-right tabular-nums font-semibold md:pr-5`}>{fmtMoney(Number(ing.Amount) * Number(ing.Price))}</td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <datalist id="prodRecipeList">
-                    {products.map((p) => (
-                      <option key={p.Id} value={p.Name}>
-                        {p.Code ? `[${p.Code}] ` : ''}{p.Name} (ĐVT: {p.Unit || 'kg'})
-                      </option>
-                    ))}
-                  </datalist>
-                </div>
+                      ))
+                    )}
+                  </tbody>
+                  {rows.length > 0 && (
+                    <tfoot className={tfootCls}>
+                      <tr>
+                        <td className={`${tdCls} md:pl-5 font-semibold`}>{rows.length} nguyên liệu, tính cho {fmtQty(selectedRecipe.BaseYield)} mẻ/chiếc</td>
+                        <td />
+                        <td className="hidden md:table-cell" />
+                        <td className={`${tdCls} text-right tabular-nums font-bold md:pr-5`}>{fmtMoney(totalCost)}</td>
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
               </div>
-
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium transition-colors"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
-                >
-                  {saving ? 'Đang lưu...' : 'Lưu công thức'}
-                </button>
-              </div>
-            </form>
-          </div>
+            </section>
+          )}
         </div>
+      )}
+
+      {modalOpen && (
+        <Modal
+          title={editingId ? 'Sửa công thức' : 'Thêm công thức mới'}
+          onClose={() => setModalOpen(false)}
+          width="max-w-3xl"
+          footer={
+            <>
+              <span className="mr-auto text-[13px] text-slate-600">
+                Giá vốn <b className="tabular-nums text-[#1a0f07]">{fmtMoney(formCost)} ₫</b>
+              </span>
+              <button type="button" onClick={() => setModalOpen(false)} className={btnSecondary}>
+                Huỷ
+              </button>
+              <button type="submit" form="recipe-form" disabled={saving} className={btnPrimary}>
+                {saving ? 'Đang lưu...' : 'Lưu công thức'}
+              </button>
+            </>
+          }
+        >
+          <form id="recipe-form" onSubmit={handleSave} className="p-5 space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="sm:col-span-2">
+                <label className={labelCls} htmlFor="recipe-name">Tên bánh *</label>
+                <input
+                  id="recipe-name"
+                  type="text"
+                  required
+                  autoFocus={!editingId}
+                  value={recipeName}
+                  onChange={(e) => setRecipeName(e.target.value)}
+                  placeholder="VD: Bánh mì hoa cúc 500g"
+                  className={fieldCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Công thức cho (mẻ/chiếc)</label>
+                <DecimalInput min={0.01} step={1} value={baseYield} onChange={(val) => setBaseYield(val || 1)} className={`${fieldCls} text-right`} placeholder="1" />
+              </div>
+            </div>
+
+            <div>
+              <h3 className="text-[13px] font-bold mb-2">Nguyên liệu</h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-[13px] min-w-[34rem]">
+                  <thead className="text-xs text-[#5b4a3b]">
+                    <tr>
+                      <th className="pb-1 pr-2 font-semibold">Tên trong danh mục kho</th>
+                      <th className="pb-1 pr-2 w-28 text-right font-semibold">Lượng dùng</th>
+                      <th className="pb-1 pr-2 w-16 font-semibold" title="Theo danh mục kho">ĐVT</th>
+                      <th className="pb-1 pr-2 w-32 text-right font-semibold">Đơn giá (₫)</th>
+                      <th className="w-9" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {formIngredients.map((ing, idx) => (
+                      <tr key={idx}>
+                        <td className="py-1 pr-2">
+                          <input
+                            type="text"
+                            list="prodRecipeList"
+                            value={ing.ProductName}
+                            onChange={(e) => handleProductSelect(idx, e.target.value)}
+                            placeholder="Tên nguyên liệu"
+                            aria-label={`Nguyên liệu ${idx + 1}`}
+                            className={fieldCls}
+                          />
+                        </td>
+                        <td className="py-1 pr-2">
+                          <DecimalInput
+                            min={0}
+                            value={ing.Amount}
+                            onChange={(val) => {
+                              const next = [...formIngredients];
+                              next[idx] = { ...next[idx], Amount: val };
+                              setFormIngredients(next);
+                            }}
+                            className={`${fieldCls} text-right font-semibold`}
+                            placeholder="0"
+                          />
+                        </td>
+                        <td className="py-1 pr-2 text-slate-600">{ing.Unit || ''}</td>
+                        <td className="py-1 pr-2">
+                          <DecimalInput
+                            min={0}
+                            value={ing.Price}
+                            onChange={(val) => {
+                              const next = [...formIngredients];
+                              next[idx] = { ...next[idx], Price: val };
+                              setFormIngredients(next);
+                            }}
+                            className={`${fieldCls} text-right`}
+                            placeholder="0"
+                          />
+                        </td>
+                        <td className="py-1 text-right">
+                          <button type="button" disabled={formIngredients.length <= 1} onClick={() => handleRemoveIngredientRow(idx)} className={`${rowIconBtnDanger} disabled:opacity-30`} title="Bỏ dòng này" aria-label="Bỏ dòng này">
+                            <Icon name="x" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <button type="button" onClick={handleAddIngredientRow} className={`${btnSecondary} mt-2`}>
+                <Icon name="plus" /> Thêm nguyên liệu
+              </button>
+              <datalist id="prodRecipeList">
+                {products.map((p) => (
+                  <option key={p.Id} value={p.Name}>
+                    {p.Code ? `[${p.Code}] ` : ''}
+                    {p.Name} (ĐVT: {p.Unit || 'kg'})
+                  </option>
+                ))}
+              </datalist>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

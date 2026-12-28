@@ -3,12 +3,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { Icon } from '@/components/shared/ui';
+import logo from '@/assets/logo-chumchum.png';
 import DesktopWindowControls from '@/components/layout/DesktopWindowControls';
 
 /**
  * Màn đăng nhập.
  * - Người đã "Ghi nhớ trên máy này" hiện thành thẻ (ảnh + tên) → bấm thẻ, nhập mã PIN là vào (máy POS / máy quầy).
- * - Token máy lưu localStorage `cc_quick_logins`; PIN kiểm tra ở server (services/quickLoginService).
+ * - Token máy lưu localStorage `cc_quick_logins`; PIN kiểm tra ở server (lib/users/quickLoginService).
  */
 
 interface QuickEntry {
@@ -76,7 +77,7 @@ function Avatar({ name, url, size }: { name: string; url?: string; size: number 
   }
   return (
     <div
-      className="rounded-full bg-[#c8773a] text-white font-semibold flex items-center justify-center select-none"
+      className="rounded-full bg-[#ffe7c7] text-[#6b3a10] font-extrabold flex items-center justify-center select-none"
       style={{ width: size, height: size, fontSize: size * 0.36 }}
     >
       {initials}
@@ -88,7 +89,7 @@ const inputCls =
   'w-full h-11 px-3 bg-white border border-slate-300 rounded-lg text-slate-900 text-[15px] focus:outline-none focus:border-[#c8773a] focus:ring-1 focus:ring-[#c8773a]';
 const labelCls = 'block text-xs font-medium text-slate-600 mb-1.5';
 const primaryBtn =
-  'w-full h-12 rounded-lg bg-[#c8773a] hover:bg-[#b5672d] text-white font-semibold text-[15px] disabled:opacity-50 flex items-center justify-center gap-2';
+  'w-full h-12 rounded-lg bg-[#1a0f07] hover:bg-[#3a2616] text-white font-semibold text-[15px] disabled:opacity-50 flex items-center justify-center gap-2';
 
 export default function AuthScreen() {
   const { login, loginWithPin, loading } = useApp();
@@ -166,7 +167,7 @@ export default function AuthScreen() {
     async (value: string) => {
       if (!selected || busy.current) return;
       if (value.length < 4) {
-        setError('Mã PIN gồm 4–6 chữ số.');
+        setError('Mã PIN gồm 4 đến 6 chữ số.');
         return;
       }
       busy.current = true;
@@ -235,7 +236,7 @@ export default function AuthScreen() {
     e.preventDefault();
     setError('');
     if (remember && needPin && newPin) {
-      if (!/^\d{4,6}$/.test(newPin)) return setError('Mã PIN phải gồm 4–6 chữ số.');
+      if (!/^\d{4,6}$/.test(newPin)) return setError('Mã PIN phải gồm 4 đến 6 chữ số.');
       if (newPin !== newPin2) return setError('Hai lần nhập mã PIN không khớp.');
     }
     try {
@@ -260,7 +261,7 @@ export default function AuthScreen() {
     }
     if (res.code === 'pin_required') {
       setNeedPin(true);
-      setError('Tài khoản chưa có mã PIN — đặt mã PIN 4–6 số để lần sau đăng nhập nhanh.');
+      setError('Tài khoản chưa có mã PIN. Đặt mã 4 đến 6 số để lần sau đăng nhập nhanh.');
       return;
     }
     setError(res.error || 'Đăng nhập không thành công');
@@ -268,13 +269,9 @@ export default function AuthScreen() {
 
   const header = (
     <div className="text-center mb-6">
-      <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-[#c8773a] text-white mb-3">
-        <Icon name="store" size={28} />
-      </div>
-      <h1 className="text-xl font-bold text-[#1a0f07] tracking-wide">CHUM CHUM BAKERY</h1>
-      <p className="text-xs text-slate-500 mt-1">
-        {mode === 'pick' ? 'Chọn tài khoản để đăng nhập' : mode === 'pin' ? 'Nhập mã PIN' : 'Đăng nhập hệ thống'}
-      </p>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={logo.src} width={logo.width} height={logo.height} alt="Chum Chum Bakery" className="h-16 w-auto rounded-xl mx-auto mb-4" />
+      <h1 className="text-xl font-extrabold text-[#1a0f07]">{mode === 'pick' ? 'Bạn là ai?' : mode === 'pin' ? 'Nhập mã PIN' : 'Đăng nhập'}</h1>
     </div>
   );
 
@@ -288,10 +285,10 @@ export default function AuthScreen() {
   ) : null;
 
   return (
-    <div className="min-h-[100dvh] bg-[#fdf6ec] flex items-center justify-center p-4">
+    <div className="min-h-[100dvh] bg-[#f4efe8] flex items-center justify-center p-4">
       {/* App máy POS (kiosk toàn màn): thu nhỏ / tắt app ngay từ màn đăng nhập */}
       <DesktopWindowControls className="fixed top-3 right-3 z-40" onError={(m) => setError(m)} />
-      <div className={`w-full ${mode === 'pick' ? 'max-w-2xl' : 'max-w-sm'} bg-white border border-[#ead9c4] rounded-2xl p-6 sm:p-8 shadow-sm`}>
+      <div className={`w-full ${mode === 'pick' ? 'max-w-2xl' : 'max-w-sm'} bg-white rounded-2xl p-6 sm:p-8`}>
         {header}
 
         {/* ── Chọn người dùng đã ghi nhớ ── */}
@@ -325,7 +322,7 @@ export default function AuthScreen() {
               <button
                 type="button"
                 onClick={() => goPassword()}
-                className="flex flex-col items-center justify-center gap-2 p-4 rounded-xl border border-dashed border-slate-300 text-slate-500 hover:border-[#c8773a] hover:text-[#c8773a] min-h-[140px]"
+                className="flex flex-col items-center justify-center gap-2 p-4 rounded-xl border border-dashed border-slate-300 text-slate-500 hover:border-[#c8773a] hover:text-[#1a0f07] min-h-[140px]"
               >
                 <div className="w-16 h-16 rounded-full border border-current flex items-center justify-center">
                   <Icon name="plus" size={24} />
@@ -389,7 +386,7 @@ export default function AuthScreen() {
                 title="Đăng nhập"
                 disabled={loading || pin.length < 4}
                 onClick={() => submitPin(pin)}
-                className="h-16 rounded-xl bg-[#c8773a] hover:bg-[#b5672d] text-white flex items-center justify-center disabled:opacity-40"
+                className="h-16 rounded-xl bg-[#1a0f07] hover:bg-[#3a2616] text-white flex items-center justify-center disabled:opacity-40"
               >
                 {loading ? (
                   <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -400,8 +397,8 @@ export default function AuthScreen() {
             </div>
 
             <div className="flex items-center justify-between w-full max-w-[280px] mt-5 text-sm">
-              <button type="button" onClick={() => setMode('pick')} className="text-slate-500 hover:text-[#c8773a]">
-                ← Chọn người khác
+              <button type="button" onClick={() => setMode('pick')} className="text-slate-500 hover:text-[#1a0f07]">
+                Chọn người khác
               </button>
               <button
                 type="button"
@@ -410,7 +407,7 @@ export default function AuthScreen() {
                   goPassword(name);
                   setRemember(true);
                 }}
-                className="text-slate-500 hover:text-[#c8773a]"
+                className="text-slate-500 hover:text-[#1a0f07]"
               >
                 Quên PIN?
               </button>
@@ -458,7 +455,7 @@ export default function AuthScreen() {
                     setRemember(e.target.checked);
                     if (!e.target.checked) setNeedPin(false);
                   }}
-                  className="mt-0.5 w-4 h-4 accent-[#c8773a]"
+                  className="mt-0.5 w-4 h-4 accent-[#1a0f07]"
                 />
                 <span className="text-sm text-slate-700">
                   Ghi nhớ trên máy này
@@ -467,15 +464,15 @@ export default function AuthScreen() {
               </label>
 
               {remember && !needPin && (
-                <button type="button" onClick={() => setNeedPin(true)} className="text-xs text-[#c8773a] hover:underline">
-                  Đặt / đổi mã PIN
+                <button type="button" onClick={() => setNeedPin(true)} className="text-sm font-semibold text-[#8a4f22] hover:underline">
+                  Đặt hoặc đổi mã PIN
                 </button>
               )}
 
               {remember && needPin && (
                 <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-[#fdf6ec] border border-[#ead9c4]">
                   <div>
-                    <label className={labelCls}>Mã PIN mới (4–6 số)</label>
+                    <label className={labelCls}>Mã PIN mới (4 đến 6 số)</label>
                     <input
                       type="password"
                       inputMode="numeric"
@@ -523,9 +520,9 @@ export default function AuthScreen() {
                   setError('');
                   setMode('pick');
                 }}
-                className="mt-4 w-full text-sm text-slate-500 hover:text-[#c8773a]"
+                className="mt-4 w-full text-sm text-slate-500 hover:text-[#1a0f07]"
               >
-                ← Chọn tài khoản đã ghi nhớ
+                Chọn tài khoản đã ghi nhớ
               </button>
             )}
           </>

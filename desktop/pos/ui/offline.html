@@ -2,72 +2,70 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8" />
-  <title>Bán offline — ChumChum POS</title>
+  <title>Bán khi mất mạng</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="offline.css" />
 </head>
 <body>
   <header class="top">
     <div class="brand">
-      <span class="pill red" id="net"><span class="dot"></span><span id="netText">Mất kết nối máy chủ</span></span>
-      <b>BÁN OFFLINE</b>
-      <span class="muted" id="who"></span>
+      <b>Bán khi mất mạng</b>
+      <span class="pill red" id="net"><span class="dot"></span><span id="netText">Mất kết nối</span></span>
+      <span class="who" id="who"></span>
     </div>
     <div class="actions">
-      <button class="btn" id="btnOrders">Đơn offline <span class="badge hidden" id="pendingBadge"></span></button>
-      <button class="btn" id="btnRetry">Thử kết nối</button>
-      <button class="btn btn-primary" id="btnOnline" disabled>Về bán online</button>
-      <button class="btn icon" id="btnSettings" title="Cài đặt máy POS (Ctrl+Alt+S)">⚙</button>
-      <button class="btn icon" id="btnMin" title="Thu nhỏ">&#8211;</button>
-      <button class="btn icon" id="btnQuit" title="Tắt phần mềm bán hàng">&#10005;</button>
+      <button class="btn" id="btnOrders">Đơn đã bán <span class="badge hidden" id="pendingBadge" title="Đơn chưa gửi lên máy chủ"></span></button>
+      <button class="btn icon" id="btnRetry" data-icon="refresh" title="Thử kết nối lại" aria-label="Thử kết nối lại"></button>
+      <button class="btn btn-go" id="btnOnline" disabled>Về bán có mạng</button>
+      <button class="btn icon" id="btnSettings" data-icon="settings" title="Cài đặt máy POS (Ctrl + Alt + S)" aria-label="Cài đặt máy POS"></button>
+      <button class="btn icon" id="btnMin" data-icon="min" title="Thu nhỏ" aria-label="Thu nhỏ"></button>
+      <button class="btn icon" id="btnQuit" data-icon="x" title="Tắt phần mềm bán hàng" aria-label="Tắt phần mềm bán hàng"></button>
     </div>
   </header>
-  <div class="notice hidden" id="notice"></div>
+  <div class="notice hidden" id="notice" role="status"></div>
 
   <div class="main">
+    <nav class="cats" id="cats" aria-label="Danh mục"></nav>
     <section class="menu">
-      <div class="menu-tools">
-        <input class="input search" id="search" placeholder="Quét mã vạch hoặc gõ tên món, Enter để thêm" autocomplete="off" />
-      </div>
-      <div class="cats" id="cats"></div>
+      <input class="input search" id="search" placeholder="Quét mã hoặc gõ tên món" aria-label="Quét mã hoặc gõ tên món" autocomplete="off" />
       <div class="grid" id="grid"></div>
     </section>
 
     <aside class="cart">
       <div class="cart-head">
         <b>Đơn mang về</b>
-        <button class="btn btn-sm" id="btnClear">Xoá đơn</button>
+        <button class="btn btn-sm btn-danger hidden" id="btnClear">Xoá hết món</button>
       </div>
       <div class="lines" id="lines"></div>
       <div class="cart-foot">
         <div class="total"><span>Tổng cộng</span><b id="total">0 đ</b></div>
         <button class="btn btn-primary btn-lg pay" id="btnPay" disabled>Thu tiền mặt</button>
-        <div class="muted center">Mất mạng chỉ bán được tiền mặt. Chuyển khoản cần có mạng để xác nhận.</div>
+        <div class="muted">Mất mạng chỉ thu được tiền mặt.</div>
       </div>
     </aside>
   </div>
 
   <!-- Thu tiền mặt -->
-  <div class="modal-bg hidden" id="cashModal">
-    <div class="modal">
-      <div class="modal-head">Thu tiền mặt <button class="btn btn-sm" data-close>✕</button></div>
+  <div class="modal-bg hidden" id="cashModal" data-keep>
+    <div class="modal" role="dialog" aria-label="Thu tiền mặt">
+      <div class="modal-head">Thu tiền mặt <button class="btn icon" data-close data-icon="x" aria-label="Đóng"></button></div>
       <div class="modal-body">
         <div class="pay-row"><span>Cần thu</span><b class="big" id="cashTotal"></b></div>
         <label class="field"><span>Khách đưa</span><input class="input money" id="cashIn" inputmode="numeric" /></label>
         <div class="quick" id="quick"></div>
-        <div class="pay-row"><span>Tiền thừa</span><b class="big" id="cashChange"></b></div>
+        <div class="pay-row last"><span id="changeLabel">Tiền thừa</span><b class="big" id="cashChange"></b></div>
       </div>
       <div class="modal-foot">
-        <button class="btn" data-close>Huỷ</button>
-        <button class="btn btn-primary btn-lg" id="cashOk">Xác nhận đã thu</button>
+        <button class="btn btn-lg" data-close>Huỷ</button>
+        <button class="btn btn-primary btn-lg" id="cashOk">Đã thu tiền</button>
       </div>
     </div>
   </div>
 
   <!-- Danh sách đơn offline -->
   <div class="modal-bg hidden" id="ordersModal">
-    <div class="modal wide">
-      <div class="modal-head">Đơn bán offline gần đây <button class="btn btn-sm" data-close>✕</button></div>
+    <div class="modal wide" role="dialog" aria-label="Đơn đã bán">
+      <div class="modal-head">Đơn đã bán khi mất mạng <button class="btn icon" data-close data-icon="x" aria-label="Đóng"></button></div>
       <div class="modal-body"><table class="tbl" id="ordersTbl"></table></div>
     </div>
   </div>

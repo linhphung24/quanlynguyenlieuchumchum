@@ -14,7 +14,7 @@ import { getThreadPhoneOrders } from '@/lib/chat/phoneOrders';
 import { getShopItems } from '@/lib/shop/catalog';
 import { getShopSettings } from '@/lib/shop/settings';
 import { publicCakeCatalog } from '@/lib/shop/cakes';
-import { getCompanyInfo } from '@/services/companyInfoService';
+import { getCompanyInfo } from '@/lib/services/companyInfoService';
 import { normalizeProductName } from '@/lib/productMatch';
 import { MAIN_STORE_ID } from '@/lib/stores';
 import { AiMessage, AiError, callAI, parseJsonLoose } from './client';

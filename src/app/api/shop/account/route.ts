@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ShopError } from '@/lib/shop/orders';
 import { shopRateOk } from '@/lib/shop/rateLimit';
+import { recordConsent } from '@/lib/shop/consentLog';
+import { CONSENT_REQUIRED } from '@/lib/shop/consent';
 import {
   clearSessionCookie,
   getShopCustomer,
@@ -111,10 +113,12 @@ export async function POST(req: NextRequest) {
       }
       case 'register': {
         if (body.website) return NextResponse.json({ error: 'Dữ liệu không hợp lệ' }, { status: 400 });
+        if (body.agree !== true) return NextResponse.json({ error: CONSENT_REQUIRED }, { status: 400 });
         if (!shopRateOk(req, 'register', 5, 60 * 60_000)) {
           return NextResponse.json({ error: 'Đăng ký quá nhiều lần, vui lòng thử lại sau' }, { status: 429 });
         }
         const a = await registerAccount(body);
+        await recordConsent('account', 'ShopAccounts', a.Id, a.Phone);
         return setSessionCookie(NextResponse.json({ account: publicAccount(a) }, { headers: noStore }), req, a);
       }
       case 'login': {

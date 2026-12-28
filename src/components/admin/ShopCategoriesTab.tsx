@@ -127,13 +127,13 @@ export default function ShopCategoriesTab({
   return (
     <div className="flex-1 overflow-auto custom-scrollbar">
       <div className="max-w-3xl mx-auto p-4 space-y-3">
-        <p className="text-[11px] text-slate-500">
+        <p className="text-xs text-slate-500">
           Thứ tự ở đây là thứ tự các tab danh mục trên cửa hàng online. Đổi tên danh mục áp dụng cho mọi món trong danh mục (cả Menu bán / POS). Chuyển món sang danh mục khác ở tab
           Sản phẩm trên web (bấm vào tên danh mục dưới tên món).
         </p>
 
         <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <table className="w-full text-xs">
+          <table className="w-full min-w-[36rem] text-[13px]">
             <thead className={theadCls}>
               <tr>
                 <th className={thCls + ' text-left w-10'}>#</th>

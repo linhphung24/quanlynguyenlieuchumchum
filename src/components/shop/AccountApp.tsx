@@ -92,14 +92,13 @@ export default function AccountApp() {
           <>
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-[11px] uppercase tracking-[0.25em] text-[#c8773a] font-semibold mb-2">Tài khoản của tôi</p>
                 <h1 className={`${SERIF} text-3xl sm:text-4xl font-semibold tracking-tight truncate`}>{account.fullName}</h1>
                 <p className="mt-1 text-sm text-[#5c4a3a] tabular-nums flex items-center gap-2">
                   {account.phone}
                   {account.verified ? (
-                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#e8f1e4] text-[#3d6b2f]">Đã xác minh</span>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-[#e8f1e4] text-[#3d6b2f]">Đã xác minh</span>
                   ) : (
-                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#f6ead9] text-[#8a5a1c]">Chưa xác minh</span>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-[#f6ead9] text-[#8a5a1c]">Chưa xác minh</span>
                   )}
                 </p>
               </div>
@@ -149,7 +148,7 @@ export default function AccountApp() {
                   <div className="space-y-8">
                     {orders.length > 0 && (
                       <section>
-                        <h2 className="text-[11px] uppercase tracking-[0.2em] text-[#8a7a6b] font-semibold mb-3">Đơn đặt bánh</h2>
+                        <h2 className="text-base font-semibold text-[#1a0f07] mb-3">Đơn đặt bánh</h2>
                         <ul className="space-y-4">
                           {orders.map((o) => (
                             <OrderCard key={o.code} o={o} base={base} />
@@ -159,7 +158,7 @@ export default function AccountApp() {
                     )}
                     {storeOrders.length > 0 && (
                       <section>
-                        <h2 className="text-[11px] uppercase tracking-[0.2em] text-[#8a7a6b] font-semibold mb-3">Mua tại cửa hàng</h2>
+                        <h2 className="text-base font-semibold text-[#1a0f07] mb-3">Mua tại cửa hàng</h2>
                         <ul className="space-y-3">
                           {storeOrders.map((o) => (
                             <StoreOrderCard key={o.code} o={o} />
@@ -194,7 +193,7 @@ function StoreOrderCard({ o }: { o: StoreOrder }) {
         </div>
         <div className="text-right shrink-0">
           <div className="text-sm font-semibold tabular-nums">{vnd(o.total)}</div>
-          {o.pointsEarned > 0 && <div className="text-[11px] text-[#c8773a]">+{o.pointsEarned} điểm</div>}
+          {o.pointsEarned > 0 && <div className="text-xs text-[#c8773a]">+{o.pointsEarned} điểm</div>}
         </div>
       </button>
       {open && (
@@ -258,7 +257,7 @@ function OrderCard({ o, base }: { o: Order; base: string }) {
           {o.steps.length > 0 && (
             <ol className="space-y-1.5">
               {o.steps.map((s, i) => (
-                <li key={i} className={`flex items-center gap-2 ${s.done ? '' : 'text-[#a8988a]'}`}>
+                <li key={i} className={`flex items-center gap-2 ${s.done ? '' : 'text-[#7a6a5b]'}`}>
                   <span className={`h-5 w-5 rounded-full flex items-center justify-center shrink-0 ${s.done ? 'bg-[#1a0f07] text-white' : 'border border-[#d9cdbd]'}`}>
                     {s.done && <SIcon name="check" size={12} />}
                   </span>

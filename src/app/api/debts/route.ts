@@ -4,7 +4,7 @@ import {
   getSupplierDebtDetail,
   getUnlinkedDebtDocs,
   linkDebtDocToSupplier,
-} from '@/services/debtService';
+} from '@/lib/services/debtService';
 import { requirePermission } from '@/lib/serverAuth';
 import { getCurrentUser } from '@/lib/serverUtils';
 

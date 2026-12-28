@@ -16,6 +16,7 @@ import {
   thCls,
   theadCls,
   toolbarCls,
+  tableWrapCls,
 } from '@/components/shared/ui';
 
 interface StoreRow {
@@ -99,7 +100,7 @@ export default function StoresPage() {
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'Lưu thất bại');
-      toast(editing.Id ? 'Đã lưu cửa hàng' : 'Đã thêm cửa hàng — nhớ phân quyền người dùng và tạo sơ đồ bàn', 'success');
+      toast(editing.Id ? 'Đã lưu cửa hàng' : 'Đã thêm cửa hàng. Nhớ phân quyền người dùng và tạo sơ đồ bàn', 'success');
       setEditing(null);
       load();
     } catch (e) {
@@ -126,22 +127,18 @@ export default function StoresPage() {
             Tải lại
           </button>
         </div>
-        <p className="text-[11px] text-slate-500 max-w-xl">
-          Máy POS chọn cửa hàng ở góc trên màn hình (ghi nhớ theo trình duyệt). Người dùng được làm việc ở cửa hàng nào: Quản trị →
-          Người dùng.
-        </p>
+        <p className="text-[13px] text-[#5b4a3b] max-w-xl">Mỗi máy bán hàng chọn cửa hàng một lần ở góc trên màn hình.</p>
       </div>
 
-      <div className="flex-1 overflow-auto">
+      <div className={tableWrapCls}>
         {loading && !stores.length ? (
           <div className="p-10 flex justify-center">
             <Spinner />
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[62rem] text-[13px]">
             <thead className={theadCls}>
               <tr>
-                <th className={`${thCls} text-left`}>Mã</th>
                 <th className={`${thCls} text-left`}>Tên</th>
                 <th className={`${thCls} text-left`}>Loại</th>
                 <th className={`${thCls} text-left`}>Địa chỉ / SĐT</th>
@@ -157,20 +154,22 @@ export default function StoresPage() {
                   className={`border-b border-slate-100 ${s.IsActive ? '' : 'opacity-50'}`}
                   onDoubleClick={() => canEdit && setEditing({ ...s })}
                 >
-                  <td className="px-3 py-2 font-mono text-xs">{s.Code}</td>
-                  <td className="px-3 py-2 font-medium">
-                    {s.Name}
-                    {storeId === s.Id && <span className="ml-2 text-[11px] text-[#c8773a]">máy này</span>}
+                  <td className="px-3 py-2.5">
+                    <span className="block font-semibold">{s.Name}</span>
+                    <span className="block text-xs text-[#7a6656]">
+                      {s.Code}
+                      {storeId === s.Id && ' · đang dùng cho máy này'}
+                    </span>
                   </td>
                   <td className="px-3 py-2">
                     {s.Kind === 'production' ? (
                       <Badge tone="amber">Xưởng sản xuất</Badge>
                     ) : (
-                      <Badge>{s.AtWorkshop ? 'Cửa hàng · chung chỗ xưởng' : 'Cửa hàng'}</Badge>
+                      <Badge>{s.AtWorkshop ? 'Cửa hàng, chung chỗ xưởng' : 'Cửa hàng'}</Badge>
                     )}
                   </td>
                   <td className="px-3 py-2 text-xs text-slate-600">
-                    {s.Address || '—'}
+                    {s.Address || 'Chưa có địa chỉ'}
                     {s.Phone && <div className="text-slate-400">{s.Phone}</div>}
                   </td>
                   <td className="px-3 py-2 text-xs">{s.SalesGroupName || <span className="text-slate-400">tự tạo khi dùng</span>}</td>
@@ -178,7 +177,7 @@ export default function StoresPage() {
                   <td className="px-3 py-2 text-right whitespace-nowrap">
                     {s.IsActive && storeId !== s.Id && (
                       <button
-                        className="text-xs text-slate-600 hover:text-slate-900 mr-2"
+                        className={`${btnSecondary} !inline-flex mr-1`}
                         onClick={() => selectStore(s.Id).catch((e) => toast((e as Error).message, 'error'))}
                         title="Dùng cửa hàng này cho máy / trình duyệt hiện tại"
                       >
@@ -247,7 +246,7 @@ export default function StoresPage() {
               <label className="col-span-2 flex items-start gap-2 text-xs text-slate-700">
                 <input type="checkbox" checked={!!editing.AtWorkshop} onChange={(e) => set({ AtWorkshop: e.target.checked })} className="mt-0.5" />
                 <span>
-                  Cửa hàng nằm chung chỗ với xưởng — bếp làm xong nhập thẳng kho cửa hàng này (không cần chuyển hàng)
+                  Chung chỗ với xưởng: bếp làm xong là vào thẳng kho cửa hàng này, không cần chuyển hàng
                 </span>
               </label>
             )}
@@ -274,9 +273,9 @@ export default function StoresPage() {
                 ))}
               </select>
             </div>
-            <p className="col-span-2 text-[11px] text-slate-500">
+            <p className="col-span-2 text-xs text-slate-500">
               Tổ bán hàng nhận việc kiểm kê cuối ca, hủy hàng và nhận hàng chuyển đến của cửa hàng. Để trống: hệ thống tự tạo
-              &quot;Tổ bán hàng &lt;tên cửa hàng&gt;&quot; — thêm thành viên ở Quản trị → App Bếp: tab &amp; nhóm.
+              &quot;Tổ bán hàng &lt;tên cửa hàng&gt;&quot;. Thêm thành viên ở trang App bếp.
             </p>
             {editing.Id !== 1 && (
               <label className="col-span-2 flex items-center gap-2 text-xs text-slate-700">

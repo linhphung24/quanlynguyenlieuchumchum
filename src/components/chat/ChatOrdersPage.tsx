@@ -6,7 +6,7 @@ import { CHANNEL_META, Channel, ORDER_STATUS_META, fmtDateTime, useChatApi, useC
 import ChatOrderModal from './ChatOrderModal';
 import IssueEInvoiceModal from '@/components/einvoices/IssueEInvoiceModal';
 import DateInput from '@/components/shared/DateInput';
-import { SearchInput } from '@/components/shared/ui';
+import { btnDanger, btnPrimary, btnSecondary, Icon, inputCls, SearchInput, Spinner, theadCls, thCls } from '@/components/shared/ui';
 
 const STATUS_FLOW = ['new', 'confirmed', 'making', 'delivering', 'done', 'cancelled'];
 
@@ -78,6 +78,9 @@ export default function ChatOrdersPage() {
     }
   };
 
+  const showTrello = orders.some((o) => o.TrelloUrl || o.TrelloError);
+  const cols = showTrello ? 6 : 5;
+
   const totals = orders.reduce(
     (acc, o) => {
       if (o.Status !== 'cancelled') {
@@ -92,53 +95,54 @@ export default function ChatOrdersPage() {
 
   return (
     <div className="h-full flex flex-col bg-slate-50">
-      <div className="p-3 md:p-4 bg-white border-b border-slate-200 flex flex-wrap gap-2 items-center">
-        <div className="flex flex-wrap gap-1">
-          {[{ k: 'active', label: 'Đang xử lý' }, { k: 'all', label: 'Tất cả' }, ...STATUS_FLOW.map((s) => ({ k: s, label: ORDER_STATUS_META[s].label }))].map((s) => (
-            <button
-              key={s.k}
-              onClick={() => setStatus(s.k)}
-              className={`px-2.5 py-1 rounded-full text-[11px] border ${status === s.k ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-600 border-slate-200'}`}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-        <SearchInput value={search} onChange={setSearch} placeholder="Mã đơn, tên, SĐT…" className="w-56" />
-        <DateInput className="px-2 py-1.5 rounded-lg border border-slate-200 text-xs" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <span className="text-xs text-slate-400">→</span>
-        <DateInput className="px-2 py-1.5 rounded-lg border border-slate-200 text-xs" value={to} onChange={(e) => setTo(e.target.value)} />
+      <div className="px-3 md:px-4 py-3 bg-white border-b border-[#e6dccf] flex flex-wrap gap-2 items-center">
         {canCreate && (
-          <button onClick={() => setCreating(true)} className="ml-auto px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">
-            + Tạo đơn
+          <button onClick={() => setCreating(true)} className={btnPrimary}>
+            <Icon name="plus" /> Tạo đơn
           </button>
         )}
+        <select aria-label="Trạng thái đơn" value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputCls} font-semibold`}>
+          <option value="active">Đơn đang xử lý</option>
+          <option value="all">Mọi trạng thái</option>
+          {STATUS_FLOW.map((k) => (
+            <option key={k} value={k}>
+              {ORDER_STATUS_META[k].label}
+            </option>
+          ))}
+        </select>
+        <div className="flex items-center gap-1.5 text-[13px] text-[#5b4a3b]">
+          Từ
+          <DateInput className={`${inputCls} w-36`} value={from} onChange={(e) => setFrom(e.target.value)} />
+          đến
+          <DateInput className={`${inputCls} w-36`} value={to} onChange={(e) => setTo(e.target.value)} />
+        </div>
+        <SearchInput value={search} onChange={setSearch} placeholder="Mã đơn, tên, SĐT" className="w-52" />
       </div>
 
-      <div className="flex-1 overflow-auto p-2 md:p-4">
-        <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="bg-slate-50 text-slate-500 text-[11px] uppercase">
+      <div className="flex-1 overflow-auto p-3 md:p-4">
+        <div className="bg-white rounded-2xl overflow-x-auto">
+          <table className="w-full min-w-[34rem] text-[13px] tabular-nums">
+            <thead className={theadCls}>
               <tr>
-                <th className="text-left px-3 py-2">Mã đơn</th>
-                <th className="text-left px-3 py-2">Khách hàng</th>
-                <th className="text-left px-3 py-2 hidden md:table-cell">Nhận bánh</th>
-                <th className="text-right px-3 py-2">Tổng / Còn thu</th>
-                <th className="text-left px-3 py-2">Trạng thái</th>
-                <th className="text-left px-3 py-2">Trello</th>
+                <th className={`${thCls} text-left`}>Mã đơn</th>
+                <th className={`${thCls} text-left`}>Khách hàng</th>
+                <th className={`${thCls} text-left hidden md:table-cell`}>Nhận bánh</th>
+                <th className={`${thCls} text-right`}>Tổng / Còn thu</th>
+                <th className={`${thCls} text-left`}>Trạng thái</th>
+                {showTrello && <th className={`${thCls} text-left`}>Trello</th>}
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="text-center py-8 text-slate-400">
-                    Đang tải…
+                  <td colSpan={cols} className="text-center py-8 text-slate-500">
+                    <Spinner label="Đang tải đơn" />
                   </td>
                 </tr>
               ) : orders.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center py-8 text-slate-400">
-                    Không có đơn nào.
+                  <td colSpan={cols} className="text-center py-8 text-slate-500">
+                    {search || from || to || status !== 'active' ? 'Không có đơn khớp bộ lọc.' : 'Không còn đơn nào đang xử lý.'}
                   </td>
                 </tr>
               ) : (
@@ -147,34 +151,34 @@ export default function ChatOrdersPage() {
                   const ch = o.Channel ? CHANNEL_META[o.Channel as Channel] : null;
                   return (
                     <React.Fragment key={o.Id}>
-                      <tr className="border-t border-slate-100 hover:bg-slate-50/60 cursor-pointer" onClick={() => setExpanded(expanded === o.Id ? null : o.Id)}>
-                        <td className="px-3 py-2">
-                          <div className="font-semibold text-slate-800">{o.OrderCode}</div>
-                          <div className="text-[10px] text-slate-400">{fmtDateTime(o.CreatedAt)}</div>
+                      <tr className="border-t border-[#f1e9df] hover:bg-[#faf6f1] cursor-pointer" onClick={() => setExpanded(expanded === o.Id ? null : o.Id)}>
+                        <td className="px-3 py-2.5">
+                          <div className="font-bold text-[#1a0f07] whitespace-nowrap">{o.OrderCode}</div>
+                          <div className="text-xs text-slate-500">{fmtDateTime(o.CreatedAt)}</div>
                         </td>
-                        <td className="px-3 py-2">
-                          <div className="font-medium text-slate-700">{o.CustomerName}</div>
-                          <div className="text-[10px] text-slate-500 flex gap-1 items-center">
+                        <td className="px-3 py-2.5">
+                          <div className="text-sm font-bold text-[#1a0f07]">{o.CustomerName}</div>
+                          <div className="text-xs text-slate-500 flex gap-1 items-center">
                             {o.Phone}
                             {ch && <span className={`px-1 rounded border ${ch.chip}`}>{ch.short}</span>}
                             {o.Channel === 'web' && <span className="px-1 rounded border bg-orange-50 text-orange-700 border-orange-200">Web</span>}
                           </div>
                         </td>
-                        <td className="px-3 py-2 hidden md:table-cell">
+                        <td className="px-3 py-2.5 hidden md:table-cell">
                           <div>{o.DeliveryAt ? fmtDateTime(o.DeliveryAt) : '—'}</div>
-                          <div className="text-[10px] text-slate-500">{o.DeliveryMethod === 'delivery' ? '🚚 Giao hàng' : '🏪 Đến lấy'}</div>
+                          <div className="text-xs text-slate-500">{o.DeliveryMethod === 'delivery' ? 'Giao hàng' : 'Khách đến lấy'}</div>
                         </td>
-                        <td className="px-3 py-2 text-right">
+                        <td className="px-3 py-2.5 text-right">
                           <div className="font-semibold">{vnd(o.Total)}</div>
-                          {Number(o.Deposit) > 0 && <div className="text-[10px] text-slate-500">còn {vnd(Math.max(0, o.Total - o.Deposit))}</div>}
+                          {Number(o.Deposit) > 0 && <div className="text-xs text-slate-500">còn {vnd(Math.max(0, o.Total - o.Deposit))}</div>}
                         </td>
-                        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                        <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                           {canEdit && o.Status !== 'cancelled' ? (
                             <select
                               disabled={busy === o.Id}
                               value={o.Status}
                               onChange={(e) => changeStatus(o, e.target.value)}
-                              className={`text-[11px] rounded border px-1.5 py-1 ${st.cls}`}
+                              className={`h-9 text-[13px] font-semibold rounded-lg border px-2 ${st.cls}`}
                             >
                               {STATUS_FLOW.map((s) => (
                                 <option key={s} value={s}>
@@ -183,31 +187,33 @@ export default function ChatOrdersPage() {
                               ))}
                             </select>
                           ) : (
-                            <span className={`text-[11px] px-1.5 py-0.5 rounded border ${st.cls}`}>{st.label}</span>
+                            <span className={`text-xs px-1.5 py-0.5 rounded border ${st.cls}`}>{st.label}</span>
                           )}
                         </td>
-                        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                        {showTrello && (
+                        <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                           {o.TrelloUrl ? (
                             <a href={o.TrelloUrl} target="_blank" rel="noreferrer" className="text-teal-700 hover:underline">
-                              Mở thẻ ↗
+                              Mở thẻ
                             </a>
                           ) : !o.TrelloError ? (
-                            <span className="text-slate-300">—</span>
+                            <span className="text-slate-500">—</span>
                           ) : (
                             <button
                               disabled={busy === o.Id}
                               onClick={() => retryTrello(o)}
                               title={o.TrelloError || ''}
-                              className="text-[11px] px-2 py-1 rounded border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                              className={btnDanger}
                             >
-                              ⚠ Tạo lại thẻ
+                              Tạo lại thẻ
                             </button>
                           )}
                         </td>
+                        )}
                       </tr>
                       {expanded === o.Id && (
                         <tr className="bg-slate-50/70">
-                          <td colSpan={6} className="px-4 py-3">
+                          <td colSpan={cols} className="px-4 py-3">
                             <div className="grid md:grid-cols-2 gap-4">
                               <div className="space-y-1">
                                 {(o.Items || []).map((i: any, idx: number) => (
@@ -218,7 +224,7 @@ export default function ChatOrdersPage() {
                                     </span>
                                     <span className="text-right shrink-0">
                                       {Number(i.discount) > 0 && (
-                                        <span className="block text-[10px] text-rose-600">
+                                        <span className="block text-xs text-rose-600">
                                           giảm {i.discountPercent ? `${i.discountPercent}%` : vnd(i.discount)} (gốc {vnd(i.qty * i.price)})
                                         </span>
                                       )}
@@ -235,24 +241,24 @@ export default function ChatOrdersPage() {
                                 {o.PointsEarned > 0 && <div className="text-emerald-700">Đã tích {o.PointsEarned} điểm</div>}
                                 {o.GiftRecipient && (
                                   <div className="text-teal-800">
-                                    Bánh tặng → {o.GiftRecipient}
+                                    Bánh tặng cho {o.GiftRecipient}
                                     {o.GiftPhone ? ` · ${o.GiftPhone}` : ''}
                                     {o.GiftNote ? ` — ${o.GiftNote}` : ''}
                                   </div>
                                 )}
-                                {o.Address && <div>📍 {o.Address}</div>}
-                                {o.Note && <div>📝 {o.Note}</div>}
-                                {o.CakeMessage && <div>Nội dung: {o.CakeMessage}</div>}
+                                {o.Address && <div>Địa chỉ: {o.Address}</div>}
+                                {o.Note && <div className="whitespace-pre-wrap">Ghi chú: {o.Note}</div>}
+                                {o.CakeMessage && <div>Chữ trên bánh: <b className="text-[#1a0f07]">{o.CakeMessage}</b></div>}
                                 {o.Accessories && <div className="whitespace-pre-line">Phụ kiện tặng kèm:{'\n'}{o.Accessories}</div>}
                                 {o.TrelloError && !o.TrelloUrl && <div className="text-red-600">Lỗi Trello: {o.TrelloError}</div>}
-                                <div className="text-[10px] text-slate-400">
+                                <div className="text-xs text-slate-500">
                                   Tạo bởi {o.CreatedBy}
                                   {o.UpdatedBy ? ` · cập nhật bởi ${o.UpdatedBy}` : ''}
                                 </div>
                                 {canInvoice && o.Status !== 'cancelled' && (
                                   <button
                                     onClick={() => setInvoiceFor(o.Id)}
-                                    className="mt-1 text-[11px] px-2 py-1 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                                    className={`${btnSecondary} mt-2`}
                                   >
                                     Hóa đơn điện tử
                                   </button>
@@ -267,21 +273,25 @@ export default function ChatOrdersPage() {
                 })
               )}
             </tbody>
+            {orders.length > 0 && (
+              <tfoot>
+                <tr className="border-t-2 border-[#1a0f07] font-bold text-[#1a0f07]">
+                  <td className="px-3 py-3" colSpan={2}>
+                    {totals.count} đơn
+                  </td>
+                  <td className="hidden md:table-cell" />
+                  <td className="px-3 py-3 text-right">
+                    <div className="text-sm font-extrabold">{vnd(totals.total)}</div>
+                    <div className="text-xs font-medium text-[#5b4a3b]">còn thu {vnd(totals.remain)}</div>
+                  </td>
+                  <td colSpan={cols - 4} />
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
       </div>
 
-      <div className="px-4 py-2 bg-white border-t border-slate-200 text-xs text-slate-600 flex flex-wrap gap-4">
-        <span>
-          Số đơn: <b>{totals.count}</b>
-        </span>
-        <span>
-          Tổng tiền: <b>{vnd(totals.total)}</b>
-        </span>
-        <span>
-          Còn phải thu: <b>{vnd(totals.remain)}</b>
-        </span>
-      </div>
 
       {invoiceFor && <IssueEInvoiceModal sourceType="chat" sourceId={invoiceFor} onClose={() => setInvoiceFor(null)} />}
 

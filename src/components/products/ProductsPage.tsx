@@ -4,10 +4,13 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Product } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import { DecimalInput } from '@/components/shared/DecimalInput';
-import { safeHeaderValue, fmtDate, todayStr, ceilMoney } from '@/lib/utils';
+import { safeHeaderValue, fmtDate, todayStr } from '@/lib/utils';
 import { buildReportSheet, fetchCompanyLines, writeWorkbook } from '@/lib/excelReport';
-import * as ui from '@/components/shared/ui';
-import { SearchInput } from '@/components/shared/ui';
+import {
+  pageCls, toolbarCls, tableWrapCls, inputCls, fieldCls, textareaCls, labelCls, btnPrimary, btnSecondary, btnIcon, theadCls, thCls, tdCls, rowIconBtn, rowIconBtnDanger,
+  KpiGrid, Kpi, Icon, Modal, SearchInput, Spinner, fmtMoney as fmt, fmtQty,
+} from '@/components/shared/ui';
+import { ItemName, Pager } from '@/components/shared/controls';
 
 export default function ProductsPage() {
   const { hasPermission, toast, user } = useApp();
@@ -17,7 +20,7 @@ export default function ProductsPage() {
     [user]
   );
   const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [stockFilter, setStockFilter] = useState<'' | 'low' | 'out'>('');
@@ -322,7 +325,6 @@ export default function ProductsPage() {
     }
   };
 
-  const fmt = (n: number) => ceilMoney(n).toLocaleString('vi-VN');
   const toggleStockFilter = (f: 'low' | 'out') => setStockFilter((cur) => (cur === f ? '' : f));
   const hasFilter = !!(search || selectedCategory || stockFilter);
 
@@ -337,34 +339,28 @@ export default function ProductsPage() {
     return { low, out };
   }, [products, selectedCategory]);
 
+  const clearFilters = () => {
+    setSearch('');
+    setSelectedCategory('');
+    setStockFilter('');
+  };
+
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] text-[#1a0f07] overflow-hidden">
-      {/* Toolbar */}
-      <div className={ui.toolbarCls}>
+    <div className={pageCls}>
+      <div className={toolbarCls}>
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={handleOpenAdd} className={btnPrimary}>
-            <Icon name="plus" />
-            Thêm sản phẩm
+            <Icon name="plus" /> Thêm mặt hàng
           </button>
-          <button
-            onClick={exportExcel}
-            disabled={exporting || filteredProducts.length === 0}
-            className={btnSecondary}
-            title="Xuất toàn bộ danh sách theo bộ lọc hiện tại"
-          >
-            <Icon name="download" />
-            {exporting ? 'Đang xuất...' : 'Xuất Excel'}
+          <button onClick={exportExcel} disabled={exporting || filteredProducts.length === 0} className={btnSecondary} title="Xuất toàn bộ danh sách theo bộ lọc hiện tại">
+            <Icon name="download" /> {exporting ? 'Đang xuất...' : 'Xuất Excel'}
           </button>
-          <button onClick={loadProducts} disabled={loading} title="Nạp lại" className={`${btnIcon} disabled:opacity-50`}>
-            <span className={loading ? 'animate-spin' : ''}>
-              <Icon name="refresh" />
-            </span>
+          <button onClick={loadProducts} disabled={loading} title="Nạp lại" aria-label="Nạp lại" className={btnIcon}>
+            <Icon name="refresh" />
           </button>
         </div>
-
-        {/* Bộ lọc */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <select value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)} className={inputCls}>
+        <div className="flex flex-wrap items-center gap-2">
+          <select value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)} className={inputCls} aria-label="Danh mục">
             <option value="">Tất cả danh mục</option>
             {categories.map((c) => (
               <option key={c} value={c}>
@@ -372,153 +368,89 @@ export default function ProductsPage() {
               </option>
             ))}
           </select>
-
-          <select value={stockFilter} onChange={(e) => setStockFilter(e.target.value as '' | 'low' | 'out')} className={inputCls}>
-            <option value="">Mọi tình trạng tồn</option>
-            <option value="low">Dưới định mức</option>
-            <option value="out">Hết hàng / âm</option>
-          </select>
-
-          <SearchInput value={search} onChange={setSearch} placeholder="Tìm tên, mã SP, NCC..." className="w-60" />
+          <SearchInput value={search} onChange={setSearch} placeholder="Tên, mã, nhà cung cấp" className="w-56" />
         </div>
       </div>
 
-      {/* KPI */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 px-4 md:px-5 pb-3">
+      <KpiGrid cols={3}>
+        <Kpi label={hasFilter ? 'Giá trị tồn, theo bộ lọc' : 'Giá trị tồn kho'} value={`${fmt(totalStockValue)} ₫`} hint={`${fmtQty(filteredProducts.length)} mặt hàng`} />
         <Kpi
-          label="Số mặt hàng"
-          value={
-            <>
-              {filteredProducts.length}
-              {filteredProducts.length !== products.length && (
-                <span className="text-xs font-normal text-slate-500"> / {products.length}</span>
-              )}
-            </>
-          }
-          hint={hasFilter ? 'Theo bộ lọc hiện tại' : 'Toàn bộ danh mục'}
-          tone="text-slate-900"
-        />
-        <Kpi
-          label="Giá trị tồn kho"
-          value={`${fmt(totalStockValue)} ₫`}
-          hint="Tồn NXT × giá vốn"
-          tone="text-[#c8773a]"
-        />
-        <KpiButton
-          label="Dưới định mức"
+          label="Sắp hết"
           value={stockStats.low}
-          hint={stockFilter === 'low' ? 'Đang lọc · bấm để bỏ lọc' : 'Còn hàng nhưng ≤ tồn tối thiểu'}
-          tone={stockStats.low > 0 ? 'text-[#c8773a]' : 'text-slate-400'}
+          hint={stockFilter === 'low' ? 'Đang lọc, bấm để bỏ lọc' : 'Còn hàng nhưng dưới mức tối thiểu'}
+          variant={stockStats.low > 0 ? 'warn' : 'plain'}
           active={stockFilter === 'low'}
           onClick={() => toggleStockFilter('low')}
         />
-        <KpiButton
-          label="Hết hàng / âm"
+        <Kpi
+          label="Hết hàng hoặc tồn âm"
           value={stockStats.out}
-          hint={stockFilter === 'out' ? 'Đang lọc · bấm để bỏ lọc' : 'Tồn ≤ 0'}
-          tone={stockStats.out > 0 ? 'text-rose-700' : 'text-slate-400'}
+          hint={stockFilter === 'out' ? 'Đang lọc, bấm để bỏ lọc' : 'Tồn từ 0 trở xuống'}
+          variant={stockStats.out > 0 ? 'danger' : 'plain'}
           active={stockFilter === 'out'}
           onClick={() => toggleStockFilter('out')}
         />
-      </div>
+      </KpiGrid>
 
-      {/* Bảng sản phẩm */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar bg-white">
-        <table className="w-full text-left text-xs border-collapse">
-          <thead className="sticky top-0 bg-white text-[#5b4a3b] border-b-2 border-[#1a0f07] z-10 text-[11px] uppercase tracking-wide font-bold">
+      <div className={tableWrapCls}>
+        <table className="w-full text-left text-[13px] border-collapse">
+          <thead className={theadCls}>
             <tr>
-              <th className="px-3 py-2 w-10 text-center font-medium">#</th>
-              <th className="px-3 py-2 w-24 font-medium">Mã SP</th>
-              <th className="px-3 py-2 font-medium">Tên hàng</th>
-              <th className="px-3 py-2 w-16 text-center font-medium" title="Đơn vị tính mặc định dùng khi xuất / nhập kho">
-                ĐVT
-              </th>
-              <th className="px-3 py-2 w-24 text-right font-medium">Tồn kho</th>
-              <th className="px-3 py-2 w-20 text-right font-medium">Tối thiểu</th>
-              <th className="px-3 py-2 w-28 text-right font-medium">Giá vốn</th>
-              <th className="px-3 py-2 w-32 text-right font-medium">Giá trị tồn</th>
-              <th className="px-3 py-2 w-40 font-medium">Nhà cung cấp</th>
-              <th className="px-3 py-2 w-28 font-medium">Người tạo</th>
-              <th className="px-3 py-2 w-28 font-medium">Người sửa</th>
-              <th className="px-3 py-2 w-16" />
+              <th className={`${thCls} md:pl-5`}>Tên hàng</th>
+              <th className={`${thCls} w-32 text-right`}>Tồn kho</th>
+              <th className={`${thCls} w-24 text-right hidden md:table-cell`}>Tối thiểu</th>
+              <th className={`${thCls} w-28 text-right hidden md:table-cell`}>Giá vốn</th>
+              <th className={`${thCls} w-32 text-right hidden md:table-cell`}>Giá trị tồn</th>
+              <th className={`${thCls} hidden lg:table-cell`}>Nhà cung cấp</th>
+              <th className={`${thCls} w-36 hidden 2xl:table-cell`}>Người tạo</th>
+              <th className={`${thCls} w-36 hidden xl:table-cell`}>Người sửa</th>
+              <th className={`${thCls} w-20`} aria-label="Thao tác" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {paginatedProducts.length === 0 ? (
               <tr>
-                <td colSpan={12} className="p-8 text-center text-slate-400">
+                <td colSpan={9} className="p-8 text-center text-slate-500">
                   {loading ? (
-                    <div className="flex items-center justify-center gap-2">
-                      <span className="w-4 h-4 border-2 border-slate-300 border-t-[#c8773a] rounded-full animate-spin" />
-                      <span>Đang tải...</span>
-                    </div>
+                    <Spinner />
                   ) : (
-                    <div className="flex flex-col items-center justify-center gap-1.5">
-                      <span>Không tìm thấy sản phẩm nào phù hợp.</span>
+                    <>
+                      <p>Không có mặt hàng nào khớp.</p>
                       {hasFilter && (
-                        <button
-                          onClick={() => {
-                            setSearch('');
-                            setSelectedCategory('');
-                            setStockFilter('');
-                          }}
-                          className="text-xs text-[#c8773a] hover:underline font-medium"
-                        >
-                          Xoá bộ lọc
+                        <button onClick={clearFilters} className="mt-2 font-semibold text-[#1a0f07] underline underline-offset-2">
+                          Bỏ bộ lọc
                         </button>
                       )}
-                    </div>
+                    </>
                   )}
                 </td>
               </tr>
             ) : (
-              paginatedProducts.map((p, idx) => {
+              paginatedProducts.map((p) => {
                 const isOut = p.StockQty <= 0;
                 const isLow = !isOut && p.MinStock > 0 && p.StockQty <= p.MinStock;
-                const stockVal = p.StockQty * p.CostPrice;
-                const stt = (page - 1) * pageSize + idx + 1;
                 return (
-                  <tr key={p.Id} onDoubleClick={() => handleOpenEdit(p)} className="group hover:bg-slate-50 transition-colors">
-                    <td className="px-3 py-2 text-center text-slate-400">{stt}</td>
-                    <td className="px-3 py-2 font-mono text-slate-500">{p.Code || '—'}</td>
-                    <td className="px-3 py-2">
-                      <div className="font-medium text-slate-800">{p.Name}</div>
-                      {p.Category && <div className="text-[11px] text-slate-400">{p.Category}</div>}
+                  <tr key={p.Id} onDoubleClick={() => handleOpenEdit(p)} className="hover:bg-slate-50">
+                    <td className={`${tdCls} md:pl-5`}>
+                      <ItemName name={p.Name} code={p.Code} sub={p.Category} />
                     </td>
-                    <td className="px-3 py-2 text-center text-slate-600">{p.Unit || 'kg'}</td>
-                    <td
-                      className={`px-3 py-2 text-right font-mono font-semibold ${
-                        isOut ? 'text-rose-700' : isLow ? 'text-[#c8773a]' : 'text-slate-900'
-                      }`}
-                      title={isOut ? 'Hết hàng' : isLow ? 'Dưới định mức tồn tối thiểu' : undefined}
-                    >
-                      {ui.fmtQty(p.StockQty)}
+                    <td className={`${tdCls} text-right tabular-nums whitespace-nowrap`} title={isOut ? 'Hết hàng' : isLow ? 'Dưới mức tồn tối thiểu' : undefined}>
+                      <span className={`font-bold ${isOut ? 'text-[#8c1d16]' : isLow ? 'px-1.5 py-0.5 rounded-md bg-[#ffe7c7] text-[#6b3a10]' : ''}`}>{fmtQty(p.StockQty)}</span> <span className="text-slate-600">{p.Unit || 'kg'}</span>
+                      <span className="block md:hidden text-xs text-slate-500 mt-0.5">{fmt(p.CostPrice)} ₫</span>
                     </td>
-                    <td className="px-3 py-2 text-right font-mono text-slate-400">
-                      {p.MinStock ? ui.fmtQty(p.MinStock) : <span className="text-slate-300">—</span>}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono text-slate-600">{fmt(p.CostPrice)}</td>
-                    <td className="px-3 py-2 text-right font-mono text-slate-900">{fmt(stockVal)}</td>
-                    <td className="px-3 py-2 truncate max-w-[10rem] text-slate-500">{p.Supplier || '—'}</td>
-                    <AuditCell by={p.CreatedBy} at={p.CreatedAt} />
-                    <AuditCell by={p.UpdatedBy} at={p.UpdatedAt} />
-                    <td className="px-2 py-2 text-center">
-                      <div className="flex items-center justify-center gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity">
-                        <button
-                          onClick={() => handleOpenEdit(p)}
-                          className="p-1 rounded text-slate-500 hover:text-slate-800 hover:bg-slate-100"
-                          title="Sửa"
-                        >
-                          <Icon name="edit" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(p)}
-                          className="p-1 rounded text-slate-500 hover:text-rose-700 hover:bg-rose-50"
-                          title="Xoá"
-                        >
-                          <Icon name="trash" />
-                        </button>
-                      </div>
+                    <td className={`${tdCls} text-right tabular-nums text-slate-600 hidden md:table-cell`}>{p.MinStock ? fmtQty(p.MinStock) : ''}</td>
+                    <td className={`${tdCls} text-right tabular-nums text-slate-600 hidden md:table-cell`}>{fmt(p.CostPrice)}</td>
+                    <td className={`${tdCls} text-right tabular-nums hidden md:table-cell`}>{fmt(p.StockQty * p.CostPrice)}</td>
+                    <td className={`${tdCls} truncate max-w-[12rem] text-slate-600 hidden lg:table-cell`}>{p.Supplier}</td>
+                    <AuditCell by={p.CreatedBy} at={p.CreatedAt} className="hidden 2xl:table-cell" />
+                    <AuditCell by={p.UpdatedBy} at={p.UpdatedAt} className="hidden xl:table-cell" />
+                    <td className={`${tdCls} whitespace-nowrap text-right`}>
+                      <button onClick={() => handleOpenEdit(p)} className={rowIconBtn} title="Sửa" aria-label={`Sửa ${p.Name}`}>
+                        <Icon name="edit" />
+                      </button>
+                      <button onClick={() => handleDelete(p)} className={rowIconBtnDanger} title="Xoá" aria-label={`Xoá ${p.Name}`}>
+                        <Icon name="trash" />
+                      </button>
                     </td>
                   </tr>
                 );
@@ -528,206 +460,157 @@ export default function ProductsPage() {
         </table>
       </div>
 
-      {/* Phân trang */}
-      <div className="bg-white border-t border-slate-200 px-4 py-1.5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-        <span>
-          {filteredProducts.length === 0
-            ? '0 sản phẩm'
-            : `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, filteredProducts.length)} / ${filteredProducts.length} sản phẩm`}
-        </span>
+      <Pager
+        page={page}
+        totalPages={totalPages}
+        pageSize={pageSize}
+        onPage={setPage}
+        onPageSize={(n) => {
+          setPageSize(n);
+          setPage(1);
+        }}
+      >
+        {filteredProducts.length === 0
+          ? '0 mặt hàng'
+          : `${fmtQty((page - 1) * pageSize + 1)}–${fmtQty(Math.min(page * pageSize, filteredProducts.length))} trong ${fmtQty(filteredProducts.length)} mặt hàng`}
+      </Pager>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[11px]">Dòng/trang</span>
-            <select
-              value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
-                setPage(1);
-              }}
-              className="h-7 border border-slate-300 rounded-md px-1.5 text-xs bg-white text-slate-700 focus:outline-none focus:border-[#c8773a]"
-            >
-              <option value={25}>25</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-              <option value={200}>200</option>
-              <option value={99999}>Tất cả</option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-1">
-            <button disabled={page <= 1} onClick={() => setPage(1)} className={pagerBtn} title="Trang đầu">
-              «
-            </button>
-            <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className={pagerBtn} title="Trang trước">
-              ‹
-            </button>
-            <span className="font-mono text-slate-700 px-2 min-w-[4rem] text-center">
-              {page} / {totalPages}
-            </span>
-            <button
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className={pagerBtn}
-              title="Trang sau"
-            >
-              ›
-            </button>
-            <button disabled={page >= totalPages} onClick={() => setPage(totalPages)} className={pagerBtn} title="Trang cuối">
-              »
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Product Edit / Add Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="bg-white border border-slate-200 text-slate-800 w-full max-w-lg rounded-lg shadow-xl overflow-hidden">
-            <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-900">
-                {editingProduct ? 'Sửa sản phẩm' : 'Thêm sản phẩm mới'}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="h-7 w-7 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center"
-                title="Đóng"
-              >
-                <Icon name="x" />
+        <Modal
+          title={editingProduct ? 'Sửa mặt hàng' : 'Thêm mặt hàng'}
+          subtitle={editingProduct ? `${editingProduct.Name} · đang tồn ${fmtQty(editingProduct.StockQty)} ${editingProduct.Unit || ''}` : 'Tồn kho tự tính từ tồn đầu kỳ và phiếu nhập, xuất'}
+          onClose={() => setModalOpen(false)}
+          footer={
+            <>
+              <button type="button" onClick={() => setModalOpen(false)} className={btnSecondary}>
+                Huỷ
               </button>
+              <button type="submit" form="product-form" className={btnPrimary}>
+                Lưu mặt hàng
+              </button>
+            </>
+          }
+        >
+        <form id="product-form" onSubmit={handleSave} className="p-5 space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={labelCls}>Mã sản phẩm</label>
+              <input
+                type="text"
+                value={formData.Code || ''}
+                onChange={(e) => setFormData({ ...formData, Code: e.target.value })}
+                placeholder="VD: NL-BOTMI"
+                className={`${fieldCls} tabular-nums`}
+              />
             </div>
-
-            <form onSubmit={handleSave} className="p-5 space-y-3.5">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={labelCls}>Mã sản phẩm</label>
-                  <input
-                    type="text"
-                    value={formData.Code || ''}
-                    onChange={(e) => setFormData({ ...formData, Code: e.target.value })}
-                    placeholder="VD: NL-BOTMI"
-                    className={`${fieldCls} font-mono`}
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>Danh mục</label>
-                  <select
-                    value={formData.Category || 'Nguyên liệu'}
-                    onChange={(e) => setFormData({ ...formData, Category: e.target.value })}
-                    className={fieldCls}
-                  >
-                    <option value="Nguyên liệu">Nguyên liệu</option>
-                    <option value="Vật liệu">Vật liệu</option>
-                    <option value="Bánh tươi">Bánh tươi</option>
-                    <option value="Bánh khô">Bánh khô</option>
-                    <option value="Khác">Khác</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className={labelCls}>
-                  Tên sản phẩm / nguyên vật liệu <span className="text-rose-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.Name || ''}
-                  onChange={(e) => setFormData({ ...formData, Name: e.target.value })}
-                  placeholder="VD: Bột mì hoa ngọc lan 1kg"
-                  className={fieldCls}
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className={labelCls}>
-                    ĐVT mặc định <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    list="commonUnitsList"
-                    required
-                    value={formData.Unit || ''}
-                    onChange={(e) => setFormData({ ...formData, Unit: e.target.value })}
-                    placeholder="kg, g, hộp..."
-                    className={`${fieldCls} text-center`}
-                  />
-                  <datalist id="commonUnitsList">
-                    <option value="kg" />
-                    <option value="g" />
-                    <option value="lít" />
-                    <option value="ml" />
-                    <option value="hộp" />
-                    <option value="chai" />
-                    <option value="gói" />
-                    <option value="lon" />
-                    <option value="cái" />
-                    <option value="thùng" />
-                    <option value="bao" />
-                    <option value="quả" />
-                    <option value="can" />
-                    <option value="bịch" />
-                    <option value="cây" />
-                    <option value="cuộn" />
-                  </datalist>
-                  <p className="text-[10px] text-slate-400 mt-1">Cố định khi xuất/nhập kho</p>
-                </div>
-                <div>
-                  <label className={labelCls}>Giá vốn (₫)</label>
-                  <DecimalInput
-                    min={0}
-                    value={formData.CostPrice || 0}
-                    onChange={(val) => setFormData({ ...formData, CostPrice: val })}
-                    className={`${fieldCls} text-right font-mono`}
-                    placeholder="0"
-                  />
-                </div>
-                <div>
-                  <label className={labelCls}>Tồn tối thiểu</label>
-                  <DecimalInput
-                    min={0}
-                    value={formData.MinStock || 0}
-                    onChange={(val) => setFormData({ ...formData, MinStock: val })}
-                    className={`${fieldCls} text-right font-mono`}
-                    placeholder="0"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className={labelCls}>Nhà cung cấp chính</label>
-                <input
-                  type="text"
-                  value={formData.Supplier || ''}
-                  onChange={(e) => setFormData({ ...formData, Supplier: e.target.value })}
-                  placeholder="Tên nhà cung cấp"
-                  className={fieldCls}
-                />
-              </div>
-
-              <div>
-                <label className={labelCls}>Ghi chú</label>
-                <textarea
-                  rows={2}
-                  value={formData.Description || ''}
-                  onChange={(e) => setFormData({ ...formData, Description: e.target.value })}
-                  className="w-full bg-white border border-slate-300 rounded-md px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-[#c8773a]"
-                />
-              </div>
-
-              <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
-                <button type="button" onClick={() => setModalOpen(false)} className={btnSecondary}>
-                  Huỷ
-                </button>
-                <button type="submit" className={btnPrimary}>
-                  Lưu sản phẩm
-                </button>
-              </div>
-            </form>
+            <div>
+              <label className={labelCls}>Danh mục</label>
+              <select
+                value={formData.Category || 'Nguyên liệu'}
+                onChange={(e) => setFormData({ ...formData, Category: e.target.value })}
+                className={fieldCls}
+              >
+                {Array.from(new Set(['Nguyên liệu', 'Vật liệu', 'Bánh tươi', 'Bánh khô', 'Khác', ...categories, formData.Category || 'Nguyên liệu'])).map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-        </div>
+
+          <div>
+            <label className={labelCls}>
+              Tên hàng <span className="text-rose-600">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={formData.Name || ''}
+              onChange={(e) => setFormData({ ...formData, Name: e.target.value })}
+              placeholder="VD: Bột mì hoa ngọc lan 1kg"
+              className={fieldCls}
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className={labelCls}>
+                Đơn vị tính <span className="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                list="commonUnitsList"
+                required
+                value={formData.Unit || ''}
+                onChange={(e) => setFormData({ ...formData, Unit: e.target.value })}
+                placeholder="kg, g, hộp..."
+                className={fieldCls}
+              />
+              <datalist id="commonUnitsList">
+                <option value="kg" />
+                <option value="g" />
+                <option value="lít" />
+                <option value="ml" />
+                <option value="hộp" />
+                <option value="chai" />
+                <option value="gói" />
+                <option value="lon" />
+                <option value="cái" />
+                <option value="thùng" />
+                <option value="bao" />
+                <option value="quả" />
+                <option value="can" />
+                <option value="bịch" />
+                <option value="cây" />
+                <option value="cuộn" />
+              </datalist>
+              
+            </div>
+            <div>
+              <label className={labelCls}>Giá vốn (₫)</label>
+              <DecimalInput
+                min={0}
+                value={formData.CostPrice || 0}
+                onChange={(val) => setFormData({ ...formData, CostPrice: val })}
+                className={`${fieldCls} text-right`}
+                placeholder="0"
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Tồn tối thiểu</label>
+              <DecimalInput
+                min={0}
+                value={formData.MinStock || 0}
+                onChange={(val) => setFormData({ ...formData, MinStock: val })}
+                className={`${fieldCls} text-right`}
+                placeholder="0"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className={labelCls}>Nhà cung cấp chính</label>
+            <input
+              type="text"
+              value={formData.Supplier || ''}
+              onChange={(e) => setFormData({ ...formData, Supplier: e.target.value })}
+              placeholder="Tên nhà cung cấp"
+              className={fieldCls}
+            />
+          </div>
+
+          <div>
+            <label className={labelCls}>Ghi chú</label>
+            <textarea
+              rows={2}
+              value={formData.Description || ''}
+              onChange={(e) => setFormData({ ...formData, Description: e.target.value })}
+              className={textareaCls}
+            />
+          </div>
+          </form>
+        </Modal>
       )}
     </div>
   );
@@ -735,71 +618,12 @@ export default function ProductsPage() {
 
 // Ô "Người tạo"/"Người sửa": tên + thời điểm. Dữ liệu cũ có thể trống (tạo trước khi ghi người thao tác)
 // hoặc là 'system' (đồng bộ tự động / bản cũ chưa gửi người dùng)
-function AuditCell({ by, at }: { by?: string; at?: string }) {
-  if (!by && !at) return <td className="px-3 py-2 text-slate-300">—</td>;
-  const time = at
-    ? new Date(at).toLocaleString('vi-VN', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : '';
+function AuditCell({ by, at, className }: { by?: string; at?: string; className: string }) {
+  const time = at ? new Date(at).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   return (
-    <td className="px-3 py-2 leading-tight" title={time ? `${by || '—'} · ${time}` : by}>
-      <div className={`truncate ${by === 'system' ? 'text-slate-400 italic' : 'text-slate-700'}`}>{by || '—'}</div>
-      {time && <div className="text-[10px] text-slate-400 font-mono">{time}</div>}
+    <td className={`${tdCls} leading-snug max-w-[9rem] ${className}`} title={[by, time].filter(Boolean).join(' · ')}>
+      <span className="block truncate text-slate-600">{by === 'system' ? 'Hệ thống' : by}</span>
+      {at && <span className="block text-xs text-slate-500 tabular-nums">{new Date(at).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>}
     </td>
-  );
-}
-
-const inputCls = ui.inputCls;
-const fieldCls = ui.fieldCls;
-const labelCls = ui.labelCls;
-const btnPrimary = ui.btnPrimary;
-const btnSecondary = ui.btnSecondary;
-const btnIcon = ui.btnIcon;
-const pagerBtn =
-  'h-7 w-7 border border-slate-300 rounded-md bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 disabled:cursor-not-allowed';
-
-function Kpi({ label, value, hint, tone }: { label: string; value: React.ReactNode; hint: string; tone: string }) {
-  return <ui.Kpi label={label} value={value} hint={hint} tone={tone} />;
-}
-
-function KpiButton({ label, value, hint, tone, active, onClick }: {
-  label: string; value: React.ReactNode; hint: string; tone: string; active: boolean; onClick: () => void;
-}) {
-  return <ui.Kpi label={label} value={value} hint={hint} tone={tone} active={active} onClick={onClick} />;
-}
-
-// Icon đơn sắc (stroke = currentColor), không dùng thư viện ngoài
-const ICON_PATHS = {
-  plus: ['M12 5v14', 'M5 12h14'],
-  download: ['M12 3v12', 'M7 10l5 5 5-5', 'M4 15v5h16v-5'],
-  edit: ['M4 20h4L19 9l-4-4L4 16z', 'M13 7l4 4'],
-  trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13'],
-  x: ['M6 6l12 12', 'M18 6L6 18'],
-  refresh: ['M20 11a8 8 0 1 0-2.3 5.7', 'M20 4v7h-7'],
-  search: ['M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', 'M20 20l-4-4'],
-};
-
-function Icon({ name }: { name: keyof typeof ICON_PATHS }) {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {ICON_PATHS[name].map((d) => (
-        <path key={d} d={d} />
-      ))}
-    </svg>
   );
 }

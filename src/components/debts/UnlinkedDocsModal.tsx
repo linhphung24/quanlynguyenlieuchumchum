@@ -78,74 +78,55 @@ export default function UnlinkedDocsModal({
   return (
     <ui.Modal
       title="Chứng từ chưa gắn nhà cung cấp"
-      subtitle="Tên đối tác không khớp NCC nào trong danh mục nên chưa được tính vào Sổ công nợ"
+      subtitle={`${docs.length} chứng từ chưa tính vào Sổ công nợ`}
       onClose={onClose}
-      width="max-w-6xl"
+      width="max-w-5xl"
     >
-      <div className="p-5 space-y-3 overflow-y-auto">
-        <p className="text-xs text-[#5b4a3b]">
-          Chọn đúng nhà cung cấp rồi bấm <strong>Gắn</strong>. Chỉ đổi tên đối tác + mã NCC của phiếu — không đổi số tiền, hàng hoá, tồn kho.
-          Chưa có NCC phù hợp → thêm ở <em>Danh mục Nhà cung cấp</em> rồi mở lại hộp này.
-          {total > 0 && (
-            <>
-              {' '}Tiền hàng nhập đang nằm ngoài công nợ: <strong>{ui.fmtMoney(total)} ₫</strong>.
-            </>
-          )}
-        </p>
-        {docs.length === 0 ? (
-          <div className="py-10 text-center text-sm text-[#7a6656]">Mọi chứng từ đều đã gắn nhà cung cấp.</div>
-        ) : (
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className={ui.theadCls}>
-              <tr>
-                <th className={ui.thCls}>Số chứng từ</th>
-                <th className={ui.thCls}>Ngày</th>
-                <th className={ui.thCls}>Loại</th>
-                <th className={ui.thCls}>Đối tác ghi trên phiếu</th>
-                <th className={`${ui.thCls} text-right`}>Số tiền</th>
-                <th className={ui.thCls}>Gắn vào NCC</th>
-                <th className={ui.thCls} />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#efe6db]">
-              {docs.map((d) => {
-                const key = `${d.Kind}-${d.Id}`;
-                return (
-                  <tr key={key}>
-                    <td className="px-3 py-2 font-mono font-medium whitespace-nowrap">{d.Code}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{d.DocDate ? fmtDate(d.DocDate) : ''}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{TYPE_LABEL[d.DocType] || d.DocType}</td>
-                    <td className="px-3 py-2">
-                      <div className="font-semibold">{d.Partner || '(trống)'}</div>
-                      {d.Description && <div className="text-[11px] text-[#7a6656] truncate max-w-[16rem]">{d.Description}</div>}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono">{ui.fmtMoney(d.Amount)}</td>
-                    <td className="px-3 py-2">
-                      <SupplierPicker
-                        value={choice[key] ?? null}
-                        allowAll={false}
-                        placeholder="— Chọn nhà cung cấp —"
-                        suggestions={d.Suggestions}
-                        onChange={(id) => setChoice((c) => ({ ...c, [key]: id || 0 }))}
-                        className="w-64"
-                      />
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      <button
-                        onClick={() => link(d)}
-                        disabled={!choice[key] || busy !== null}
-                        className={ui.btnPrimary}
-                      >
-                        {busy === key ? 'Đang gắn...' : 'Gắn'}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      <p className="px-4 md:px-5 py-3 text-[13px] text-slate-600">
+        Tên ghi trên phiếu không khớp danh mục nhà cung cấp. Chọn đúng nhà cung cấp rồi bấm Gắn, số tiền và hàng hoá giữ nguyên. Chưa có trong danh mục thì thêm ở
+        Nhà cung cấp trước.
+        {total > 0 && (
+          <>
+            {' '}
+            Tiền hàng nhập chưa tính: <strong className="text-[#1a0f07] tabular-nums">{ui.fmtMoney(total)} ₫</strong>.
+          </>
         )}
-      </div>
+      </p>
+      {docs.length === 0 ? (
+        <p className="py-10 text-center text-[13px] text-slate-600">Mọi chứng từ đều đã gắn nhà cung cấp.</p>
+      ) : (
+        <ul className="divide-y divide-slate-100 border-t border-[#ddd0c1]">
+          {docs.map((d) => {
+            const key = `${d.Kind}-${d.Id}`;
+            return (
+              <li key={key} className="px-4 md:px-5 py-3 grid md:grid-cols-[1fr_8rem_22rem] gap-x-4 gap-y-2 items-center text-[13px]">
+                <div className="min-w-0">
+                  <p className="font-semibold">{d.Partner || 'Chưa ghi tên'}</p>
+                  <p className="text-xs text-slate-600 truncate">
+                    {[TYPE_LABEL[d.DocType] || d.DocType, d.Code, d.DocDate && fmtDate(d.DocDate), d.Description].filter(Boolean).join(' · ')}
+                  </p>
+                </div>
+                <p className="md:text-right tabular-nums font-semibold">{ui.fmtMoney(d.Amount)} ₫</p>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 min-w-0">
+                    <SupplierPicker
+                      value={choice[key] ?? null}
+                      allowAll={false}
+                      placeholder="Chọn nhà cung cấp"
+                      suggestions={d.Suggestions}
+                      onChange={(id) => setChoice((c) => ({ ...c, [key]: id || 0 }))}
+                      className="w-full"
+                    />
+                  </div>
+                  <button onClick={() => link(d)} disabled={!choice[key] || busy !== null} className={ui.btnPrimary}>
+                    {busy === key ? 'Đang gắn...' : 'Gắn'}
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </ui.Modal>
   );
 }

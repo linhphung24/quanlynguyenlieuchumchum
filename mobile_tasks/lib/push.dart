@@ -109,7 +109,9 @@ class PushService {
   Future<void> enableWeb() async {
     final perm = await FirebaseMessaging.instance.requestPermission(alert: true, badge: true, sound: true);
     if (perm.authorizationStatus != AuthorizationStatus.authorized) {
-      throw ApiException('Chưa được cho phép thông báo. Vào Cài đặt iPhone → Thông báo → Chum Chum để bật.');
+      throw ApiException(
+        'Chưa được cho phép thông báo. Vào Cài đặt của iPhone, chọn Thông báo, chọn ChumChumBakery để bật.',
+      );
     }
     webNeedsPermission = false;
     await _setup(FirebaseMessaging.instance);

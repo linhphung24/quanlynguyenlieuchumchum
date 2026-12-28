@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRequestInfo, submitRequest, verifyRequestToken } from '@/lib/einvoice/customerRequest';
 import { shopRateOk } from '@/lib/shop/rateLimit';
+import { recordConsent } from '@/lib/shop/consentLog';
+import { CONSENT_REQUIRED } from '@/lib/shop/consent';
 import { publicOrigin } from '@/lib/chat/common';
 
 export const dynamic = 'force-dynamic';
@@ -29,6 +31,7 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
   if (!orderId) return NextResponse.json({ error: 'Mã QR không hợp lệ' }, { status: 404 });
   try {
     const b = await req.json();
+    if (b.agree !== true) return NextResponse.json({ error: CONSENT_REQUIRED }, { status: 400 });
     const result = await submitRequest(orderId, {
       taxCode: b.taxCode,
       legalName: b.legalName,
@@ -37,6 +40,7 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
       phone: b.phone,
       email: b.email,
     }, publicOrigin(req));
+    await recordConsent('invoice', 'PosOrders', orderId, b.phone);
     return NextResponse.json({ success: true, ...result });
   } catch (e: any) {
     return NextResponse.json({ error: e.message || 'Không xuất được hóa đơn' }, { status: 400 });

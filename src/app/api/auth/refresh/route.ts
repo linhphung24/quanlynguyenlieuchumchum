@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { parseMobileApp, refreshTokens } from '@/services/mobileAuthService';
+import { parseMobileApp, refreshTokens } from '@/lib/mobile/mobileAuthService';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

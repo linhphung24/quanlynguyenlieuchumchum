@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE, verifyAccessToken } from '@/lib/authToken';
+import { isUnassignedRole } from '@/lib/constants';
 
 /**
  * Xác thực mọi request /api/*:
@@ -28,6 +29,8 @@ const PUBLIC_EXACT = new Set([
   // App bị đánh thức ở nền gửi kết quả kiểm tra Wi-Fi lúc hết ca — xác thực bằng token ký trong thông báo ngầm
   '/api/hr/attendance/presence',
   '/api/alerts/zalo/webhook',
+  // Bot Zalo nhận đơn từ (xác thực bằng khoá X-Bot-Api-Secret-Token trong route)
+  '/api/hr/zalo-bot/webhook',
 ]);
 // Tệp đính kèm chat phải công khai để Facebook / Zalo tải được (tên tệp ngẫu nhiên 128 bit)
 // Cửa hàng online cho khách (/shop): xem món, đặt hàng, tra cứu đơn — không đăng nhập (giới hạn tần suất trong route)
@@ -35,6 +38,10 @@ const PUBLIC_EXACT = new Set([
 // /api/delivery/webhook/: Ahamove / Lalamove báo trạng thái chuyến ship (xác thực bằng khoá ?key= trong route)
 // /api/pos-desktop/: tự cập nhật app máy POS (bộ cài đã ký; đăng bản mới cần khoá POS_RELEASE_KEY)
 const PUBLIC_PREFIX = ['/api/chat/files/', '/api/shop/', '/api/hoa-don/', '/api/delivery/webhook/', '/api/pos-desktop/'];
+
+// Tài khoản "Chưa phân quyền" chỉ gọi được: phiên đăng nhập, hồ sơ của mình, Dashboard app và Nhân sự
+// (chấm công / đơn từ của chính mình — route quản lý Nhân sự tự kiểm tra quyền Menu_HR / Menu_Payroll).
+const UNASSIGNED_PREFIX = ['/api/auth/', '/api/me/', '/api/hr/', '/api/mobile/dashboard'];
 
 function isPublic(req: NextRequest) {
   const p = req.nextUrl.pathname.replace(/\/+$/, '');
@@ -151,6 +158,9 @@ export async function middleware(req: NextRequest) {
   }
   if (!payload) {
     return NextResponse.json({ error: 'Phiên đăng nhập hết hạn, vui lòng đăng nhập lại', code: 'token_invalid' }, { status: 401 });
+  }
+  if (isUnassignedRole(payload.role) && !UNASSIGNED_PREFIX.some((x) => path.startsWith(x))) {
+    return NextResponse.json({ error: 'Tài khoản chưa được phân quyền. Liên hệ quản lý để được cấp quyền.', code: 'role_unassigned' }, { status: 403 });
   }
   const headers = withoutIdentity(req);
   headers.set('x-user', encodeURIComponent(payload.name));

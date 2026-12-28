@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { validateFifoTimeline } from '@/services/invoiceService';
+import { validateFifoTimeline } from '@/lib/services/invoiceService';
 
 export async function POST(req: NextRequest) {
   try {

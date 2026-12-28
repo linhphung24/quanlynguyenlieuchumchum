@@ -176,7 +176,7 @@ export default function ProductionBoardPage() {
       if (window.confirm(`Hoàn tác bước "${t.Steps[t.StepIndex]?.label}" về "${to}"?`)) void patch(t, 'undo', 'Đã hoàn tác 1 bước');
       return;
     }
-    if (TODO_COLUMNS.includes(col)) return toast('Cột chưa làm tự xếp theo hạn và hình thức nhận — đổi hạn trong chi tiết việc', 'info');
+    if (TODO_COLUMNS.includes(col)) return toast('Cột chưa làm tự xếp theo hạn và hình thức nhận. Đổi hạn trong chi tiết việc', 'info');
     const step = t.NextSteps.find((s) => s.phase === col);
     if (step) return runStep(t, step);
     if (!t.NextSteps.length) return toast('Việc đã xong hết các bước của quy trình', 'info');
@@ -200,17 +200,17 @@ export default function ProductionBoardPage() {
   return (
     <div className={pageCls}>
       <div className={toolbarCls}>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {canCreate && (
             <button className={btnPrimary} onClick={() => setCreating(true)}>
               <Icon name="plus" /> Lên việc
             </button>
           )}
-          <button className={btnSecondary} onClick={() => setRequesting(true)} title="Bếp gọi nguyên liệu từ kho — kho bàn giao, người nhận xác nhận, tự lập phiếu xuất kho">
+          <button className={btnSecondary} onClick={() => setRequesting(true)} title="Bếp gọi nguyên liệu từ kho. Nhận hàng xong tự lập phiếu xuất kho">
             <Icon name="truck" /> Gọi nguyên liệu
           </button>
           {stores.length > 1 && (
-            <button className={btnSecondary} onClick={() => setTransferring(true)} title="Chuyển bánh thành phẩm từ xưởng / cửa hàng sang cửa hàng khác — thao tác trên điện thoại, không giấy tờ">
+            <button className={btnSecondary} onClick={() => setTransferring(true)} title="Chuyển bánh thành phẩm từ xưởng / cửa hàng sang cửa hàng khác, thao tác trên điện thoại, không giấy tờ">
               <Icon name="store" /> Chuyển hàng
             </button>
           )}
@@ -231,7 +231,7 @@ export default function ProductionBoardPage() {
             ))}
           </select>
           <button
-            className={`${btnSecondary} ${mine ? '!border-[#c8773a] !text-[#c8773a] !bg-[#fdf6ec]' : ''}`}
+            className={`${btnSecondary} ${mine ? '!bg-[#1a0f07] !border-[#1a0f07] !text-white' : ''}`}
             onClick={() => setMine((v) => !v)}
             title="Việc giao cho tôi + việc chưa giao ai"
           >
@@ -247,14 +247,14 @@ export default function ProductionBoardPage() {
             <Spinner />
           </div>
         ) : (
-          <div className="h-full flex gap-3 p-3 min-w-max">
+          <div className="h-full flex gap-3 px-4 md:px-5 pb-4 min-w-max">
             {COLUMNS.map((c) => {
               const { n, alert } = counts(c.id);
               return (
                 <div
                   key={c.id}
-                  className={`w-72 shrink-0 flex flex-col rounded-lg border bg-slate-100/80 ${
-                    overCol === c.id && dragId ? 'border-[#c8773a] bg-[#fdf6ec]' : 'border-slate-200'
+                  className={`w-72 shrink-0 flex flex-col rounded-2xl ${
+                    overCol === c.id && dragId ? 'bg-[#ffe7c7] ring-2 ring-[#1a0f07]' : 'bg-[#eae1d6]'
                   }`}
                   onDragOver={(e) => {
                     if (!dragId) return;
@@ -270,11 +270,11 @@ export default function ProductionBoardPage() {
                     if (t) dropTo(t, c.id);
                   }}
                 >
-                  <div className="px-3 py-2 flex items-center justify-between gap-2 border-b border-slate-200" title={c.hint}>
-                    <span className="text-xs font-semibold text-slate-700">{c.label}</span>
+                  <div className="px-3 pt-3 pb-1.5 flex items-center justify-between gap-2" title={c.hint}>
+                    <span className="text-[13px] font-extrabold text-[#1a0f07]">{c.label}</span>
                     <span
-                      className={`text-[11px] min-w-[22px] text-center px-1.5 py-0.5 rounded-full font-semibold ${
-                        alert ? 'bg-rose-600 text-white' : 'bg-white text-slate-600 border border-slate-200'
+                      className={`text-xs min-w-[22px] text-center px-1.5 py-0.5 rounded-full font-semibold ${
+                        alert ? 'bg-[#b3261e] text-white' : 'bg-white text-[#5b4a3b]'
                       }`}
                     >
                       {n}
@@ -298,7 +298,7 @@ export default function ProductionBoardPage() {
                         onStep={(s) => runStep(t, s)}
                       />
                     ))}
-                    {!byColumn[c.id].length && <div className="text-[11px] text-slate-400 text-center py-6">Trống</div>}
+                    {!byColumn[c.id].length && <div className="text-xs text-[#7a6656] text-center py-6">Chưa có việc</div>}
                   </div>
                 </div>
               );
@@ -391,24 +391,24 @@ function TaskCard({
       }}
       onDragEnd={onDragEnd}
       onClick={onOpen}
-      className={`bg-white rounded-md border shadow-sm p-2.5 cursor-pointer hover:border-[#c8773a] transition-colors ${
-        t.Priority >= 3 && t.Status !== 'delivered' ? 'border-l-4 border-l-rose-500 border-slate-200' : 'border-slate-200'
+      className={`bg-white rounded-xl border p-3 cursor-pointer hover:border-[#1a0f07] transition-colors ${
+        t.Priority >= 3 && t.Status !== 'delivered' ? 'border-l-4 border-l-[#b3261e] border-transparent' : 'border-transparent'
       } ${dragging ? 'opacity-40' : ''} ${busy ? 'opacity-60 pointer-events-none' : ''}`}
     >
       {thumb && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={thumb.url} alt="" className="w-full h-28 object-cover rounded mb-2 bg-slate-100" loading="lazy" />
+        <img src={thumb.url} alt="" className="w-full h-28 object-cover rounded-lg mb-2 bg-slate-100" loading="lazy" />
       )}
       <div className="flex items-center gap-1.5 flex-wrap mb-1">
-        <span className="text-[10px] text-slate-400 font-mono">{t.OrderCode || t.Code}</span>
+        <span className="text-xs text-[#7a6656] tabular-nums">{t.OrderCode || t.Code}</span>
         <Badge tone={kindTone(t.Kind)}>{KIND_LABELS[t.Kind]}</Badge>
         {t.Priority !== 1 && (
-          <span className={`text-[10px] px-1.5 py-0.5 rounded border font-semibold ${priorityCls(t.Priority)}`}>{PRIORITY_LABELS[t.Priority]}</span>
+          <span className={`text-xs px-1.5 py-0.5 rounded border font-semibold ${priorityCls(t.Priority)}`}>{PRIORITY_LABELS[t.Priority]}</span>
         )}
       </div>
-      <div className="text-xs font-semibold text-slate-800 leading-snug line-clamp-2">{t.Kind === 'order' && t.CustomerName ? t.CustomerName : t.Title}</div>
-      {t.Items.length > 0 && <div className="text-[11px] text-slate-600 mt-0.5 line-clamp-2">{t.Items.map(fmtItem).join(', ')}</div>}
-      <div className="flex items-center gap-2 mt-1.5 text-[11px] flex-wrap">
+      <div className="text-[13px] font-bold text-[#1a0f07] leading-snug line-clamp-2">{t.Kind === 'order' && t.CustomerName ? t.CustomerName : t.Title}</div>
+      {t.Items.length > 0 && <div className="text-xs text-slate-600 mt-0.5 line-clamp-2">{t.Items.map(fmtItem).join(', ')}</div>}
+      <div className="flex items-center gap-2 mt-1.5 text-xs flex-wrap">
         <span className={`inline-flex items-center gap-1 ${overdue ? 'text-rose-600 font-semibold' : 'text-slate-500'}`}>
           <Icon name="clock" size={11} /> {fmtDue(t.DueAt)}
         </span>
@@ -418,9 +418,9 @@ function TaskCard({
           </span>
         )}
       </div>
-      <div className="flex items-center gap-2.5 mt-1.5 text-[11px] text-slate-500">
+      <div className="flex items-center gap-x-2.5 gap-y-1 flex-wrap mt-1.5 text-xs text-slate-500">
         {t.AssignedTo && (
-          <span className={`inline-flex items-center gap-1 ${t.AssignedTo === me ? 'text-[#c8773a] font-semibold' : ''}`}>
+          <span className={`inline-flex items-center gap-1 ${t.AssignedTo === me ? 'text-[#8a4f22] font-bold' : ''}`}>
             <Icon name="user" size={11} /> {t.AssignedTo}
           </span>
         )}
@@ -454,7 +454,7 @@ function TaskCard({
       {quickSteps.length > 0 && (
         <div className="flex gap-1.5 mt-2" onClick={(e) => e.stopPropagation()}>
           {quickSteps.map((s) => (
-            <button key={s.key} className={`${btnSecondary} !h-7 flex-1 !px-2 min-w-0`} onClick={() => onStep(s)} title={s.hint || s.label}>
+            <button key={s.key} className={`${btnSecondary} flex-1 !px-2 min-w-0`} onClick={() => onStep(s)} title={s.hint || s.label}>
               {s.requirePhoto && <Icon name="camera" size={12} />}
               <span className="truncate">{s.label}</span>
             </button>
@@ -477,9 +477,9 @@ function StepProgress({ t }: { t: Task }) {
           )
         )}
       </div>
-      <div className="text-[10px] text-slate-500 mt-1 truncate">
+      <div className="text-xs text-slate-500 mt-1 truncate">
         {t.Steps.slice(0, t.StepIndex + 1).filter((s) => !s.notApplicable).length}/{t.Steps.filter((s) => !s.notApplicable).length} · {currentStepLabel(t)}
-        {t.NextSteps[0] ? <span className="text-slate-400"> → {t.NextSteps[0].label}</span> : null}
+        {t.NextSteps[0] ? <span className="text-slate-500">, kế tiếp: {t.NextSteps[0].label}</span> : null}
       </div>
     </div>
   );

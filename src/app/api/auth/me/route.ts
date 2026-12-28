@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getPermissionsByRole } from '@/services/permissionService';
+import { getPermissionsByRole } from '@/lib/services/permissionService';
 
 export async function GET(req: NextRequest) {
   const role = req.nextUrl.searchParams.get('role');

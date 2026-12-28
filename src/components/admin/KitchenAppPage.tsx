@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
+import { Tabs } from '@/components/shared/controls';
 import { useChatApi } from '@/components/chat/chatClient';
 import {
   Badge,
@@ -23,7 +24,7 @@ import {
   toolbarCls,
 } from '@/components/shared/ui';
 import { KIND_LABELS, TASK_KINDS, TaskKind } from '@/components/production/taskTypes';
-import { APP_ROLES, roleLabel } from '@/lib/constants';
+import { UNASSIGNED_ROLE, USER_ROLES, roleLabel } from '@/lib/constants';
 import { fmtDate } from '@/lib/utils';
 
 const FEATURE = 'Menu_Workflows';
@@ -123,6 +124,13 @@ const GROUP_COLORS: Record<string, string> = {
   slate: '#475569',
 };
 
+/** Mốc lưu trong CSDL là giờ UTC → hiện giờ máy đang xem */
+const fmtWhen = (v: unknown) => {
+  const d = new Date(String(v));
+  const p = (n: number) => String(n).padStart(2, '0');
+  return isNaN(d.getTime()) ? '' : `${p(d.getHours())}:${p(d.getMinutes())} ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+};
+
 const rid = () => Math.random().toString(36).slice(2, 7);
 
 /** Quản trị → App Bếp: tab trên điện thoại + nhóm nhân sự để giao việc theo nhóm. */
@@ -131,26 +139,16 @@ export default function KitchenAppPage() {
   return (
     <div className={pageCls}>
       <div className={toolbarCls}>
-        <div className="flex items-center gap-1 text-sm">
-          {(
-            [
-              ['tabs', 'Tab trên điện thoại', 'grid'],
-              ['groups', 'Nhóm nhân sự', 'users'],
-              ['members', 'Lọc nhân sự theo nhóm', 'filter'],
-              ['alerts', 'Nhắc nhở nhóm Zalo', 'bell'],
-            ] as const
-          ).map(([k, label, icon]) => (
-            <button
-              key={k}
-              onClick={() => setView(k)}
-              className={`px-3 py-1.5 inline-flex items-center gap-1.5 border-b-2 ${
-                view === k ? 'border-[#c8773a] text-slate-900 font-medium' : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <Icon name={icon} /> {label}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          value={view}
+          onChange={setView}
+          options={[
+            ['tabs', 'Tab trên điện thoại'],
+            ['groups', 'Nhóm nhân sự'],
+            ['members', 'Ai ở nhóm nào'],
+            ['alerts', 'Nhắc qua Zalo'],
+          ]}
+        />
       </div>
       <div className="flex-1 overflow-auto">
         {view === 'tabs' ? (
@@ -259,7 +257,7 @@ function BoardTabsEditor() {
       });
       setCfg(d.board);
       setDirty(false);
-      toast('Đã lưu — app Bếp nhận tab mới ở lần tải danh sách tới', 'success');
+      toast('Đã lưu. App nhận tab mới ở lần tải danh sách tới', 'success');
     } catch (e: any) {
       toast(e.message, 'error');
     } finally {
@@ -285,20 +283,18 @@ function BoardTabsEditor() {
   return (
     <div className="p-4 max-w-5xl mx-auto space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="text-[12px] text-slate-500 max-w-2xl leading-relaxed">
-          Chế độ &quot;Theo trạng thái&quot;: mỗi tab là 1 bộ lọc việc theo <b>trạng thái</b>, <b>hạn</b>, <b>hình thức nhận</b> và{' '}
-          <b>loại việc</b>. Một việc chỉ nằm ở <b>tab đầu tiên khớp</b> (theo thứ tự dưới đây) — nên đặt tab hẹp (vd &quot;Hôm sau&quot;)
-          lên trước tab rộng. Việc không khớp tab nào sẽ hiện ở tab &quot;Khác&quot; trên app.
+        <div className="text-[13px] text-[#5b4a3b] max-w-2xl leading-relaxed">
+          Chọn cách chia việc thành tab trên app điện thoại. App nhận thay đổi ở lần tải danh sách kế tiếp.
           {cfg.UpdatedBy && (
             <div className="mt-1">
               Sửa lần cuối: {cfg.UpdatedBy}
-              {cfg.UpdatedAt ? ` · ${fmtDate(String(cfg.UpdatedAt))}` : ''}
+              {cfg.UpdatedAt ? `, ${fmtWhen(cfg.UpdatedAt)}` : ''}
             </div>
           )}
         </div>
         {canEdit && (
           <div className="flex items-center gap-2">
-            {dirty && <span className="text-[11px] text-amber-700">Có thay đổi chưa lưu</span>}
+            {dirty && <span className="text-xs text-amber-700">Có thay đổi chưa lưu</span>}
             <button className={btnSecondary} onClick={reset} disabled={saving}>
               <Icon name="undo" /> Mặc định
             </button>
@@ -310,14 +306,14 @@ function BoardTabsEditor() {
       </div>
 
       {/* Cách chia tab */}
-      <div className="bg-white border border-slate-200 rounded-lg p-3 text-xs space-y-2">
+      <div className="bg-white rounded-2xl p-4 text-xs space-y-2">
         <div className={labelCls}>Cách chia tab trên điện thoại</div>
         <div className="flex flex-wrap gap-4">
           {(
             [
-              ['flow', 'Đang làm · Chờ nhận việc · Dự kiến', 'Mỗi người chỉ thấy việc của tổ mình; Dự kiến = việc sẽ tới tổ ở bước sau. Mỗi tab chia 3 phần ưu tiên Cao → Bình thường → Thấp.'],
-              ['group', 'Mỗi tab là 1 tổ', 'Tab = các nhóm nhân sự (tổ). Người mở app thấy sẵn tab tổ của mình.'],
-              ['status', 'Theo trạng thái / hạn', 'Tab là các bộ lọc tự đặt bên dưới (Hôm sau, Tại CH hôm nay, Đang làm...).'],
+              ['flow', 'Đang làm, Chờ nhận, Dự kiến', 'Mỗi người chỉ thấy việc của tổ mình. Dự kiến là việc sẽ tới tổ ở bước sau.'],
+              ['group', 'Mỗi tab là 1 tổ', 'Mỗi nhóm nhân sự có 1 tab. Mở app là thấy ngay tab tổ của mình.'],
+              ['status', 'Theo trạng thái và hạn', 'Tự đặt từng tab ở dưới, ví dụ Hôm sau, Đang làm.'],
             ] as const
           ).map(([k, l, hint]) => (
             <label key={k} className="flex items-start gap-2 max-w-sm cursor-pointer">
@@ -336,19 +332,18 @@ function BoardTabsEditor() {
           ))}
         </div>
         <div className="text-slate-500 border-t border-slate-100 pt-2">
-          Thứ tự việc trong mỗi tab: việc chưa xong lên trước; <b>bánh đặt</b> xếp theo <b>ưu tiên cao → thấp</b> (cùng mức thì giờ cần sớm
-          trước); việc khác xếp theo <b>giờ cần sớm nhất lên đầu</b>, chưa hẹn giờ xuống cuối.
+          Trong mỗi tab, việc cần sớm nhất nằm trên cùng, cùng giờ thì việc ưu tiên cao lên trước.
         </div>
       </div>
 
       {mode === 'flow' && (
-        <div className="bg-white border border-slate-200 rounded-lg p-3 text-xs space-y-2">
+        <div className="bg-white rounded-2xl p-4 text-xs space-y-2">
           <div className={labelCls}>Xem trước trên điện thoại</div>
           <div className="flex gap-1 overflow-x-auto border-b border-slate-200 pb-0.5">
             {['Đang làm', 'Chờ nhận việc', 'Dự kiến'].map((l, i) => (
               <span
                 key={l}
-                className={`px-3 py-1.5 whitespace-nowrap border-b-2 ${i === 0 ? 'border-[#c8773a] text-[#c8773a] font-medium' : 'border-transparent text-slate-600'}`}
+                className={`px-3 py-1.5 whitespace-nowrap border-b-2 ${i === 0 ? 'border-[#c8773a] text-[#1a0f07] font-semibold' : 'border-transparent text-slate-600'}`}
               >
                 {l}
               </span>
@@ -356,27 +351,24 @@ function BoardTabsEditor() {
           </div>
           <ul className="list-disc pl-5 text-slate-500 leading-relaxed space-y-0.5">
             <li>
-              Tổ đang giữ việc = tổ được chọn khi lên việc (việc chưa xong) → tổ của bước quy trình đang chờ → tổ của người được giao.
+              <b>Đang làm</b>: tổ mình đã bắt tay vào. <b>Chờ nhận việc</b>: việc đã tới tổ mình nhưng chưa ai nhận. <b>Dự kiến</b>: việc còn ở tổ khác, bước sau tới tổ mình.
             </li>
-            <li>
-              <b>Đang làm</b>: tổ mình đã bắt tay (đã làm bước trước đó hoặc người làm thuộc tổ). <b>Chờ nhận việc</b>: việc đã tới tổ mình nhưng chưa ai nhận.{' '}
-              <b>Dự kiến</b>: việc còn ở tổ khác, có bước sau thuộc tổ mình (hoặc giao tổ / giao chính mình).
-            </li>
-            <li>Người không thuộc tổ nào (vd quản lý) thấy mọi việc. Mỗi tab chia 3 phần: ưu tiên Cao (gồm Gấp) → Bình thường → Thấp.</li>
+            <li>Người không thuộc tổ nào, ví dụ quản lý, thấy mọi việc.</li>
+            <li>Mỗi tab chia 3 phần: ưu tiên cao, bình thường, thấp.</li>
           </ul>
-          {!activeGroups.length && <div className="text-amber-700">Chưa có tổ nào — tạo ở mục &quot;Nhóm nhân sự&quot;.</div>}
+          {!activeGroups.length && <div className="text-amber-700">Chưa có tổ nào. Tạo ở mục &quot;Nhóm nhân sự&quot;.</div>}
         </div>
       )}
 
       {mode === 'group' && (
-        <div className="bg-white border border-slate-200 rounded-lg p-3 text-xs space-y-3">
+        <div className="bg-white rounded-2xl p-4 text-xs space-y-3">
           <div>
             <div className={labelCls}>Xem trước trên điện thoại</div>
             <div className="flex gap-1 overflow-x-auto border-b border-slate-200 pb-0.5">
               {activeGroups.map((g, i) => (
                 <span
                   key={g.Id}
-                  className={`px-3 py-1.5 whitespace-nowrap border-b-2 ${i === 0 ? 'border-[#c8773a] text-[#c8773a] font-medium' : 'border-transparent text-slate-600'}`}
+                  className={`px-3 py-1.5 whitespace-nowrap border-b-2 ${i === 0 ? 'border-[#c8773a] text-[#1a0f07] font-semibold' : 'border-transparent text-slate-600'}`}
                 >
                   {g.Name}
                 </span>
@@ -389,11 +381,11 @@ function BoardTabsEditor() {
               )}
             </div>
             {!activeGroups.length && (
-              <div className="mt-2 text-amber-700">Chưa có tổ nào — tạo ở mục &quot;Nhóm nhân sự&quot; phía trên.</div>
+              <div className="mt-2 text-amber-700">Chưa có tổ nào. Tạo ở mục &quot;Nhóm nhân sự&quot; phía trên.</div>
             )}
             <div className="mt-2 text-slate-500 leading-relaxed">
-              Việc chưa làm / đang làm hiện ở tổ được chọn khi lên việc; sau đó theo tổ của bước quy trình đang chờ. Việc thuộc tổ khi được giao cho tổ đó, hoặc giao cho 1 người trong tổ (người ở nhiều tổ → tổ xếp trước theo tên). Tab mở sẵn =
-              tổ của người đang đăng nhập. Tổ xếp theo tên — muốn đổi thứ tự thì đặt tên có số đầu (vd &quot;1. Tổ gato&quot;).
+              Việc nằm ở tổ được chọn khi lên việc, sau đó chuyển theo tổ của bước đang chờ. Các tổ xếp theo tên. Muốn đổi thứ tự thì đặt số ở đầu tên, ví dụ
+              &quot;1. Tổ gato&quot;.
             </div>
           </div>
           <fieldset disabled={!canEdit} className="space-y-2">
@@ -440,14 +432,14 @@ function BoardTabsEditor() {
       {mode === 'status' && (
         <>
           {/* Xem trước thanh tab trên điện thoại */}
-          <div className="bg-white border border-slate-200 rounded-lg p-3">
+          <div className="bg-white rounded-2xl p-4">
             <div className={labelCls}>Xem trước trên điện thoại</div>
             <div className="flex gap-1 overflow-x-auto border-b border-slate-200 pb-0.5">
               {visible.map((t) => (
                 <span
                   key={t.id}
                   className={`px-3 py-1.5 text-xs whitespace-nowrap border-b-2 ${
-                    t.id === cfg.initialTab ? 'border-[#c8773a] text-[#c8773a] font-medium' : 'border-transparent text-slate-600'
+                    t.id === cfg.initialTab ? 'border-[#c8773a] text-[#1a0f07] font-semibold' : 'border-transparent text-slate-600'
                   }`}
                 >
                   {t.label}
@@ -485,12 +477,12 @@ function BoardTabsEditor() {
               return (
                 <div key={t.id} className={t.hidden ? 'bg-slate-50' : ''}>
                   <div className="px-3 py-2 flex items-center gap-2">
-                    <span className="w-6 text-center text-[11px] text-slate-400">{i + 1}</span>
+                    <span className="w-6 text-center text-xs text-slate-400">{i + 1}</span>
                     <button className="flex-1 min-w-0 text-left" onClick={() => setOpen(expanded ? null : t.id)}>
                       <div className={`text-sm font-medium ${t.hidden ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
-                        {t.label} <span className="text-[11px] font-normal text-slate-400">· {ICON_LABELS[t.icon] || t.icon}</span>
+                        {t.label} <span className="text-xs font-normal text-slate-400">· {ICON_LABELS[t.icon] || t.icon}</span>
                       </div>
-                      <div className="text-[11px] text-slate-500 truncate">{summary}</div>
+                      <div className="text-xs text-slate-500 truncate">{summary}</div>
                     </button>
                     {t.id === cfg.initialTab && <Badge tone="amber">Mở sẵn</Badge>}
                     {t.hidden && <Badge>Đang ẩn</Badge>}
@@ -607,7 +599,7 @@ function BoardTabsEditor() {
               <button className={btnSecondary} onClick={add} disabled={cfg.tabs.length >= 15}>
                 <Icon name="plus" /> Thêm tab
               </button>
-              {defaults && <span className="text-[11px] text-slate-400">Mặc định: {defaults.tabs.map((t) => t.label).join(' · ')}</span>}
+              {defaults && <span className="text-xs text-slate-400">Mặc định: {defaults.tabs.map((t) => t.label).join(' · ')}</span>}
             </div>
           )}
         </>
@@ -757,7 +749,7 @@ function GroupsEditor() {
     if (!draft?.id || !confirm(`Xoá nhóm "${draft.name}"? Nhóm đã có việc sẽ chỉ chuyển sang ngừng dùng.`)) return;
     try {
       const r = await api<{ deactivated: boolean }>(`/api/production/groups/${draft.id}`, { method: 'DELETE' });
-      toast(r.deactivated ? 'Nhóm đã có việc — đã chuyển sang ngừng dùng' : 'Đã xoá nhóm', 'success');
+      toast(r.deactivated ? 'Nhóm đã có việc nên chuyển sang ngừng dùng' : 'Đã xoá nhóm', 'success');
       setDraft(null);
       await load();
     } catch (e: any) {
@@ -778,7 +770,7 @@ function GroupsEditor() {
           members: [...draft.members, { userId: u.id, isLeader: false }],
         });
         setDirty(true);
-        toast(`Đã thêm ${u.name} vào nhóm — bấm Lưu để ghi`, 'success');
+        toast(`Đã thêm ${u.name} vào nhóm, bấm Lưu để ghi`, 'success');
       }
     } catch (e: any) {
       toast(e.message, 'error');
@@ -822,7 +814,7 @@ function GroupsEditor() {
                   {g.Name}
                 </span>
               </div>
-              <div className="text-[11px] text-slate-500 mt-0.5 pl-[18px]">
+              <div className="text-xs text-slate-500 mt-0.5 pl-[18px]">
                 {g.Members.length} người
                 {g.TaskCount ? ` · ${g.TaskCount} việc đang mở` : ''}
                 {!g.IsActive && ' · ngừng dùng'}
@@ -841,7 +833,7 @@ function GroupsEditor() {
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-base font-semibold text-slate-900">{draft.id ? `Nhóm: ${current?.Name || draft.name}` : 'Nhóm mới'}</h2>
               <div className="flex items-center gap-2">
-                {dirty && <span className="text-[11px] text-amber-700">Có thay đổi chưa lưu</span>}
+                {dirty && <span className="text-xs text-amber-700">Có thay đổi chưa lưu</span>}
                 {draft.id && rights.delete && (
                   <button className={btnDanger} onClick={remove}>
                     <Icon name="trash" /> Xoá
@@ -855,15 +847,15 @@ function GroupsEditor() {
               </div>
             </div>
             {current?.UpdatedBy && (
-              <div className="text-[11px] text-slate-500">
+              <div className="text-xs text-slate-500">
                 Sửa lần cuối: {current.UpdatedBy}
-                {current.UpdatedAt ? ` · ${fmtDate(String(current.UpdatedAt))}` : ''}
+                {current.UpdatedAt ? `, ${fmtWhen(current.UpdatedAt)}` : ''}
               </div>
             )}
 
             <fieldset
               disabled={!editable}
-              className="bg-white border border-slate-200 rounded-lg p-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs"
+              className="bg-white rounded-2xl p-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs"
             >
               <div>
                 <label className={labelCls}>Tên nhóm *</label>
@@ -918,7 +910,7 @@ function GroupsEditor() {
                 )}
               </div>
               {!draft.members.length && (
-                <div className="px-3 py-3 text-xs text-slate-400">Chưa có thành viên — chọn ở danh sách bên dưới.</div>
+                <div className="px-3 py-3 text-xs text-slate-400">Chưa có thành viên. Chọn ở danh sách bên dưới.</div>
               )}
               {draft.members.map((m) => {
                 const u = userById.get(m.userId);
@@ -926,7 +918,7 @@ function GroupsEditor() {
                   <div key={m.userId} className="px-3 py-2 border-b border-slate-100 flex items-center gap-2 text-sm">
                     <div className="flex-1 min-w-0">
                       <div className="font-medium text-slate-900 truncate">{u?.name || `#${m.userId}`}</div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-xs text-slate-500">
                         {u?.username} · {roleLabel(u?.role)}
                       </div>
                     </div>
@@ -989,16 +981,16 @@ function GroupsEditor() {
                         <span className="flex-1 truncate">
                           {u.name}
                           {otherGroupsOf.has(u.id) && (
-                            <span className="ml-2 text-[11px] text-amber-700">đã ở: {otherGroupsOf.get(u.id)!.join(', ')}</span>
+                            <span className="ml-2 text-xs text-amber-700">đã ở: {otherGroupsOf.get(u.id)!.join(', ')}</span>
                           )}
                         </span>
-                        <span className="text-[11px] text-slate-500">
+                        <span className="text-xs text-slate-500">
                           {u.username} · {roleLabel(u.role)}
                         </span>
                       </button>
                     ))}
                   </div>
-                  <div className="text-[11px] text-slate-400">
+                  <div className="text-xs text-slate-400">
                     Thành viên đăng nhập app Bếp thấy việc giao cho nhóm ở &quot;Việc của tôi&quot; và nhận thông báo. Tài khoản cần quyền
                     Công việc sản xuất (Phân quyền) để dùng app.
                   </div>
@@ -1096,7 +1088,7 @@ function MembersFilterView() {
           value={/^\d+$/.test(groupFilter) ? groupFilter : ''}
           onChange={(e) => setGroupFilter(e.target.value || 'in')}
         >
-          <option value="">— Theo nhóm —</option>
+          <option value="">Lọc theo nhóm</option>
           {visibleGroups.map((g) => (
             <option key={g.Id} value={g.Id}>
               {g.Name} ({g.Members.length}){g.IsActive ? '' : ' · ngừng dùng'}
@@ -1121,7 +1113,7 @@ function MembersFilterView() {
       </div>
 
       <div className="bg-white rounded-2xl overflow-auto">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[32rem] text-[13px]">
           <thead className={theadCls}>
             <tr>
               <th className={`${thCls} text-left`}>Nhân sự</th>
@@ -1143,7 +1135,7 @@ function MembersFilterView() {
                 <tr key={u.id} className="border-b border-slate-100">
                   <td className="px-3 py-2">
                     <div className="font-medium text-slate-900">{u.name}</div>
-                    <div className="text-[11px] text-slate-500">{u.username}</div>
+                    <div className="text-xs text-slate-500">{u.username}</div>
                   </td>
                   <td className="px-3 py-2 text-xs text-slate-600">{roleLabel(u.role)}</td>
                   <td className="px-3 py-2">
@@ -1154,7 +1146,7 @@ function MembersFilterView() {
                         {ms.map(({ group, isLeader }) => (
                           <span
                             key={group.Id}
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 ${
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 ${
                               group.IsActive ? 'text-slate-800' : 'text-slate-400 line-through'
                             }`}
                           >
@@ -1172,7 +1164,7 @@ function MembersFilterView() {
           </tbody>
         </table>
       </div>
-      <div className="text-[11px] text-slate-400">Thêm / bỏ thành viên ở tab &quot;Nhóm nhân sự&quot;.</div>
+      <div className="text-xs text-slate-400">Thêm / bỏ thành viên ở tab &quot;Nhóm nhân sự&quot;.</div>
     </div>
   );
 }
@@ -1266,15 +1258,15 @@ function GroupAlertsEditor() {
 
   return (
     <div className="p-4 max-w-3xl space-y-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-slate-900">Nhắc nhở vào nhóm Zalo chung</h2>
-          <div className="text-[11px] text-slate-500">
-            Gửi bằng tài khoản Zalo cá nhân đã kết nối ở Chat. Nhóm phải có trong Hộp thư (đã có tin nhắn hoặc đã đồng bộ).
+          <h2 className="text-base font-semibold text-slate-900">Nhắc việc trong nhóm Zalo chung</h2>
+          <div className="text-xs text-slate-500">
+            Gửi bằng Zalo cá nhân đã kết nối ở Chat. Nhóm phải có sẵn trong Hộp thư.
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {dirty && <span className="text-[11px] text-amber-700">Có thay đổi chưa lưu</span>}
+          {dirty && <span className="text-xs text-amber-700">Có thay đổi chưa lưu</span>}
           {canEdit && (
             <button className={btnPrimary} onClick={save} disabled={!!busy || !dirty}>
               <Icon name="save" /> {busy === 'save' ? 'Đang lưu...' : 'Lưu'}
@@ -1297,7 +1289,7 @@ function GroupAlertsEditor() {
               value={cfg.threadId ?? ''}
               onChange={(e) => change({ threadId: e.target.value ? Number(e.target.value) : null })}
             >
-              <option value="">— Chọn nhóm —</option>
+              <option value="">Chọn nhóm</option>
               {zaloGroups.map((g) => (
                 <option key={g.threadId} value={g.threadId}>
                   {g.name} · {g.accountName}
@@ -1306,8 +1298,8 @@ function GroupAlertsEditor() {
               ))}
             </select>
             {!zaloGroups.length && (
-              <div className="text-[11px] text-amber-700 mt-1">
-                Chưa có nhóm Zalo nào trong Hộp thư — kết nối Zalo cá nhân ở Cài đặt kênh chat rồi nhắn 1 tin trong nhóm.
+              <div className="text-xs text-amber-700 mt-1">
+                Chưa có nhóm Zalo nào trong Hộp thư. Kết nối Zalo cá nhân ở Cài đặt kênh chat rồi nhắn 1 tin trong nhóm.
               </div>
             )}
           </div>
@@ -1319,7 +1311,7 @@ function GroupAlertsEditor() {
         <div className="border-t border-slate-100 pt-3 space-y-2">
           <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-900">
             <input type="checkbox" checked={cfg.shipReminder} onChange={(e) => change({ shipReminder: e.target.checked })} />
-            Nhắc đơn giao hàng (đi ship) trước giờ khách nhận
+            Nhắc đơn đi ship trước giờ khách nhận
           </label>
           <div className="flex flex-wrap items-center gap-2 pl-6 text-slate-700">
             Bắt đầu nhắc trước
@@ -1340,16 +1332,15 @@ function GroupAlertsEditor() {
             />
             phút nhắc lại 1 lần
           </div>
-          <div className="pl-6 text-[11px] text-slate-500">
-            Dừng nhắc khi việc đã xong quy trình / đã giao, tài xế hãng ship đã lấy hàng, hoặc tới giờ khách nhận. Đổi giờ nhận → nhắc lại từ
-            đầu.
+          <div className="pl-6 text-xs text-slate-500">
+            Ngừng nhắc khi đã giao, tài xế đã lấy hàng hoặc tới giờ khách nhận. Đổi giờ nhận thì nhắc lại từ đầu.
           </div>
         </div>
 
         <div className="border-t border-slate-100 pt-3 space-y-2">
           <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-900">
             <input type="checkbox" checked={cfg.overdue} onChange={(e) => change({ overdue: e.target.checked })} />
-            Báo tổ không hoàn thành đúng hạn
+            Báo việc trễ hạn
           </label>
           <div className="flex flex-wrap items-center gap-3 pl-6 text-slate-700">
             <label className="inline-flex items-center gap-1">
@@ -1361,14 +1352,13 @@ function GroupAlertsEditor() {
               Mọi việc có hạn
             </label>
           </div>
-          <div className="pl-6 text-[11px] text-slate-500">
-            Tới giờ hạn mà việc chưa xong quy trình → gửi 1 tin, gom theo tổ đang giữ bước chờ làm (tổ của bước quy trình, không có thì tổ được
-            giao).
+          <div className="pl-6 text-xs text-slate-500">
+            Tới hạn mà việc chưa xong thì gửi 1 tin, gom theo tổ đang giữ việc.
           </div>
         </div>
       </fieldset>
 
-      <div className="flex items-center justify-between gap-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="text-slate-500">
           {cfg.status ? (
             <span className={cfg.status.ok ? 'text-emerald-700' : 'text-rose-700'}>
@@ -1380,7 +1370,7 @@ function GroupAlertsEditor() {
         </div>
         {canEdit && (
           <button className={btnSecondary} onClick={runNow} disabled={!!busy || dirty || !cfg.enabled}>
-            <Icon name="refresh" /> {busy === 'run' ? 'Đang quét...' : 'Quét & gửi ngay'}
+            <Icon name="refresh" /> {busy === 'run' ? 'Đang kiểm tra...' : 'Kiểm tra và gửi ngay'}
           </button>
         )}
       </div>
@@ -1394,9 +1384,9 @@ function NewUserModal({ onClose, onCreated }: { onClose: () => void; onCreated: 
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('thobanh');
+  const [role, setRole] = useState<string>(UNASSIGNED_ROLE);
   const [saving, setSaving] = useState(false);
-  const roles = APP_ROLES.filter((r) => r !== 'admin' || user?.Role === 'admin');
+  const roles = USER_ROLES.filter((r) => r !== 'admin' || user?.Role === 'admin');
 
   const submit = async () => {
     if (!fullName.trim() || !username.trim()) return toast('Nhập họ tên và tên đăng nhập', 'error');
@@ -1439,7 +1429,7 @@ function NewUserModal({ onClose, onCreated }: { onClose: () => void; onCreated: 
             Huỷ
           </button>
           <button className={btnPrimary} onClick={submit} disabled={saving}>
-            <Icon name="save" /> {saving ? 'Đang tạo...' : 'Tạo & thêm vào nhóm'}
+            <Icon name="save" /> {saving ? 'Đang tạo...' : 'Tạo và thêm vào nhóm'}
           </button>
         </>
       }
@@ -1454,7 +1444,7 @@ function NewUserModal({ onClose, onCreated }: { onClose: () => void; onCreated: 
           <input className={fieldCls} value={username} onChange={(e) => setUsername(e.target.value.replace(/\s/g, ''))} />
         </div>
         <div>
-          <label className={labelCls}>Mật khẩu * (≥ 6 ký tự)</label>
+          <label className={labelCls}>Mật khẩu * (ít nhất 6 ký tự)</label>
           <input className={fieldCls} type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         <div>
@@ -1466,6 +1456,7 @@ function NewUserModal({ onClose, onCreated }: { onClose: () => void; onCreated: 
               </option>
             ))}
           </select>
+          {role === UNASSIGNED_ROLE && <p className="mt-1 text-xs text-[#7a6656]">Người này chưa xem được Công việc bếp cho tới khi được chọn vai trò.</p>}
         </div>
       </div>
     </Modal>

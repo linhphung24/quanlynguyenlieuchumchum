@@ -214,7 +214,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                       children: [
                         Text(
                           '${_greeting()},',
-                          style: const TextStyle(fontSize: 12, color: Color(0xFFC9B39C), fontWeight: FontWeight.w400),
+                          style: const TextStyle(fontSize: 12, color: Color(0xFFDCCBB9), fontWeight: FontWeight.w400),
                         ),
                         Text(
                           s.displayName,
@@ -266,11 +266,25 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                     builder: (context, c) {
                       // 2 cột trên điện thoại, 3 cột khi màn rộng
                       final cols = c.maxWidth >= 600 ? 3 : 2;
-                      final w = (c.maxWidth - (cols - 1) * 10) / cols;
-                      return Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: [for (final t in tiles) SizedBox(width: w, child: t)],
+                      // Mỗi hàng cao bằng nhau (ô ít chữ không bị hụt so với ô bên cạnh)
+                      return Column(
+                        children: [
+                          for (var i = 0; i < tiles.length; i += cols)
+                            Padding(
+                              padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+                              child: IntrinsicHeight(
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    for (var k = i; k < i + cols; k++) ...[
+                                      if (k > i) const SizedBox(width: 10),
+                                      Expanded(child: k < tiles.length ? tiles[k] : const SizedBox.shrink()),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
                       );
                     },
                   ),
@@ -278,7 +292,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                     const SizedBox(height: 20),
                     const Padding(
                       padding: EdgeInsets.only(left: 4, bottom: 6),
-                      child: Text('Việc bếp cần chú ý', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                      child: Text('Việc bếp cần chú ý', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                     ),
                     Card(
                       elevation: 0,
@@ -307,7 +321,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                   const SizedBox(height: 20),
                   const Padding(
                     padding: EdgeInsets.only(left: 4, bottom: 6),
-                    child: Text('Tài khoản', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                    child: Text('Tài khoản', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                   ),
                   ListenableBuilder(listenable: s, builder: (context, _) => _accountCard(s)),
                 ],
@@ -355,7 +369,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label!, style: const TextStyle(fontSize: 13, color: Color(0xFFC9B39C))),
+                Text(label!, style: const TextStyle(fontSize: 13, color: Color(0xFFDCCBB9))),
                 const SizedBox(height: 2),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -370,7 +384,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                     ),
                   ),
                 ),
-                if (sub != null) Text(sub, style: const TextStyle(fontSize: 13, color: Color(0xFFC9B39C))),
+                if (sub != null) Text(sub, style: const TextStyle(fontSize: 13, color: Color(0xFFDCCBB9))),
               ],
             ),
     );
@@ -389,14 +403,6 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
             leading: UserAvatar(name: s.displayName, url: s.avatarUrl, size: 40),
             title: Text(s.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text([s.positionLabel, '${s.user['Username'] ?? ''}'].where((e) => e.isNotEmpty).join(' · ')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _go(const AccountScreen()),
-          ),
-          const Divider(height: 1),
-          ListTile(
-            dense: true,
-            leading: const Icon(Icons.badge_outlined),
-            title: const Text('Thông tin cá nhân'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _go(const AccountScreen()),
           ),
@@ -426,10 +432,9 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     String two(int v) => v.toString().padLeft(2, '0');
     return _ModuleTile(
       icon: Icons.fingerprint,
-      color: const Color(0xFF15803D),
       title: 'Chấm công',
-      big: a == null ? null : (on ? _num(asNum(a['monthUnits'])) : '—'),
-      bigLabel: on ? (std > 0 ? '/ ${_num(std)} công tháng' : 'công tháng') : '',
+      big: a == null ? null : (on ? _num(asNum(a['monthUnits'])) : '0'),
+      bigLabel: std > 0 ? 'trên ${_num(std)} công tháng này' : 'công tháng này',
       alert: pending > 0 || payslips > 0,
       lines: [
         if (a != null && !on) 'Chưa được thiết lập chấm công',
@@ -449,7 +454,6 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     final unread = asNum(c?['unread']).toInt();
     return _ModuleTile(
       icon: Icons.forum_outlined,
-      color: const Color(0xFF0F766E),
       title: 'Chat khách hàng',
       big: c == null ? null : '$unread',
       bigLabel: 'chưa đọc',
@@ -467,13 +471,12 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     final overdue = asNum(t?['overdue']).toInt();
     return _ModuleTile(
       icon: Icons.cake_outlined,
-      color: const Color(Brand.orange),
       title: 'Giao việc bếp',
       big: t == null ? null : '${asNum(t['todo']).toInt()}',
       bigLabel: 'cần làm',
       alert: overdue > 0,
       lines: [
-        if (t != null) '${asNum(t['doing']).toInt()} đang làm · ${asNum(t['done']).toInt()} đã xong',
+        if (t != null) '${asNum(t['doing']).toInt()} đang làm, ${asNum(t['done']).toInt()} đã xong',
         if (overdue > 0) '$overdue việc trễ hạn',
         if (t != null && overdue == 0 && asNum(t['dueToday']) > 0) '${asNum(t['dueToday']).toInt()} việc hạn hôm nay',
       ],
@@ -489,19 +492,17 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     final reviewOnly = !AppScope.of(context).has(AppModule.sales);
     return _ModuleTile(
       icon: Icons.point_of_sale_outlined,
-      color: const Color(0xFF7C5A3A),
       title: 'Bán hàng',
       big: p == null
           ? null
           : reviewOnly
           ? '${awaiting ?? 0}'
-          : (shift is Map ? fmtMoneyShort(shift['TotalSales']) : '—'),
-      bigLabel: reviewOnly ? 'chờ duyệt HĐ' : (shift is Map ? 'ca đang mở' : 'chưa mở ca'),
+          : (shift is Map ? '${asNum(shift['TotalOrders']).toInt()}' : '0'),
+      bigLabel: reviewOnly ? 'hóa đơn chờ duyệt' : (shift is Map ? 'đơn trong ca' : 'chưa mở ca'),
       alert: (awaiting ?? 0) > 0,
       lines: [
-        if (shift is Map) '${asNum(shift['TotalOrders']).toInt()} đơn · ${shift['CashierName'] ?? ''}',
-        if (shift is Map) 'TM ${fmtMoneyShort(shift['CashSales'])} · CK ${fmtMoneyShort(shift['QRSales'])}',
-        if (!reviewOnly && (awaiting ?? 0) > 0) '$awaiting đơn chờ duyệt HĐ',
+        if (shift is Map && '${shift['CashierName'] ?? ''}'.isNotEmpty) 'Thu ngân ${shift['CashierName']}',
+        if (!reviewOnly && (awaiting ?? 0) > 0) '$awaiting hóa đơn chờ duyệt',
       ],
       onTap: () => _go(const SalesScreen()),
     );
@@ -511,7 +512,6 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
 class _ModuleTile extends StatelessWidget {
   const _ModuleTile({
     required this.icon,
-    required this.color,
     required this.title,
     required this.onTap,
     this.big,
@@ -521,7 +521,6 @@ class _ModuleTile extends StatelessWidget {
   });
 
   final IconData icon;
-  final Color color;
   final String title;
   final VoidCallback onTap;
 
@@ -545,69 +544,52 @@ class _ModuleTile extends StatelessWidget {
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 118),
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: alert ? Colors.white.withValues(alpha: 0.6) : color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(icon, color: color, size: 17),
-                  ),
-                  const Spacer(),
-                  if (alert)
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: const BoxDecoration(color: Color(0xFFB3261E), shape: BoxShape.circle),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                title,
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: muted),
-              ),
-              const SizedBox(height: 4),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Flexible(
-                    child: Text(
-                      big ?? '—',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        color: fg,
-                        letterSpacing: -0.8,
-                        height: 1.15,
-                      ),
-                    ),
-                  ),
+                  Icon(icon, color: alert ? fg : const Color(Brand.orange), size: 20),
                   const SizedBox(width: 6),
-                  Flexible(
+                  Expanded(
                     child: Text(
-                      bigLabel,
+                      title,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: muted, fontWeight: FontWeight.w600),
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: fg),
                     ),
                   ),
                 ],
               ),
+              const SizedBox(height: 10),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  big ?? '…',
+                  style: TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800,
+                    color: fg,
+                    letterSpacing: -0.8,
+                    height: 1.1,
+                  ),
+                ),
+              ),
+              Text(
+                bigLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: fg, fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+              if (lines.isNotEmpty) const SizedBox(height: 6),
               for (final l in lines)
                 Text(
                   l,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: muted),
+                  style: TextStyle(fontSize: 12.5, color: muted),
                 ),
             ],
           ),

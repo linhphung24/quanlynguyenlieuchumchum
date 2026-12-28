@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { Badge, BadgeTone, fieldCls, labelCls } from '@/components/shared/ui';
+import { Badge, BadgeTone, btnSecondary, fieldCls, labelCls } from '@/components/shared/ui';
 
 export interface Buyer {
   fullName?: string;
@@ -56,7 +56,7 @@ export const STATUS_META: Record<EInvoice['Status'], { label: string; tone: Badg
   replaced: { label: 'Đã bị thay thế', tone: 'neutral' },
 };
 
-export const SOURCE_LABEL: Record<EInvoice['SourceType'], string> = { pos: 'POS', chat: 'Đơn chat', manual: 'Lập tay' };
+export const SOURCE_LABEL: Record<EInvoice['SourceType'], string> = { pos: 'Bán tại quầy', chat: 'Đơn chat', manual: 'Lập tay' };
 
 export function StatusBadge({ inv }: { inv: Pick<EInvoice, 'Status' | 'ErrorMessage'> }) {
   const m = STATUS_META[inv.Status] || STATUS_META.pending;
@@ -68,7 +68,7 @@ export function StatusBadge({ inv }: { inv: Pick<EInvoice, 'Status' | 'ErrorMess
 }
 
 /** Số hóa đơn dạng "1C26MAA · 00000123" */
-export const invNumber = (inv: Pick<EInvoice, 'InvSeries' | 'InvNo'>) => (inv.InvNo ? `${inv.InvSeries || ''} · ${inv.InvNo}` : '—');
+export const invNumber = (inv: Pick<EInvoice, 'InvSeries' | 'InvNo'>) => (inv.InvNo ? `${inv.InvSeries || ''} · ${inv.InvNo}` : 'chưa có số');
 
 export const buyerOf = (inv: EInvoice): Buyer => ({
   fullName: inv.BuyerFullName || '',
@@ -129,7 +129,7 @@ export function BuyerFields({ value, onChange, companyRequired }: { value: Buyer
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || 'Không tra cứu được, vui lòng nhập tay');
       onChange({ ...latest.current, taxCode: mst, legalName: d.name, address: d.address || latest.current.address || '' });
-      setLookup({ busy: false, ok: true, msg: 'Đã điền tên và địa chỉ — kiểm tra lại trước khi xuất' });
+      setLookup({ busy: false, ok: true, msg: 'Đã điền tên và địa chỉ, kiểm tra lại trước khi xuất' });
     } catch (e) {
       setLookup({ busy: false, ok: false, msg: (e as Error).message });
     }
@@ -153,7 +153,7 @@ export function BuyerFields({ value, onChange, companyRequired }: { value: Buyer
                 findCompany();
               }
             }}
-            placeholder="Nhập MST rồi Enter"
+            placeholder="Nhập rồi bấm Enter"
             inputMode="numeric"
             autoComplete="off"
           />
@@ -161,12 +161,12 @@ export function BuyerFields({ value, onChange, companyRequired }: { value: Buyer
             type="button"
             onClick={findCompany}
             disabled={lookup.busy || !(value.taxCode || '').trim()}
-            className="h-8 shrink-0 px-2.5 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            className={`${btnSecondary} shrink-0`}
           >
             {lookup.busy ? 'Đang tìm' : 'Tìm'}
           </button>
         </div>
-        {lookup.msg && <p className={`text-[10px] mt-1 ${lookup.ok ? 'text-emerald-700' : lookup.busy ? 'text-slate-500' : 'text-rose-600'}`}>{lookup.msg}</p>}
+        {lookup.msg && <p className={`text-xs mt-1 ${lookup.ok ? 'text-emerald-700' : lookup.busy ? 'text-slate-600' : 'text-rose-700'}`}>{lookup.msg}</p>}
       </div>
       <div>
         <label className={labelCls}>Tên đơn vị (công ty){company ? ' *' : ''}</label>
@@ -186,7 +186,7 @@ export function BuyerFields({ value, onChange, companyRequired }: { value: Buyer
       </div>
       <div className="sm:col-span-2">
         <label className={labelCls}>Email nhận hóa đơn</label>
-        <input className={fieldCls} value={value.email || ''} onChange={set('email')} placeholder="MISA gửi hóa đơn vào email này sau khi phát hành" type="email" />
+        <input className={fieldCls} value={value.email || ''} onChange={set('email')} placeholder="Hóa đơn gửi về email này" type="email" />
       </div>
     </div>
   );

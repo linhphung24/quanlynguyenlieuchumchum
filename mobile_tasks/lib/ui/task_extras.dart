@@ -72,13 +72,8 @@ class SectionHeading extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            text.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: Color(Brand.muted),
-              letterSpacing: 0.6,
-            ),
+            text,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(Brand.brown)),
           ),
         ),
         ?trailing,
@@ -250,7 +245,7 @@ class _ChecklistSectionState extends State<ChecklistSection> {
               child: LinearProgressIndicator(
                 value: done / list.length,
                 minHeight: 5,
-                backgroundColor: Colors.black12,
+                backgroundColor: Color(Brand.line),
                 color: Color(Brand.goodMid),
               ),
             ),
@@ -318,7 +313,7 @@ class _ChecklistSectionState extends State<ChecklistSection> {
             ],
           ),
         if (list.isNotEmpty && editable)
-          const Text('Vuốt sang trái để xoá mục', style: TextStyle(fontSize: 11, color: Color(Brand.faint))),
+          const Text('Vuốt sang trái để xoá mục', style: TextStyle(fontSize: 12, color: Color(Brand.faint))),
       ],
     );
   }
@@ -418,7 +413,7 @@ class _CommentsSectionState extends State<CommentsSection> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.black12),
+            border: Border.all(color: Color(Brand.line)),
           ),
           child: Column(
             children: [
@@ -525,7 +520,7 @@ class _EventRow extends StatelessWidget {
                   children: [
                     TextSpan(
                       text: c.user,
-                      style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black87),
+                      style: const TextStyle(fontWeight: FontWeight.w600, color: Color(Brand.brown)),
                     ),
                     TextSpan(text: ' ${c.body}'),
                     TextSpan(
@@ -570,7 +565,7 @@ class _CommentRow extends StatelessWidget {
             backgroundColor: const Color(Brand.cream),
             child: Text(
               initial,
-              style: const TextStyle(color: Color(Brand.orange), fontWeight: FontWeight.w700, fontSize: 13),
+              style: const TextStyle(color: Color(Brand.link), fontWeight: FontWeight.w700, fontSize: 13),
             ),
           ),
           const SizedBox(width: 8),
@@ -601,7 +596,7 @@ class _CommentRow extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.black12),
+                        border: Border.all(color: Color(Brand.line)),
                       ),
                       child: SelectableText(c.body, style: const TextStyle(fontSize: 15, height: 1.35)),
                     ),

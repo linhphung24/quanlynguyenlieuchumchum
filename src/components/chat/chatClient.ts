@@ -6,17 +6,17 @@ import { safeHeaderValue, ceilMoney } from '@/lib/utils';
 
 export type Channel = 'facebook' | 'zalo_oa' | 'zalo_personal';
 
-export const CHANNEL_META: Record<Channel, { label: string; short: string; icon: string; chip: string; dot: string }> = {
-  facebook: { label: 'Facebook Messenger', short: 'Messenger', icon: '💙', chip: 'bg-blue-50 text-blue-700 border-blue-200', dot: 'bg-blue-500' },
-  zalo_oa: { label: 'Zalo Official Account', short: 'Zalo OA', icon: '🟦', chip: 'bg-sky-50 text-sky-700 border-sky-200', dot: 'bg-sky-500' },
-  zalo_personal: { label: 'Zalo cá nhân', short: 'Zalo cá nhân', icon: '💠', chip: 'bg-cyan-50 text-cyan-700 border-cyan-200', dot: 'bg-cyan-500' },
+export const CHANNEL_META: Record<Channel, { label: string; short: string; chip: string; dot: string }> = {
+  facebook: { label: 'Facebook Messenger', short: 'Messenger', chip: 'bg-blue-50 text-blue-700 border-blue-200', dot: 'bg-blue-500' },
+  zalo_oa: { label: 'Zalo Official Account', short: 'Zalo OA', chip: 'bg-sky-50 text-sky-700 border-sky-200', dot: 'bg-sky-500' },
+  zalo_personal: { label: 'Zalo cá nhân', short: 'Zalo cá nhân', chip: 'bg-cyan-50 text-cyan-700 border-cyan-200', dot: 'bg-cyan-500' },
 };
 
 export const RANK_META: Record<string, { label: string; cls: string }> = {
   regular: { label: 'Thường', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
   member: { label: 'Thành viên', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
   vip: { label: 'VIP', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
-  diamond: { label: 'Kim cương', cls: 'bg-violet-50 text-violet-700 border-violet-200' },
+  diamond: { label: 'Kim cương', cls: 'bg-[#1a0f07] text-white border-[#1a0f07]' },
 };
 
 export const SEGMENT_META: Record<string, { label: string; cls: string }> = {
@@ -29,7 +29,7 @@ export const SEGMENT_META: Record<string, { label: string; cls: string }> = {
 
 export const ORDER_STATUS_META: Record<string, { label: string; cls: string }> = {
   new: { label: 'Mới', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
-  confirmed: { label: 'Đã xác nhận', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  confirmed: { label: 'Đã xác nhận', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
   making: { label: 'Đang làm', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
   delivering: { label: 'Đang giao', cls: 'bg-orange-50 text-orange-700 border-orange-200' },
   done: { label: 'Hoàn thành', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -83,6 +83,11 @@ export function useChatApi() {
         cache: 'no-store',
       });
       const data = await res.json().catch(() => ({}));
+      if (data?.code === 'pay_locked') {
+        // Hết 15 phút mở khoá phần lương → màn lương (PayLock) hiện lại ô nhập mật khẩu
+        document.cookie = 'cc_pay_on=; Max-Age=0; path=/';
+        window.dispatchEvent(new Event('cc-pay-lock'));
+      }
       if (!res.ok || data?.error) throw new Error(data?.error || `Lỗi ${res.status}`);
       return data as T;
     },

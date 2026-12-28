@@ -76,7 +76,7 @@ export default function MaterialRequestModal({ onClose, onCreated }: { onClose: 
   return (
     <Modal
       title="Báo gọi nguyên liệu"
-      subtitle="Gửi cho Tổ kho — kho bàn giao xong, bạn chụp ảnh và xác nhận số lượng"
+      subtitle="Tổ kho nhận phiếu này. Nhận hàng xong bạn chụp ảnh và xác nhận số lượng"
       width="max-w-2xl"
       onClose={onClose}
       footer={
@@ -104,11 +104,11 @@ export default function MaterialRequestModal({ onClose, onCreated }: { onClose: 
                   className="w-full text-left px-3 py-2 hover:bg-[#fdf6ec] flex justify-between gap-3 text-xs"
                 >
                   <span>
-                    <span className="font-mono text-slate-400 mr-1">{m.Code}</span>
+                    <span className="tabular-nums text-slate-400 mr-1">{m.Code}</span>
                     {m.Name}
                     {m.Category && <span className="text-slate-400"> · {m.Category}</span>}
                   </span>
-                  <span className={`font-mono ${m.StockQty <= 0 ? 'text-rose-600' : 'text-slate-500'}`}>
+                  <span className={`tabular-nums ${m.StockQty <= 0 ? 'text-rose-600' : 'text-slate-500'}`}>
                     tồn {fmtQty(m.StockQty)} {m.Unit}
                   </span>
                 </button>
@@ -124,9 +124,9 @@ export default function MaterialRequestModal({ onClose, onCreated }: { onClose: 
               <div key={l.m.Id} className="px-3 py-2 flex items-center gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="truncate">{l.m.Name}</div>
-                  <div className={`text-[11px] ${q > l.m.StockQty ? 'text-rose-600' : 'text-slate-400'}`}>
+                  <div className={`text-xs ${q > l.m.StockQty ? 'text-rose-600' : 'text-slate-400'}`}>
                     Tồn kho: {fmtQty(l.m.StockQty)} {l.m.Unit}
-                    {q > l.m.StockQty ? ' — gọi nhiều hơn tồn' : ''}
+                    {q > l.m.StockQty ? ', gọi nhiều hơn tồn' : ''}
                   </div>
                 </div>
                 <input
@@ -134,7 +134,7 @@ export default function MaterialRequestModal({ onClose, onCreated }: { onClose: 
                   min={0}
                   step="any"
                   inputMode="decimal"
-                  className={`${fieldCls} !w-28 text-right font-mono`}
+                  className={`${fieldCls} !w-28 text-right tabular-nums`}
                   value={l.qty}
                   onChange={(e) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))}
                   placeholder="SL"

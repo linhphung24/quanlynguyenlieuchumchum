@@ -41,7 +41,7 @@ class ReviewStateChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final (bg, fg) = switch (state) {
       'published' => (Color(Brand.goodBg), Color(Brand.good)),
-      'publishing' => (Colors.blueGrey.shade50, Colors.blueGrey.shade700),
+      'publishing' => (Color(Brand.surface100), Color(Brand.sub)),
       'error' => (Color(Brand.dangerBgLight), Color(Brand.danger)),
       'skipped' => (Color(Brand.line), Color(Brand.sub)),
       _ => (Color(Brand.warnBgLight), Color(Brand.warn)),
@@ -65,7 +65,7 @@ class WarnChip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
     decoration: BoxDecoration(color: Color(Brand.dangerBgLight), borderRadius: BorderRadius.circular(6)),
-    child: Text(text, style: TextStyle(color: Color(Brand.danger), fontSize: 11)),
+    child: Text(text, style: TextStyle(color: Color(Brand.danger), fontSize: 12)),
   );
 }
 

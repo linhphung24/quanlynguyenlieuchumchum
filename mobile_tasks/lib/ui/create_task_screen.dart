@@ -324,7 +324,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
     final rows = _items.where((r) => r.name.text.trim().isNotEmpty && _num(r.qty.text) > 0).toList();
     String? err;
     if (_workflow == null && !_isEdit) {
-      err = 'Chọn quy trình cho ${taskKindLabels[_kind]} (tạo ở web: Quản trị → Quy trình sản xuất)';
+      err = 'Chọn quy trình cho ${taskKindLabels[_kind]} (tạo ở web: Quản trị > Quy trình sản xuất)';
     } else if (_hasCustomer && _customer.text.trim().isEmpty) {
       err = _order ? 'Nhập tên khách' : 'Nhập tên khách / đơn vị đặt';
     } else if (_hasCustomer && rows.isEmpty) {
@@ -337,7 +337,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       err = _waste ? 'Chọn món cần hủy kèm số lượng' : 'Chọn ít nhất 1 món từ menu kèm số lượng';
     } else if (_menuOnly && rows.any((r) => r.linkedId == null)) {
       err =
-          'Chỉ được chọn món trong menu — chọn lại: ${rows.where((r) => r.linkedId == null).map((r) => r.name.text.trim()).join(', ')}';
+          'Chỉ được chọn món trong menu, chọn lại: ${rows.where((r) => r.linkedId == null).map((r) => r.name.text.trim()).join(', ')}';
     } else if (_store && _due == null) {
       err = 'Chọn giờ hoàn thành';
     } else if (_waste && _detail.text.trim().isEmpty) {
@@ -404,11 +404,11 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       }
       final created = (d['tasks'] as List?)?.length ?? 1;
       if (_waste) {
-        showSnack(context, 'Đã tạo việc hủy hàng — chụp ảnh hàng hủy rồi xác nhận "Đã hủy hàng"');
+        showSnack(context, 'Đã tạo việc hủy hàng, chụp ảnh hàng hủy rồi xác nhận "Đã hủy hàng"');
       } else if (_order && task != null) {
         showSnack(context, 'Đã tạo đơn ${task.orderCode ?? ''} và giao cho bếp');
       } else if (created > 1) {
-        showSnack(context, 'Đã tạo $created việc — mỗi món 1 việc');
+        showSnack(context, 'Đã tạo $created việc, mỗi món 1 việc');
       }
       Navigator.of(context).pop(true);
     } catch (e) {
@@ -538,7 +538,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                 const Padding(
                   padding: EdgeInsets.only(top: 6),
                   child: Text(
-                    'Việc đã bắt đầu làm theo quy trình này — hoàn tác hết các bước mới đổi được quy trình.',
+                    'Việc đã bắt đầu làm theo quy trình này, hoàn tác hết các bước mới đổi được quy trình.',
                     style: TextStyle(fontSize: 12, color: Color(Brand.muted)),
                   ),
                 ),
@@ -581,11 +581,6 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                     ChoiceChip(
                       label: Text(priorityLabels[v]),
                       selected: _priority == v,
-                      selectedColor: priorityColors(v).$2,
-                      labelStyle: TextStyle(
-                        color: _priority == v ? priorityColors(v).$1 : null,
-                        fontWeight: _priority == v ? FontWeight.w700 : null,
-                      ),
                       avatar: v >= 2 ? Icon(v == 3 ? Icons.priority_high : Icons.arrow_upward, size: 16) : null,
                       onSelected: (_) => setState(() => _priority = v),
                     ),
@@ -632,8 +627,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
               const Padding(
                 padding: EdgeInsets.only(bottom: 8),
                 child: Text(
-                  'Mỗi món là 1 việc riêng — chọn nhiều món sẽ tạo nhiều việc. '
-                  'Chỉ chọn món trong menu — bấm vào ô tên để chọn, đơn vị tính theo menu.',
+                  'Mỗi món là 1 việc riêng, chọn nhiều món sẽ tạo nhiều việc. '
+                  'Chỉ chọn món trong menu, bấm vào ô tên để chọn, đơn vị tính theo menu.',
                   style: TextStyle(fontSize: 12, color: Color(Brand.muted)),
                 ),
               ),
@@ -650,8 +645,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
                   _order
-                      ? 'Đã làm bước có tính kho thành phẩm — chỉ sửa được giá, không đổi bánh / số lượng.'
-                      : 'Đã làm bước có tính kho thành phẩm — không đổi sản phẩm được nữa.',
+                      ? 'Đã làm bước có tính kho thành phẩm, chỉ sửa được giá, không đổi bánh / số lượng.'
+                      : 'Đã làm bước có tính kho thành phẩm, không đổi sản phẩm được nữa.',
                   style: TextStyle(fontSize: 12, color: Color(Brand.warn)),
                 ),
               ),
@@ -830,7 +825,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                     DropdownMenuItem(
                       value: '',
                       child: Text(
-                        _groupId != null ? 'Chưa giao người — ai trong nhóm cũng nhận' : 'Chưa giao — ai rảnh thì nhận',
+                        _groupId != null ? 'Chưa giao người, ai trong nhóm cũng nhận' : 'Chưa giao, ai rảnh thì nhận',
                       ),
                     ),
                     // Sửa việc: người đang làm không còn trong danh sách thợ vẫn phải có (tránh lỗi dropdown)
@@ -894,7 +889,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                         height: 76,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.black26),
+                          border: Border.all(color: Color(Brand.faint)),
                         ),
                         child: const Icon(Icons.add_a_photo_outlined, color: Color(Brand.muted)),
                       ),
@@ -958,7 +953,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
               decoration: InputDecoration(
                 labelText: _order ? 'Bánh / size' : (_menuOnly ? 'Chọn món' : 'Tên bánh'),
                 helperText: r.linkedId != null ? 'Theo menu' : null,
-                helperStyle: TextStyle(fontSize: 11, color: Color(Brand.good)),
+                helperStyle: TextStyle(fontSize: 12, color: Color(Brand.good)),
                 border: border,
                 isDense: true,
                 suffixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),

@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { desktopOpenDrawer } from '@/lib/desktop';
 import { PosOrder } from '@/types';
-import { fmtPrice } from '@/lib/utils';
+import { fmtVnd } from '@/lib/utils';
 import { playPaymentSuccessSound } from './sound';
 import { Icon } from '@/components/shared/ui';
 import { tBtnPrimary, tBtnSecondary, tChip, tIconBtn, tInput } from './posUi';
@@ -97,13 +97,10 @@ export default function PosCashPaymentModal({
         {/* Header */}
         <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-lg bg-[#fdf6ec] text-[#c8773a] flex items-center justify-center shrink-0">
-              <Icon name="cash" size={20} />
-            </span>
             <div className="min-w-0">
-              <h3 className="font-semibold text-base text-slate-900 leading-tight">Thanh toán tiền mặt</h3>
-              <p className="text-xs text-slate-500 mt-0.5 truncate">
-                {order.TableName ? `Bàn: ${order.TableName}` : 'Đơn mang về'} · #{order.OrderCode}
+              <h3 className="font-bold text-lg text-slate-900 leading-tight">Thu tiền mặt</h3>
+              <p className="text-sm text-slate-600 mt-0.5 truncate">
+                {order.TableName ? (/^bàn/i.test(order.TableName) ? order.TableName : `Bàn ${order.TableName}`) : 'Đơn mang về'} · #{order.OrderCode}
               </p>
             </div>
           </div>
@@ -114,17 +111,23 @@ export default function PosCashPaymentModal({
 
         {/* Content */}
         <div className="p-5 short:p-4 space-y-4 short:space-y-3 overflow-y-auto">
-          {/* Số cần thanh toán */}
-          <div className="bg-[#fdf6ec] border border-[#f0dcc6] rounded-xl p-4 short:p-2.5 text-center">
-            <span className="text-xs text-slate-500 block mb-0.5">Khách cần thanh toán</span>
-            <span className="text-3xl font-bold font-mono text-slate-900">
-              {fmtPrice(finalAmount)} <span className="text-lg font-semibold text-slate-500">đ</span>
-            </span>
+          {/* Phải thu · tiền thừa — hai con số thu ngân cần đọc */}
+          <div className="grid grid-cols-2 gap-3 tabular-nums">
+            <div className="min-w-0 py-2">
+              <p className="text-sm text-slate-700">Phải thu</p>
+              <p className="text-[28px] leading-tight font-extrabold tracking-tight text-slate-900">{fmtVnd(finalAmount)} đ</p>
+            </div>
+            <div className={`min-w-0 rounded-xl px-3 py-2 ${cashChange > 0 ? 'bg-[#ffe7c7] text-[#6b3a10]' : 'bg-slate-100 text-slate-900'}`}>
+              <p className="text-sm">{cashReceived < finalAmount ? 'Khách đưa còn thiếu' : 'Trả lại khách'}</p>
+              <p className="text-[28px] leading-tight font-extrabold tracking-tight">
+                {fmtVnd(cashReceived < finalAmount ? finalAmount - cashReceived : cashChange)} đ
+              </p>
+            </div>
           </div>
 
           {/* Tiền khách đưa */}
           <div>
-            <label className="block text-xs text-slate-500 mb-1.5">Tiền khách đưa (VNĐ)</label>
+            <label className="block text-sm text-slate-700 mb-1.5">Khách đưa</label>
             <div className="relative">
               <input
                 type="number"
@@ -132,10 +135,10 @@ export default function PosCashPaymentModal({
                 step="1000"
                 value={cashReceived || ''}
                 onChange={(e) => setCashReceived(Number(e.target.value) || 0)}
-                className={`${tInput} w-full h-14 font-mono text-xl font-bold pr-12`}
+                className={`${tInput} w-full h-14 tabular-nums text-xl font-bold pr-12`}
                 placeholder="Nhập số tiền..."
               />
-              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">đ</span>
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-600 font-semibold text-sm">đ</span>
             </div>
           </div>
 
@@ -148,23 +151,15 @@ export default function PosCashPaymentModal({
                 onClick={() => setCashReceived(amt)}
                 className={`${tChip(cashReceived === amt)} min-h-12 px-2 text-base`}
               >
-                {amt === finalAmount ? 'Đúng số tiền' : `${fmtPrice(amt)} đ`}
+                {amt === finalAmount ? 'Đúng số tiền' : `${fmtVnd(amt)} đ`}
               </button>
             ))}
-          </div>
-
-          {/* Tiền thừa */}
-          <div className="px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-            <span className="text-sm text-slate-600">Tiền thối lại cho khách</span>
-            <span className={`text-xl font-bold font-mono ${cashChange > 0 ? 'text-[#a35f2c]' : 'text-slate-800'}`}>
-              {fmtPrice(cashChange)} đ
-            </span>
           </div>
 
           {/* Nút */}
           <div className="grid grid-cols-2 gap-2.5 pt-1">
             <button type="button" onClick={onClose} className={`${tBtnSecondary} min-h-14 text-base`}>
-              Huỷ bỏ
+              Quay lại
             </button>
             <button
               type="button"
@@ -177,7 +172,7 @@ export default function PosCashPaymentModal({
               ) : (
                 <Icon name="check" size={18} />
               )}
-              <span>Hoàn tất & In hóa đơn</span>
+              <span>Xong, in hóa đơn</span>
             </button>
           </div>
         </div>

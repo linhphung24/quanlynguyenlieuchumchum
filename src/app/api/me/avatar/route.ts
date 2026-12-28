@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authedUser } from '@/lib/serverAuth';
 import { imageSize, MAX_FILE_BYTES, saveUpload } from '@/lib/chat/files';
-import { setAvatar } from '@/services/profileService';
+import { setAvatar } from '@/lib/users/profileService';
 
 export const dynamic = 'force-dynamic';
 

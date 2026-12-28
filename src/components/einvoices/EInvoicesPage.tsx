@@ -3,21 +3,24 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import {
+  btnIcon,
   btnPrimary,
   btnSecondary,
-  Divider,
+  fieldCls,
   fmtMoney,
   Icon,
-  inputCls,
   Kpi,
   KpiGrid,
+  labelCls,
   Modal,
   pageCls,
   rowIconBtn,
   SearchInput,
   selectedRowCls,
   Spinner,
+  tableWrapCls,
   tdCls,
+  tfootCls,
   thCls,
   theadCls,
   toolbarCls,
@@ -28,16 +31,10 @@ import { EInvoice, einvoiceApi, invNumber, openInvoicePdf, SOURCE_LABEL, StatusB
 import { PreviewTable, ReplaceInvoiceModal } from './IssueEInvoiceModal';
 import ManualInvoiceModal from './ManualInvoiceModal';
 import EInvoiceSettingsModal from './EInvoiceSettingsModal';
-import DateInput from '@/components/shared/DateInput';
+import { PeriodPicker, usePeriod } from '@/components/shared/period';
+import { FilterMenu } from '@/components/shared/controls';
 
 const fmtDateTime = (s: string | null) => (s ? new Date(s).toLocaleString('vi-VN', { hour12: false, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
-
-function monthRange(offset = 0) {
-  const now = new Date();
-  const from = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-  const to = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0);
-  return { from: toLocalDateStr(from), to: toLocalDateStr(to) };
-}
 
 function DetailModal({ inv, onClose, onAction }: { inv: EInvoice; onClose: () => void; onAction: (a: 'view' | 'retry' | 'replace') => void }) {
   const { hasPermission } = useApp();
@@ -53,8 +50,8 @@ function DetailModal({ inv, onClose, onAction }: { inv: EInvoice; onClose: () =>
   const row = (label: string, value: React.ReactNode) =>
     value ? (
       <div className="flex gap-3">
-        <span className="w-32 shrink-0 text-slate-500">{label}</span>
-        <span className="text-slate-800 min-w-0 break-words">{value}</span>
+        <span className="w-28 sm:w-32 shrink-0 text-slate-600">{label}</span>
+        <span className="min-w-0 break-words">{value}</span>
       </div>
     ) : null;
 
@@ -87,7 +84,7 @@ function DetailModal({ inv, onClose, onAction }: { inv: EInvoice; onClose: () =>
         </>
       }
     >
-      <div className="p-5 space-y-4 text-xs">
+      <div className="p-5 space-y-4 text-[13px]">
         <div className="space-y-1.5">
           {row('Trạng thái', <StatusBadge inv={inv} />)}
           {inv.Status === 'error' && row('Lỗi', <span className="text-rose-700">{`${inv.ErrorMessage || ''}${inv.ErrorCode ? ` (${inv.ErrorCode})` : ''}`}</span>)}
@@ -99,10 +96,10 @@ function DetailModal({ inv, onClose, onAction }: { inv: EInvoice; onClose: () =>
           {row('Người mua', inv.BuyerFullName)}
           {row('Điện thoại', inv.BuyerPhone)}
           {row('Email', inv.BuyerEmail)}
-          {inv.ReplacesId && row('Thay thế cho', `Hóa đơn #${inv.ReplacesId}${inv.ReplaceNote ? ` — ${inv.ReplaceNote}` : ''}`)}
+          {inv.ReplacesId && row('Thay thế cho', `Hóa đơn #${inv.ReplacesId}${inv.ReplaceNote ? `, ${inv.ReplaceNote}` : ''}`)}
           {inv.ReplacedById && row('Bị thay thế bởi', `Hóa đơn #${inv.ReplacedById}`)}
           {row('Người lập', `${inv.CreatedBy} · ${fmtDateTime(inv.CreatedAt)}`)}
-          {inv.IsSandbox && row('Môi trường', <span className="text-[#a35f2c]">Sandbox MISA — không gửi cơ quan thuế</span>)}
+          {inv.IsSandbox && row('Môi trường', <span className="text-[#a35f2c]">Bản thử của MISA, không gửi cơ quan thuế</span>)}
         </div>
         {preview && <PreviewTable preview={preview} vatRate={Number(inv.VatRate)} />}
       </div>
@@ -113,7 +110,8 @@ function DetailModal({ inv, onClose, onAction }: { inv: EInvoice; onClose: () =>
 export default function EInvoicesPage() {
   const { toast, hasPermission } = useApp();
   const canCreate = hasPermission('Menu_EInvoices', 'create');
-  const [range, setRange] = useState(monthRange(0));
+  const period = usePeriod('this_month');
+  const { from, to } = period;
   const [status, setStatus] = useState('all');
   const [source, setSource] = useState('all');
   const [search, setSearch] = useState('');
@@ -134,7 +132,7 @@ export default function EInvoicesPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const qs = new URLSearchParams({ from: range.from, to: range.to, status, sourceType: source, search: search.trim() });
+      const qs = new URLSearchParams({ from, to, status, sourceType: source, search: search.trim() });
       const d = await einvoiceApi<{ invoices: EInvoice[] }>(`/api/einvoices?${qs}`);
       setRows(d.invoices);
     } catch (e) {
@@ -142,7 +140,7 @@ export default function EInvoicesPage() {
     } finally {
       setLoading(false);
     }
-  }, [range, status, source, search, toast]);
+  }, [from, to, status, source, search, toast]);
 
   useEffect(() => {
     loadSettings();
@@ -191,161 +189,164 @@ export default function EInvoicesPage() {
   return (
     <div className={pageCls}>
       <div className={toolbarCls}>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {canCreate && (
-            <button className={btnPrimary} onClick={() => setManual(true)} disabled={!settings?.enabled} title={settings?.enabled ? '' : 'Chưa bật hóa đơn điện tử'}>
+            <button className={btnPrimary} onClick={() => setManual(true)} disabled={!settings?.enabled}>
               <Icon name="plus" /> Lập hóa đơn
             </button>
           )}
           <button className={btnSecondary} onClick={() => setSettingsOpen(true)}>
             <Icon name="settings" /> Cấu hình
           </button>
-          <button className={btnSecondary} onClick={load} title="Tải lại">
+          <button className={btnIcon} onClick={load} title="Nạp lại" aria-label="Nạp lại">
             <Icon name="refresh" />
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            className={inputCls}
-            value=""
-            onChange={(e) => {
-              const v = e.target.value;
-              if (v === 'this') setRange(monthRange(0));
-              if (v === 'prev') setRange(monthRange(-1));
-              if (v === 'today') setRange({ from: toLocalDateStr(new Date()), to: toLocalDateStr(new Date()) });
+          <PeriodPicker period={period} />
+          <FilterMenu
+            count={(source !== 'all' ? 1 : 0) + (status !== 'all' ? 1 : 0)}
+            onClear={() => {
+              setSource('all');
+              setStatus('all');
             }}
           >
-            <option value="">Chọn nhanh kỳ...</option>
-            <option value="today">Hôm nay</option>
-            <option value="this">Tháng này</option>
-            <option value="prev">Tháng trước</option>
-          </select>
-          <DateInput className={inputCls} value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} />
-          <span className="text-slate-400">–</span>
-          <DateInput className={inputCls} value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} />
-          <Divider />
-          <select className={inputCls} value={source} onChange={(e) => setSource(e.target.value)}>
-            <option value="all">Mọi nguồn</option>
-            <option value="pos">POS</option>
-            <option value="chat">Đơn chat</option>
-            <option value="manual">Lập tay</option>
-          </select>
-          <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="all">Mọi trạng thái</option>
-            <option value="published">Đã phát hành</option>
-            <option value="error">Lỗi</option>
-            <option value="pending">Chờ phát hành</option>
-            <option value="replaced">Đã bị thay thế</option>
-          </select>
-          <SearchInput value={search} onChange={setSearch} placeholder="Số HĐ, mã đơn, người mua, MST..." />
+            <div>
+              <label className={labelCls}>Nguồn</label>
+              <select className={fieldCls} value={source} onChange={(e) => setSource(e.target.value)}>
+                <option value="all">Tất cả</option>
+                <option value="pos">Bán tại quầy</option>
+                <option value="chat">Đơn chat</option>
+                <option value="manual">Lập tay</option>
+              </select>
+            </div>
+            <div>
+              <label className={labelCls}>Trạng thái</label>
+              <select className={fieldCls} value={status} onChange={(e) => setStatus(e.target.value)}>
+                <option value="all">Tất cả</option>
+                <option value="published">Đã phát hành</option>
+                <option value="error">Lỗi</option>
+                <option value="pending">Chờ phát hành</option>
+                <option value="replaced">Đã bị thay thế</option>
+              </select>
+            </div>
+          </FilterMenu>
+          <SearchInput value={search} onChange={setSearch} placeholder="Số hóa đơn, mã đơn, MST" className="w-56" />
         </div>
       </div>
 
       {settings && !settings.enabled && (
-        <div className="px-4 py-2 bg-[#fdf6ec] border-b border-[#ecd5bb] text-xs text-[#a35f2c]">
-          Hóa đơn điện tử đang TẮT — POS chưa tự xuất hóa đơn. Bấm Cấu hình để chọn ký hiệu và bật.
+        <div className="mx-4 md:mx-5 mb-3 px-4 py-2.5 rounded-xl bg-[#ffe7c7] text-[#6b3a10] text-[13px]">
+          Hóa đơn điện tử đang tắt, bán tại quầy chưa tự xuất hóa đơn. Bấm Cấu hình để chọn ký hiệu và bật.
         </div>
       )}
 
-      <KpiGrid cols={5}>
-        <Kpi label="Hóa đơn đã phát hành" value={stats.count} />
-        <Kpi label="Doanh thu chưa thuế" value={fmtMoney(stats.net)} />
-        <Kpi label="Thuế GTGT" value={fmtMoney(stats.vat)} />
-        <Kpi label="Tổng tiền thanh toán" value={fmtMoney(stats.total)} />
+      <KpiGrid cols={4}>
+        <Kpi label="Tổng tiền hóa đơn" value={`${fmtMoney(stats.total)} ₫`} hint={`${stats.count} hóa đơn đã phát hành`} />
+        <Kpi label="Chưa thuế" value={`${fmtMoney(stats.net)} ₫`} hint={period.label} />
+        <Kpi label="Thuế GTGT" value={`${fmtMoney(stats.vat)} ₫`} hint={period.label} />
         <Kpi
           label="Hóa đơn lỗi"
           value={stats.errors}
-          tone={stats.errors ? 'text-rose-700' : 'text-slate-900'}
+          hint={status === 'error' ? 'Đang lọc, bấm để bỏ lọc' : 'Bấm để xem'}
+          variant={stats.errors ? 'danger' : 'plain'}
           active={status === 'error'}
           onClick={() => setStatus(status === 'error' ? 'all' : 'error')}
-          hint="Bấm để lọc"
         />
       </KpiGrid>
 
-      <div className="flex-1 overflow-auto">
-        <table className="w-full text-xs">
+      <div className={tableWrapCls}>
+        <table className="w-full text-[13px] text-left">
           <thead className={theadCls}>
             <tr>
-              <th className={`${thCls} text-left`}>Ngày</th>
-              <th className={`${thCls} text-left`}>Ký hiệu · Số</th>
-              <th className={`${thCls} text-left`}>Nguồn</th>
-              <th className={`${thCls} text-left`}>Người mua</th>
-              <th className={`${thCls} text-right`}>Chưa thuế</th>
-              <th className={`${thCls} text-right`}>Thuế GTGT</th>
-              <th className={`${thCls} text-right`}>Tổng tiền</th>
-              <th className={`${thCls} text-left`}>Trạng thái</th>
-              <th className={thCls} />
+              <th className={`${thCls} w-28 hidden md:table-cell`}>Ngày</th>
+              <th className={`${thCls} md:w-48`}>Số hóa đơn</th>
+              <th className={`${thCls} hidden md:table-cell`}>Người mua</th>
+              <th className={`${thCls} w-32 text-right hidden xl:table-cell`}>Chưa thuế</th>
+              <th className={`${thCls} w-28 text-right hidden xl:table-cell`}>Thuế GTGT</th>
+              <th className={`${thCls} w-32 text-right`}>Tổng tiền</th>
+              <th className={`${thCls} w-36 hidden md:table-cell`}>Trạng thái</th>
+              <th className={`${thCls} w-20 hidden md:table-cell`}>
+                <span className="sr-only">Thao tác</span>
+              </th>
             </tr>
           </thead>
-          <tbody className="bg-white">
-            {loading && !rows.length ? (
+          <tbody className="divide-y divide-slate-100">
+            {!rows.length ? (
               <tr>
-                <td colSpan={9} className="py-10">
-                  <Spinner />
-                </td>
-              </tr>
-            ) : !rows.length ? (
-              <tr>
-                <td colSpan={9} className="py-10 text-center text-slate-400">
-                  Chưa có hóa đơn nào trong kỳ.
+                <td colSpan={8} className="py-12 text-center text-slate-600">
+                  {loading ? <Spinner /> : 'Không có hóa đơn nào khớp bộ lọc.'}
                 </td>
               </tr>
             ) : (
-              rows.map((r) => (
-                <tr
-                  key={r.Id}
-                  className={`border-b border-slate-100 cursor-pointer hover:bg-slate-50 ${selected?.Id === r.Id ? selectedRowCls : ''} ${r.Status === 'replaced' ? 'text-slate-400' : ''}`}
-                  onClick={() => setSelected(r)}
-                >
-                  <td className={tdCls}>
-                    <div>{r.InvDate ? fmtDate(String(r.InvDate).slice(0, 10)) : fmtDate(toLocalDateStr(new Date(r.CreatedAt)))}</div>
-                    <div className="text-[10px] text-slate-400">{fmtDateTime(r.CreatedAt).split(' ')[1]}</div>
-                  </td>
-                  <td className={`${tdCls} font-mono`}>
-                    {invNumber(r)}
-                    {r.ReplacesId ? <div className="text-[10px] text-slate-400 font-sans">thay thế #{r.ReplacesId}</div> : null}
-                  </td>
-                  <td className={tdCls}>
-                    <div>{SOURCE_LABEL[r.SourceType]}</div>
-                    <div className="text-[10px] text-slate-400">{r.SourceCode}</div>
-                  </td>
-                  <td className={tdCls}>
-                    <div className="max-w-[260px] truncate">{r.BuyerLegalName || r.BuyerFullName || 'Khách lẻ'}</div>
-                    {r.BuyerTaxCode && <div className="text-[10px] text-slate-400">MST {r.BuyerTaxCode}</div>}
-                  </td>
-                  <td className={`${tdCls} text-right font-mono`}>{fmtMoney(r.AmountWithoutVat)}</td>
-                  <td className={`${tdCls} text-right font-mono`}>{fmtMoney(r.VatAmount)}</td>
-                  <td className={`${tdCls} text-right font-mono font-semibold`}>{fmtMoney(r.TotalAmount)}</td>
-                  <td className={tdCls}>
-                    <StatusBadge inv={r} />
-                    {r.IsSandbox && <div className="text-[10px] text-[#a35f2c]">sandbox</div>}
-                  </td>
-                  <td className={`${tdCls} text-right whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
-                    {r.TransactionID && (
-                      <button className={rowIconBtn} title="Xem hóa đơn (PDF)" onClick={() => act(r, 'view')}>
-                        <Icon name="eye" />
-                      </button>
-                    )}
-                    {canCreate && r.Status === 'error' && (
-                      <button className={rowIconBtn} title="Phát hành lại" onClick={() => act(r, 'retry')}>
-                        <Icon name="refresh" />
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))
+              rows.map((r) => {
+                const day = r.InvDate ? fmtDate(String(r.InvDate).slice(0, 10)) : fmtDate(toLocalDateStr(new Date(r.CreatedAt)));
+                const who = r.BuyerLegalName || r.BuyerFullName || 'Khách lẻ';
+                return (
+                  <tr
+                    key={r.Id}
+                    className={`cursor-pointer align-top hover:bg-slate-50 ${selected?.Id === r.Id ? selectedRowCls : ''} ${r.Status === 'replaced' ? 'text-slate-500' : ''}`}
+                    onClick={() => setSelected(r)}
+                  >
+                    <td className={`${tdCls} hidden md:table-cell tabular-nums`}>
+                      {day}
+                      <span className="block text-xs text-slate-600">{fmtDateTime(r.CreatedAt).split(' ')[0]}</span>
+                    </td>
+                    <td className={tdCls}>
+                      <span className="font-semibold tabular-nums">{r.InvNo ? invNumber(r) : 'Chưa có số'}</span>
+                      <span className="block text-xs text-slate-600">
+                        {SOURCE_LABEL[r.SourceType]}
+                        {r.SourceCode ? ` · ${r.SourceCode}` : ''}
+                      </span>
+                      {r.ReplacesId ? <span className="block text-xs text-slate-600">Thay thế hóa đơn #{r.ReplacesId}</span> : null}
+                      <span className="block md:hidden text-xs text-slate-600">
+                        {day} · {who}
+                      </span>
+                    </td>
+                    <td className={`${tdCls} hidden md:table-cell max-w-[20rem]`}>
+                      <span className="block truncate">{who}</span>
+                      {r.BuyerTaxCode && <span className="block text-xs text-slate-600">MST {r.BuyerTaxCode}</span>}
+                    </td>
+                    <td className={`${tdCls} hidden xl:table-cell text-right tabular-nums`}>{fmtMoney(r.AmountWithoutVat)}</td>
+                    <td className={`${tdCls} hidden xl:table-cell text-right tabular-nums`}>{fmtMoney(r.VatAmount)}</td>
+                    <td className={`${tdCls} text-right tabular-nums font-semibold`}>
+                      {fmtMoney(r.TotalAmount)}
+                      <span className="block md:hidden mt-1">
+                        <StatusBadge inv={r} />
+                      </span>
+                    </td>
+                    <td className={`${tdCls} hidden md:table-cell`}>
+                      <StatusBadge inv={r} />
+                      {r.IsSandbox && <span className="block text-xs text-slate-600 mt-0.5">Bản thử MISA</span>}
+                    </td>
+                    <td className="px-3 py-1.5 hidden md:table-cell text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      {r.TransactionID && (
+                        <button className={rowIconBtn} title="Xem hóa đơn (PDF)" aria-label="Xem hóa đơn (PDF)" onClick={() => act(r, 'view')}>
+                          <Icon name="eye" size={16} />
+                        </button>
+                      )}
+                      {canCreate && r.Status === 'error' && (
+                        <button className={rowIconBtn} title="Phát hành lại" aria-label="Phát hành lại" onClick={() => act(r, 'retry')}>
+                          <Icon name="refresh" size={16} />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
           {rows.length > 0 && (
-            <tfoot className="sticky bottom-0 bg-slate-50 border-t border-slate-200 font-semibold">
-              <tr>
-                <td className={tdCls} colSpan={4}>
-                  Cộng hóa đơn đã phát hành ({stats.count})
+            <tfoot className={tfootCls}>
+              <tr className="font-semibold">
+                <td className={`${tdCls} md:hidden`}>{stats.count} đã phát hành</td>
+                <td className={`${tdCls} hidden md:table-cell`} colSpan={3}>
+                  {stats.count} hóa đơn đã phát hành
                 </td>
-                <td className={`${tdCls} text-right font-mono`}>{fmtMoney(stats.net)}</td>
-                <td className={`${tdCls} text-right font-mono`}>{fmtMoney(stats.vat)}</td>
-                <td className={`${tdCls} text-right font-mono`}>{fmtMoney(stats.total)}</td>
-                <td colSpan={2} />
+                <td className={`${tdCls} hidden xl:table-cell text-right tabular-nums`}>{fmtMoney(stats.net)}</td>
+                <td className={`${tdCls} hidden xl:table-cell text-right tabular-nums`}>{fmtMoney(stats.vat)}</td>
+                <td className={`${tdCls} text-right tabular-nums`}>{fmtMoney(stats.total)}</td>
+                <td colSpan={2} className="hidden md:table-cell" />
               </tr>
             </tfoot>
           )}

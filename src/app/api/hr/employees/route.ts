@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRights, requirePermission } from '@/lib/serverAuth';
-import { createEmployee, renameEmployeeAccount, listEmployees, listLocations, listShifts, listStatusHistory, saveEmployee, setEmployeeStatus, setNotStaff, stripSalary } from '@/lib/hr/config';
+import { createEmployee, getEmployee, renameEmployeeAccount, listEmployees, listLocations, listShifts, listStatusHistory, saveEmployee, setEmployeeStatus, setNotStaff, stripSalary } from '@/lib/hr/config';
+import { isPayUnlocked, payJson, payLockedResponse, requirePay } from '@/lib/hr/payLock';
 import { leaveBalance } from '@/lib/hr/requests';
 import { vnDateStr } from '@/lib/hr/time';
 
@@ -8,12 +9,19 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Nhân viên: GET (xem `Menu_HR`) kèm ca + địa điểm; lương chỉ trả cho người có quyền xem `Menu_Payroll`.
+ * Lương còn phải mở khoá bằng mật khẩu (payLock) — chưa mở thì danh sách không có trường Salary; ?salary=<userId> → lương 1 người.
  * ?leave=<userId> → phép năm; ?history=<userId> → lịch sử vào làm / nghỉ việc.
  */
 export async function GET(req: NextRequest) {
   const a = await requirePermission(req, 'Menu_HR', 'view');
   if (a instanceof NextResponse) return a;
   try {
+    const salaryOf = Number(req.nextUrl.searchParams.get('salary'));
+    if (salaryOf) {
+      const p = await requirePay(req, 'view');
+      if (p instanceof NextResponse) return p;
+      return payJson(req, a.userId, { salary: (await getEmployee(salaryOf))?.Salary || null });
+    }
     const historyOf = Number(req.nextUrl.searchParams.get('history'));
     if (historyOf) return NextResponse.json({ history: await listStatusHistory(historyOf) });
     const leaveOf = Number(req.nextUrl.searchParams.get('leave'));
@@ -21,7 +29,7 @@ export async function GET(req: NextRequest) {
     const pay = await getRights(req, 'Menu_Payroll');
     const [employees, shifts, locations] = await Promise.all([listEmployees(), listShifts(), listLocations()]);
     return NextResponse.json({
-      employees: pay.view ? employees : employees.map(stripSalary),
+      employees: pay.view && isPayUnlocked(req) ? employees : employees.map(stripSalary),
       shifts,
       locations,
       canSalary: pay.edit,
@@ -42,6 +50,7 @@ export async function PUT(req: NextRequest) {
     const userId = Number(body?.UserId);
     if (!userId) return NextResponse.json({ error: 'Thiếu UserId' }, { status: 400 });
     const pay = await getRights(req, 'Menu_Payroll');
+    if (body?.Salary && pay.edit && !isPayUnlocked(req)) return payLockedResponse();
     if (body?.FullName !== undefined || body?.Username !== undefined) {
       await renameEmployeeAccount(userId, { FullName: body.FullName, Username: body.Username }, a.user, {
         canUsername: (await getRights(req, 'Menu_Users')).edit,
@@ -49,7 +58,7 @@ export async function PUT(req: NextRequest) {
       });
     }
     const emp = await saveEmployee(userId, body, a.user, { canSalary: pay.edit });
-    return NextResponse.json({ employee: pay.view ? emp : stripSalary(emp) });
+    return NextResponse.json({ employee: pay.view && isPayUnlocked(req) ? emp : stripSalary(emp) });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message }, { status: e?.status || 500 });
   }
@@ -64,8 +73,9 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const pay = await getRights(req, 'Menu_Payroll');
+    if (body?.Salary && pay.edit && !isPayUnlocked(req)) return payLockedResponse();
     const emp = await createEmployee(body, a.user, { canSalary: pay.edit, actorRole: a.role });
-    return NextResponse.json({ employee: pay.view ? emp : stripSalary(emp) });
+    return NextResponse.json({ employee: pay.view && isPayUnlocked(req) ? emp : stripSalary(emp) });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message }, { status: e?.status || 500 });
   }
@@ -88,7 +98,7 @@ export async function PATCH(req: NextRequest) {
     if (!userId) return NextResponse.json({ error: 'Thiếu UserId' }, { status: 400 });
     const emp = await setEmployeeStatus(userId, body, a.user);
     const pay = await getRights(req, 'Menu_Payroll');
-    return NextResponse.json({ employee: pay.view ? emp : stripSalary(emp), history: await listStatusHistory(userId) });
+    return NextResponse.json({ employee: pay.view && isPayUnlocked(req) ? emp : stripSalary(emp), history: await listStatusHistory(userId) });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message }, { status: e?.status || 500 });
   }

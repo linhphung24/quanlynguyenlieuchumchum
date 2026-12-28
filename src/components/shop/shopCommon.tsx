@@ -275,7 +275,7 @@ export function TransferPanel({
       </div>
       {pay.paidAmount > 0 && (
         <p className="mt-2 text-sm text-[#8a5a1a]">
-          Đã nhận {vnd(pay.paidAmount)} — vui lòng chuyển thêm {vnd(pay.due)} với cùng nội dung.
+          Đã nhận {vnd(pay.paidAmount)}. Vui lòng chuyển thêm {vnd(pay.due)} với cùng nội dung.
         </p>
       )}
       {t ? (

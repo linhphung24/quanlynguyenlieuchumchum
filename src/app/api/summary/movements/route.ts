@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getPeriodMovements } from '@/services/summaryReportService';
+import { getPeriodMovements } from '@/lib/services/summaryReportService';
 
 // Phát sinh nhập/xuất chi tiết từng dòng phiếu trong tháng (dùng cho Excel NXT chi tiết)
 export async function GET(req: NextRequest) {

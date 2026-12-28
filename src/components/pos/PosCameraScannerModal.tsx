@@ -130,7 +130,7 @@ export default function PosCameraScannerModal({ isOpen, onClose, onScan }: Props
             </span>
             <div className="min-w-0">
               <h3 className="text-sm font-semibold text-slate-900">Quét mã vạch bằng camera</h3>
-              <p className="text-[11px] text-slate-500">Hướng camera về phía mã vạch của sản phẩm</p>
+              <p className="text-xs text-slate-500">Hướng camera về phía mã vạch của sản phẩm</p>
             </div>
           </div>
           <button type="button" onClick={onClose} title="Đóng" className={`${tIconBtn} text-slate-500 hover:bg-slate-100`}>
@@ -144,7 +144,7 @@ export default function PosCameraScannerModal({ isOpen, onClose, onScan }: Props
             <div className="p-6 text-center text-rose-200 text-xs space-y-2 flex flex-col items-center">
               <Icon name="alert" size={28} />
               <p className="font-semibold">{errorMsg}</p>
-              <p className="text-slate-400 text-[11px]">Bạn vẫn có thể dùng máy quét mã vạch USB hoặc gõ mã bên dưới.</p>
+              <p className="text-slate-400 text-xs">Bạn vẫn có thể dùng máy quét mã vạch USB hoặc gõ mã bên dưới.</p>
             </div>
           ) : (
             <>
@@ -161,7 +161,7 @@ export default function PosCameraScannerModal({ isOpen, onClose, onScan }: Props
                 </div>
               </div>
 
-              <div className="absolute bottom-2 text-center text-[11px] text-white/85 bg-black/60 px-3 py-1 rounded-full">
+              <div className="absolute bottom-2 text-center text-xs text-white/85 bg-black/60 px-3 py-1 rounded-full">
                 Căn chỉnh mã vạch vào giữa khung ngắm
               </div>
             </>
@@ -178,7 +178,7 @@ export default function PosCameraScannerModal({ isOpen, onClose, onScan }: Props
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value)}
               placeholder="Nhập mã vạch hoặc mã bánh..."
-              className={`${tInput} flex-1 min-w-0 font-mono`}
+              className={`${tInput} flex-1 min-w-0 tabular-nums`}
             />
             <button type="submit" className={tBtnPrimary}>
               Thêm

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
-import {
+import { btnIcon, 
   Badge,
   BadgeTone,
   Icon,
@@ -30,6 +30,7 @@ import { fmtDate } from '@/lib/utils';
 import { HrRequest, REQUEST_STATUS_LABELS, REQUEST_TYPE_LABELS, RequestStatus, RequestType, addDaysStr, localDate } from './hrTypes';
 import DateInput from '@/components/shared/DateInput';
 import HrCreateRequestModal from './HrCreateRequestModal';
+import { HrZaloIntakeModal } from './HrZaloIntake';
 
 const STATUS_TONE: Record<RequestStatus, BadgeTone> = {
   pending: 'amber',
@@ -71,6 +72,8 @@ export default function HrRequestsPage() {
   const [list, setList] = useState<HrRequest[] | null>(null);
   const [canEdit, setCanEdit] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [zaloCount, setZaloCount] = useState(0);
+  const [showZalo, setShowZalo] = useState(false);
   const [deciding, setDeciding] = useState<{
     r: HrRequest;
     action: 'approve' | 'reject' | 'cancel';
@@ -78,6 +81,9 @@ export default function HrRequestsPage() {
 
   const load = useCallback(async () => {
     setList(null);
+    api<{ count: number }>('/api/hr/zalo-intake?count=1')
+      .then((r) => setZaloCount(r.count))
+      .catch(() => {});
     try {
       const r = await api<{ requests: HrRequest[]; canEdit: boolean }>(`/api/hr/requests?scope=all&from=${from}&to=${to}`);
       setList(r.requests);
@@ -103,14 +109,14 @@ export default function HrRequestsPage() {
   return (
     <div className={pageCls}>
       <div className={toolbarCls}>
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex items-center gap-2 flex-wrap">
           {canEdit && (
             <button className={btnPrimary} onClick={() => setCreating(true)}>
               <Icon name="plus" /> Tạo đơn hộ
             </button>
           )}
           <DateInput className={inputCls} value={from} onChange={(e) => setFrom(e.target.value)} />
-          <span className="text-slate-400">→</span>
+          <span className="text-[13px] text-slate-500">đến</span>
           <DateInput className={inputCls} value={to} onChange={(e) => setTo(e.target.value)} />
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -123,8 +129,8 @@ export default function HrRequestsPage() {
             ))}
           </select>
           <SearchInput value={q} onChange={setQ} placeholder="Tìm nhân viên, lý do" />
-          <button className={btnSecondary} onClick={load}>
-            <Icon name="refresh" /> Nạp lại
+          <button className={btnIcon} onClick={load} title="Nạp lại" aria-label="Nạp lại">
+            <Icon name="refresh" />
           </button>
         </div>
       </div>
@@ -140,17 +146,21 @@ export default function HrRequestsPage() {
           />
         ))}
       </KpiGrid>
-      <p className="px-4 py-1.5 text-[11px] text-slate-500 bg-white border-b border-slate-100">
-        Nhân viên gửi đơn trên app; quản lý tạo đơn hộ bằng nút &quot;Tạo đơn hộ&quot;. Trưởng tổ duyệt được đơn của thành viên tổ trên app (nếu bật ở Quy định). Duyệt &quot;Quên chấm công&quot; sẽ tự thêm lượt
-        chấm, &quot;Đổi ca&quot; tự xếp lại ca ngày đó.
-      </p>
+      {zaloCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-[#ffe7c7] text-[#6b3a10] text-[13px]">
+          <span>{zaloCount} tin xin phép trong nhóm Zalo chưa tạo được đơn, cần bạn xem.</span>
+          <button className={btnSecondary} onClick={() => setShowZalo(true)}>
+            Xem tin
+          </button>
+        </div>
+      )}
       <div className="flex-1 overflow-auto bg-white">
         {!list ? (
           <div className="p-8">
             <Spinner />
           </div>
         ) : (
-          <table className="w-full text-xs">
+          <table className="w-full min-w-[56rem] text-[13px]">
             <thead className={theadCls}>
               <tr className="text-left">
                 <th className={thCls}>Gửi lúc</th>
@@ -165,8 +175,9 @@ export default function HrRequestsPage() {
             <tbody className="divide-y divide-slate-100">
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-slate-400">
-                    Không có đơn nào.
+                  <td colSpan={7} className="px-4 py-12 text-center text-slate-500">
+                    {status === 'pending' ? 'Không còn đơn nào chờ duyệt.' : 'Không có đơn nào trong khoảng ngày này.'}
+                    <p className="text-xs mt-1">Nhân viên gửi đơn trên app; quản lý tạo hộ bằng nút Tạo đơn hộ. Duyệt đơn quên chấm công sẽ tự thêm lượt chấm, đổi ca sẽ tự xếp lại ca.</p>
                   </td>
                 </tr>
               )}
@@ -185,11 +196,11 @@ export default function HrRequestsPage() {
                   <td className={tdCls}>{describeRequest(r)}</td>
                   <td className={`${tdCls} max-w-[260px]`}>
                     {r.Reason}
-                    {r.CreatedBy && <div className="text-[10px] text-slate-400 mt-0.5">Tạo hộ bởi {r.CreatedBy}</div>}
+                    {r.CreatedBy && <div className="text-xs text-slate-500 mt-0.5">{r.CreatedBy === 'Bot Zalo' ? 'Bot tạo từ tin nhóm Zalo' : `Tạo hộ bởi ${r.CreatedBy}`}</div>}
                     {!!r.Attachments?.length && (
                       <div className="flex gap-1 mt-1">
                         {r.Attachments.map((u) => (
-                          <a key={u} href={u} target="_blank" rel="noreferrer" className="text-[11px] text-[#c8773a] underline">
+                          <a key={u} href={u} target="_blank" rel="noreferrer" className="text-xs text-[#c8773a] underline">
                             Ảnh
                           </a>
                         ))}
@@ -199,7 +210,7 @@ export default function HrRequestsPage() {
                   <td className={tdCls}>
                     <Badge tone={STATUS_TONE[r.Status]}>{REQUEST_STATUS_LABELS[r.Status]}</Badge>
                     {r.DecidedBy && (
-                      <div className="text-[10px] text-slate-400 mt-0.5">
+                      <div className="text-xs text-slate-500 mt-0.5">
                         {r.DecidedBy}
                         {r.DecisionNote ? ` · ${r.DecisionNote}` : ''}
                       </div>
@@ -207,14 +218,14 @@ export default function HrRequestsPage() {
                   </td>
                   <td className={`${tdCls} text-right whitespace-nowrap`}>
                     {r.Status === 'pending' && (
-                      <>
-                        <button className={rowIconBtn} title="Duyệt" onClick={() => setDeciding({ r, action: 'approve' })}>
-                          <Icon name="check" />
+                      <div className="flex justify-end gap-2">
+                        <button className={`${btnPrimary} !px-3`} onClick={() => setDeciding({ r, action: 'approve' })}>
+                          Duyệt
                         </button>
-                        <button className={rowIconBtnDanger} title="Từ chối" onClick={() => setDeciding({ r, action: 'reject' })}>
-                          <Icon name="x" />
+                        <button className={`${btnDanger} !px-3`} onClick={() => setDeciding({ r, action: 'reject' })}>
+                          Từ chối
                         </button>
-                      </>
+                      </div>
                     )}
                     {r.Status === 'approved' && canEdit && (
                       <button className={rowIconBtnDanger} title="Huỷ đơn đã duyệt" onClick={() => setDeciding({ r, action: 'cancel' })}>
@@ -228,6 +239,7 @@ export default function HrRequestsPage() {
           </table>
         )}
       </div>
+      {showZalo && <HrZaloIntakeModal canEdit={canEdit} onClose={() => setShowZalo(false)} onChanged={load} />}
       {creating && (
         <HrCreateRequestModal
           onClose={() => setCreating(false)}
@@ -291,7 +303,7 @@ function DecideModal({ r, action, onClose, onDone }: { r: HrRequest; action: 'ap
       }
     >
       <div className="p-5">
-        <div className="space-y-3 text-xs">
+        <div className="space-y-3 text-[13px]">
           <p>{describeRequest(r)}</p>
           <p className="text-slate-500">Lý do: {r.Reason}</p>
           {!!r.Attachments?.length && (

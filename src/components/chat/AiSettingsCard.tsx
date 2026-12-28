@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { btnPrimary, btnSecondary } from '@/components/shared/ui';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from './chatClient';
 
@@ -64,7 +65,7 @@ const FEATURE_LABELS: Record<string, string> = {
 };
 
 const inputCls =
-  'w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-400';
+  'w-full min-h-9 px-3 py-2 rounded-lg border border-[#ddd0c1] bg-white text-base md:text-[13px] text-[#1a0f07] placeholder-[#7a6656] focus:outline-none focus:border-[#c8773a] focus:ring-2 focus:ring-[#c8773a]/20';
 const usd = (n: number) => '$' + (n < 0.01 && n > 0 ? n.toFixed(4) : n.toFixed(2));
 
 const SHOP_INFO_SAMPLE = `- Bánh sinh nhật đặt trước tối thiểu 4 tiếng, cọc 50% qua chuyển khoản
@@ -169,21 +170,21 @@ export default function AiSettingsCard() {
   const monthCost = usage.reduce((a, r) => a + r.cost, 0);
 
   return (
-    <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+    <section className="bg-white rounded-2xl p-5 space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold text-slate-800">Trợ lý AI</h3>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <h3 className="text-base font-extrabold text-[#1a0f07]">Trợ lý AI</h3>
+          <p className="text-xs text-slate-500 mt-0.5">
             Gợi ý trả lời, điền đơn, đọc đơn dán, gợi ý gán sản phẩm, bản tin sáng. AI chỉ soạn nháp — nhân viên luôn xem, sửa rồi mới gửi / lưu.
           </p>
         </div>
-        <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 shrink-0">
+        <label className="flex items-center gap-2 text-[13px] font-semibold text-slate-700 shrink-0">
           <input type="checkbox" checked={s.enabled} onChange={(e) => set('enabled', e.target.checked)} />
           Bật
         </label>
       </div>
 
-      <div className="grid md:grid-cols-3 gap-3 text-[11px] text-slate-500">
+      <div className="grid md:grid-cols-3 gap-3 text-xs text-slate-500">
         <label>
           Nhà cung cấp
           <select className={inputCls + ' mt-1'} value={s.provider} onChange={(e) => changeProvider(e.target.value as Provider)}>
@@ -217,13 +218,13 @@ export default function AiSettingsCard() {
         )}
       </div>
       {s.provider === 'deepseek' && (
-        <p className="text-[11px] text-slate-500">
+        <p className="text-xs text-slate-500">
           Lấy khoá ở platform.deepseek.com → API keys (nạp tiền trước). Dữ liệu hội thoại được xử lý trên máy chủ DeepSeek (Trung Quốc) — SĐT trong
           hội thoại được che trước khi gửi.
         </p>
       )}
 
-      <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-700">
+      <div className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-slate-700">
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={s.chatSuggest} onChange={(e) => set('chatSuggest', e.target.checked)} />
           Nút “AI” gợi ý trả lời ở ô soạn tin
@@ -255,12 +256,12 @@ export default function AiSettingsCard() {
       </div>
 
       <div className="rounded-xl border border-slate-200 p-3 space-y-2">
-        <div className="text-xs font-semibold text-slate-700">Model đọc ảnh (hóa đơn nhà cung cấp)</div>
-        <p className="text-[11px] text-slate-500">
+        <div className="text-[13px] font-semibold text-slate-700">Model đọc ảnh (hóa đơn nhà cung cấp)</div>
+        <p className="text-xs text-slate-500">
           DeepSeek không đọc được ảnh. Nhập khoá Google Gemini (aistudio.google.com → Get API key, có gói miễn phí) để dùng “Đọc ảnh hóa đơn”. Để trống
           = dùng cấu hình chính ở trên (chỉ được nếu cấu hình chính là Gemini / OpenAI). Chi phí đọc ảnh ước tính theo giá ở mục hạn mức nên có thể lệch.
         </p>
-        <div className="grid md:grid-cols-3 gap-3 text-[11px] text-slate-500">
+        <div className="grid md:grid-cols-3 gap-3 text-xs text-slate-500">
           <label>
             Nhà cung cấp
             <select
@@ -305,12 +306,12 @@ export default function AiSettingsCard() {
       </div>
 
       <div className="rounded-xl border border-slate-200 p-3 space-y-2">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-700">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-slate-700">
           <label className="flex items-center gap-2 font-semibold">
             <input type="checkbox" checked={s.briefEnabled} onChange={(e) => set('briefEnabled', e.target.checked)} />
             Bản tin sáng gửi nhóm Zalo
           </label>
-          <label className="flex items-center gap-1.5 text-[11px] text-slate-500">
+          <label className="flex items-center gap-1.5 text-xs text-slate-500">
             Giờ gửi
             <input type="time" className={inputCls + ' !w-28'} value={s.briefTime} onChange={(e) => set('briefTime', e.target.value)} />
           </label>
@@ -319,7 +320,7 @@ export default function AiSettingsCard() {
             value={s.briefThreadId || ''}
             onChange={(e) => set('briefThreadId', Number(e.target.value) || 0)}
           >
-            <option value="">— Chọn nhóm Zalo —</option>
+            <option value="">Chọn nhóm Zalo</option>
             {groups.map((g) => (
               <option key={g.threadId} value={g.threadId}>
                 {g.name}
@@ -328,33 +329,33 @@ export default function AiSettingsCard() {
             ))}
           </select>
         </div>
-        <p className="text-[11px] text-slate-500">
+        <p className="text-xs text-slate-500">
           Mỗi sáng gửi số liệu hôm qua: doanh thu quầy theo cửa hàng, đơn online, hàng hủy, két / chuyển khoản lệch, việc bếp trễ hạn, hóa đơn và phiếu chi
           chờ duyệt. Số liệu do hệ thống tính; AI chỉ viết vài câu nhận xét ở đầu (AI lỗi vẫn gửi số liệu). Nhóm lấy từ Hộp thư của tài khoản Zalo cá
           nhân đã kết nối.
           {!groups.length && <span className="text-amber-700"> Chưa có nhóm Zalo nào trong Hộp thư.</span>}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => brief('preview')} disabled={!!briefBusy} className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50">
+          <button onClick={() => brief('preview')} disabled={!!briefBusy} className={btnSecondary}>
             {briefBusy === 'preview' ? 'Đang soạn…' : 'Xem trước'}
           </button>
           <button
             onClick={() => brief('send')}
             disabled={!!briefBusy || !s.briefThreadId}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50"
+            className={btnSecondary}
           >
             {briefBusy === 'send' ? 'Đang gửi…' : 'Gửi ngay'}
           </button>
           {briefStatus && (
-            <span className={`text-[11px] ${briefStatus.ok ? 'text-slate-500' : 'text-red-600'}`}>
+            <span className={`text-xs ${briefStatus.ok ? 'text-slate-500' : 'text-red-600'}`}>
               Lần gần nhất {new Date(briefStatus.at).toLocaleString('vi-VN')}: {briefStatus.message}
             </span>
           )}
         </div>
-        {briefPreview && <pre className="whitespace-pre-wrap text-[11px] bg-slate-50 rounded-lg p-3 text-slate-800 font-sans">{briefPreview}</pre>}
+        {briefPreview && <pre className="whitespace-pre-wrap text-xs bg-slate-50 rounded-lg p-3 text-slate-800 font-sans">{briefPreview}</pre>}
       </div>
 
-      <label className="block text-[11px] text-slate-500">
+      <label className="block text-xs text-slate-500">
         Thông tin & chính sách tiệm cho AI (giờ mở cửa, đặt cọc, ship, bảo quản, câu khách hay hỏi…)
         <textarea
           className={inputCls + ' mt-1'}
@@ -363,21 +364,21 @@ export default function AiSettingsCard() {
           onChange={(e) => set('shopInfo', e.target.value)}
           placeholder={SHOP_INFO_SAMPLE}
         />
-        <span className="block mt-1 text-slate-400">
+        <span className="block mt-1 text-slate-500">
           Tên, địa chỉ, hotline, giờ nhận hàng, phí ship và giá món được lấy tự động từ hệ thống — ở đây chỉ ghi phần hệ thống chưa có. AI không trả lời
           ngoài các thông tin này.
         </span>
       </label>
-      <label className="block text-[11px] text-slate-500">
+      <label className="block text-xs text-slate-500">
         Cách xưng hô / giọng văn
         <textarea className={inputCls + ' mt-1'} rows={2} value={s.replyStyle} onChange={(e) => set('replyStyle', e.target.value)} />
       </label>
 
-      <button type="button" onClick={() => setShowAdvanced((v) => !v)} className="text-[11px] text-teal-700 hover:underline">
+      <button type="button" onClick={() => setShowAdvanced((v) => !v)} className="text-xs text-teal-700 hover:underline">
         {showAdvanced ? 'Ẩn' : 'Hiện'} hạn mức & giá token
       </button>
       {showAdvanced && (
-        <div className="grid md:grid-cols-3 gap-3 text-[11px] text-slate-500">
+        <div className="grid md:grid-cols-3 gap-3 text-xs text-slate-500">
           <label>
             Hạn mức chi phí / ngày (USD, 0 = không giới hạn)
             <input type="number" min={0} step={0.5} className={inputCls + ' mt-1'} value={s.dailyBudgetUsd} onChange={(e) => set('dailyBudgetUsd', Number(e.target.value) || 0)} />
@@ -387,11 +388,11 @@ export default function AiSettingsCard() {
             <input type="number" min={0} className={inputCls + ' mt-1'} value={s.maxCallsPerUser} onChange={(e) => set('maxCallsPerUser', Number(e.target.value) || 0)} />
           </label>
           <div className="space-y-2 pt-4">
-            <label className="flex items-center gap-2 text-xs text-slate-700">
+            <label className="flex items-center gap-2 text-[13px] text-slate-700">
               <input type="checkbox" checked={s.maskPhone} onChange={(e) => set('maskPhone', e.target.checked)} />
               Che SĐT trước khi gửi AI
             </label>
-            <label className="flex items-center gap-2 text-xs text-slate-700">
+            <label className="flex items-center gap-2 text-[13px] text-slate-700">
               <input type="checkbox" checked={s.disableThinking} onChange={(e) => set('disableThinking', e.target.checked)} />
               Tắt chế độ “suy nghĩ” (DeepSeek — nhanh, rẻ hơn)
             </label>
@@ -408,33 +409,33 @@ export default function AiSettingsCard() {
             Giá đầu ra
             <input type="number" min={0} step={0.01} className={inputCls + ' mt-1'} value={s.priceOutput} onChange={(e) => set('priceOutput', Number(e.target.value) || 0)} />
           </label>
-          <p className="md:col-span-3 text-slate-400">
+          <p className="md:col-span-3 text-slate-500">
             Giá chỉ dùng để ước tính chi phí và chặn khi vượt hạn mức — số tiền thật xem ở trang nhà cung cấp.
           </p>
         </div>
       )}
 
       {testMsg && (
-        <div className={`text-[11px] rounded-lg px-3 py-2 ${testMsg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`}>{testMsg.text}</div>
+        <div className={`text-xs rounded-lg px-3 py-2 ${testMsg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`}>{testMsg.text}</div>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <button onClick={test} disabled={testing} className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50">
+        <button onClick={test} disabled={testing} className={btnSecondary}>
           {testing ? 'Đang thử…' : 'Kiểm tra kết nối'}
         </button>
-        <button onClick={save} disabled={saving} className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-50">
+        <button onClick={save} disabled={saving} className={btnPrimary}>
           {saving ? 'Đang lưu…' : 'Lưu'}
         </button>
       </div>
 
       <div className="border-t border-slate-100 pt-3">
-        <div className="text-[11px] text-slate-500 mb-2">
+        <div className="text-xs text-slate-500 mb-2">
           Đã dùng (ước tính): hôm nay <b className="text-slate-800">{usd(todayCost)}</b>
           {s.dailyBudgetUsd > 0 && <> / {usd(s.dailyBudgetUsd)}</>} · 30 ngày <b className="text-slate-800">{usd(monthCost)}</b>
         </div>
         {usage.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full text-[11px]">
+            <table className="w-full text-xs">
               <thead className="text-slate-500">
                 <tr className="text-left border-b border-slate-100">
                   <th className="py-1 pr-2 font-medium">Tính năng</th>
@@ -455,7 +456,7 @@ export default function AiSettingsCard() {
                       {r.inputTokens.toLocaleString('vi-VN')} / {r.cachedTokens.toLocaleString('vi-VN')} / {r.outputTokens.toLocaleString('vi-VN')}
                     </td>
                     <td className="py-1 px-2 text-right">{usd(r.cost)}</td>
-                    <td className={`py-1 pl-2 text-right ${r.errors ? 'text-red-600' : 'text-slate-400'}`}>{r.errors}</td>
+                    <td className={`py-1 pl-2 text-right ${r.errors ? 'text-red-600' : 'text-slate-500'}`}>{r.errors}</td>
                   </tr>
                 ))}
               </tbody>

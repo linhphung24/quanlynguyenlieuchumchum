@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAllMenuItems, saveMenuItem, getMenuCategories, clearAllMenuItems } from '@/services/menuService';
+import { getAllMenuItems, saveMenuItem, getMenuCategories, clearAllMenuItems } from '@/lib/pos/menuService';
 import { getCurrentUser, getSafeHeaderRole } from '@/lib/serverUtils';
 
 export async function GET(req: NextRequest) {

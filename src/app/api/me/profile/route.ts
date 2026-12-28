@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authedUser } from '@/lib/serverAuth';
-import { getProfile, updateProfile } from '@/services/profileService';
+import { getProfile, updateProfile } from '@/lib/users/profileService';
 
 export const dynamic = 'force-dynamic';
 

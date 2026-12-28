@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { nextCode } from '@/services/cashVoucherService';
+import { nextCode } from '@/lib/services/cashVoucherService';
 
 export async function GET(req: NextRequest) {
   try {

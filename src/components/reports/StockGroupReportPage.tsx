@@ -4,7 +4,8 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import * as XLSX from 'xlsx';
 
-import { pageCls, toolbarCls, inputCls, btnPrimary, btnIcon, theadCls, thCls, KpiGrid, Kpi, Spinner, SearchInput, Icon } from '@/components/shared/ui';
+import { pageCls, toolbarCls, inputCls, tdCls, tfootCls, tableWrapCls, btnPrimary, btnIcon, theadCls, thCls, KpiGrid, Kpi, Spinner, SearchInput, Icon } from '@/components/shared/ui';
+import { ItemName, MonthNav } from '@/components/shared/controls';
 import { ceilMoney } from '@/lib/utils';
 interface Row {
   Code: string;
@@ -122,7 +123,6 @@ export default function StockGroupReportPage() {
     XLSX.writeFile(wb, `TongHop_TonKho_theo_${groupBy}_${month}_${year}.xlsx`);
   };
 
-  const yearOptions = Array.from({ length: now.getFullYear() - 2024 + 2 }, (_, i) => 2024 + i);
   const topGroup = groups[0];
 
   return (
@@ -133,29 +133,21 @@ export default function StockGroupReportPage() {
             <Icon name="download" />
             Xuất Excel
           </button>
-          <button onClick={load} title="Nạp lại" className={btnIcon}>
-            <span className={loading ? 'animate-spin' : ''}>
-              <Icon name="refresh" />
-            </span>
+          <button onClick={load} title="Nạp lại" aria-label="Nạp lại" className={btnIcon}>
+            <Icon name="refresh" />
           </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-slate-500">Đến hết</span>
-          <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className={inputCls}>
-            {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-              <option key={m} value={m}>
-                Tháng {m}
-              </option>
-            ))}
-          </select>
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))} className={inputCls}>
-            {yearOptions.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
+          <span className="text-[13px] text-slate-600">Đến hết</span>
+          <MonthNav
+            value={`${year}-${String(month).padStart(2, '0')}`}
+            onChange={(m) => {
+              const [y, mo] = m.split('-').map(Number);
+              setYear(y);
+              setMonth(mo);
+            }}
+          />
           <select value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)} className={inputCls}>
             {(Object.keys(GROUP_LABELS) as GroupBy[]).map((k) => (
               <option key={k} value={k}>
@@ -163,30 +155,29 @@ export default function StockGroupReportPage() {
               </option>
             ))}
           </select>
-          <label className="flex items-center gap-1.5 text-slate-600 cursor-pointer">
-            <input type="checkbox" checked={hideZero} onChange={(e) => setHideZero(e.target.checked)} className="accent-[#c8773a]" />
-            Ẩn tồn = 0
+          <label className="flex items-center gap-2 text-[13px] cursor-pointer">
+            <input type="checkbox" checked={hideZero} onChange={(e) => setHideZero(e.target.checked)} className="w-4 h-4 accent-[#1a0f07]" />
+            Ẩn hàng hết tồn
           </label>
-          <SearchInput value={search} onChange={setSearch} placeholder="Tìm mã hoặc tên hàng..." className="w-52" />
+          <SearchInput value={search} onChange={setSearch} placeholder="Mã, tên hàng" className="w-52" />
         </div>
       </div>
 
       <KpiGrid>
-        <Kpi label="Giá trị tồn cuối kỳ" value={`${money(grandTotal)} ₫`} hint={`Đến hết tháng ${month}/${year}`} tone="text-[#c8773a]" />
+        <Kpi label="Giá trị tồn cuối kỳ" value={`${money(grandTotal)} ₫`} hint={`Đến hết tháng ${month}/${year}`} variant="warn" />
         <Kpi label="Số nhóm" value={groups.length} hint={`Theo ${GROUP_LABELS[groupBy].toLowerCase()}`} />
-        <Kpi label="Số mặt hàng" value={itemCount} hint={hideZero ? 'Đã ẩn hàng tồn = 0' : 'Gồm cả hàng tồn = 0'} />
+        <Kpi label="Số mặt hàng" value={itemCount} hint={hideZero ? 'Không tính hàng hết tồn' : 'Gồm cả hàng hết tồn'} />
         <Kpi
           label="Nhóm lớn nhất"
-          value={<span className="text-sm">{topGroup ? topGroup.name : '—'}</span>}
-          hint={topGroup && grandTotal ? `${((topGroup.tienCuoi / grandTotal) * 100).toFixed(1)}% giá trị tồn` : undefined}
+          value={<span className="text-lg">{topGroup ? topGroup.name : '—'}</span>}
+          hint={topGroup && grandTotal ? `${((topGroup.tienCuoi / grandTotal) * 100).toFixed(1).replace('.', ',')}% giá trị tồn` : undefined}
         />
       </KpiGrid>
 
-      <div className="flex-1 overflow-auto custom-scrollbar bg-white">
-        <table className="w-full text-left text-xs border-collapse min-w-[1000px]">
+      <div className={tableWrapCls}>
+        <table className="w-full text-left text-[13px] border-collapse min-w-[56rem]">
           <thead className={theadCls}>
             <tr>
-              <th className={`${thCls} w-24`}>Mã hàng</th>
               <th className={thCls}>Tên hàng</th>
               <th className={`${thCls} w-14 text-center`}>ĐVT</th>
               <th className={`${thCls} w-24 text-right`}>Tồn đầu</th>
@@ -195,19 +186,19 @@ export default function StockGroupReportPage() {
               <th className={`${thCls} w-24 text-right`}>Tồn cuối</th>
               <th className={`${thCls} w-28 text-right`}>Đơn giá</th>
               <th className={`${thCls} w-32 text-right`}>Giá trị tồn</th>
-              <th className={`${thCls} w-20 text-right`}>Tỷ trọng</th>
+              <th className={`${thCls} w-24 whitespace-nowrap text-right`}>Tỷ trọng</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={10} className="p-8 text-center">
+                <td colSpan={9} className="p-8 text-center">
                   <Spinner label="Đang tổng hợp..." />
                 </td>
               </tr>
             ) : groups.length === 0 ? (
               <tr>
-                <td colSpan={10} className="p-8 text-center text-slate-400">
+                <td colSpan={9} className="p-8 text-center text-slate-500">
                   Không có dữ liệu tồn kho tháng {month}/{year}.
                 </td>
               </tr>
@@ -215,37 +206,40 @@ export default function StockGroupReportPage() {
               groups.map((g) => (
                 <React.Fragment key={g.name}>
                   <tr onClick={() => toggle(g.name)} className="bg-slate-50 hover:bg-slate-100 cursor-pointer border-y border-slate-200 font-semibold text-slate-800">
-                    <td colSpan={6} className="px-3 py-2">
+                    <td colSpan={5} className="px-3 md:pl-5 py-2">
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="text-slate-400">
+                        <span className="text-slate-500">
                           <Icon name={collapsed.has(g.name) ? 'chevronRight' : 'chevronDown'} size={12} />
                         </span>
                         {g.name}
-                        <span className="font-normal text-slate-400">· {g.items.length} mặt hàng</span>
+                        <span className="font-normal text-slate-500">· {g.items.length} mặt hàng</span>
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-right font-mono">{g.sameUnit ? `${qty(g.tonCuoi)} ${g.items[0].Unit}` : '—'}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{g.sameUnit ? `${qty(g.tonCuoi)} ${g.items[0].Unit}` : ''}</td>
                     <td />
-                    <td className="px-3 py-2 text-right font-mono">{money(g.tienCuoi)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{money(g.tienCuoi)}</td>
                     <td className="px-3 py-2 text-right font-normal text-slate-500">
-                      {grandTotal ? ((g.tienCuoi / grandTotal) * 100).toFixed(1) : '0'}%
+                      {grandTotal ? ((g.tienCuoi / grandTotal) * 100).toFixed(1).replace('.', ',') : '0'}%
                     </td>
                   </tr>
                   {!collapsed.has(g.name) &&
                     g.items.map((r) => (
                       <tr key={r.Name} className="hover:bg-slate-50 border-b border-slate-100">
-                        <td className="px-3 py-2 font-mono text-slate-500">{r.Code || '—'}</td>
-                        <td className="px-3 py-2 font-medium text-slate-800">{r.Name}</td>
+                        <td className="px-3 py-2">
+                          <div className="pl-5">
+                            <ItemName name={r.Name} code={r.Code} />
+                          </div>
+                        </td>
                         <td className="px-3 py-2 text-center text-slate-600">{r.Unit}</td>
-                        <td className="px-3 py-2 text-right font-mono text-slate-600">{qty(r.TonDau)}</td>
-                        <td className="px-3 py-2 text-right font-mono text-slate-600">{r.Nhap ? qty(r.Nhap) : <span className="text-slate-300">—</span>}</td>
-                        <td className="px-3 py-2 text-right font-mono text-slate-600">{r.Xuat ? qty(r.Xuat) : <span className="text-slate-300">—</span>}</td>
-                        <td className={`px-3 py-2 text-right font-mono font-semibold ${r.TonCuoi < 0 ? 'text-rose-700 bg-rose-50/60' : 'text-slate-900'}`}>
+                        <td className="px-3 py-2 text-right tabular-nums text-slate-600">{qty(r.TonDau)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums text-slate-600">{r.Nhap ? qty(r.Nhap) : ''}</td>
+                        <td className="px-3 py-2 text-right tabular-nums text-slate-600">{r.Xuat ? qty(r.Xuat) : ''}</td>
+                        <td className={`px-3 py-2 text-right tabular-nums font-semibold ${r.TonCuoi < 0 ? 'text-rose-700 bg-rose-50/60' : 'text-slate-900'}`}>
                           {qty(r.TonCuoi)}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono text-slate-500">{money(r.DonGia)}</td>
-                        <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900">{money(r.TienCuoi)}</td>
-                        <td className="px-3 py-2 text-right text-slate-500">{grandTotal ? ((r.TienCuoi / grandTotal) * 100).toFixed(1) : '0'}%</td>
+                        <td className="px-3 py-2 text-right tabular-nums text-slate-500">{money(r.DonGia)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums font-semibold text-slate-900">{money(r.TienCuoi)}</td>
+                        <td className="px-3 py-2 text-right text-slate-500">{grandTotal ? ((r.TienCuoi / grandTotal) * 100).toFixed(1).replace('.', ',') : '0'}%</td>
                       </tr>
                     ))}
                 </React.Fragment>
@@ -253,12 +247,12 @@ export default function StockGroupReportPage() {
             )}
           </tbody>
           {!loading && groups.length > 0 && (
-            <tfoot className="sticky bottom-0 bg-slate-50 border-t border-slate-200">
+            <tfoot className={tfootCls}>
               <tr>
-                <td colSpan={8} className="px-3 py-2 text-right text-[11px] uppercase tracking-wide text-slate-500">
+                <td colSpan={7} className="px-3 md:pl-5 py-2.5 text-[13px] font-semibold">
                   Cộng {groups.length} nhóm · {itemCount} mặt hàng
                 </td>
-                <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">{money(grandTotal)}</td>
+                <td className="px-3 py-2 text-right tabular-nums font-bold text-slate-900">{money(grandTotal)}</td>
                 <td className="px-3 py-2 text-right text-slate-500">100%</td>
               </tr>
             </tfoot>

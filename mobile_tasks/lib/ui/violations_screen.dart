@@ -13,7 +13,8 @@ import 'widgets.dart';
 /// cho tới khi quản lý "Chốt lỗi" cho 1 tổ hoặc 1 nhân sự.
 
 final _money = NumberFormat.decimalPattern('vi');
-String _vnd(num? v) => v == null || v == 0 ? '' : '${_money.format(v >= 0 ? (v - 1e-6).ceil() : -((-v - 1e-6).ceil()))}đ';
+String _vnd(num? v) =>
+    v == null || v == 0 ? '' : '${_money.format(v >= 0 ? (v - 1e-6).ceil() : -((-v - 1e-6).ceil()))}đ';
 DateTime? _dt(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
 
 class Violation {
@@ -209,7 +210,7 @@ class _ViolationsScreenState extends State<ViolationsScreen> {
                   ? ListView(
                       children: [
                         const SizedBox(height: 120),
-                        const Icon(Icons.gavel_outlined, size: 48, color: Colors.black26),
+                        const Icon(Icons.gavel_outlined, size: 48, color: Color(Brand.faint)),
                         const SizedBox(height: 12),
                         Text(
                           _final ? 'Chưa có vi phạm nào được chốt (60 ngày)' : 'Không có vi phạm đang xử lý',
@@ -899,13 +900,8 @@ class _ViolationsSectionState extends State<ViolationsSection> {
           child: Row(
             children: [
               Text(
-                'VI PHẠM${_list.isEmpty ? '' : ' (${_list.length})'}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: Color(Brand.muted),
-                  letterSpacing: 0.6,
-                ),
+                'Vi phạm${_list.isEmpty ? '' : ' (${_list.length})'}',
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(Brand.brown)),
               ),
               const Spacer(),
               if (_canManage)

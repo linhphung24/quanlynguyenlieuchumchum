@@ -14,7 +14,7 @@
 import { executeQuery, getDbPool, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { calcLine } from '@/lib/pos/orderLines';
-import { ensurePosOrderSchema } from '@/lib/pos/orderSchema';
+import { ensurePosOrderSchema } from '@/lib/posOrderSchema';
 import { refreshClosedShiftTotals } from '@/lib/pos/shifts';
 import { deductFgForPosOrder, reverseFgForPosOrder } from '@/lib/pos/fgSale';
 import { ceilMoney } from '@/lib/utils';

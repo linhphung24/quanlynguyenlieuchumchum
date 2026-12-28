@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Recipe, RecipeIngredient, Product } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import { DecimalInput } from '@/components/shared/DecimalInput';
-import { ceilMoney } from '@/lib/utils';
+import { pageCls, toolbarCls, tableWrapCls, tfootCls, inputCls, btnPrimary, btnSecondary, theadCls, thCls, tdCls, KpiGrid, Kpi, Badge, Spinner, fmtMoney, fmtQty } from '@/components/shared/ui';
 
 export default function RecipeCalcPage() {
   const { setActivePage } = useApp();
@@ -13,6 +13,7 @@ export default function RecipeCalcPage() {
   const [targetYield, setTargetYield] = useState<number>(1);
   const [ingredients, setIngredients] = useState<RecipeIngredient[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [ready, setReady] = useState({ recipes: false, products: false, ingredientsOf: 0 });
 
   useEffect(() => {
     fetch('/api/recipes')
@@ -22,18 +23,30 @@ export default function RecipeCalcPage() {
           setRecipes(d.recipes);
           setSelectedRecipeId(d.recipes[0].Id);
         }
-      });
+      })
+      .finally(() => setReady((r) => ({ ...r, recipes: true })));
 
     fetch('/api/products')
       .then((r) => r.json())
-      .then((d) => setProducts(d.products || []));
+      .then((d) => {
+        setProducts(d.products || []);
+        setReady((r) => ({ ...r, products: true }));
+      });
   }, []);
 
   useEffect(() => {
     if (!selectedRecipeId) return;
+    let stale = false;
     fetch(`/api/recipes/${selectedRecipeId}/ingredients`)
       .then((r) => r.json())
-      .then((d) => setIngredients(d.ingredients || []));
+      .then((d) => {
+        if (stale) return;
+        setIngredients(d.ingredients || []);
+        setReady((r) => ({ ...r, ingredientsOf: selectedRecipeId }));
+      });
+    return () => {
+      stale = true;
+    };
   }, [selectedRecipeId]);
 
   const selectedRecipe = useMemo(() => {
@@ -66,136 +79,108 @@ export default function RecipeCalcPage() {
     });
   }, [selectedRecipe, targetYield, ingredients, products]);
 
-  const totalCost = calculatedItems.reduce((sum, item) => sum + item.subtotal, 0);
-  const hasShortage = calculatedItems.some((item) => item.isShort);
+  const loaded = ready.products && ready.ingredientsOf === selectedRecipeId;
+  const items = loaded ? calculatedItems : [];
+  const totalCost = items.reduce((sum, item) => sum + item.subtotal, 0);
+  const shortCount = items.filter((item) => item.isShort).length;
 
-  return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden">
-      {/* Top Controller */}
-      <div className="p-4 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-600 font-semibold uppercase">Chọn bánh:</span>
-            <select
-              value={selectedRecipeId}
-              onChange={(e) => setSelectedRecipeId(Number(e.target.value))}
-              className="bg-white border border-slate-300 rounded-md px-2.5 h-8 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#c8773a]"
-            >
-              {recipes.map((r) => (
-                <option key={r.Id} value={r.Id}>
-                  {r.Name} (Cơ sở: {r.BaseYield} mẻ)
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-600 font-semibold uppercase">
-              Số lượng sản xuất:
-            </span>
-            <DecimalInput
-              min={0.01}
-              step={0.5}
-              value={targetYield}
-              onChange={(val) => setTargetYield(val || 1)}
-              className="w-24 bg-white border border-slate-300 rounded-lg px-3 py-2 text-center text-xs font-bold text-[#a35f2c] focus:outline-none focus:border-[#c8773a]"
-              placeholder="1"
-            />
-            <span className="text-xs text-slate-600 font-medium">mẻ / chiếc</span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setActivePage('invoices')}
-            className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
-          >
-            <span>Xuất kho sản xuất ngay</span>
+  if (ready.recipes && recipes.length === 0) {
+    return (
+      <div className={pageCls}>
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center text-[13px] text-slate-600">
+          <p className="max-w-sm">Chưa có công thức bánh nào để tính. Nhập công thức trước, rồi quay lại chọn số mẻ.</p>
+          <button onClick={() => setActivePage('recipes')} className={btnSecondary}>
+            Mở trang Công thức bánh
           </button>
         </div>
       </div>
+    );
+  }
 
-      {/* Main Table */}
-      <div className="flex-1 overflow-y-auto p-4 custom-scrollbar bg-slate-50">
-        {hasShortage && (
-          <div className="mb-4 p-3.5 rounded-lg bg-[#fdf6ec] border border-[#e8c9a8] text-[#a35f2c] text-xs flex items-center gap-2">
-            <span>
-              Cảnh báo: Có nguyên liệu trong kho không đủ để sản xuất số lượng mẻ này. Hãy kiểm tra các dòng đánh dấu đỏ bên dưới.
-            </span>
-          </div>
-        )}
-
-        <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px] uppercase tracking-wide">
-              <tr>
-                <th className="p-3 w-12 text-center">#</th>
-                <th className="p-3">Tên nguyên vật liệu</th>
-                <th className="p-3 w-28 text-right">Định mức/mẻ</th>
-                <th className="p-3 w-32 text-right">Tổng cần dùng</th>
-                <th className="p-3 w-20 text-center">ĐVT</th>
-                <th className="p-3 w-32 text-right">Tồn kho hiện có</th>
-                <th className="p-3 w-32 text-right">Đơn giá vốn (₫)</th>
-                <th className="p-3 w-36 text-right">Thành tiền (₫)</th>
-                <th className="p-3 w-28 text-center">Tình trạng kho</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {calculatedItems.map((item, idx) => (
-                <tr
-                  key={idx}
-                  className={`hover:bg-slate-50/80 transition-colors ${
-                    item.isShort ? 'bg-rose-50/70' : ''
-                  }`}
-                >
-                  <td className="p-3 text-center text-slate-400">{idx + 1}</td>
-                  <td className="p-3 font-medium text-slate-800">{item.ProductName}</td>
-                  <td className="p-3 text-right font-mono text-slate-600">
-                    {Number(item.Amount).toLocaleString('vi-VN', { maximumFractionDigits: 4 })}
-                  </td>
-                  <td className="p-3 text-right font-mono font-bold text-[#a35f2c] text-sm">
-                    {item.needed.toLocaleString('vi-VN', { maximumFractionDigits: 4 })}
-                  </td>
-                  <td className="p-3 text-center text-slate-600">{item.unit}</td>
-                  <td className="p-3 text-right font-mono text-slate-700 font-medium">
-                    {Number(item.stock).toLocaleString('vi-VN', { maximumFractionDigits: 4 })}
-                  </td>
-                  <td className="p-3 text-right font-mono text-slate-600">
-                    {ceilMoney(Number(item.price)).toLocaleString('vi-VN')}
-                  </td>
-                  <td className="p-3 text-right font-mono font-semibold text-slate-900">
-                    {ceilMoney(item.subtotal).toLocaleString('vi-VN')}
-                  </td>
-                  <td className="p-3 text-center">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                        item.isShort
-                          ? 'bg-rose-100 text-rose-800 border-rose-200'
-                          : 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                      }`}
-                    >
-                      {item.isShort ? 'Thiếu hàng' : 'Đủ nguyên liệu'}
-                    </span>
-                  </td>
-                </tr>
+  return (
+    <div className={pageCls}>
+      <div className={toolbarCls}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+          <label className="flex items-center gap-2 min-w-0">
+            <span className="font-semibold shrink-0">Làm bánh</span>
+            <select value={selectedRecipeId} onChange={(e) => setSelectedRecipeId(Number(e.target.value))} className={`${inputCls} font-semibold max-w-[18rem] min-w-0`}>
+              {recipes.map((r) => (
+                <option key={r.Id} value={r.Id}>
+                  {r.Name}
+                </option>
               ))}
-            </tbody>
-          </table>
+            </select>
+          </label>
+          <label className="flex items-center gap-2">
+            <span className="font-semibold">Số lượng</span>
+            <DecimalInput min={0.01} step={0.5} value={targetYield} onChange={(val) => setTargetYield(val || 1)} className={`${inputCls} w-24 text-right font-bold`} placeholder="1" />
+            <span className="text-slate-600">mẻ/chiếc</span>
+          </label>
         </div>
+        <button onClick={() => setActivePage('invoices')} className={btnPrimary}>
+          Sang trang lập phiếu xuất
+        </button>
       </div>
 
-      {/* Footer Total */}
-      <div className="h-14 bg-white border-t border-slate-200 px-6 flex items-center justify-between text-xs text-slate-600">
-        <div>
-          <span>Tổng số nguyên liệu: </span>
-          <strong className="text-slate-800 font-mono font-bold">{calculatedItems.length}</strong>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-slate-500 uppercase font-semibold">Ước tính giá thành sản xuất:</span>
-          <span className="text-xl font-bold font-mono text-[#a35f2c]">
-            {ceilMoney(totalCost).toLocaleString('vi-VN')} ₫
-          </span>
-        </div>
+      <KpiGrid cols={2}>
+        <Kpi
+          label="Kho có đủ nguyên liệu không"
+          value={!loaded ? '...' : !items.length ? 'Chưa có nguyên liệu' : shortCount ? `Thiếu ${shortCount} loại` : 'Đủ để làm'}
+          hint={shortCount ? 'Xem các dòng tô đỏ bên dưới' : undefined}
+          variant={!loaded || !items.length ? 'plain' : shortCount ? 'danger' : 'good'}
+        />
+        <Kpi
+          label="Giá vốn nguyên liệu"
+          value={`${fmtMoney(totalCost)} ₫`}
+          hint={selectedRecipe ? `${fmtMoney(targetYield ? totalCost / targetYield : 0)} ₫ mỗi mẻ/chiếc · công thức gốc cho ${fmtQty(selectedRecipe.BaseYield)}` : undefined}
+        />
+      </KpiGrid>
+
+      <div className={tableWrapCls}>
+        <table className="w-full text-left text-[13px] border-collapse min-w-[46rem]">
+          <thead className={theadCls}>
+            <tr>
+              <th className={`${thCls} md:pl-5`}>Nguyên liệu</th>
+              <th className={`${thCls} w-36 text-right`}>Cần dùng</th>
+              <th className={`${thCls} w-36 text-right`}>Trong kho</th>
+              <th className={`${thCls} w-40`}>Còn thiếu</th>
+              <th className={`${thCls} w-32 text-right`}>Giá vốn</th>
+              <th className={`${thCls} w-36 text-right md:pr-5`}>Thành tiền</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {items.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="p-8 text-center text-slate-500">
+                  {loaded ? 'Công thức này chưa có nguyên liệu.' : <Spinner />}
+                </td>
+              </tr>
+            ) : (
+              items.map((item, idx) => (
+                <tr key={idx} className={item.isShort ? 'bg-[#fbd9d6]/40' : 'hover:bg-slate-50'}>
+                  <td className={`${tdCls} md:pl-5 min-w-[10rem] font-semibold`}>{item.ProductName}</td>
+                  <td className={`${tdCls} text-right tabular-nums whitespace-nowrap font-bold`}>
+                    {fmtQty(item.needed)} {item.unit}
+                  </td>
+                  <td className={`${tdCls} text-right tabular-nums whitespace-nowrap text-slate-600`}>{fmtQty(item.stock)}</td>
+                  <td className={tdCls}>
+                    {item.isShort ? <Badge tone="red">Thiếu {fmtQty(Number((item.needed - item.stock).toFixed(4)))} {item.unit}</Badge> : <span className="text-[#1f5e3a]">Đủ</span>}
+                  </td>
+                  <td className={`${tdCls} text-right tabular-nums text-slate-600`}>{fmtMoney(Number(item.price))}</td>
+                  <td className={`${tdCls} text-right tabular-nums font-semibold md:pr-5`}>{fmtMoney(item.subtotal)}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+          {items.length > 0 && (
+            <tfoot className={tfootCls}>
+              <tr>
+                <td colSpan={5} className={`${tdCls} md:pl-5 font-semibold`}>{items.length} nguyên liệu</td>
+                <td className={`${tdCls} text-right tabular-nums font-bold md:pr-5`}>{fmtMoney(totalCost)}</td>
+              </tr>
+            </tfoot>
+          )}
+        </table>
       </div>
     </div>
   );

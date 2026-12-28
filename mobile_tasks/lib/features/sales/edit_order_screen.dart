@@ -110,7 +110,7 @@ class _EditOrderScreenState extends State<EditOrderScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Chiết khấu — ${l.name}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              Text('Chiết khấu ${l.name}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -168,7 +168,7 @@ class _EditOrderScreenState extends State<EditOrderScreen> {
   Future<void> _save() async {
     if (_lines.isEmpty) return showSnack(context, 'Đơn phải còn ít nhất 1 món', error: true);
     if (_itemsTouched && _lines.any((l) => l.menuItemId == null)) {
-      return showSnack(context, 'Có món không thuộc Menu bán — xoá dòng đó rồi chọn lại món', error: true);
+      return showSnack(context, 'Có món không thuộc Menu bán, xoá dòng đó rồi chọn lại món', error: true);
     }
     if (_reason.text.trim().length < 3) return showSnack(context, 'Ghi lý do sửa đơn', error: true);
     final cash = num.tryParse(_cash.text);
@@ -215,7 +215,7 @@ class _EditOrderScreenState extends State<EditOrderScreen> {
       );
       if (!mounted) return;
       final warnings = (d is Map ? d['warnings'] as List? : null) ?? const [];
-      showSnack(context, warnings.isEmpty ? 'Đã sửa đơn' : 'Đã sửa đơn — ${warnings.join('; ')}');
+      showSnack(context, warnings.isEmpty ? 'Đã sửa đơn' : 'Đã sửa đơn, ${warnings.join('; ')}');
       Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) showSnack(context, errorMessage(e), error: true);
@@ -246,7 +246,7 @@ class _EditOrderScreenState extends State<EditOrderScreen> {
               margin: const EdgeInsets.only(bottom: 10),
               decoration: BoxDecoration(color: Color(Brand.warnBgLight), borderRadius: BorderRadius.circular(8)),
               child: Text(
-                'Đơn đã có hóa đơn điện tử${inv['InvNo'] != null ? ' số ${inv['InvNo']}' : ''} — chỉ đổi được hình thức thanh toán. '
+                'Đơn đã có hóa đơn điện tử${inv['InvNo'] != null ? ' số ${inv['InvNo']}' : ''}, chỉ đổi được hình thức thanh toán. '
                 'Đổi món / số tiền cần lập hóa đơn thay thế trên web.',
                 style: TextStyle(color: Color(Brand.warn)),
               ),

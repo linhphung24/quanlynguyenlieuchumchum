@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAccountingDashboard } from '@/services/accountingDashboardService';
+import { getAccountingDashboard } from '@/lib/services/accountingDashboardService';
 
 export const dynamic = 'force-dynamic';
 

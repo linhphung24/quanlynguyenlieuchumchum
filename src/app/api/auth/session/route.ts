@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeQuery, sql } from '@/lib/db';
-import { getPermissionsByRole } from '@/services/permissionService';
+import { getPermissionsByRole } from '@/lib/services/permissionService';
 import { clearSessionCookie, setSessionCookie } from '@/lib/webSession';
 import { User } from '@/types';
 

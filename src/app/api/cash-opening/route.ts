@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCashOpeningBalance, saveCashOpeningBalance } from '@/services/cashVoucherService';
+import { getCashOpeningBalance, saveCashOpeningBalance } from '@/lib/services/cashVoucherService';
 import { getCurrentUser } from '@/lib/serverUtils';
 
 export const dynamic = 'force-dynamic';

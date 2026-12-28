@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
-import {
+import { btnIcon, inputCls, 
   Badge,
   Icon,
   Kpi,
@@ -23,6 +23,7 @@ import {
 } from '@/components/shared/ui';
 import { roleLabel } from '@/lib/constants';
 import { DEPARTMENT_SUGGESTIONS, EMPLOYMENT_LABELS, HrLocation, HrShift, shiftLabel, workStatusOf } from './hrTypes';
+import { PayUnlockButton, usePayUnlocked } from './PayLock';
 import HrStatusModal, { WorkStatusCell } from './HrStatusModal';
 import HrEmployeeForm, { Emp } from './HrEmployeeForm';
 
@@ -34,6 +35,7 @@ const stripVn = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replac
 export default function HrEmployeesPage() {
   const { hasPermission, toast } = useApp();
   const api = useChatApi();
+  const payOn = usePayUnlocked();
   const canEdit = hasPermission(FEATURE, 'edit');
   const [data, setData] = useState<{
     employees: Emp[];
@@ -62,9 +64,10 @@ export default function HrEmployeesPage() {
     }
   }, [api, toast]);
 
+  // Mở khoá phần lương → tải lại để có mức lương; khoá lại → tải lại để bỏ số cũ khỏi bộ nhớ
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, payOn]);
 
   const shiftById = useMemo(() => new Map((data?.shifts || []).map((s) => [s.Id, s])), [data]);
   const locById = useMemo(() => new Map((data?.locations || []).map((l) => [l.Id, l])), [data]);
@@ -163,13 +166,13 @@ export default function HrEmployeesPage() {
               <Icon name="plus" /> Thêm nhân viên
             </button>
           )}
-          <button className={btnSecondary} onClick={load}>
-            <Icon name="refresh" /> Nạp lại
+          <button className={btnIcon} onClick={load} title="Nạp lại" aria-label="Nạp lại">
+            <Icon name="refresh" />
           </button>
-          <span className="text-[11px] text-slate-500">Mỗi nhân viên có 1 tài khoản đăng nhập (web + app).</span>
+          {data?.canSeeSalary && !payOn && <PayUnlockButton />}
         </div>
-        <div className="flex items-center gap-2">
-          <select className={fieldCls} value={shiftF} onChange={(e) => setShiftF(e.target.value)} title="Lọc theo ca mặc định">
+        <div className="flex items-center gap-2 flex-wrap">
+          <select className={`${inputCls} max-w-[12rem]`} value={shiftF} onChange={(e) => setShiftF(e.target.value)} title="Lọc theo ca mặc định">
             <option value="">Mọi tình trạng ca</option>
             <option value="assigned">Đã gán ca ({all.filter(hasShift).length})</option>
             <option value="unassigned">Chưa gán ca ({all.filter((e) => !hasShift(e)).length})</option>
@@ -180,14 +183,14 @@ export default function HrEmployeesPage() {
             ))}
           </select>
           {groups.length > 0 && (
-            <select className={fieldCls} value={grp} onChange={(e) => setGrp(e.target.value)}>
+            <select className={`${inputCls} max-w-[11rem]`} value={grp} onChange={(e) => setGrp(e.target.value)}>
               <option value="">Mọi tổ / nhóm</option>
               {groups.map((g) => (
                 <option key={g}>{g}</option>
               ))}
             </select>
           )}
-          <select className={fieldCls} value={dept} onChange={(e) => setDept(e.target.value)}>
+          <select className={`${inputCls} max-w-[11rem]`} value={dept} onChange={(e) => setDept(e.target.value)}>
             <option value="">Mọi bộ phận</option>
             {departments.map((d) => (
               <option key={d}>{d}</option>
@@ -199,14 +202,14 @@ export default function HrEmployeesPage() {
 
       <KpiGrid cols={6}>
         <Kpi label="Tài khoản" value={everyone.length} active={filter === 'all'} onClick={() => setFilter('all')} />
-        <Kpi label="Đang làm việc" value={all.length - resignedCount} tone="text-emerald-700" active={filter === 'active'} onClick={() => setFilter('active')} />
+        <Kpi label="Đang làm việc" value={all.length - resignedCount} active={filter === 'active'} onClick={() => setFilter('active')} />
         <Kpi label="Đã nghỉ việc" value={resignedCount} active={filter === 'resigned'} onClick={() => setFilter('resigned')} />
-        <Kpi label="Đang chấm công" value={enabled.length} tone="text-emerald-700" active={filter === 'enabled'} onClick={() => setFilter('enabled')} />
+        <Kpi label="Đang chấm công" value={enabled.length} active={filter === 'enabled'} onClick={() => setFilter('enabled')} />
         <Kpi label="Chưa bật chấm công" value={all.length - enabled.length} active={filter === 'none'} onClick={() => setFilter('none')} />
         <Kpi
           label="Không phải nhân sự"
           value={notStaffCount}
-          hint="Tài khoản máy chung — ngoài bảng công, lương"
+          hint="Tài khoản máy chung"
           active={filter === 'notstaff'}
           onClick={() => setFilter('notstaff')}
         />
@@ -217,12 +220,12 @@ export default function HrEmployeesPage() {
           <span className="font-semibold text-slate-700">Đã chọn {picked.size} tài khoản</span>
           {pickedNotStaff < picked.size && (
             <button className={btnSecondary} disabled={marking} onClick={() => markNotStaff(pickedIds, true)}>
-              <Icon name="x" /> Không phải nhân sự
+              <Icon name="monitor" /> Không phải nhân sự
             </button>
           )}
           {pickedNotStaff > 0 && (
             <button className={btnSecondary} disabled={marking} onClick={() => markNotStaff(pickedIds, false)}>
-              <Icon name="check" /> Là nhân sự
+              <Icon name="user" /> Là nhân sự
             </button>
           )}
           <button className={btnSecondary} onClick={() => setPicked(new Set())}>
@@ -237,7 +240,7 @@ export default function HrEmployeesPage() {
             <Spinner />
           </div>
         ) : (
-          <table className="w-full text-xs">
+          <table className="w-full min-w-[56rem] text-[13px]">
             <thead className={theadCls}>
               <tr className="text-left">
                 {canEdit && (
@@ -266,7 +269,7 @@ export default function HrEmployeesPage() {
                 <th className={thCls}>Ca làm việc</th>
                 <th className={thCls}>Địa điểm chấm</th>
                 <th className={thCls}>Trạng thái làm việc</th>
-                {data.canSeeSalary && <th className={`${thCls} text-right`}>Lương</th>}
+                {data.canSeeSalary && payOn && <th className={`${thCls} text-right`}>Lương</th>}
                 <th className={thCls}>Chấm công</th>
                 <th className={thCls} />
               </tr>
@@ -274,7 +277,7 @@ export default function HrEmployeesPage() {
             <tbody className="divide-y divide-slate-100">
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={11} className="p-8 text-center text-slate-400">
+                  <td colSpan={11} className="p-8 text-center text-slate-500">
                     Không có nhân viên phù hợp
                   </td>
                 </tr>
@@ -292,14 +295,14 @@ export default function HrEmployeesPage() {
                   )}
                   <td className={tdCls}>
                     <div className="font-semibold text-slate-900">{e.Name}</div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-xs text-slate-500">
                       {e.Username} · {e.Position || roleLabel(e.Role)}
                     </div>
                   </td>
-                  <td className={`${tdCls} font-mono`}>{e.EmployeeCode}</td>
+                  <td className={`${tdCls} tabular-nums`}>{e.EmployeeCode}</td>
                   <td className={tdCls}>
-                    <div>{e.Department || <span className="text-slate-400">—</span>}</div>
-                    {e.Groups.length > 0 && <div className="text-[11px] text-slate-500">Tổ: {e.Groups.join(', ')}</div>}
+                    {e.Department && <div>{e.Department}</div>}
+                    {e.Groups.length > 0 && <div className="text-xs text-slate-500">Tổ: {e.Groups.join(', ')}</div>}
                   </td>
                   <td className={tdCls}>{e.Configured ? EMPLOYMENT_LABELS[e.EmploymentType] : ''}</td>
                   <td className={tdCls}>
@@ -318,12 +321,12 @@ export default function HrEmployeesPage() {
                     {!e.Configured ? '' : e.LocationIds === null ? 'Mọi địa điểm' : e.LocationIds.map((id) => locById.get(id)?.Name || `#${id}`).join(', ')}
                   </td>
                   <td className={tdCls}>{e.Configured ? <WorkStatusCell e={e} /> : ''}</td>
-                  {data.canSeeSalary && (
-                    <td className={`${tdCls} text-right font-mono`}>
+                  {data.canSeeSalary && payOn && (
+                    <td className={`${tdCls} text-right tabular-nums`}>
                       {e.Configured && e.Salary ? (
                         <>
                           {fmtMoney(e.Salary.SalaryType === 'hourly' ? e.Salary.HourlyRate : e.Salary.BaseSalary)}
-                          <div className="text-[10px] text-slate-400 font-sans">
+                          <div className="text-xs text-slate-500">
                             {e.Salary.SalaryType === 'hourly' ? '/ giờ' : e.Salary.SalaryType === 'daily' ? '/ ngày' : '/ tháng'}
                           </div>
                         </>
@@ -340,7 +343,7 @@ export default function HrEmployeesPage() {
                     ) : e.Configured ? (
                       <Badge>Đã tắt</Badge>
                     ) : (
-                      <span className="text-slate-400">Chưa thiết lập</span>
+                      <span className="text-slate-500">Chưa thiết lập</span>
                     )}
                   </td>
                   <td className={`${tdCls} text-right whitespace-nowrap`}>
@@ -356,7 +359,7 @@ export default function HrEmployeesPage() {
                         title={e.NotStaff ? 'Đưa về danh sách nhân sự' : 'Không phải nhân sự (tài khoản máy chung) — bỏ khỏi bảng công, bảng lương'}
                         onClick={() => markNotStaff([e.UserId], !e.NotStaff)}
                       >
-                        <Icon name={e.NotStaff ? 'check' : 'x'} />
+                        <Icon name={e.NotStaff ? 'user' : 'monitor'} />
                       </button>
                     )}
                     {canEdit && (

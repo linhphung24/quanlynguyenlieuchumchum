@@ -165,7 +165,7 @@ export function exportPayrollExcel(opts: { month: string; rows: ExcelPayRow[]; c
       set('work', {
         f:
           `ROUND(IF(${P(PR.fixedPro)}=1,(${c('comp')}+${sumFixed})/${c('std')}*${c('act')},${c('comp')}/${c('std')}*${c('act')}+IF(${c('act')}>0,${sumFixed},0))` +
-          `+IF(${P(PR.mealOt)}=1,(${c('meal')}+${c('otPay')})*${c('act')}/${c('std')},${c('meal')}+${c('otPay')}),0)`,
+          `+IF(${P(PR.mealOt)}=1,(${c('meal')}+${c('otPay')})*(${c('act')}+${c('hol')}+${c('holWork')})/${c('std')},${c('meal')}+${c('otPay')}),0)`,
         v: s!.workPay,
       });
       set('holPay', {
@@ -198,7 +198,7 @@ export function exportPayrollExcel(opts: { month: string; rows: ExcelPayRow[]; c
     // Phiếu cũ: giữ cách cũ (chịu thuế = lương ngày công, miễn = ăn ca + PC miễn thuế) để khớp số đã tính.
     const legal = !!s && s.taxIncome !== undefined;
     const casual = legal && !!s!.casual;
-    const prorate = `IF(${P(PR.mealOt)}=1,${c('act')}/${c('std')},1)`;
+    const prorate = `IF(${P(PR.mealOt)}=1,(${c('act')}+${c('hol')}+${c('holWork')})/${c('std')},1)`;
     if (casual) {
       set('taxInc', { f: `${c('work')}+${c('holPay')}+${c('supp')}+${c('bonus')}`, v: s!.taxIncome });
       set('free', { v: 0 });
@@ -271,7 +271,7 @@ export function exportPayrollExcel(opts: { month: string; rows: ExcelPayRow[]; c
     ['Trừ mỗi lần về sớm', rl.earlyFine, ''],
     ['Giảm trừ gia cảnh bản thân / tháng', rl.taxSelfDeduction, ''],
     ['Giảm trừ mỗi người phụ thuộc / tháng', rl.taxDependentDeduction, ''],
-    ['Chia ăn ca + tăng ca theo công (1 = có, 0 = trả đủ)', rl.prorateMealOt ? 1 : 0, '1 = giống file lương cũ: (ăn ca + tăng ca) × công thực tế ÷ công chuẩn'],
+    ['Chia ăn ca + tăng ca theo công (1 = có, 0 = trả đủ)', rl.prorateMealOt ? 1 : 0, '1 = giống file lương cũ: (ăn ca + tăng ca) × công hưởng lương (gồm ngày lễ) ÷ công chuẩn'],
     ['Chia phụ cấp cố định theo công (1 = có, 0 = trả đủ)', rl.prorateFixedAllowances ? 1 : 0, ''],
     ['Đơn giá ngày / giờ gồm phụ cấp cố định (1 = có, 0 = chỉ lương thành phần)', rl.rateIncludesAllowances ? 1 : 0, 'Dùng cho tăng ca + ngày lễ'],
     ['Thưởng, lương ngày lễ, lương bổ sung chịu thuế TNCN (1 = có, 0 = không)', rl.taxBonusHoliday ? 1 : 0, 'Luật Thuế TNCN: thưởng và tiền lương ngày lễ là thu nhập chịu thuế → nên để 1'],

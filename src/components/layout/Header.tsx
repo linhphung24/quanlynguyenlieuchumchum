@@ -7,212 +7,233 @@ import { Icon, IconName } from '@/components/shared/ui';
 import DesktopWindowControls from './DesktopWindowControls';
 const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   'accounting-dashboard': {
-    title: 'Tổng quan Tài chính & Kế toán',
-    subtitle: 'Bảng điều khiển dòng tiền, thu chi tiền mặt, tổng công nợ và giá trị tồn kho',
+    title: 'Tổng quan tài chính',
+    subtitle: 'Tiền mặt, công nợ và giá trị kho theo kỳ',
   },
   invoices: {
-    title: 'Chứng từ Kho',
-    subtitle: 'Quản lý phiếu nhập / xuất kho, phê duyệt và phân bổ FIFO (Mẫu 01-VT / 02-VT)',
+    title: 'Phiếu nhập, xuất kho',
+    subtitle: 'Lập, duyệt và in phiếu nhập, phiếu xuất kho',
   },
   batches: {
-    title: 'Quản lý Lô hàng FIFO',
-    subtitle: 'Theo dõi hạn sử dụng, số dư tồn theo từng lô và tính toán giá trị FIFO',
+    title: 'Lô hàng và hạn dùng',
+    subtitle: 'Lô nhập trước được xuất trước (FIFO)',
   },
   vouchers: {
-    title: 'Phiếu Thu / Chi Tiền Mặt',
-    subtitle: 'Quản lý sổ quỹ tiền mặt và định khoản kép (Mẫu 01-TT / 02-TT TT 132/2018/TT-BTC)',
+    title: 'Phiếu thu chi tiền mặt',
+    subtitle: 'Lập, sửa, in phiếu thu và phiếu chi',
   },
   'cash-report': {
-    title: 'Báo Cáo Sổ Quỹ Tiền Mặt',
-    subtitle: 'Tổng hợp thu chi và số dư tồn quỹ tiền mặt theo kỳ (Mẫu số S11-DN TT 132/2018/TT-BTC)',
+    title: 'Sổ quỹ tiền mặt',
+    subtitle: 'Từng phiếu thu chi và tồn quỹ sau mỗi phiếu',
   },
   debts: {
-    title: 'Báo Cáo Công Nợ Khách Hàng Đầu Vào & Nhà Cung Cấp',
-    subtitle: 'Theo dõi tổng hợp và chi tiết công nợ phải trả (TK 331), đối soát tiền hàng và số dư đầu kỳ',
+    title: 'Sổ công nợ nhà cung cấp',
+    subtitle: 'Tiền nhập hàng, đã trả và còn nợ (TK 331)',
   },
   'stock-opening': {
-    title: 'Khai báo Tồn Đầu Kỳ',
-    subtitle: 'Khai báo tồn kho đầu kỳ, kiểm soát đếm đôi và đồng bộ lô',
+    title: 'Tồn đầu kỳ',
+    subtitle: 'Số lượng và đơn giá tồn khi bắt đầu kỳ',
   },
   reports: {
-    title: 'Báo cáo Tổng hợp Nhập - Xuất - Tồn',
-    subtitle: 'Bảng tổng hợp tồn kho, biến động nhập xuất và giá trị tồn theo kỳ',
+    title: 'Nhập - Xuất - Tồn',
+    subtitle: 'Bấm tên hàng để xem thẻ kho',
   },
   'report-stock-group': {
-    title: 'Báo cáo Tổng hợp Tồn kho theo Nhóm',
-    subtitle: 'Số lượng và giá trị tồn cuối kỳ gom theo danh mục, đơn vị tính hoặc nhà cung cấp',
+    title: 'Tồn kho theo nhóm',
+    subtitle: 'Gom theo danh mục, đơn vị tính hoặc nhà cung cấp',
   },
   'report-stock-expiry': {
-    title: 'Báo cáo Tồn kho theo Lô & Hạn sử dụng',
-    subtitle: 'Theo dõi lô đã hết hạn, sắp hết hạn để xuất trước (FEFO) và hạn chế hàng hủy',
+    title: 'Hạn dùng theo lô',
+    subtitle: 'Lô hết hạn trước xếp trên cùng',
   },
   'report-stock-aging': {
-    title: 'Báo cáo Tuổi Tồn kho',
-    subtitle: 'Phân tích hàng tồn lâu theo khoảng thời gian kể từ ngày nhập lô',
+    title: 'Tuổi tồn kho',
+    subtitle: 'Hàng nằm trong kho bao lâu kể từ ngày nhập',
   },
   'report-min-stock': {
-    title: 'Báo cáo Tồn dưới Định mức',
-    subtitle: 'Danh sách hàng hết / dưới định mức tối thiểu và dự toán tiền nhập bổ sung',
+    title: 'Hàng cần nhập thêm',
+    subtitle: 'Hàng đã hết hoặc dưới mức tồn tối thiểu',
   },
   'report-stock-reconcile': {
-    title: 'Đối chiếu Tồn kho',
-    subtitle: 'So sánh tồn theo lô FIFO, theo phiếu Nhập - Xuất và theo danh mục sản phẩm để tìm số liệu sai',
+    title: 'Đối chiếu tồn kho',
+    subtitle: 'Tìm mặt hàng có số liệu lệch nhau',
   },
   products: {
-    title: 'Danh mục Sản phẩm & Nguyên vật liệu',
-    subtitle: 'Quản lý danh sách nguyên vật liệu, định giá vốn và cảnh báo tồn tối thiểu',
+    title: 'Kho hàng và giá vốn',
+    subtitle: 'Danh mục nguyên vật liệu, tồn kho và mức tồn tối thiểu',
   },
   recipes: {
-    title: 'Công thức Bánh & Định mức (BOM)',
-    subtitle: 'Định mức nguyên vật liệu sản xuất cho từng dòng bánh',
+    title: 'Công thức bánh',
+    subtitle: 'Nguyên liệu và giá vốn của từng loại bánh',
   },
   calc: {
-    title: 'Máy tính Định mức Sản xuất',
-    subtitle: 'Tính toán tổng nguyên liệu cần chuẩn bị theo số lượng mẻ bánh sản xuất',
+    title: 'Tính nguyên liệu theo mẻ',
+    subtitle: 'Cần bao nhiêu nguyên liệu, kho có đủ không',
   },
   suppliers: {
-    title: 'Danh mục Nhà Cung Cấp',
-    subtitle: 'Danh bạ đối tác cung cấp nguyên vật liệu và liên hệ',
+    title: 'Nhà cung cấp',
+    subtitle: 'Liên hệ nơi cung cấp nguyên vật liệu',
+  },
+  'zalo-notification': {
+    title: 'Báo tồn kho qua Zalo',
+    subtitle: 'Tự nhắn khi hàng chạm mức tồn tối thiểu',
   },
   'company-info': {
-    title: 'Thông tin Doanh nghiệp',
-    subtitle: 'Cấu hình tên đơn vị, địa chỉ, mã số thuế hiển thị khi in chứng từ',
+    title: 'Thông tin đơn vị',
+    subtitle: 'Tên, địa chỉ, mã số thuế in trên phiếu',
   },
   users: {
-    title: 'Quản lý Tài khoản Người dùng',
-    subtitle: 'Danh sách tài khoản người dùng và phân quyền truy cập',
+    title: 'Tài khoản người dùng',
+    subtitle: 'Ai được đăng nhập, vai trò và phạm vi làm việc',
   },
   permissions: {
-    title: 'Ma trận Phân quyền Hệ thống',
-    subtitle: 'Cấu hình chi tiết quyền Xem, Thêm, Sửa, Xóa cho từng vai trò',
+    title: 'Phân quyền',
+    subtitle: 'Mỗi vai trò được xem, thêm, sửa, xoá những gì',
   },
   'audit-log': {
-    title: 'Nhật ký Hoạt động Hệ thống',
-    subtitle: 'Lịch sử thao tác tạo, sửa, xóa chứng từ và số liệu kho',
+    title: 'Nhật ký thao tác',
+    subtitle: 'Ai đã làm gì, lúc nào',
   },
   'pos-tables': {
-    title: 'Sơ đồ Bàn & Quầy Bán Hàng (POS)',
-    subtitle: 'Quản lý bàn theo tầng, order món, in bill tạm và thanh toán VietQR tự động',
+    title: 'Bán hàng tại quầy',
+    subtitle: 'Chọn bàn để lên món và thu tiền',
   },
   'pos-menu': {
-    title: 'Menu Bánh & Đồ Uống',
-    subtitle: 'Quản lý danh mục món bánh, đồ uống tại quầy và định mức nguyên liệu để tính giá vốn món',
+    title: 'Menu bán',
+    subtitle: 'Món bánh, đồ uống và định mức nguyên liệu',
   },
   'pos-receipt-template': {
-    title: 'Thiết Kế Mẫu In Hóa Đơn (K80 / K57)',
-    subtitle: 'Tùy chỉnh nội dung in nhiệt, logo, WiFi, QR và xem trước trực quan WYSIWYG',
+    title: 'Mẫu hóa đơn in',
+    subtitle: 'Nội dung in trên giấy K80, K57',
   },
   'pos-payment-settings': {
-    title: 'Cấu Hình Ngân Hàng & Thanh Toán VietQR',
-    subtitle: 'Cài đặt số tài khoản nhận tiền, ngân hàng thụ hưởng, mã QR động và nội dung chuyển khoản tự động',
+    title: 'Ngân hàng QR và màn hình khách',
+    subtitle: 'Tài khoản nhận chuyển khoản, SMS ngân hàng, hình nền màn hình khách',
   },
   'pos-shifts': {
-    title: 'Quản Lý Ca & Báo Cáo Chốt Ca',
-    subtitle: 'Mở ca, kiểm đếm két tiền thực tế, đối soát thừa thiếu và in báo cáo bàn giao Z-Report',
+    title: 'Ca bán hàng',
+    subtitle: 'Mở ca, đếm két, chốt ca',
   },
   'pos-fg-receipts': {
     title: 'Lịch sử nhập hàng bán',
-    subtitle: 'Phiếu xuất kho thành phẩm tự lập khi công việc bếp hoàn thành quy trình — in mẫu 02-VT khổ A4',
+    subtitle: 'Phiếu tự lập khi bếp làm xong và giao ra quầy',
   },
   'pos-labels': {
     title: 'In tem mã vạch',
-    subtitle: 'In tem dán bánh (tên, mã vạch, giá, NSX/HSD) thẳng ra máy in tem — quét tem ở POS là thêm đúng món',
+    subtitle: 'Tem dán bánh, quét ở quầy là lên đúng món',
+  },
+  'pos-customers': { title: 'Khách hàng và tích điểm', subtitle: 'Hạng thẻ, điểm và sinh nhật' },
+  'pos-web-orders': {
+    title: 'Đơn đặt hàng',
+    subtitle: 'Đơn khách đặt trước, chờ lấy hoặc chờ giao',
+  },
+  'pos-table-settings': {
+    title: 'Tầng và bàn',
+    subtitle: 'Khu vực, bàn và số chỗ ngồi',
   },
   'pos-revenue-report': {
-    title: 'Báo Cáo Doanh Thu Bán Hàng (POS)',
-    subtitle: 'Thống kê doanh thu độc lập, cơ cấu tiền mặt vs VietQR, top món bán chạy và chi tiết đơn hàng',
+    title: 'Doanh thu bán hàng',
+    subtitle: 'Theo ngày, hình thức thu tiền và món bán',
   },
   'chat-inbox': {
-    title: 'Hộp thư Chat đa kênh',
-    subtitle: 'Trả lời Messenger, Zalo OA, Zalo cá nhân tại một nơi — xem hồ sơ khách và tạo đơn ngay trong hội thoại',
+    title: 'Hộp thư',
+    subtitle: 'Messenger, Zalo OA và Zalo cá nhân ở một nơi',
   },
   'chat-orders': {
     title: 'Đơn hàng từ Chat',
-    subtitle: 'Theo dõi đơn đặt bánh qua tin nhắn và trạng thái xử lý',
+    subtitle: 'Đơn khách đặt qua tin nhắn và trên web',
   },
   'chat-tasks': {
     title: 'Công việc bếp',
-    subtitle: 'Bảng việc bánh đặt, đơn sỉ, bánh lẻ — kéo thả giữa các cột, bình luận, checklist, ảnh mẫu (đồng bộ app Chum Chum Bếp)',
+    subtitle: 'Kéo thẻ sang cột kế để làm xong một bước',
   },
   'chat-customers': {
-    title: 'Khách hàng & Phân loại (CRM)',
-    subtitle: 'Hồ sơ khách, lịch sử mua hàng, phân nhóm, gắn thẻ và tích điểm thành viên',
+    title: 'Khách hàng',
+    subtitle: 'Hồ sơ, đơn đã mua và điểm tích luỹ',
   },
   'fg-stock': {
     title: 'Kho thành phẩm',
-    subtitle: 'Tồn bánh đã làm theo món — tự tăng/giảm theo bước quy trình, kiểm kê và huỷ hàng',
+    subtitle: 'Bánh đã làm xong, còn trong tủ',
   },
   einvoices: {
     title: 'Hóa đơn điện tử',
-    subtitle: 'Hóa đơn bán hàng phát hành qua MISA meInvoice — đơn POS phát hành sau khi duyệt, xuất cho đơn chat / đơn sỉ, hóa đơn thay thế',
+    subtitle: 'Hóa đơn bán hàng phát hành qua MISA meInvoice',
   },
   'ai-ask': {
-    title: 'Hỏi đáp số liệu (AI)',
-    subtitle: 'Hỏi bằng tiếng Việt — AI tra các báo cáo có sẵn (doanh thu quầy, món bán chạy, hủy hàng, tồn kho, nhập hàng, đơn online, việc bếp) rồi trả lời',
+    title: 'Hỏi đáp số liệu',
+    subtitle: 'Hỏi về doanh thu, tồn kho, nhập hàng bằng câu thường',
   },
   'expense-review': {
     title: 'Duyệt phiếu chi bán hàng',
-    subtitle: 'Phiếu chi thu ngân lập trên app (ảnh hàng hóa + biên nhận), đã tính vào chi két lúc chốt ca — duyệt để ghi phiếu chi vào sổ quỹ',
+    subtitle: 'Phiếu chi thu ngân lập trên app, kèm ảnh',
   },
   'sales-review': {
-    title: 'Duyệt đơn bán & Hóa đơn điện tử',
-    subtitle: 'Hóa đơn bán lẻ tự xuất khi thanh toán — duyệt hóa đơn công ty khách yêu cầu và đơn phát hành lỗi (Quản lý / Kế toán / Thủ kho)',
+    title: 'Duyệt đơn bán và hóa đơn',
+    subtitle: 'Hóa đơn công ty khách yêu cầu và đơn phát hành lỗi',
   },
   'hr-attendance': {
     title: 'Chấm công hằng ngày',
-    subtitle: 'Ai đang trong ca, lượt chấm vào / ra trên app (GPS, Wi-Fi, QR, ảnh selfie), đi muộn / về sớm',
+    subtitle: 'Ai đang trong ca, ai đi muộn hoặc về sớm',
   },
   'hr-employees': {
     title: 'Hồ sơ nhân viên',
-    subtitle: 'Bật chấm công, ca mặc định, địa điểm, hồ sơ (CCCD, ngân hàng, hợp đồng) và mức lương của từng tài khoản',
+    subtitle: 'Thông tin cá nhân, ca mặc định và mức lương',
   },
   'hr-settings': {
-    title: 'Ca làm, Địa điểm & Quy định',
-    subtitle: 'Ca làm việc, địa điểm chấm (GPS, Wi-Fi, QR), ngày lễ, phạt muộn / sớm, thưởng, phép năm, làm tròn giờ',
+    title: 'Ca làm và quy định',
+    subtitle: 'Ca, địa điểm chấm công, ngày lễ, mức phạt và phép năm',
   },
   'hr-dashboard': {
-    title: 'Tổng quan Nhân sự',
-    subtitle: 'Nhân viên, chấm công hôm nay, đơn chờ duyệt, hợp đồng sắp hết hạn, sinh nhật, bảng lương',
+    title: 'Tổng quan nhân sự',
+    subtitle: 'Chấm công hôm nay và việc cần xử lý',
   },
   'hr-schedule': {
-    title: 'Xếp ca theo tuần',
-    subtitle: 'Ai làm ca nào ngày nào — chép tuần trước, điền ca mặc định; ngày đã xếp mà không chấm tính vắng',
+    title: 'Xếp ca',
+    subtitle: 'Ai làm ca nào, ngày nào',
   },
   'hr-requests': {
     title: 'Đơn từ',
-    subtitle: 'Nghỉ phép, nghỉ không lương, đi muộn / về sớm, quên chấm công, đổi ca, làm thêm giờ, công tác — gửi trên app',
+    subtitle: 'Nghỉ phép, đi muộn, quên chấm công, làm thêm giờ',
   },
   'hr-timesheet': {
     title: 'Bảng công tháng',
-    subtitle: 'Công, giờ, phép, lễ, đi muộn / về sớm, vắng của từng người — khoá bảng công, xuất Excel',
+    subtitle: 'Công, giờ làm, phép và vắng của từng người',
   },
   'hr-payroll': {
     title: 'Bảng lương',
-    subtitle: 'Tính lương từ bảng công + quy định, thưởng / khấu trừ / tạm ứng, công bố phiếu lương lên app, chi lương',
+    subtitle: 'Tính lương từ bảng công, công bố và chi lương',
+  },
+  'hr-contracts': {
+    title: 'Hợp đồng',
+    subtitle: 'Hợp đồng, phụ lục và nhắc hết hạn',
+  },
+  'hr-insurance': {
+    title: 'Bảo hiểm xã hội',
+    subtitle: 'Người tham gia, biến động, số phải nộp và tờ khai',
   },
   'admin-delivery': {
-    title: 'Vận chuyển (gọi ship)',
-    subtitle: 'Kết nối Ahamove / Lalamove: điểm lấy hàng, khoá API, webhook — nhân viên bấm Gọi ship ở đơn đi ship',
+    title: 'Gọi ship',
+    subtitle: 'Kết nối Ahamove, Lalamove và điểm lấy hàng',
   },
   'admin-shop': {
     title: 'Cửa hàng online',
-    subtitle: 'Web đặt bánh cho khách — món lấy từ Menu bán, số lượng theo kho thành phẩm, đơn chạy theo quy trình',
+    subtitle: 'Món hiện trên web, đơn đặt và khách hàng',
   },
   'admin-stores': {
-    title: 'Cửa hàng & kho',
-    subtitle: 'Các địa điểm kinh doanh + xưởng sản xuất: mỗi cửa hàng có kho thành phẩm, ca bán hàng, sơ đồ bàn và tổ bán hàng riêng',
+    title: 'Cửa hàng và kho',
+    subtitle: 'Mỗi cửa hàng có kho thành phẩm, ca và sơ đồ bàn riêng',
   },
   'admin-kitchen-app': {
-    title: 'App Bếp: tab & nhóm',
-    subtitle: 'Sắp xếp các tab trên điện thoại (lọc theo trạng thái, hạn, hình thức nhận, loại việc) và nhóm nhân sự để giao việc theo nhóm',
+    title: 'App bếp',
+    subtitle: 'Tab trên điện thoại, nhóm nhân sự và nhắc việc',
   },
   'admin-workflows': {
     title: 'Quy trình sản xuất',
-    subtitle: 'Các bước cho bánh đặt, bánh lẻ, đơn sỉ, bánh bán sẵn — ảnh bắt buộc, người xác nhận, tăng/giảm kho thành phẩm',
+    subtitle: 'Các bước làm bánh, ai làm và khi nào tính kho',
   },
   'chat-settings': {
-    title: 'Kết nối kênh Chat',
-    subtitle: 'Đăng nhập Facebook, Zalo OA, quét QR Zalo cá nhân, đồng bộ danh bạ và tin nhắn cũ',
+    title: 'Kết nối kênh chat',
+    subtitle: 'Facebook, Zalo và trợ lý AI',
   },
 };
 
@@ -243,7 +264,7 @@ export default function Header() {
         >
           <Icon name="list" size={20} />
         </button>
-        <div className="min-w-0">
+        <div className={`min-w-0 ${canSwitchModule ? 'hidden sm:block' : ''}`}>
           <h1 className="text-base md:text-lg font-extrabold text-[#1a0f07] tracking-tight leading-none flex items-center gap-2 min-w-0">
             <span className="truncate">{pageInfo.title}</span>
             {loading && (
@@ -266,14 +287,14 @@ export default function Header() {
                   key={mod}
                   onClick={() => setCurrentModule(mod)}
                   title={meta.label}
-                  className={`flex items-center gap-1.5 px-2 md:px-3 py-1.5 rounded-lg text-xs transition-all ${
+                  className={`flex items-center gap-1.5 px-1.5 md:px-3 py-1.5 rounded-lg text-xs transition-all ${
                     isActive 
                       ? 'bg-[#1a0f07] text-white font-bold' 
                       : 'text-[#5b4a3b] hover:text-[#1a0f07] hover:bg-[#f4efe8] font-medium'
                   }`}
                 >
                   <Icon name={meta.icon} size={13} />
-                  <span className="hidden xl:inline">{meta.short}</span>
+                  <span className={isActive ? 'hidden xl:inline' : 'hidden 2xl:inline'}>{meta.short}</span>
                 </button>
               );
             })}
@@ -305,7 +326,7 @@ export default function Header() {
                 if (!id || id === storeId) return;
                 selectStore(id).catch((err) => toast((err as Error).message, 'error'));
               }}
-              className="bg-transparent outline-none font-medium max-w-[8rem] xl:max-w-[12rem] truncate"
+              className="bg-transparent outline-none font-medium max-w-[4.5rem] sm:max-w-[8rem] 2xl:max-w-[12rem] truncate"
             >
               {stores.map((st) => (
                 <option key={st.Id} value={st.Id}>

@@ -116,19 +116,19 @@ export default function TaskDrawer({
           <div className="min-w-0">
             {t ? (
               <>
-                <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-                  <span className="font-mono text-slate-400">{t.Code}</span>
-                  {t.OrderCode && <span className="font-mono text-slate-500">· {t.OrderCode}</span>}
+                <div className="flex items-center gap-1.5 flex-wrap text-xs">
+                  <span className="tabular-nums text-slate-400">{t.Code}</span>
+                  {t.OrderCode && <span className="tabular-nums text-slate-500">· {t.OrderCode}</span>}
                   <Badge tone={kindTone(t.Kind)}>{KIND_LABELS[t.Kind]}</Badge>
                   <Badge tone={t.Status === 'cancelled' ? 'red' : t.Status === 'todo' ? 'neutral' : 'green'}>{currentStepLabel(t)}</Badge>
                 </div>
-                <h2 className="text-sm font-semibold text-slate-900 mt-1">{t.Title}</h2>
+                <h2 className="text-base font-extrabold text-[#1a0f07] mt-1">{t.Title}</h2>
               </>
             ) : (
               <h2 className="text-sm text-slate-400">Đang tải...</h2>
             )}
           </div>
-          <button onClick={onClose} className="h-7 w-7 shrink-0 rounded-md text-slate-500 hover:bg-slate-100 flex items-center justify-center" title="Đóng">
+          <button onClick={onClose} className="h-9 w-9 shrink-0 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center justify-center" title="Đóng" aria-label="Đóng">
             <Icon name="x" />
           </button>
         </div>
@@ -139,7 +139,7 @@ export default function TaskDrawer({
           </div>
         ) : (
           <>
-            <div className="flex-1 overflow-y-auto custom-scrollbar text-xs">
+            <div className="flex-1 overflow-y-auto custom-scrollbar text-[13px]">
               <Section title="Thông tin">
                 <Info t={t} workers={workers} groups={groups} canCreate={canCreate} busy={busy} patch={patch} />
               </Section>
@@ -159,7 +159,7 @@ export default function TaskDrawer({
               )}
 
               {t.Kind === 'material' && (
-                <Section title="Nguyên liệu gọi & phiếu xuất kho">
+                <Section title="Nguyên liệu gọi và phiếu xuất kho">
                   <table className="w-full mb-2">
                     <thead className="text-slate-400">
                       <tr>
@@ -172,10 +172,10 @@ export default function TaskDrawer({
                       {t.Items.map((i, k) => (
                         <tr key={k}>
                           <td className="py-1">{i.name}</td>
-                          <td className="text-right font-mono">
+                          <td className="text-right tabular-nums">
                             {i.qty} {i.unit || ''}
                           </td>
-                          <td className={`text-right font-mono ${i.receivedQty != null && Number(i.receivedQty) !== Number(i.qty) ? 'text-amber-700 font-semibold' : ''}`}>
+                          <td className={`text-right tabular-nums ${i.receivedQty != null && Number(i.receivedQty) !== Number(i.qty) ? 'text-amber-700 font-semibold' : ''}`}>
                             {i.receivedQty != null ? `${i.receivedQty} ${i.unit || ''}` : '—'}
                           </td>
                         </tr>
@@ -185,7 +185,7 @@ export default function TaskDrawer({
                   {t.InvoiceCode ? (
                     <div className="rounded p-2 border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
                       <span>
-                        Phiếu xuất kho <b className="font-mono">{t.InvoiceCode}</b>
+                        Phiếu xuất kho <b className="tabular-nums">{t.InvoiceCode}</b>
                       </span>
                       <Badge tone={t.InvoiceStatus === 'approved' ? 'green' : t.InvoiceStatus === 'rejected' ? 'red' : t.InvoiceStatus ? 'amber' : 'neutral'}>
                         {t.InvoiceStatus === 'approved' ? 'Kế toán đã duyệt' : t.InvoiceStatus === 'rejected' ? 'Kế toán từ chối' : t.InvoiceStatus ? 'Chờ kế toán duyệt' : 'Phiếu đã bị xoá'}
@@ -208,7 +208,7 @@ export default function TaskDrawer({
               )}
 
               {t.Kind === 'transfer' && (
-                <Section title={`Chuyển hàng: ${t.FromStoreName || '?'} → ${t.StoreName || '?'}`}>
+                <Section title={`Chuyển từ ${t.FromStoreName || '?'} tới ${t.StoreName || '?'}`}>
                   <TransferSection t={t} canResolve={canCreate} busy={busy} patch={patch} />
                 </Section>
               )}
@@ -231,11 +231,11 @@ export default function TaskDrawer({
                         return (
                           <tr key={k}>
                             <td className="py-1">{i.name}</td>
-                            <td className="text-right font-mono">
+                            <td className="text-right tabular-nums">
                               {i.qty} {i.unit || ''}
                             </td>
-                            <td className="text-right font-mono">{i.countedQty != null ? i.countedQty : '—'}</td>
-                            <td className={`text-right font-mono ${d ? 'text-rose-700 font-semibold' : d === 0 ? 'text-emerald-700' : 'text-slate-400'}`}>
+                            <td className="text-right tabular-nums">{i.countedQty != null ? i.countedQty : '—'}</td>
+                            <td className={`text-right tabular-nums ${d ? 'text-rose-700 font-semibold' : d === 0 ? 'text-emerald-700' : 'text-slate-400'}`}>
                               {d == null ? '' : d === 0 ? 'Khớp' : `${d > 0 ? '+' : ''}${d}`}
                             </td>
                           </tr>
@@ -244,11 +244,11 @@ export default function TaskDrawer({
                     </tbody>
                   </table>
                   {!t.IsFinished && <p className="mt-2 text-slate-500">Tổ bán hàng đếm thực tế rồi bấm "Hoàn thành kiểm kê" ở bước quy trình.</p>}
-                  <p className="mt-2 text-slate-500">Biên bản chỉ ghi nhận kết quả — không tự điều chỉnh kho. Quản lý quyết định điều chỉnh sau (Kho thành phẩm → Kiểm kê).</p>
+                  <p className="mt-2 text-slate-500">Biên bản chỉ ghi nhận kết quả, kho không tự đổi. Quản lý quyết định điều chỉnh sau ở trang Kho thành phẩm.</p>
                   <div className="mt-2">
                     <button
                       className={btnSecondary}
-                      onClick={() => !printStocktake(t) && toast('Trình duyệt chặn cửa sổ in — hãy cho phép pop-up', 'error')}
+                      onClick={() => !printStocktake(t) && toast('Trình duyệt chặn cửa sổ in, hãy cho phép pop-up', 'error')}
                     >
                       <Icon name="print" /> {t.IsFinished ? 'In biên bản kiểm kê' : 'In phiếu kiểm kê (đếm trên giấy)'}
                     </button>
@@ -257,13 +257,13 @@ export default function TaskDrawer({
               )}
 
               {t.Kind !== 'material' && t.Kind !== 'stocktake' && t.Kind !== 'transfer' && (t.Items.length > 0 || t.Detail) && (
-                <Section title={t.Kind === 'order' ? 'Nội dung đơn' : 'Món / ghi chú'}>
+                <Section title={t.Kind === 'order' ? 'Nội dung đơn' : 'Món và ghi chú'}>
                   {t.Kind !== 'order' && t.Items.length > 0 && (
                     <ul className="list-disc pl-4 space-y-0.5 mb-2">
                       {t.Items.map((i, k) => (
                         <li key={k}>
                           {fmtItem(i)}
-                          {i.note ? <span className="text-slate-500"> — {i.note}</span> : null}
+                          {i.note ? <span className="text-slate-500">, {i.note}</span> : null}
                         </li>
                       ))}
                     </ul>
@@ -300,7 +300,7 @@ export default function TaskDrawer({
                       ) : t.CustomerNotifiedAt ? (
                         `Đã gửi ảnh cho khách lúc ${fmtShort(t.CustomerNotifiedAt)}`
                       ) : (
-                        'Đơn không gắn hội thoại chat — gửi ảnh cho khách thủ công'
+                        'Đơn không gắn hội thoại chat. Bạn tự gửi ảnh cho khách'
                       )}
                     </div>
                   )}
@@ -329,7 +329,7 @@ function Section({ title, right, children }: { title: string; right?: React.Reac
   return (
     <div className="px-4 py-3 border-b border-slate-100">
       <div className="flex items-center justify-between mb-2">
-        <h3 className="text-[11px] uppercase tracking-wide text-slate-500 font-semibold">{title}</h3>
+        <h3 className="text-sm text-[#1a0f07] font-extrabold">{title}</h3>
         {right}
       </div>
       {children}
@@ -378,8 +378,8 @@ function Info({
   useEffect(() => setDue(toLocalInput(t.DueAt)), [t.DueAt]);
   const open = t.Status === 'todo' || t.Status === 'doing';
   const row = (label: string, v: React.ReactNode) => (
-    <div className="flex gap-3 py-1">
-      <span className="w-24 shrink-0 text-slate-500">{label}</span>
+    <div className="flex items-baseline gap-3 py-1.5">
+      <span className="w-24 shrink-0 text-slate-600">{label}</span>
       <span className="flex-1 min-w-0">{v}</span>
     </div>
   );
@@ -412,21 +412,21 @@ function Info({
                 key={l}
                 disabled={busy}
                 onClick={() => p !== t.Priority && patch({ action: 'update', priority: p }, `Ưu tiên: ${l}`)}
-                className={`px-2 h-6 rounded border text-[11px] ${t.Priority === p ? priorityCls(p) + ' font-semibold ring-1 ring-current' : 'border-slate-200 text-slate-500 hover:border-slate-400'}`}
+                className={`px-2.5 h-8 rounded-lg border text-xs ${t.Priority === p ? priorityCls(p) + ' font-semibold ring-1 ring-current' : 'border-slate-200 text-slate-500 hover:border-slate-400'}`}
               >
                 {l}
               </button>
             ))}
           </div>
         ) : (
-          <span className={`px-1.5 py-0.5 rounded border text-[11px] ${priorityCls(t.Priority)}`}>{PRIORITY_LABELS[t.Priority]}</span>
+          <span className={`px-1.5 py-0.5 rounded border text-xs ${priorityCls(t.Priority)}`}>{PRIORITY_LABELS[t.Priority]}</span>
         )
       )}
       {row(
         'Người làm',
         canCreate && open ? (
           <select className={fieldCls} value={t.AssignedTo || ''} disabled={busy} onChange={(e) => patch({ action: 'update', assignedTo: e.target.value }, 'Đã giao việc')}>
-            <option value="">— Chưa giao —</option>
+            <option value="">Chưa giao</option>
             {workerList.map((w) => (
               <option key={w} value={w}>
                 {w}
@@ -447,7 +447,7 @@ function Info({
               disabled={busy}
               onChange={(e) => patch({ action: 'update', assignedGroupId: Number(e.target.value) || null }, 'Đã giao cho nhóm')}
             >
-              <option value="">— Không giao nhóm —</option>
+              <option value="">Không giao nhóm</option>
               {t.AssignedGroupId && !groups.some((g) => g.id === t.AssignedGroupId) && (
                 <option value={t.AssignedGroupId}>{t.AssignedGroupName || `Nhóm #${t.AssignedGroupId}`}</option>
               )}
@@ -516,7 +516,7 @@ function RefPhotos({
       title="Ảnh mẫu"
       right={
         canEdit && t.RefPhotos.length < 10 ? (
-          <button className="text-[11px] text-[#c8773a] hover:underline inline-flex items-center gap-1" disabled={uploading} onClick={() => input.current?.click()}>
+          <button className="text-xs text-[#c8773a] hover:underline inline-flex items-center gap-1" disabled={uploading} onClick={() => input.current?.click()}>
             <Icon name="plus" size={11} /> {uploading ? 'Đang tải...' : 'Thêm ảnh'}
           </button>
         ) : null
@@ -532,8 +532,8 @@ function RefPhotos({
         {t.RefPhotos.length ? (
           <PhotoGrid photos={t.RefPhotos} onView={onView} onRemove={canDelete ? remove : undefined} />
         ) : (
-          <div className="text-[11px] text-slate-400 border border-dashed border-slate-200 rounded p-3 text-center">
-            Chưa có ảnh mẫu — kéo thả ảnh khách gửi vào đây
+          <div className="text-xs text-slate-400 border border-dashed border-slate-200 rounded p-3 text-center">
+            Chưa có ảnh mẫu. Kéo thả ảnh khách gửi vào đây
           </div>
         )}
       </div>
@@ -596,12 +596,12 @@ function Checklist({
             <span className={`flex-1 ${c.done ? 'line-through text-slate-400' : ''}`}>
               {c.text}
               {c.stepKey && (
-                <span className="ml-1.5 text-[10px] font-semibold text-[#8a4f22] whitespace-nowrap" title="Mục bắt buộc của quy trình — phải tích mới qua bước này">
+                <span className="ml-1.5 text-xs font-semibold text-[#8a4f22] whitespace-nowrap" title="Mục bắt buộc của quy trình, phải tích mới qua bước này">
                   bắt buộc · {c.stepLabel || c.stepKey}
                 </span>
               )}
             </span>
-            {c.done && c.doneBy && <span className="text-[10px] text-slate-400">{c.doneBy}</span>}
+            {c.done && c.doneBy && <span className="text-xs text-slate-400">{c.doneBy}</span>}
             {(c.stepKey ? canManage : canEdit) && (
               <button className={`${rowIconBtnDanger} opacity-0 group-hover:opacity-100`} disabled={busy} onClick={() => patch({ action: 'checklist', op: 'remove', itemId: c.id })}>
                 <Icon name="x" size={12} />
@@ -683,7 +683,7 @@ function Comments({
     <Section
       title="Bình luận & hoạt động"
       right={
-        <label className="flex items-center gap-1 text-[11px] text-slate-500">
+        <label className="flex items-center gap-1 text-xs text-slate-500">
           <input type="checkbox" checked={showEvents} onChange={(e) => setShowEvents(e.target.checked)} /> Hiện hoạt động
         </label>
       }
@@ -740,7 +740,7 @@ function Comments({
       <div className="space-y-2.5">
         {shown.map((c) =>
           c.Kind === 'event' ? (
-            <div key={c.Id} className="text-[11px] text-slate-500 flex gap-2">
+            <div key={c.Id} className="text-xs text-slate-500 flex gap-2">
               <Icon name="history" size={11} />
               <div className="flex-1">
                 <span className="font-semibold text-slate-600">{c.UserName}</span> {c.Body}
@@ -754,11 +754,11 @@ function Comments({
             </div>
           ) : (
             <div key={c.Id} className="flex gap-2 group">
-              <div className="h-7 w-7 rounded-full bg-[#fdf6ec] text-[#c8773a] font-semibold flex items-center justify-center shrink-0 text-[11px]">
+              <div className="h-7 w-7 rounded-full bg-[#fdf6ec] text-[#c8773a] font-semibold flex items-center justify-center shrink-0 text-xs">
                 {(c.UserName || '?').trim().split(/\s+/).pop()?.[0]?.toUpperCase()}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-[11px]">
+                <div className="text-xs">
                   <span className="font-semibold text-slate-700">{c.UserName}</span>
                   <span className="text-slate-400"> · {fmtShort(c.CreatedAt)}</span>
                   {(c.UserName === me || canDeleteAll) && (
@@ -777,7 +777,7 @@ function Comments({
             </div>
           )
         )}
-        {!shown.length && <div className="text-[11px] text-slate-400">Chưa có bình luận</div>}
+        {!shown.length && <div className="text-xs text-slate-400">Chưa có bình luận</div>}
       </div>
     </Section>
   );
@@ -854,8 +854,8 @@ function WorkflowSection({ t, onView }: { t: Task; onView: (u: string) => void }
             <li key={s.key} className="flex gap-3 pb-3 last:pb-0">
               <div className="flex flex-col items-center">
                 <span
-                  className={`h-6 w-6 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 ${
-                    done ? (skipped ? 'bg-slate-200 text-slate-500' : 'bg-[#c8773a] text-white') : next ? 'border-2 border-[#c8773a] text-[#c8773a] bg-white' : 'border border-slate-300 text-slate-400 bg-white'
+                  className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 ${
+                    done ? (skipped ? 'bg-slate-200 text-slate-500' : 'bg-[#1a0f07] text-white') : next ? 'border-2 border-[#c8773a] text-[#c8773a] bg-white' : 'border border-slate-300 text-slate-400 bg-white'
                   }`}
                 >
                   {done && !skipped ? <Icon name="check" size={12} /> : i + 1}
@@ -870,20 +870,20 @@ function WorkflowSection({ t, onView }: { t: Task; onView: (u: string) => void }
                       <Icon name="camera" size={11} />
                     </span>
                   )}
-                  {s.stock === 'in' && <span className="text-[10px] text-emerald-700">+kho</span>}
-                  {s.stock === 'out' && <span className="text-[10px] text-rose-700">−kho</span>}
-                  {s.optional && !done && <span className="text-[10px] text-slate-400">(có thể bỏ qua)</span>}
-                  {skipped && <span className="text-[10px] text-slate-400">đã bỏ qua</span>}
+                  {s.stock === 'in' && <span className="text-xs text-emerald-700">+kho</span>}
+                  {s.stock === 'out' && <span className="text-xs text-rose-700">−kho</span>}
+                  {s.optional && !done && <span className="text-xs text-slate-400">(có thể bỏ qua)</span>}
+                  {skipped && <span className="text-xs text-slate-400">đã bỏ qua</span>}
                 </div>
                 {entry ? (
-                  <div className="text-[11px] text-slate-500 mt-0.5">
+                  <div className="text-xs text-slate-500 mt-0.5">
                     {entry.by} · {fmtShort(entry.at)}
                     {entry.note ? ` · ${entry.note}` : ''}
                     {entry.stock?.length ? <span className="text-emerald-700"> · kho {entry.stock.join(', ')}</span> : null}
                   </div>
                 ) : (
                   !done && (
-                    <div className="text-[11px] text-slate-400 mt-0.5">
+                    <div className="text-xs text-slate-400 mt-0.5">
                       {ACTOR_LABELS[s.actor]}
                       {s.hint ? ` · ${s.hint}` : ''}
                     </div>
@@ -944,13 +944,13 @@ function TransferSection({
                 <td className="py-1">
                   {i.name}
                   {i.lots && i.lots.length > 0 && (
-                    <div className="text-[11px] text-slate-400">Lô: {i.lots.map((l) => `${l.qty} làm ${fmtLot(l.at)}`).join(', ')}</div>
+                    <div className="text-xs text-slate-400">Lô: {i.lots.map((l) => `${l.qty} làm ${fmtLot(l.at)}`).join(', ')}</div>
                   )}
                 </td>
-                <td className="text-right font-mono align-top py-1">
+                <td className="text-right tabular-nums align-top py-1">
                   {i.qty} {i.unit || ''}
                 </td>
-                <td className={`text-right font-mono align-top py-1 ${diff ? 'text-rose-700 font-semibold' : ''}`}>
+                <td className={`text-right tabular-nums align-top py-1 ${diff ? 'text-rose-700 font-semibold' : ''}`}>
                   {i.receivedQty != null ? `${i.receivedQty} ${i.unit || ''}` : '—'}
                 </td>
               </tr>
@@ -976,14 +976,14 @@ function TransferSection({
           </ul>
           <p className="mt-1 text-slate-600">
             {d.reportedBy} · {fmtShort(d.reportedAt)}
-            {d.note ? ` — ${d.note}` : ''}
+            {d.note ? `, ${d.note}` : ''}
           </p>
           {d.resolved ? (
             <p className="mt-1 text-slate-700">
               Xử lý: {d.resolved.by} · {fmtShort(d.resolved.at)}
               {d.resolved.shortage ? ` · thiếu: ${SHORTAGE_LABELS[d.resolved.shortage] || d.resolved.shortage}` : ''}
               {d.resolved.surplus ? ` · thừa: ${SURPLUS_LABELS[d.resolved.surplus] || d.resolved.surplus}` : ''}
-              {d.resolved.note ? ` — ${d.resolved.note}` : ''}
+              {d.resolved.note ? `, ${d.resolved.note}` : ''}
             </p>
           ) : canResolve ? (
             <div className="mt-2 space-y-2">
@@ -1039,7 +1039,7 @@ function TransferSection({
 
       <button
         className={btnSecondary}
-        onClick={() => !printTransfer(transferFromTask(t)) && toast('Trình duyệt chặn cửa sổ in — hãy cho phép pop-up', 'error')}
+        onClick={() => !printTransfer(transferFromTask(t)) && toast('Trình duyệt chặn cửa sổ in, hãy cho phép pop-up', 'error')}
       >
         <Icon name="print" /> In biên bản giao nhận
       </button>

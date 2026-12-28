@@ -542,12 +542,12 @@ export default function PosTableSettingsPage() {
   };
 
   const tabCls = (active: boolean) =>
-    `py-2.5 text-xs font-medium border-b-2 flex items-center gap-1.5 transition-colors ${
-      active ? 'border-[#c8773a] text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'
+    `py-2.5 text-[13px] font-semibold whitespace-nowrap border-b-2 flex items-center gap-1.5 transition-colors ${
+      active ? 'border-[#1a0f07] text-[#1a0f07]' : 'border-transparent text-slate-500 hover:text-slate-800'
     }`;
   const chipCls = (active: boolean) =>
-    `h-7 px-2.5 rounded-md text-xs font-medium whitespace-nowrap flex items-center gap-1 border transition-colors ${
-      active ? 'bg-[#fdf6ec] border-[#e0b48c] text-[#a35f2c]' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+    `h-9 px-3 rounded-lg text-[13px] font-semibold whitespace-nowrap flex items-center gap-1.5 border transition-colors ${
+      active ? 'bg-[#1a0f07] border-[#1a0f07] text-white' : 'bg-white border-[#d6c7b6] text-[#1a0f07] hover:bg-[#f7f2ec]'
     }`;
   const Switch = ({ on, onClick, title }: { on: boolean; onClick: () => void; title: string }) => (
     <button
@@ -556,7 +556,7 @@ export default function PosTableSettingsPage() {
       disabled={!canEdit}
       title={title}
       className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors ${
-        on ? 'bg-[#c8773a]' : 'bg-slate-300'
+        on ? 'bg-[#1a0f07]' : 'bg-slate-300'
       } ${!canEdit ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
     >
       <span
@@ -612,7 +612,7 @@ export default function PosTableSettingsPage() {
       </KpiGrid>
 
       {/* Tabs */}
-      <div className="px-4 bg-white border-b border-slate-200 flex items-center justify-between gap-3">
+      <div className="shrink-0 px-4 md:px-5 bg-white border-b border-[#ddd0c1] flex items-center justify-between gap-3 overflow-x-auto">
         <div className="flex items-center gap-5">
           <button type="button" onClick={() => setMainTab('tables')} className={tabCls(mainTab === 'tables')}>
             Bàn phục vụ <Badge>{tables.length}</Badge>
@@ -627,7 +627,7 @@ export default function PosTableSettingsPage() {
             <button
               type="button"
               onClick={() => setViewMode('table')}
-              className={`h-7 px-2 rounded flex items-center gap-1 text-xs ${
+              className={`h-7 px-2 rounded flex items-center gap-1 text-xs font-semibold whitespace-nowrap ${
                 viewMode === 'table' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
               }`}
               title="Xem dạng bảng"
@@ -638,7 +638,7 @@ export default function PosTableSettingsPage() {
             <button
               type="button"
               onClick={() => setViewMode('grid')}
-              className={`h-7 px-2 rounded flex items-center gap-1 text-xs ${
+              className={`h-7 px-2 rounded flex items-center gap-1 text-xs font-semibold whitespace-nowrap ${
                 viewMode === 'grid' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
               }`}
               title="Xem dạng thẻ bàn"
@@ -652,11 +652,11 @@ export default function PosTableSettingsPage() {
 
       {/* TAB BÀN */}
       {mainTab === 'tables' && (
-        <div className="flex-1 flex flex-col min-h-0">
+        <div className="flex-none md:flex-1 flex flex-col md:min-h-0">
           <div className="bg-white border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               <button type="button" onClick={() => setSelectedFloorFilter('all')} className={chipCls(selectedFloorFilter === 'all')}>
-                Tất cả khu vực <span className="text-[10px] opacity-70">({tables.length})</span>
+                Tất cả khu vực <span className="text-xs opacity-70">({tables.length})</span>
               </button>
               {floors.map((floor) => {
                 const count = tables.filter((t) => t.FloorId === floor.Id).length;
@@ -667,7 +667,7 @@ export default function PosTableSettingsPage() {
                     onClick={() => setSelectedFloorFilter(floor.Id)}
                     className={chipCls(selectedFloorFilter === floor.Id)}
                   >
-                    {floor.Name} <span className="text-[10px] opacity-70">({count})</span>
+                    {floor.Name} <span className="text-xs opacity-70">({count})</span>
                   </button>
                 );
               })}
@@ -700,7 +700,7 @@ export default function PosTableSettingsPage() {
                 )}
               </div>
             ) : viewMode === 'table' ? (
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[58rem] text-left text-[13px]">
                 <thead className={theadCls}>
                   <tr>
                     <th className={`${thCls} w-12 text-center`}>STT</th>
@@ -721,8 +721,8 @@ export default function PosTableSettingsPage() {
                       className={`hover:bg-slate-50 ${!t.IsActive ? 'text-slate-400' : ''}`}
                       onDoubleClick={() => canEdit && handleOpenEditTable(t)}
                     >
-                      <td className={`${tdCls} text-center text-slate-400 font-mono text-[11px]`}>{idx + 1}</td>
-                      <td className={`${tdCls} font-mono font-semibold text-slate-700`}>{t.Code}</td>
+                      <td className={`${tdCls} text-center text-slate-400 tabular-nums text-xs`}>{idx + 1}</td>
+                      <td className={`${tdCls} tabular-nums font-semibold text-slate-700`}>{t.Code}</td>
                       <td className={`${tdCls} font-medium text-slate-900`}>
                         <div className="flex items-center gap-2">
                           <span>{t.Name}</span>
@@ -731,7 +731,7 @@ export default function PosTableSettingsPage() {
                       </td>
                       <td className={`${tdCls} text-slate-600`}>{t.FloorName}</td>
                       <td className={`${tdCls} text-center text-slate-700`}>{t.Capacity} ghế</td>
-                      <td className={`${tdCls} text-center font-mono text-slate-500`}>{t.SortOrder}</td>
+                      <td className={`${tdCls} text-center tabular-nums text-slate-500`}>{t.SortOrder}</td>
                       <td className={`${tdCls} text-center`}>
                         {t.Status === 'available' ? <Badge>Bàn trống</Badge> : <Badge tone="amber">Đang phục vụ</Badge>}
                       </td>
@@ -783,14 +783,14 @@ export default function PosTableSettingsPage() {
                   >
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <span className="font-mono text-[11px] font-semibold text-slate-600">{t.Code}</span>
+                        <span className="tabular-nums text-xs font-semibold text-slate-600">{t.Code}</span>
                         {t.Status === 'occupied' ? <Badge tone="amber">Có khách</Badge> : <Badge>Trống</Badge>}
                       </div>
                       <h3 className="font-semibold text-slate-900 text-sm">{t.Name}</h3>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{t.FloorName}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">{t.FloorName}</p>
                       <div className="mt-2 flex items-center justify-between text-xs text-slate-600">
                         <span>{t.Capacity} chỗ</span>
-                        <span className="text-[10px] text-slate-400 font-mono">STT: {t.SortOrder}</span>
+                        <span className="text-xs text-slate-400 tabular-nums">STT: {t.SortOrder}</span>
                       </div>
                     </div>
 
@@ -798,7 +798,7 @@ export default function PosTableSettingsPage() {
                       <Switch
                         on={t.IsActive}
                         onClick={() => handleToggleTableActive(t)}
-                        title={t.IsActive ? 'Đang hoạt động — bấm để tạm tắt' : 'Đang tắt — bấm để bật'}
+                        title={t.IsActive ? 'Đang hoạt động, bấm để tạm tắt' : 'Đang tắt, bấm để bật'}
                       />
                       <div className="flex items-center gap-0.5">
                         <button
@@ -832,7 +832,7 @@ export default function PosTableSettingsPage() {
       {/* TAB TẦNG */}
       {mainTab === 'floors' && (
         <div className="flex-1 overflow-auto bg-white">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[40rem] text-left text-[13px]">
             <thead className={theadCls}>
               <tr>
                 <th className={`${thCls} w-12 text-center`}>STT</th>
@@ -859,9 +859,9 @@ export default function PosTableSettingsPage() {
                       className={`hover:bg-slate-50 ${!f.IsActive ? 'text-slate-400' : ''}`}
                       onDoubleClick={() => canEdit && handleOpenEditFloor(f)}
                     >
-                      <td className={`${tdCls} text-center font-mono text-slate-400 text-[11px]`}>{idx + 1}</td>
+                      <td className={`${tdCls} text-center tabular-nums text-slate-400 text-xs`}>{idx + 1}</td>
                       <td className={`${tdCls} font-medium text-slate-900`}>{f.Name}</td>
-                      <td className={`${tdCls} text-center font-mono text-slate-600`}>{f.SortOrder}</td>
+                      <td className={`${tdCls} text-center tabular-nums text-slate-600`}>{f.SortOrder}</td>
                       <td className={`${tdCls} text-center`}>
                         <button
                           type="button"
@@ -961,7 +961,7 @@ export default function PosTableSettingsPage() {
                       const rand = Math.floor(10 + Math.random() * 90);
                       setTableFormCode(`B${tableFormFloorId}.${rand}`);
                     }}
-                    className="text-[11px] text-[#a35f2c] hover:underline"
+                    className="text-xs text-[#a35f2c] hover:underline"
                   >
                     Sinh mã tự động
                   </button>
@@ -972,7 +972,7 @@ export default function PosTableSettingsPage() {
                   onChange={(e) => setTableFormCode(e.target.value.toUpperCase())}
                   placeholder="Ví dụ: B1.01, B02..."
                   required
-                  className={`${fieldCls} font-mono font-semibold uppercase`}
+                  className={`${fieldCls} tabular-nums font-semibold uppercase`}
                 />
               </div>
 
@@ -991,7 +991,7 @@ export default function PosTableSettingsPage() {
                   max="100"
                   value={tableFormCapacity}
                   onChange={(e) => setTableFormCapacity(parseInt(e.target.value, 10) || 1)}
-                  className={`${fieldCls} font-mono`}
+                  className={`${fieldCls} tabular-nums`}
                 />
               </div>
 
@@ -1003,7 +1003,7 @@ export default function PosTableSettingsPage() {
                     min="1"
                     value={tableFormSortOrder}
                     onChange={(e) => setTableFormSortOrder(parseInt(e.target.value, 10) || 1)}
-                    className={`${fieldCls} font-mono`}
+                    className={`${fieldCls} tabular-nums`}
                   />
                 </div>
                 <label className="flex items-center gap-2 h-8 text-xs text-slate-700 cursor-pointer">
@@ -1056,7 +1056,7 @@ export default function PosTableSettingsPage() {
                   min="1"
                   value={floorFormSortOrder}
                   onChange={(e) => setFloorFormSortOrder(parseInt(e.target.value, 10) || 1)}
-                  className={`${fieldCls} font-mono`}
+                  className={`${fieldCls} tabular-nums`}
                 />
               </div>
               <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
@@ -1134,7 +1134,7 @@ export default function PosTableSettingsPage() {
                     onChange={(e) => setBatchCodePrefix(e.target.value.toUpperCase())}
                     placeholder="Ví dụ: B2."
                     required
-                    className={`${fieldCls} font-mono uppercase`}
+                    className={`${fieldCls} tabular-nums uppercase`}
                   />
                 </div>
               </div>
@@ -1147,7 +1147,7 @@ export default function PosTableSettingsPage() {
                     min="1"
                     value={batchStartNum}
                     onChange={(e) => setBatchStartNum(parseInt(e.target.value, 10) || 1)}
-                    className={`${fieldCls} font-mono text-center`}
+                    className={`${fieldCls} tabular-nums text-center`}
                   />
                 </div>
                 <div>
@@ -1158,7 +1158,7 @@ export default function PosTableSettingsPage() {
                     max="50"
                     value={batchCount}
                     onChange={(e) => setBatchCount(parseInt(e.target.value, 10) || 1)}
-                    className={`${fieldCls} font-mono text-center font-semibold`}
+                    className={`${fieldCls} tabular-nums text-center font-semibold`}
                   />
                 </div>
                 <div>
@@ -1168,14 +1168,14 @@ export default function PosTableSettingsPage() {
                     min="1"
                     value={batchCapacity}
                     onChange={(e) => setBatchCapacity(parseInt(e.target.value, 10) || 4)}
-                    className={`${fieldCls} font-mono text-center`}
+                    className={`${fieldCls} tabular-nums text-center`}
                   />
                 </div>
               </div>
 
-              <div className="px-3 py-2 bg-slate-50 rounded-md border border-slate-200 text-[11px]">
+              <div className="px-3 py-2 bg-slate-50 rounded-md border border-slate-200 text-xs">
                 <span className="text-slate-500">Xem trước</span>
-                <p className="font-mono text-slate-700 mt-1 truncate">
+                <p className="tabular-nums text-slate-700 mt-1 truncate">
                   {Array.from({ length: Math.min(batchCount, 4) })
                     .map((_, i) => {
                       const num = batchStartNum + i;

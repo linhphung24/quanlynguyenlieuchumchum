@@ -6,7 +6,8 @@ import { toLocalDateStr, ceilMoney } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import RemapProductModal from './RemapProductModal';
 
-import { pageCls, toolbarCls, inputCls, btnPrimary, btnSecondary, btnIcon, thCls, KpiGrid, Kpi, Badge, BadgeTone, Spinner, SearchInput, Icon } from '@/components/shared/ui';
+import { pageCls, toolbarCls, inputCls, tdCls, tfootCls, tableWrapCls, btnPrimary, btnSecondary, btnIcon, thCls, KpiGrid, Kpi, Badge, BadgeTone, Spinner, SearchInput, Icon } from '@/components/shared/ui';
+import { ItemName } from '@/components/shared/controls';
 type Issue = 'qty_mismatch' | 'price_outlier' | 'orphan_batch' | 'negative' | 'product_stale';
 
 interface Row {
@@ -47,12 +48,12 @@ const ISSUE_META: Record<Issue, { label: string; hint: string; tone: BadgeTone }
   },
   qty_mismatch: {
     label: 'Lô lệch phiếu',
-    hint: 'Số còn lại trên các lô FIFO khác tồn tính từ phiếu Nhập - Xuất. Chạy lại "Tính lại lô FIFO" ở trang Lô hàng hoặc kiểm tra phiếu xuất chưa trừ lô.',
+    hint: 'Số còn lại trên các lô FIFO khác tồn tính từ phiếu Nhập - Xuất. Vào Lô hàng, mở Công cụ và chọn "Tính lại toàn bộ lô", hoặc kiểm tra phiếu xuất chưa trừ lô.',
     tone: 'amber',
   },
   product_stale: {
-    label: 'Danh mục SP lệch NXT',
-    hint: 'Tồn hiển thị ở trang Danh mục SP khác tồn cuối tháng trên báo cáo NXT — thường do khai báo tồn đầu kỳ ở tháng sau tháng hiện tại, hoặc phiếu có ngày trong tương lai.',
+    label: 'Kho hàng lệch NXT',
+    hint: 'Tồn ở trang Kho hàng & Giá vốn khác tồn cuối tháng trên báo cáo NXT — thường do khai báo tồn đầu kỳ ở tháng sau tháng hiện tại, hoặc phiếu có ngày trong tương lai.',
     tone: 'neutral',
   },
 };
@@ -143,10 +144,10 @@ export default function StockReconcileReportPage() {
 
   const cell = (q: number, v: number, highlight: boolean) => (
     <>
-      <td className={`px-3 py-2 text-right font-mono border-l border-slate-100 ${q < 0 ? 'text-rose-700 font-semibold' : 'text-slate-800'} ${highlight ? 'bg-[#fdf6ec]' : ''}`}>
+      <td className={`px-3 py-2 text-right tabular-nums border-l border-slate-100 ${q < 0 ? 'text-rose-700 font-semibold' : 'text-slate-800'} ${highlight ? 'bg-[#fdf6ec]' : ''}`}>
         {qty(q)}
       </td>
-      <td className={`px-3 py-2 text-right font-mono text-slate-700 ${highlight ? 'bg-[#fdf6ec]' : ''}`}>{money(v)}</td>
+      <td className={`px-3 py-2 text-right tabular-nums text-slate-700 ${highlight ? 'bg-[#fdf6ec]' : ''}`}>{money(v)}</td>
     </>
   );
   const diff = totals.batch - totals.ledger;
@@ -163,10 +164,8 @@ export default function StockReconcileReportPage() {
             <Icon name="book" />
             Tồn theo nhóm
           </button>
-          <button onClick={load} title="Nạp lại" className={btnIcon}>
-            <span className={loading ? 'animate-spin' : ''}>
-              <Icon name="refresh" />
-            </span>
+          <button onClick={load} title="Nạp lại" aria-label="Nạp lại" className={btnIcon}>
+            <Icon name="refresh" />
           </button>
         </div>
 
@@ -180,19 +179,19 @@ export default function StockReconcileReportPage() {
             ))}
             <option value="all">Tất cả ({rows.length})</option>
           </select>
-          <SearchInput value={search} onChange={setSearch} placeholder="Tìm mã hoặc tên hàng..." className="w-52" />
+          <SearchInput value={search} onChange={setSearch} placeholder="Mã, tên hàng" className="w-52" />
         </div>
       </div>
 
       <KpiGrid>
-        <Kpi label="Theo lô FIFO" value={`${money(totals.batch)} ₫`} hint="Σ còn lại × đơn giá lô · số trên Tổng quan" />
-        <Kpi label="Theo phiếu Nhập - Xuất" value={`${money(totals.ledger)} ₫`} hint="Tồn cuối tháng × giá vốn · số trên NXT" />
-        <Kpi label="Theo danh mục SP" value={`${money(totals.product)} ₫`} hint="Tồn ở trang Danh mục × giá vốn" />
+        <Kpi label="Theo lô còn lại" value={`${money(totals.batch)} ₫`} hint="Số còn lại nhân giá từng lô, là số ở Tổng quan" />
+        <Kpi label="Theo phiếu Nhập - Xuất" value={`${money(totals.ledger)} ₫`} hint="Tồn cuối tháng nhân giá vốn, là số ở Nhập - Xuất - Tồn" />
+        <Kpi label="Theo Kho hàng & Giá vốn" value={`${money(totals.product)} ₫`} hint="Tồn hiện tại nhân giá vốn" />
         <Kpi
-          label="Lô − phiếu"
+          label="Lô lệch so với phiếu"
           value={`${money(diff)} ₫`}
           hint={counts.any > 0 ? `${counts.any} mặt hàng có vấn đề` : 'Không phát hiện chênh lệch'}
-          tone={Math.abs(diff) >= 1 ? 'text-rose-700' : 'text-slate-400'}
+          tone={Math.abs(diff) >= 1 ? 'text-rose-700' : 'text-slate-500'}
           active={filter === 'any'}
           onClick={() => setFilter(filter === 'any' ? 'all' : 'any')}
         />
@@ -200,32 +199,29 @@ export default function StockReconcileReportPage() {
 
       {filter in ISSUE_META && (
         <div className="px-4 py-2 bg-white border-b border-slate-200 text-xs text-slate-600 flex items-start gap-2">
-          <span className="text-[#c8773a] mt-0.5">
+          <span className="mt-0.5">
             <Icon name="info" />
           </span>
           {ISSUE_META[filter as Issue].hint}
         </div>
       )}
 
-      <div className="flex-1 overflow-auto custom-scrollbar bg-white">
-        <table className="w-full text-left text-xs border-collapse min-w-[1300px]">
-          <thead className="sticky top-0 bg-slate-50 text-slate-500 z-10 text-[11px] uppercase tracking-wide">
+      <div className={tableWrapCls}>
+        <table className="w-full text-left text-[13px] border-collapse min-w-[66rem]">
+          <thead className="sticky top-0 bg-white text-[#5b4a3b] z-10 text-xs">
             <tr>
-              <th rowSpan={2} className={`${thCls} w-24 border-b border-slate-200`}>Mã hàng</th>
-              <th rowSpan={2} className={`${thCls} border-b border-slate-200`}>Tên hàng</th>
-              <th rowSpan={2} className={`${thCls} w-14 text-center border-b border-slate-200`}>ĐVT</th>
-              <th rowSpan={2} className={`${thCls} w-24 text-right border-b border-slate-200`}>Giá vốn</th>
-              <th colSpan={2} className={groupTh}>Theo lô FIFO</th>
-              <th colSpan={2} className={groupTh}>Theo phiếu NXT</th>
+              <th rowSpan={2} className={`${thCls} align-bottom border-b-2 border-b-[#1a0f07]`}>Tên hàng</th>
+              <th rowSpan={2} className={`${thCls} w-24 text-right align-bottom border-b-2 border-b-[#1a0f07]`}>Giá vốn</th>
+              <th colSpan={2} className={groupTh}>Theo lô</th>
+              <th colSpan={2} className={groupTh}>Theo phiếu</th>
               <th colSpan={2} className={groupTh}>Theo danh mục</th>
-              <th rowSpan={2} className={`${thCls} w-36 border-l border-b border-slate-200`}>Lô giá bất thường</th>
-              <th rowSpan={2} className={`${thCls} w-44 border-b border-slate-200`}>Vấn đề</th>
+              <th rowSpan={2} className={`${thCls} w-60 border-l border-l-[#e6dccf] align-bottom border-b-2 border-b-[#1a0f07]`}>Vấn đề</th>
             </tr>
-            <tr className="text-[10px]">
+            <tr className="text-xs">
               {[0, 1, 2].map((k) => (
                 <React.Fragment key={k}>
-                  <th className="px-3 pb-1.5 pt-0.5 w-20 text-right font-medium border-l border-b border-slate-200">SL</th>
-                  <th className="px-3 pb-1.5 pt-0.5 w-28 text-right font-medium border-b border-slate-200">Tiền</th>
+                  <th className="px-3 pb-1.5 pt-0.5 w-20 text-right font-medium border-l border-l-[#e6dccf] border-b-2 border-b-[#1a0f07]">SL</th>
+                  <th className="px-3 pb-1.5 pt-0.5 w-28 text-right font-medium border-b-2 border-b-[#1a0f07]">Tiền</th>
                 </React.Fragment>
               ))}
             </tr>
@@ -233,13 +229,13 @@ export default function StockReconcileReportPage() {
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={12} className="p-8 text-center">
+                <td colSpan={9} className="p-8 text-center">
                   <Spinner label="Đang đối chiếu 3 nguồn số liệu..." />
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={12} className="p-8 text-center text-slate-400">
+                <td colSpan={9} className="p-8 text-center text-slate-500">
                   {filter === 'any' ? 'Không phát hiện chênh lệch nào.' : 'Không có mặt hàng phù hợp.'}
                 </td>
               </tr>
@@ -249,29 +245,19 @@ export default function StockReconcileReportPage() {
                 const stale = r.Issues.includes('product_stale');
                 return (
                   <tr key={r.ProductId ?? `n:${r.Name}`} className="hover:bg-slate-50">
-                    <td className="px-3 py-2 font-mono text-slate-500">{r.Code || '—'}</td>
-                    <td className="px-3 py-2 font-medium text-slate-800">
-                      {r.Name}
+                    <td className="px-3 md:pl-5 py-2">
+                      <ItemName name={r.Name} code={r.Code} sub={r.Unit} />
                       {r.OrphanQty !== undefined && (
-                        <div className="text-[10px] font-normal text-[#a35f2c]">
+                        <div className="text-xs font-normal text-[#a35f2c]">
                           Chưa gán mã: {qty(r.OrphanQty)} {r.Unit} · {money(r.OrphanValue ?? 0)} ₫
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-center text-slate-600">{r.Unit}</td>
-                    <td className="px-3 py-2 text-right font-mono text-slate-500">{r.CostPrice ? money(r.CostPrice) : '—'}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-slate-500">{r.CostPrice ? money(r.CostPrice) : ''}</td>
                     {cell(r.BatchQty, r.BatchValue, mismatch)}
                     {cell(r.LedgerQty, r.LedgerValue, mismatch)}
                     {cell(r.ProductQty, r.ProductValue, stale)}
                     <td className="px-3 py-2 border-l border-slate-100">
-                      {r.WorstBatchPrice !== null && (
-                        <>
-                          <div className="font-mono font-semibold text-rose-700">{money(r.WorstBatchPrice)} ₫</div>
-                          <div className="text-[10px] font-mono text-slate-500">{r.WorstBatchInvoice}</div>
-                        </>
-                      )}
-                    </td>
-                    <td className="px-3 py-2">
                       <div className="flex flex-wrap gap-1">
                         {r.Issues.map((x) => (
                           <Badge key={x} tone={ISSUE_META[x].tone} title={ISSUE_META[x].hint}>
@@ -279,10 +265,15 @@ export default function StockReconcileReportPage() {
                           </Badge>
                         ))}
                       </div>
+                      {r.WorstBatchPrice !== null && (
+                        <span className="block mt-1 text-xs text-slate-600 tabular-nums">
+                          <b className="text-[#8c1d16]">{money(r.WorstBatchPrice)} ₫</b> ở {r.WorstBatchInvoice}
+                        </span>
+                      )}
                       {canRemap && r.Issues.includes('orphan_batch') && (
                         <button
                           onClick={() => setRemapRow(r)}
-                          className="mt-1 h-6 px-2 rounded border border-slate-300 bg-white text-slate-600 hover:border-[#c8773a] hover:text-[#c8773a] text-[11px] font-medium inline-flex items-center gap-1"
+                          className="mt-1.5 text-xs font-semibold underline underline-offset-2 inline-flex items-center gap-1"
                         >
                           <Icon name="link" size={12} />
                           Gán lại sản phẩm
@@ -315,4 +306,4 @@ export default function StockReconcileReportPage() {
   );
 }
 
-const groupTh = 'px-3 pt-2 pb-1 text-center font-medium text-slate-600 border-l border-slate-200';
+const groupTh = 'px-3 pt-2 pb-1 text-center font-bold border-l border-[#e6dccf]';

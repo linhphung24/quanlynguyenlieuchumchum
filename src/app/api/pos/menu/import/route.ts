@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { importMenuItems } from '@/services/menuService';
+import { importMenuItems } from '@/lib/pos/menuService';
 import { getCurrentUser, getSafeHeaderRole } from '@/lib/serverUtils';
 
 export async function POST(req: NextRequest) {

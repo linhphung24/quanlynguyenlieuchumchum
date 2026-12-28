@@ -2,13 +2,14 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
+import { btnIcon, btnSecondary, Icon } from '@/components/shared/ui';
 import { PushMode, usePushNotifications } from './pushClient';
 
 const isIOS = () =>
   typeof navigator !== 'undefined' &&
   (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 
-/** Nút 🔔 + bảng bật/tắt thông báo đẩy cho thiết bị đang dùng. */
+/** Nút chuông + bảng bật/tắt thông báo đẩy cho thiết bị đang dùng. */
 export default function PushSettingsPopover() {
   const { toast } = useApp();
   const push = usePushNotifications();
@@ -49,24 +50,25 @@ export default function PushSettingsPopover() {
           push.refresh();
         }}
         title="Thông báo trên thiết bị này"
-        className={`px-2 py-1 rounded-lg border text-[12px] ${
-          push.enabled ? 'border-teal-300 bg-teal-50 text-teal-700' : 'border-slate-200 bg-white text-slate-500'
-        }`}
+        aria-label="Thông báo trên thiết bị này"
+        aria-expanded={open}
+        className={`${btnIcon} relative ${push.enabled ? '!text-[#1a0f07]' : ''}`}
       >
-        {push.enabled ? '🔔' : '🔕'}
+        <Icon name="bell" size={16} />
+        {!push.enabled && <span aria-hidden className="absolute w-5 h-0.5 rounded bg-[#5b4a3b] rotate-45" />}
       </button>
       {open && <div className="sm:hidden fixed inset-0 z-40 bg-slate-900/40" onClick={() => setOpen(false)} aria-hidden />}
       {open && (
-        // Điện thoại: ngăn trượt từ đáy (nút 🔔 nằm giữa màn nên hộp neo theo nút sẽ tràn mép). sm+: hộp nổi dưới nút
+        // Điện thoại: ngăn trượt từ đáy (nút chuông nằm giữa màn nên hộp neo theo nút sẽ tràn mép). sm+: hộp nổi dưới nút
         <div
-          className="fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] overflow-y-auto rounded-t-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-xs
-            sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-1 sm:z-30 sm:w-72 sm:max-h-none sm:rounded-xl sm:p-3 sm:text-[11px]
+          className="fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] overflow-y-auto rounded-t-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-[13px]
+            sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-1 sm:z-30 sm:w-80 sm:max-h-none sm:rounded-xl sm:p-3 sm:text-[13px]
             bg-white border border-slate-200 shadow-xl text-slate-600 space-y-2.5"
         >
           <div className="flex items-center justify-between">
-            <div className="text-sm sm:text-xs font-semibold text-slate-800">Thông báo tin nhắn mới</div>
-            <button onClick={() => setOpen(false)} className="sm:hidden text-slate-400 text-xl leading-none px-2" aria-label="Đóng">
-              ×
+            <div className="text-sm sm:text-[13px] font-semibold text-slate-800">Thông báo tin nhắn mới</div>
+            <button onClick={() => setOpen(false)} className="sm:hidden h-10 w-10 flex items-center justify-center text-[#5b4a3b]" aria-label="Đóng">
+              <Icon name="x" size={18} />
             </button>
           </div>
 
@@ -110,7 +112,7 @@ export default function PushSettingsPopover() {
                   <span>Nhận thông báo trên thiết bị này</span>
                   <input
                     type="checkbox"
-                    className="w-4 h-4 accent-teal-600"
+                    className="w-4 h-4 accent-[#1a0f07]"
                     checked={push.enabled}
                     disabled={push.busy}
                     onChange={(e) =>
@@ -129,7 +131,7 @@ export default function PushSettingsPopover() {
                   ] as [PushMode, string][]
                 ).map(([m, label]) => (
                   <label key={m} className="flex items-center gap-2 cursor-pointer">
-                    <input type="radio" name="push-mode" className="accent-teal-600" checked={push.mode === m} onChange={() => changeMode(m)} />
+                    <input type="radio" name="push-mode" className="accent-[#1a0f07]" checked={push.mode === m} onChange={() => changeMode(m)} />
                     {label}
                   </label>
                 ))}
@@ -137,12 +139,12 @@ export default function PushSettingsPopover() {
               {push.enabled && (
                 <button
                   onClick={() => run(push.test, 'Đã gửi thông báo thử')}
-                  className="w-full py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700"
+                  className={`${btnSecondary} w-full`}
                 >
                   Gửi thông báo thử
                 </button>
               )}
-              <p className="text-[10px] text-slate-400 leading-relaxed">
+              <p className="text-xs text-slate-500 leading-relaxed">
                 Mỗi điện thoại / máy tính bật riêng. Thông báo hiện cả khi đã đóng app; bấm vào sẽ mở đúng hội thoại.
               </p>
             </>

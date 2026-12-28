@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { getCompanyInfo } from '@/services/companyInfoService';
+import { getCompanyInfo } from '@/lib/services/companyInfoService';
 
 /**
  * Chính sách quyền riêng tư của app điện thoại "ChumChumBakery" (Google Play / App Store bắt buộc có URL công khai).
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   description: 'Chính sách quyền riêng tư của ứng dụng nội bộ ChumChumBakery',
 };
 
-const UPDATED = '04/12/2026';
+const UPDATED = '28/12/2026';
 
 export default async function PrivacyPolicyPage() {
   const company = await getCompanyInfo();
@@ -41,11 +41,14 @@ export default async function PrivacyPolicyPage() {
               email, ngày sinh, địa chỉ, ảnh đại diện).
             </li>
             <li>
-              <b>Vị trí chính xác</b>: CHỈ lấy tại thời điểm bạn bấm chấm công, để xác nhận bạn đang ở cửa hàng. Ứng dụng không
-              theo dõi vị trí khi chạy nền.
+              <b>Vị trí chính xác</b> (dữ liệu cá nhân nhạy cảm): lấy khi bạn bấm chấm công, để xác nhận bạn đang ở cửa hàng.
+              Nếu cửa hàng bật tính năng tự chấm công ra và bạn đã chấm vào mà chưa chấm ra, ứng dụng kiểm tra thêm vài lần
+              quanh giờ hết ca để xác nhận bạn còn ở cửa hàng. Khi ứng dụng chạy nền, việc này chỉ thực hiện được nếu bạn chọn
+              quyền vị trí &quot;Luôn luôn&quot;; bạn có thể đổi lại trong cài đặt điện thoại bất cứ lúc nào và tự chấm công ra
+              như bình thường. Ngoài các thời điểm trên, ứng dụng không theo dõi vị trí của bạn.
             </li>
             <li>
-              <b>Tên và mã Wi-Fi đang kết nối</b>: chỉ khi chấm công, để đối chiếu với Wi-Fi của cửa hàng.
+              <b>Tên và mã Wi-Fi đang kết nối</b>: cùng các thời điểm với vị trí ở trên, để đối chiếu với Wi-Fi của cửa hàng.
             </li>
             <li>
               <b>Camera và ảnh</b>: ảnh selfie khi chấm công (nếu cửa hàng bật), quét mã QR chấm công, ảnh bạn chủ động chụp
@@ -87,6 +90,7 @@ export default async function PrivacyPolicyPage() {
           <p>Chúng tôi không bán hay chia sẻ dữ liệu cá nhân cho mục đích quảng cáo. Dữ liệu chỉ đi qua các dịch vụ cần để vận hành:</p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>Google Firebase Cloud Messaging — gửi thông báo đẩy.</li>
+            <li>Nhà cung cấp dịch vụ trí tuệ nhân tạo (AI), có thể đặt máy chủ ở nước ngoài — khi cửa hàng bật trợ lý AI, để soạn nháp câu trả lời khách và đọc tin xin nghỉ gửi cho bot của cửa hàng.</li>
             <li>Facebook Messenger, Zalo — gửi tin nhắn / ảnh cho khách hàng khi bạn trả lời hoặc hoàn thành công việc.</li>
           </ul>
         </Section>
@@ -104,7 +108,9 @@ export default async function PrivacyPolicyPage() {
           <p>
             Bạn có thể từ chối quyền vị trí, camera hoặc thông báo trong phần cài đặt của điện thoại; khi đó các chức năng tương
             ứng (chấm công bằng vị trí, chụp ảnh, nhận thông báo) sẽ không dùng được. Bạn có quyền yêu cầu xem, sửa hoặc xoá dữ
-            liệu cá nhân của mình bằng cách liên hệ cửa hàng.
+            liệu cá nhân của mình, rút lại sự đồng ý bằng cách liên hệ cửa hàng. Cửa hàng phản hồi trong 2 ngày làm việc; xử lý
+            yêu cầu xem, sửa trong 10 ngày, rút lại đồng ý trong 15 ngày, xoá trong 20 ngày (dài hơn nếu cần phối hợp với bên
+            thứ ba, theo quy định).
           </p>
         </Section>
 

@@ -69,7 +69,7 @@ class _LoginScreenState extends State<LoginScreen> {
     ),
     const SizedBox(height: 4),
     Text(
-      'Tài khoản ${_user.text.trim()} có ở ${list.length} công ty. Chọn công ty để làm việc — đổi lại được ở Cài đặt.',
+      'Tài khoản ${_user.text.trim()} có ở ${list.length} công ty. Đổi lại được ở Cài đặt.',
       style: const TextStyle(color: Color(Brand.muted)),
     ),
     const SizedBox(height: 16),
@@ -77,10 +77,7 @@ class _LoginScreenState extends State<LoginScreen> {
       Card(
         margin: const EdgeInsets.only(bottom: 10),
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: Colors.black.withValues(alpha: 0.12)),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           leading: CircleAvatar(
@@ -105,7 +102,6 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final notice = AppScope.of(context).notice;
     return Scaffold(
-      backgroundColor: const Color(Brand.cream),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -117,34 +113,26 @@ class _LoginScreenState extends State<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Center(
-                      child: Container(
-                        width: 72,
-                        height: 72,
-                        margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: const Color(Brand.orange),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: const Icon(Icons.cake_outlined, color: Color(Brand.cream), size: 38),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(22),
+                        child: Image.asset('assets/icon/app_icon.png', width: 92, height: 92),
                       ),
                     ),
+                    const SizedBox(height: 18),
                     const Text(
-                      'Chum Chum',
+                      'ChumChumBakery',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(Brand.brown)),
+                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.5),
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'Chat khách hàng · Giao việc bếp · Bán hàng',
+                      'Đăng nhập bằng tài khoản nhân viên',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Color(Brand.muted)),
                     ),
                     const SizedBox(height: 28),
                     if (kIsWeb && Uri.base.host.startsWith('test.')) ...[
-                      const _Banner(
-                        text: 'Bản thử nghiệm — dữ liệu demo, không phải dữ liệu thật của tiệm.',
-                        color: Color(Brand.orange),
-                      ),
+                      const _Banner(text: 'Bản thử nghiệm, dữ liệu không phải của tiệm.', color: Color(Brand.warn)),
                       const SizedBox(height: 12),
                     ],
                     if (_choices != null)
@@ -212,10 +200,12 @@ class _Banner extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.08),
-      border: Border.all(color: color.withValues(alpha: 0.4)),
-      borderRadius: BorderRadius.circular(8),
+      color: color == const Color(Brand.danger) ? const Color(Brand.dangerBg) : const Color(Brand.warnBg),
+      borderRadius: BorderRadius.circular(12),
     ),
-    child: Text(text, style: TextStyle(color: color)),
+    child: Text(
+      text,
+      style: TextStyle(color: color, fontWeight: FontWeight.w600),
+    ),
   );
 }

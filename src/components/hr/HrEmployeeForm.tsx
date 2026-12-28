@@ -9,9 +9,9 @@ import React, { useMemo, useRef, useState } from 'react';
 import { findOverlap } from '@/lib/hr/shiftOverlap';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
-import { Icon, IconName, Modal, btnPrimary, btnSecondary, fieldCls, labelCls, rowIconBtnDanger, textareaCls } from '@/components/shared/ui';
+import { btnIcon, Icon, IconName, Modal, Spinner, btnPrimary, btnSecondary, fieldCls, labelCls, rowIconBtnDanger, textareaCls } from '@/components/shared/ui';
 import DateInput from '@/components/shared/DateInput';
-import { APP_ROLES, roleLabel } from '@/lib/constants';
+import { UNASSIGNED_ROLE, USER_ROLES, roleLabel } from '@/lib/constants';
 import {
   HrAddress,
   HrCertificate,
@@ -38,7 +38,9 @@ import {
   SalaryType,
   shiftLabel,
 } from './hrTypes';
-import { ceilMoney } from '@/lib/utils';
+import { PayGate, PayPasswordModal, usePayUnlocked } from './PayLock';
+import { ceilMoney, fmtDate } from '@/lib/utils';
+import { VN_BANKS } from '@/lib/vietqr';
 
 export type Emp = HrEmployee & HrEmployeeProfile;
 
@@ -46,7 +48,7 @@ const ETHNICITIES = ['Kinh', 'Tày', 'Thái', 'Mường', 'Hoa', 'Khmer', 'Nùng
 const MARITAL = ['Độc thân', 'Đã kết hôn', 'Ly hôn', 'Goá'];
 const EDU_LEVELS = ['Trung học cơ sở', 'Trung học phổ thông', 'Trung cấp', 'Cao đẳng', 'Đại học', 'Thạc sĩ', 'Tiến sĩ', 'Khác'];
 const RELATIONS = ['Bố', 'Mẹ', 'Vợ', 'Chồng', 'Anh', 'Chị', 'Em', 'Con', 'Bạn', 'Khác'];
-const BANKS = ['Vietcombank', 'VietinBank', 'BIDV', 'Agribank', 'Techcombank', 'MB Bank', 'ACB', 'VPBank', 'TPBank', 'Sacombank', 'OCB', 'HDBank', 'VIB', 'SHB', 'MSB', 'SeABank', 'Eximbank', 'LPBank', 'Nam A Bank'];
+const BANKS = VN_BANKS.map((b) => b.name);
 const PASSPORT_TYPES = ['Phổ thông', 'Công vụ', 'Ngoại giao'];
 const WORK_CONDITIONS = ['Bình thường', 'Nặng nhọc, độc hại', 'Đặc biệt nặng nhọc, độc hại'];
 
@@ -170,11 +172,16 @@ export default function HrEmployeeForm({
   const [f, setF] = useState<Emp>(() =>
     value ? { ...value, Enabled: value.Configured ? value.Enabled : true, Profile: normalizeProfile(value.Profile) } : blankEmployee(suggestEmployeeCode(all))
   );
-  const [acc, setAcc] = useState({ Username: '', Password: '', Role: 'staff' });
+  const [acc, setAcc] = useState({ Username: '', Password: '', Role: UNASSIGNED_ROLE as string });
   const steps = useMemo(() => STEPS.filter((s) => s.id !== 'salary' || canSeeSalary), [canSeeSalary]);
   const [stepIdx, setStepIdx] = useState(0);
   const step = steps[stepIdx];
+  // Lương chỉ có khi đã mở khoá; chỉ gửi lên khi thực sự sửa (không gửi = máy chủ giữ nguyên mức cũ)
+  const payOn = usePayUnlocked();
+  const [salaryBase, setSalaryBase] = useState<string>(() => JSON.stringify(value?.Salary ?? null));
+  const salaryReady = isNew || !!f.Salary;
   const [saving, setSaving] = useState(false);
+  const [askPay, setAskPay] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [leave, setLeave] = useState<LeaveBalance | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -189,6 +196,17 @@ export default function HrEmployeeForm({
       .then((r) => setLeave(r.balance))
       .catch(() => {});
   }, [api, value]);
+
+  React.useEffect(() => {
+    if (!payOn || !canSeeSalary || !value || salaryReady) return;
+    api<{ salary: EmployeeSalary | null }>(`/api/hr/employees?salary=${value.UserId}`)
+      .then((r) => {
+        if (!r.salary) return;
+        setSalaryBase(JSON.stringify(r.salary));
+        setF((p) => (p.Salary ? p : { ...p, Salary: r.salary! }));
+      })
+      .catch((e) => toast((e as Error).message, 'error'));
+  }, [api, toast, payOn, canSeeSalary, value, salaryReady]);
 
   const go = (i: number) => {
     setStepIdx(Math.max(0, Math.min(steps.length - 1, i)));
@@ -216,7 +234,8 @@ export default function HrEmployeeForm({
     return Math.round((checks.filter(Boolean).length / checks.length) * 100);
   }, [f, P]);
 
-  const save = async () => {
+  /** `unlocked` = vừa nhập mật khẩu mở phần lương xong. */
+  const save = async (unlocked = false) => {
     const fail = (msg: string, id: StepId) => {
       toast(msg, 'error');
       goStep(id);
@@ -241,7 +260,12 @@ export default function HrEmployeeForm({
         EmergencyName: em?.name || '',
         EmergencyPhone: em?.phone || '',
       };
-      if (!canSalary) delete body.Salary;
+      if (!canSalary || !f.Salary || JSON.stringify(f.Salary) === salaryBase) delete body.Salary;
+      else if (!payOn && !unlocked) {
+        setSaving(false);
+        setAskPay(true);
+        return;
+      }
       if (isNew) {
         body.Account = acc;
         await api('/api/hr/employees', { method: 'POST', body });
@@ -351,7 +375,7 @@ export default function HrEmployeeForm({
               {T('Email cá nhân', f.Email, (v) => set('Email', v), { type: 'email' })}
             </div>
             {!isNew && value && f.FullName.trim() !== value.FullName && (
-              <p className="text-[11px] text-amber-700 mt-2">
+              <p className="text-xs text-amber-700 mt-2">
                 Đổi họ tên: việc bếp đang giao, hội thoại chat đang phụ trách và thiết bị nhận thông báo của người này sẽ được chuyển sang tên mới khi lưu.
               </p>
             )}
@@ -361,7 +385,7 @@ export default function HrEmployeeForm({
                 'Địa chỉ tạm trú',
                 P.temporary,
                 (a) => setP({ temporary: a }),
-                <button type="button" className="text-[11px] text-[#a35f2c] hover:underline flex items-center gap-1" onClick={() => setP({ temporary: { ...P.permanent } })}>
+                <button type="button" className="text-xs text-[#a35f2c] hover:underline flex items-center gap-1" onClick={() => setP({ temporary: { ...P.permanent } })}>
                   <Icon name="copy" size={12} /> Dùng địa chỉ thường trú
                 </button>
               )}
@@ -421,11 +445,11 @@ export default function HrEmployeeForm({
                 </label>
                 <div className="flex gap-1.5">
                   <input className={fieldCls} value={f.EmployeeCode} onChange={(e) => set('EmployeeCode', e.target.value)} />
-                  <button type="button" className="h-8 w-8 shrink-0 border border-slate-300 rounded-md text-slate-500 hover:text-slate-800 flex items-center justify-center" title="Lấy mã gợi ý" onClick={() => set('EmployeeCode', suggestEmployeeCode(all))}>
+                  <button type="button" className={btnIcon} title="Lấy mã gợi ý" onClick={() => set('EmployeeCode', suggestEmployeeCode(all))}>
                     <Icon name="refresh" />
                   </button>
                 </div>
-                <p className="text-[10px] text-slate-400 mt-0.5">Gợi ý theo mã lớn nhất hiện có</p>
+                <p className="text-xs text-slate-500 mt-0.5">Gợi ý theo mã lớn nhất hiện có</p>
               </div>
               {D('Ngày tuyển dụng', P.recruitDate, (v) => setP({ recruitDate: v }))}
               {D('Ngày gia nhập công ty', f.StartDate, (v) => set('StartDate', v || null), true)}
@@ -437,7 +461,7 @@ export default function HrEmployeeForm({
               {T('Chi nhánh làm việc', P.branch, (v) => setP({ branch: v }))}
               {S('Vùng lương tối thiểu', P.minWageRegion, (v) => setP({ minWageRegion: v }), [['1', 'Vùng I'], ['2', 'Vùng II'], ['3', 'Vùng III'], ['4', 'Vùng IV']])}
             </div>
-            {f.Groups.length > 0 && <p className="text-[11px] text-slate-500 mt-2">Tổ trong Công việc bếp: {f.Groups.join(', ')}</p>}
+            {f.Groups.length > 0 && <p className="text-xs text-slate-500 mt-2">Tổ trong Công việc bếp: {f.Groups.join(', ')}</p>}
 
             <label className={`${labelCls} mt-4`}>
               Loại hình nhân sự<span className="text-rose-600"> *</span>
@@ -456,14 +480,14 @@ export default function HrEmployeeForm({
                       <span className={`text-xs font-semibold ${on ? 'text-[#a35f2c]' : 'text-slate-800'}`}>{EMPLOYMENT_LABELS[k]}</span>
                       {on && <span className="w-2 h-2 rounded-full bg-[#c8773a]" />}
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">{desc}</div>
+                    <div className="text-xs text-slate-500 mt-0.5 leading-snug">{desc}</div>
                   </button>
                 );
               })}
             </div>
 
             <label className={`${labelCls} mt-4`}>Quản lý trực tiếp</label>
-            <div className="flex flex-wrap items-center gap-4 text-xs">
+            <div className="flex flex-wrap items-center gap-4 text-[13px]">
               <label className="flex items-center gap-1.5">
                 <input type="radio" className="accent-[#c8773a]" checked={P.managerUserId === null} onChange={() => setP({ managerUserId: null })} />
                 Lấy theo cơ cấu tổ chức (trưởng tổ)
@@ -491,12 +515,17 @@ export default function HrEmployeeForm({
 
             <SubTitle className="mt-6">Hợp đồng & nghỉ việc</SubTitle>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              {T('Số hợp đồng', f.ContractNo, (v) => set('ContractNo', v))}
-              {D('Hợp đồng từ ngày', f.ContractStart, (v) => set('ContractStart', v || null))}
-              {D('Hợp đồng đến ngày', f.ContractEnd, (v) => set('ContractEnd', v || null))}
+              <div className="md:col-span-3">
+                <span className={labelCls}>Hợp đồng hiện tại</span>
+                <p className="min-h-9 flex items-center text-[13px]">
+                  {f.ContractStart
+                    ? `${f.ContractNo || 'Chưa có số'} · từ ${fmtDate(f.ContractStart)}${f.ContractEnd ? ` đến ${fmtDate(f.ContractEnd)}` : ' · không thời hạn'}`
+                    : 'Chưa có hợp đồng'}
+                </p>
+              </div>
               {D('Ngày nghỉ việc', f.EndDate, (v) => set('EndDate', v || null))}
             </div>
-            <p className="text-[11px] text-slate-500 mt-2">Có ngày nghỉ việc → không tính lương các tháng sau ngày đó.</p>
+            <p className="text-xs text-slate-500 mt-2">Thêm, gia hạn hợp đồng ở trang Hợp đồng. Có ngày nghỉ việc thì không tính lương các tháng sau ngày đó.</p>
           </Card>
         );
       }
@@ -611,7 +640,7 @@ export default function HrEmployeeForm({
                     value={P.bhxhPrevMonths ?? ''}
                     onChange={(e) => setP({ bhxhPrevMonths: Number(e.target.value.replace(/\D/g, '')) || null })}
                   />
-                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">tháng</span>
+                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-500">tháng</span>
                 </div>
               </div>
               {T('Địa chỉ chi tiết nhận hồ sơ', P.bhxhAddress, (v) => setP({ bhxhAddress: v }))}
@@ -622,8 +651,8 @@ export default function HrEmployeeForm({
               {T('Bệnh viện đăng ký khám chữa bệnh', P.kcbHospital, (v) => setP({ kcbHospital: v }))}
               <Range label="Thời gian làm công việc nặng nhọc" from={P.heavyFrom} to={P.heavyTo} on={(heavyFrom, heavyTo) => setP({ heavyFrom, heavyTo })} compact />
             </div>
-            {canSeeSalary && f.Salary && (
-              <p className="text-[11px] text-slate-500 mt-3">
+            {canSeeSalary && payOn && f.Salary && (
+              <p className="text-xs text-slate-500 mt-3">
                 Mức lương đóng bảo hiểm: {f.Salary.InsuranceSalary ? ceilMoney(f.Salary.InsuranceSalary).toLocaleString('vi-VN') + ' đ' : 'không đóng'} (sửa ở mục Lương & phụ cấp).
               </p>
             )}
@@ -647,7 +676,7 @@ export default function HrEmployeeForm({
                 </div>
               )}
             />
-            <p className="text-[11px] text-slate-500 mt-2">Người đầu tiên là liên hệ chính (hiện ở bảng nhân viên).</p>
+            <p className="text-xs text-slate-500 mt-2">Người đầu tiên là liên hệ chính (hiện ở bảng nhân viên).</p>
           </Card>
         );
 
@@ -662,12 +691,13 @@ export default function HrEmployeeForm({
                 <div>
                   <label className={labelCls}>Vai trò (phân quyền)</label>
                   <select className={fieldCls} value={acc.Role} onChange={(e) => setAcc({ ...acc, Role: e.target.value })}>
-                    {APP_ROLES.filter((r) => r !== 'admin' || me?.Role === 'admin').map((r) => (
+                    {USER_ROLES.filter((r) => r !== 'admin' || me?.Role === 'admin').map((r) => (
                       <option key={r} value={r}>
                         {roleLabel(r)}
                       </option>
                     ))}
                   </select>
+                  {acc.Role === UNASSIGNED_ROLE && <p className="mt-1 text-xs text-[#7a6656]">Chưa vào được phân hệ nào. Chấm công trên app vẫn dùng được nếu bật ở dưới.</p>}
                 </div>
               </div>
             ) : (
@@ -715,9 +745,9 @@ export default function HrEmployeeForm({
                               onChange={() => set('ShiftIds', on ? f.ShiftIds.filter((x) => x !== s.Id) : [...f.ShiftIds, s.Id])}
                               className="accent-[#c8773a]"
                             />
-                            <span className="font-mono font-semibold w-12">{s.Code}</span>
+                            <span className="tabular-nums font-semibold w-12">{s.Code}</span>
                             <span className="truncate">{shiftLabel(s)}</span>
-                            {clash && <span className="text-[10px] text-rose-700 whitespace-nowrap">trùng giờ {clash.Code}</span>}
+                            {clash && <span className="text-xs text-rose-700 whitespace-nowrap">trùng giờ {clash.Code}</span>}
                           </label>
                         );
                       })}
@@ -753,7 +783,7 @@ export default function HrEmployeeForm({
               </div>
             )}
             {leave && (
-              <p className="text-[11px] text-slate-500 border-t border-slate-100 pt-2 mt-4">
+              <p className="text-xs text-slate-500 border-t border-slate-100 pt-2 mt-4">
                 Phép năm {leave.year}:{' '}
                 {leave.eligible ? (
                   <>
@@ -768,7 +798,9 @@ export default function HrEmployeeForm({
         );
 
       case 'salary':
-        return <SalaryCard f={f} set={set} canSalary={canSalary} />;
+        return (
+          <PayGate onClose={() => go(0)}>{salaryReady ? <SalaryCard f={f} set={set} canSalary={canSalary} /> : <Spinner />}</PayGate>
+        );
 
       case 'note':
         return (
@@ -780,7 +812,7 @@ export default function HrEmployeeForm({
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 text-slate-800 overflow-hidden">
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] text-[#1a0f07] overflow-hidden">
       <datalist id="hr-provinces">
         {VN_PROVINCES.map((p) => (
           <option key={p} value={p} />
@@ -803,10 +835,10 @@ export default function HrEmployeeForm({
       </datalist>
 
       {/* Đầu trang */}
-      <div className="px-4 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <div className="px-4 md:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-base font-semibold text-slate-900 truncate">{isNew ? 'Thêm mới nhân viên' : `Hồ sơ nhân viên — ${f.FullName || f.Username}`}</h1>
-          <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
+          <div className="text-xs text-slate-500 flex items-center gap-1.5">
             <button className="hover:text-slate-800 flex items-center gap-1" onClick={onClose}>
               <Icon name="undo" size={12} /> Quay lại
             </button>
@@ -825,7 +857,7 @@ export default function HrEmployeeForm({
           <button className={btnSecondary} onClick={() => setScanOpen(true)}>
             <Icon name="scan" /> Quét CCCD
           </button>
-          <button className={btnPrimary} onClick={save} disabled={saving}>
+          <button className={btnPrimary} onClick={() => save()} disabled={saving}>
             <Icon name="save" /> {saving ? 'Đang lưu...' : 'Lưu'}
           </button>
         </div>
@@ -834,8 +866,8 @@ export default function HrEmployeeForm({
       <div ref={bodyRef} className="flex-1 overflow-auto">
         <div className="flex flex-col md:flex-row gap-4 p-4 items-start">
           {/* Nhóm thông tin */}
-          <aside className="w-full md:w-64 shrink-0 bg-white border border-slate-200 rounded-lg md:sticky md:top-0">
-            <div className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 border-b border-slate-100">Nhóm thông tin</div>
+          <aside className="w-full md:w-64 shrink-0 bg-white rounded-2xl overflow-hidden md:sticky md:top-0">
+            <div className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 border-b border-slate-100">Nhóm thông tin</div>
             <ol className="flex md:block overflow-x-auto">
               {steps.map((s, i) => {
                 const on = i === stepIdx;
@@ -848,15 +880,15 @@ export default function HrEmployeeForm({
                       }`}
                     >
                       <span
-                        className={`mt-0.5 w-5 h-5 shrink-0 rounded-full text-[10px] font-semibold flex items-center justify-center ${
-                          on ? 'bg-[#c8773a] text-white' : 'bg-slate-100 text-slate-500'
+                        className={`mt-0.5 w-5 h-5 shrink-0 rounded-full text-xs font-semibold flex items-center justify-center ${
+                          on ? 'bg-[#1a0f07] text-white' : 'bg-slate-100 text-slate-500'
                         }`}
                       >
                         {i + 1}
                       </span>
                       <span className="min-w-0">
                         <span className={`block text-xs font-medium whitespace-nowrap ${on ? 'text-[#a35f2c]' : 'text-slate-800'}`}>{s.title}</span>
-                        <span className="hidden md:block text-[10px] text-slate-500 truncate">{s.sub}</span>
+                        <span className="hidden md:block text-xs text-slate-500 truncate">{s.sub}</span>
                       </span>
                     </button>
                   </li>
@@ -864,7 +896,7 @@ export default function HrEmployeeForm({
               })}
             </ol>
             <div className="hidden md:block px-4 py-3">
-              <div className="flex items-center justify-between text-[11px]">
+              <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-600">Tiến độ hoàn thành</span>
                 <span className="font-semibold text-[#a35f2c]">{progress}%</span>
               </div>
@@ -888,7 +920,7 @@ export default function HrEmployeeForm({
                   Tiếp tục →
                 </button>
               ) : (
-                <button className={btnPrimary} onClick={save} disabled={saving}>
+                <button className={btnPrimary} onClick={() => save()} disabled={saving}>
                   <Icon name="save" /> {saving ? 'Đang lưu...' : isNew ? 'Lưu nhân viên' : 'Lưu hồ sơ'}
                 </button>
               )}
@@ -897,6 +929,15 @@ export default function HrEmployeeForm({
         </div>
       </div>
 
+      {askPay && (
+        <PayPasswordModal
+          onClose={() => setAskPay(false)}
+          onUnlocked={() => {
+            setAskPay(false);
+            save(true);
+          }}
+        />
+      )}
       {scanOpen && (
         <ScanCccdModal
           onClose={() => setScanOpen(false)}
@@ -1018,12 +1059,12 @@ function AvatarPicker({ url, name, onUpload, onRemove }: { url: string | null; n
   return (
     <div className="flex items-center gap-4">
       {pick.input}
-      <div className="w-20 h-20 rounded-full border-2 border-dashed border-slate-300 overflow-hidden flex items-center justify-center bg-slate-50 text-slate-400">
+      <div className="w-20 h-20 rounded-full border-2 border-dashed border-slate-300 overflow-hidden flex items-center justify-center bg-slate-50 text-slate-500">
         {url ? <img src={url} alt={name} className="w-full h-full object-cover" /> : <Icon name="user" size={30} />}
       </div>
       <div>
         <div className="flex items-center gap-2">
-          <button type="button" className="h-8 px-3 rounded-md bg-[#fdf6ec] text-[#a35f2c] text-xs font-semibold flex items-center gap-1.5 hover:bg-[#f8e9d6]" onClick={pick.open} disabled={pick.busy}>
+          <button type="button" className={btnSecondary} onClick={pick.open} disabled={pick.busy}>
             <Icon name="camera" /> {pick.busy ? 'Đang tải...' : url ? 'Đổi ảnh đại diện' : 'Tải ảnh đại diện'}
           </button>
           {url && (
@@ -1032,7 +1073,7 @@ function AvatarPicker({ url, name, onUpload, onRemove }: { url: string | null; n
             </button>
           )}
         </div>
-        <p className="text-[11px] text-slate-500 mt-1">Hỗ trợ PNG, JPG (tối đa 5 MB)</p>
+        <p className="text-xs text-slate-500 mt-1">Hỗ trợ PNG, JPG (tối đa 5 MB)</p>
       </div>
     </div>
   );
@@ -1065,7 +1106,7 @@ function ImageDrop({ label, url, onUpload, onRemove }: { label: string; url: str
             <img src={url} alt={label} className="h-full w-full object-contain" />
           </a>
           <div className="absolute top-2 right-2 flex gap-1">
-            <button type="button" className="h-7 px-2 rounded bg-white/90 border border-slate-300 text-[11px]" onClick={(e) => (e.stopPropagation(), pick.open())}>
+            <button type="button" className="h-7 px-2 rounded bg-white/90 border border-slate-300 text-xs" onClick={(e) => (e.stopPropagation(), pick.open())}>
               Đổi
             </button>
             <button type="button" className="h-7 w-7 rounded bg-white/90 border border-slate-300 flex items-center justify-center text-slate-600 hover:text-rose-700" onClick={(e) => (e.stopPropagation(), onRemove())}>
@@ -1079,7 +1120,7 @@ function ImageDrop({ label, url, onUpload, onRemove }: { label: string; url: str
             <Icon name="upload" size={22} />
           </div>
           <div className="text-xs font-semibold text-slate-800 mt-1">{pick.busy ? 'Đang tải...' : label}</div>
-          <div className="text-[11px] text-slate-500">Kéo thả hoặc bấm để chọn (JPG, PNG, tối đa 5 MB)</div>
+          <div className="text-xs text-slate-500">Kéo thả hoặc bấm để chọn (JPG, PNG, tối đa 5 MB)</div>
         </div>
       )}
     </div>
@@ -1125,7 +1166,7 @@ function FileDrop({ files, onUpload, onChange }: { files: { url: string; name: s
           <Icon name="upload" size={18} />
         </span>
         <span className="text-xs font-medium text-slate-700">{pick.busy ? 'Đang tải...' : 'Kéo thả tệp vào đây hoặc bấm để chọn'}</span>
-        <span className="text-[11px] text-slate-500">PDF, ảnh, Word, Excel — tối đa 20 MB / tệp</span>
+        <span className="text-xs text-slate-500">PDF, ảnh, Word, Excel — tối đa 20 MB / tệp</span>
       </div>
     </div>
   );
@@ -1172,7 +1213,7 @@ function SalaryCard({ f, set, canSalary }: { f: Emp; set: <K extends keyof Emp>(
   const setSal = (patch: Partial<EmployeeSalary>) => set('Salary', { ...sal, ...patch });
   const money = (v: number, onChange: (n: number) => void) => (
     <input
-      className={`${fieldCls} text-right font-mono`}
+      className={`${fieldCls} text-right tabular-nums`}
       inputMode="numeric"
       disabled={!canSalary}
       value={v ? v.toLocaleString('vi-VN') : ''}
@@ -1181,7 +1222,7 @@ function SalaryCard({ f, set, canSalary }: { f: Emp; set: <K extends keyof Emp>(
   );
   return (
     <Card icon="wallet" title="Lương & phụ cấp">
-      <div className="space-y-3 text-xs">
+      <div className="space-y-3 text-[13px]">
         {!canSalary && <p className="text-[#a35f2c]">Chỉ xem — cần quyền Sửa ở Bảng lương để đổi mức lương.</p>}
         <div>
           <label className={labelCls}>Cách tính lương</label>
@@ -1210,7 +1251,7 @@ function SalaryCard({ f, set, canSalary }: { f: Emp; set: <K extends keyof Emp>(
               <label className={labelCls}>{sal.SalaryType === 'daily' ? 'Lương / ngày công' : 'Lương thành phần (đủ công chuẩn)'}</label>
               {money(sal.BaseSalary, (n) => setSal({ BaseSalary: n }))}
               {sal.SalaryType === 'monthly' && (
-                <p className="text-[10px] text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Lương cơ bản (gồm phụ cấp cố định) = <b>{ceilMoney((sal.BaseSalary + fixedSum)).toLocaleString('vi-VN')} đ</b>
                 </p>
               )}
@@ -1220,7 +1261,7 @@ function SalaryCard({ f, set, canSalary }: { f: Emp; set: <K extends keyof Emp>(
             <label className={labelCls}>Mức lương đóng bảo hiểm (0 = không đóng)</label>
             {money(sal.InsuranceSalary, (n) => setSal({ InsuranceSalary: n }))}
             {canSalary && sal.BaseSalary > 0 && sal.InsuranceSalary !== sal.BaseSalary && (
-              <button type="button" className="text-[10px] text-[#a35f2c] hover:underline mt-0.5" onClick={() => setSal({ InsuranceSalary: sal.BaseSalary })}>
+              <button type="button" className="text-xs text-[#a35f2c] hover:underline mt-0.5" onClick={() => setSal({ InsuranceSalary: sal.BaseSalary })}>
                 Đóng theo lương thành phần
               </button>
             )}
@@ -1228,7 +1269,7 @@ function SalaryCard({ f, set, canSalary }: { f: Emp; set: <K extends keyof Emp>(
           <div>
             <label className={labelCls}>Số người phụ thuộc (giảm trừ thuế TNCN)</label>
             <input
-              className={`${fieldCls} text-right font-mono`}
+              className={`${fieldCls} text-right tabular-nums`}
               inputMode="numeric"
               disabled={!canSalary}
               value={sal.Dependents || ''}
@@ -1244,13 +1285,13 @@ function SalaryCard({ f, set, canSalary }: { f: Emp; set: <K extends keyof Emp>(
           <div className="flex items-center justify-between mb-1">
             <label className={labelCls}>Phụ cấp</label>
             {canSalary && (
-              <button className="text-[11px] text-[#a35f2c] hover:underline" onClick={() => setSal({ Allowances: [...sal.Allowances, { name: '', amount: 0, per: 'month', taxFree: false }] })}>
+              <button className="text-xs text-[#a35f2c] hover:underline" onClick={() => setSal({ Allowances: [...sal.Allowances, { name: '', amount: 0, per: 'month', taxFree: false }] })}>
                 + Thêm phụ cấp
               </button>
             )}
           </div>
-          {sal.Allowances.length === 0 && <p className="text-slate-400">Không có phụ cấp</p>}
-          {sal.Allowances.length > 0 && <p className="text-[10px] text-slate-400 mb-1">Tên phụ cấp viết giống nhau giữa các nhân viên → gom chung 1 cột khi xuất Excel bảng lương.</p>}
+          {sal.Allowances.length === 0 && <p className="text-slate-500">Không có phụ cấp</p>}
+          {sal.Allowances.length > 0 && <p className="text-xs text-slate-500 mb-1">Tên phụ cấp viết giống nhau giữa các nhân viên → gom chung 1 cột khi xuất Excel bảng lương.</p>}
           {sal.Allowances.map((a, i) => {
             const upd = (p: Partial<Allowance>) => setSal({ Allowances: sal.Allowances.map((x, j) => (j === i ? { ...x, ...p } : x)) });
             return (
@@ -1266,7 +1307,7 @@ function SalaryCard({ f, set, canSalary }: { f: Emp; set: <K extends keyof Emp>(
                   <option value="month">/ tháng</option>
                   <option value="day">/ ngày công</option>
                 </select>
-                <label className="flex items-center gap-1 text-[11px] text-slate-600" title="Không tính vào thu nhập chịu thuế TNCN">
+                <label className="flex items-center gap-1 text-xs text-slate-600" title="Không tính vào thu nhập chịu thuế TNCN">
                   <input
                     type="checkbox"
                     className="accent-[#c8773a]"
@@ -1285,7 +1326,7 @@ function SalaryCard({ f, set, canSalary }: { f: Emp; set: <K extends keyof Emp>(
             );
           })}
         </div>
-        <p className="text-[11px] text-slate-500">
+        <p className="text-xs text-slate-500">
           Thưởng lễ / sinh nhật, phạt muộn / sớm, bảo hiểm tính theo Quy định chung (Ca làm & Quy định). Thưởng / tạm ứng riêng từng tháng nhập ở trang Bảng lương.
         </p>
       </div>
@@ -1358,7 +1399,7 @@ function ScanCccdModal({ onClose, onResult }: { onClose: () => void; onResult: (
           <button className={`${btnSecondary} w-full h-10`} onClick={() => fileRef.current?.click()} disabled={busy}>
             <Icon name="camera" /> {busy ? 'Đang đọc...' : 'Chọn / chụp ảnh mặt trước CCCD'}
           </button>
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             {supported ? 'Ảnh mặt trước cũng được lưu vào hồ sơ.' : 'Trình duyệt máy này chưa hỗ trợ đọc QR từ ảnh (thường có trên Chrome điện thoại / macOS).'}
           </p>
         </div>

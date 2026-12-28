@@ -115,7 +115,7 @@ export default function TrackOrder() {
 
         {!order && recent.length > 0 && (
           <div className="mt-10">
-            <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8a7a6b] mb-3">Đơn đã đặt trên máy này</p>
+            <p className="text-sm font-semibold text-[#1a0f07] mb-3">Đơn đã đặt trên máy này</p>
             <ul className="divide-y divide-[#ece4d8] rounded-2xl bg-white border border-[#ece4d8]">
               {recent.map((o) => (
                 <li key={o.code}>
@@ -143,7 +143,7 @@ export default function TrackOrder() {
           <section className="mt-10 space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-xs uppercase tracking-[0.2em] text-[#8a7a6b]">Đơn {order.code}</p>
+                <p className="text-sm text-[#5c4a3a]">Đơn {order.code}</p>
                 <p className={`${SERIF} mt-1 text-3xl font-semibold ${cancelled ? 'text-[#b4483a]' : ''}`}>{order.statusText}</p>
               </div>
               <button
@@ -215,7 +215,7 @@ export default function TrackOrder() {
                     ? 'Thanh toán khi nhận hàng'
                     : order.payment.paid
                       ? `Đã chuyển khoản ${vnd(order.payment.paidAmount)}`
-                      : 'Chuyển khoản QR — chưa nhận đủ tiền'}
+                      : 'Chuyển khoản QR, chưa nhận đủ tiền'}
                 </p>
               )}
             </div>
@@ -237,7 +237,7 @@ function Step({ label, done, last }: { label: string; done: boolean; last: boole
         </span>
         {!last && <span className={`w-px flex-1 min-h-[1.25rem] ${done ? 'bg-[#1a0f07]' : 'bg-[#ece4d8]'}`} />}
       </div>
-      <p className={`pb-4 text-sm ${done ? 'font-medium' : 'text-[#a8988a]'}`}>{label}</p>
+      <p className={`pb-4 text-sm ${done ? 'font-medium' : 'text-[#7a6a5b]'}`}>{label}</p>
     </li>
   );
 }

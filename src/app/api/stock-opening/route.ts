@@ -4,7 +4,7 @@ import {
   getOpeningPeriod,
   saveOpeningStocks,
   deleteOpeningStock,
-} from '@/services/stockOpeningService';
+} from '@/lib/services/stockOpeningService';
 import { getCurrentUser } from '@/lib/serverUtils';
 
 export async function GET(req: NextRequest) {

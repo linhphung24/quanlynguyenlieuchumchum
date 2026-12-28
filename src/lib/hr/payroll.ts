@@ -5,13 +5,14 @@
  */
 import { executeQuery, executeNonQuery, getDbPool, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
-import { saveVoucher } from '@/services/cashVoucherService';
+import { saveVoucher } from '@/lib/services/cashVoucherService';
 import { ensureHrSchema, parseJson } from './schema';
 import { HrEmployee, listEmployees } from './config';
 import { computeTimesheet, TsRow } from './timesheet';
 import { getRules, HrRules, monthRange, setMonthLock } from './settings';
 import { notifyHrUsers } from './push';
 import { vnDateStr } from './time';
+import { findBank, transferText, vietQrPayload } from '@/lib/vietqr';
 
 const httpError = (message: string, status = 400) => Object.assign(new Error(message), { status });
 const round = (n: number) => Math.round(n);
@@ -175,6 +176,10 @@ export interface Payslip {
   EmployeeStatus: 'confirmed' | 'feedback' | null;
   EmployeeNote: string | null;
   EmployeeAt: string | null;
+  /** Đã chuyển khoản lương (kế toán / quản lý bấm xác nhận); TransferInfo = tài khoản đã nhận lúc đó. */
+  TransferredAt: string | null;
+  TransferredBy: string | null;
+  TransferInfo: string | null;
 }
 
 export interface Payroll {
@@ -232,6 +237,9 @@ function mapPayslip(r: any): Payslip {
     EmployeeStatus: r.EmployeeStatus === 'confirmed' || r.EmployeeStatus === 'feedback' ? r.EmployeeStatus : null,
     EmployeeNote: r.EmployeeNote || null,
     EmployeeAt: isoOrNull(r.EmployeeAt),
+    TransferredAt: isoOrNull(r.TransferredAt),
+    TransferredBy: r.TransferredBy || null,
+    TransferInfo: r.TransferInfo || null,
   };
 }
 
@@ -263,6 +271,9 @@ export function computePayslip(emp: HrEmployee, ts: TsRow, rules: HrRules, adjus
   const otHolidayHours = Math.round(((t.otHolidayMinutes || 0) / 60) * 100) / 100;
   const otNormalHours = Math.round(((t.otMinutes - (t.otHolidayMinutes || 0)) / 60) * 100) / 100;
   const hpd = rules.hoursPerDay || 8;
+  const isHourly = sal.SalaryType === 'hourly';
+  const holidayHours = Math.round(((t.holidayMinutes || 0) / 60) * 100) / 100;
+  const paidHolidays = sal.SalaryType === 'monthly' ? t.holidayPaidDays : 0;
 
   let dailyRate = 0;
   let hourlyRate = 0;
@@ -295,9 +306,10 @@ export function computePayslip(emp: HrEmployee, ts: TsRow, rules: HrRules, adjus
   if (!(sal.SalaryType === 'monthly' && rules.prorateFixedAllowances)) {
     for (const a of fixedAllowances) if (workedSomething) earn('allowance', `Phụ cấp ${a.name}`, a.amount);
   }
-  // Ăn ca + tăng ca: mặc định trả đủ; "chia theo công" (giống file Excel cũ) → × công thực tế / công chuẩn
-  const mealOtFactor = sal.SalaryType === 'monthly' && rules.prorateMealOt ? actualDays / rules.standardDays : 1;
-  const factorNote = mealOtFactor !== 1 ? ` × ${fmtN(actualDays)}/${rules.standardDays}` : '';
+  // Ăn ca + tăng ca: mặc định trả đủ; "chia theo công" (giống file Excel cũ) → × công hưởng lương (gồm ngày lễ) / công chuẩn
+  const payDays = Math.round((actualDays + paidHolidays + holidayWorkUnits) * 100) / 100;
+  const mealOtFactor = sal.SalaryType === 'monthly' && rules.prorateMealOt ? payDays / rules.standardDays : 1;
+  const factorNote = mealOtFactor !== 1 ? ` × ${fmtN(payDays)}/${rules.standardDays}` : '';
   // Phụ cấp theo ngày (ăn ca...) × số ngày đi làm thực tế
   const dayCount = t.units > 0 ? t.units + t.business : t.workDays;
   let mealRaw = 0;
@@ -318,7 +330,6 @@ export function computePayslip(emp: HrEmployee, ts: TsRow, rules: HrRules, adjus
   // Lương ngày lễ: ngày lễ nghỉ hưởng lương (lương tháng) + công đi làm ngày lễ + tăng ca ngày lễ
   const holidayParts: string[] = [];
   let holidayPay = 0;
-  const paidHolidays = sal.SalaryType === 'monthly' ? t.holidayPaidDays : 0;
   if (paidHolidays) {
     holidayPay += paidHolidays * dailyRate;
     holidayParts.push(`${fmtN(paidHolidays)} ngày × ${fmtN(round(dailyRate))}`);
@@ -327,7 +338,13 @@ export function computePayslip(emp: HrEmployee, ts: TsRow, rules: HrRules, adjus
     holidayPay += holidayWorkUnits * dailyRate * rules.holidayWorkMultiplier;
     holidayParts.push(`${fmtN(holidayWorkUnits)} công đi làm × ${fmtN(rules.holidayWorkMultiplier * 100)}%`);
   }
-  if (otHolidayHours) {
+  if (isHourly) {
+    // Giờ làm ngày lễ đã trả 100% ở dòng Lương theo giờ → chỉ cộng thêm phần chênh; đơn làm thêm ngày lễ nằm trong giờ chấm công nên không tính lần 2
+    if (holidayHours && rules.hourlyHolidayExtra) {
+      holidayPay += holidayHours * hourlyRate * rules.hourlyHolidayExtra;
+      holidayParts.push(`${fmtN(holidayHours)} giờ × ${fmtN(round(hourlyRate))} × ${fmtN(rules.hourlyHolidayExtra * 100)}% cộng thêm`);
+    }
+  } else if (otHolidayHours) {
     holidayPay += otHolidayHours * hourlyRate * rules.otHolidayMultiplier;
     holidayParts.push(`${fmtN(otHolidayHours)} giờ OT × ${fmtN(round(hourlyRate))} × ${fmtN(rules.otHolidayMultiplier * 100)}%`);
   }
@@ -363,7 +380,9 @@ export function computePayslip(emp: HrEmployee, ts: TsRow, rules: HrRules, adjus
   const premiumFree = rules.otPremiumTaxFree
     ? (otNormalHours > 0 ? otNormalHours * hourlyRate * Math.max(0, rules.otMultiplier - 1) * mealOtFactor : 0) +
       (rules.taxBonusHoliday
-        ? holidayWorkUnits * dailyRate * Math.max(0, rules.holidayWorkMultiplier - 1) + otHolidayHours * hourlyRate * Math.max(0, rules.otHolidayMultiplier - 1)
+        ? isHourly
+          ? holidayPay
+          : holidayWorkUnits * dailyRate * Math.max(0, rules.holidayWorkMultiplier - 1) + otHolidayHours * hourlyRate * Math.max(0, rules.otHolidayMultiplier - 1)
         : 0)
     : 0;
   const taxFree = round(mealFree + (workedSomething ? fixedTaxFree : 0) + premiumFree);
@@ -517,7 +536,13 @@ export async function getPayroll(month: string) {
   await ensureHrSchema();
   const payroll = await payrollRow(month);
   const payslips = payroll
-    ? (await executeQuery<any>('SELECT * FROM HrPayslips WHERE PayrollId = @P ORDER BY UserName', { P: { type: sql.Int, value: payroll.Id } })).map(mapPayslip)
+    ? (
+        await executeQuery<any>(
+          `SELECT s.*, CASE WHEN ISNULL(e.BankAccount, '') = '' THEN 0 ELSE 1 END AS HasBank
+           FROM HrPayslips s LEFT JOIN HrEmployees e ON e.UserId = s.UserId WHERE s.PayrollId = @P ORDER BY s.UserName`,
+          { P: { type: sql.Int, value: payroll.Id } }
+        )
+      ).map((r) => ({ ...mapPayslip(r), HasBank: !!r.HasBank }))
     : [];
   return { month, payroll, payslips, adjustments: await listAdjustments(month) };
 }
@@ -543,7 +568,7 @@ function payrollEmployees(employees: HrEmployee[], rows: TsRow[], month: string)
 }
 
 /** Xem trước (không lưu) — dùng khi bảng lương chưa tính hoặc đang nháp. */
-export async function previewPayroll(month: string): Promise<Omit<Payslip, 'Id' | 'PayrollId' | 'EmployeeStatus' | 'EmployeeNote' | 'EmployeeAt'>[]> {
+export async function previewPayroll(month: string): Promise<Pick<Payslip, 'UserId' | 'UserName' | 'Gross' | 'Deductions' | 'Net' | 'Detail'>[]> {
   const [ts, employees, rules, adjs] = await Promise.all([computeTimesheet(month), listEmployees(), getRules(), listAdjustments(month)]);
   return payrollEmployees(employees, ts.rows, month).map(({ emp, ts: row }) => {
     const d = computePayslip(emp, row, rules, adjs.filter((a) => a.UserId === emp.UserId), month);
@@ -616,19 +641,95 @@ export async function publishPayroll(month: string, actor: string) {
 export async function unpublishPayroll(month: string, actor: string) {
   const p = await payrollRow(month);
   if (!p || p.Status !== 'published') throw httpError('Bảng lương không ở trạng thái đã công bố');
-  await executeNonQuery(`UPDATE HrPayrolls SET Status = 'draft' WHERE Id = @Id AND Status = 'published'`, { Id: { type: sql.Int, value: p.Id } });
+  // Tính lại bảng lương sẽ tạo lại phiếu → mất dấu "đã chuyển" và số tiền có thể đổi so với số đã chuyển
+  const done = await executeQuery<any>(
+    `UPDATE HrPayrolls SET Status = 'draft' OUTPUT inserted.Id WHERE Id = @Id AND Status = 'published'
+       AND NOT EXISTS (SELECT 1 FROM HrPayslips WHERE PayrollId = @Id AND TransferredAt IS NOT NULL)`,
+    { Id: { type: sql.Int, value: p.Id } }
+  );
+  if (!done.length) throw httpError('Đã có nhân viên được chuyển lương — bỏ xác nhận chuyển khoản trước khi huỷ công bố', 409);
   await logAudit(actor, actor, 'update', 'HrPayroll', month, 'Huỷ công bố bảng lương (bảng công vẫn khoá)');
   return getPayroll(month);
 }
 
-/** Đánh dấu đã chi lương; `createVoucher` → ghi 1 phiếu chi tiền mặt (mỗi người 1 dòng định khoản Nợ 334 / Có 1111). */
+// ───────────────────────── Chuyển khoản lương ─────────────────────────
+
+/** Tài khoản nhận lương hiện tại (hồ sơ nhân viên) + mã QR VietQR của 1 phiếu. Chỉ khi bảng lương đã công bố. */
+export async function getTransfer(month: string, userId: number) {
+  await ensureHrSchema();
+  const rows = await executeQuery<any>(
+    `SELECT s.*, p.Status AS PayrollStatus, e.BankName, e.BankAccount, e.BankHolder
+     FROM HrPayslips s JOIN HrPayrolls p ON p.Id = s.PayrollId LEFT JOIN HrEmployees e ON e.UserId = s.UserId
+     WHERE p.YearMonth = @M AND s.UserId = @U`,
+    { M: { type: sql.Char(7), value: month }, U: { type: sql.Int, value: userId } }
+  );
+  if (!rows.length) throw httpError('Không tìm thấy phiếu lương', 404);
+  const r = rows[0];
+  if (r.PayrollStatus === 'draft') throw httpError('Công bố bảng lương trước khi chuyển khoản', 409);
+  const slip = mapPayslip(r);
+  const account = String(r.BankAccount || '').replace(/[^0-9A-Za-z]/g, '');
+  const bank = findBank(r.BankName || '');
+  const content = transferText(`LUONG T${month.slice(5)} ${month.slice(0, 4)} ${slip.UserName}`);
+  const amount = Math.round(slip.Net);
+  return {
+    userId,
+    amount,
+    account,
+    bankName: bank?.name || String(r.BankName || ''),
+    holder: transferText(r.BankHolder || slip.UserName, 100),
+    content,
+    payload: account && bank && amount > 0 ? vietQrPayload({ bin: bank.bin, account, amount, content }) : null,
+    bankUnknown: !!r.BankName && !bank,
+  };
+}
+
+/** Xác nhận / bỏ xác nhận đã chuyển lương cho 1 người. `amount` + `account` = số người bấm đang thấy → lệch thì từ chối. */
+export async function setTransferred(month: string, userId: number, done: boolean, seen: { amount: number; account: string }, actor: string) {
+  const t = await getTransfer(month, userId);
+  if (done) {
+    if (t.amount <= 0) throw httpError('Phiếu lương này không có tiền phải chuyển');
+    if (!t.account) throw httpError('Nhân viên chưa có số tài khoản trong hồ sơ');
+    if (t.amount !== Number(seen.amount) || t.account !== String(seen.account || ''))
+      throw httpError('Số tiền hoặc tài khoản vừa thay đổi — tải lại rồi kiểm tra', 409);
+  }
+  const rows = await executeQuery<any>(
+    `UPDATE s SET TransferredAt = ${done ? 'SYSUTCDATETIME()' : 'NULL'}, TransferredBy = @By, TransferInfo = @Info
+     OUTPUT inserted.UserName, inserted.Net
+     FROM HrPayslips s JOIN HrPayrolls p ON p.Id = s.PayrollId
+     WHERE p.YearMonth = @M AND s.UserId = @U AND s.TransferredAt IS ${done ? '' : 'NOT '}NULL
+       AND (p.Status = 'published' OR (p.Status = 'paid' AND p.CashVoucherId IS NULL))`,
+    {
+      M: { type: sql.Char(7), value: month },
+      U: { type: sql.Int, value: userId },
+      By: { type: sql.NVarChar(100), value: done ? actor : null },
+      Info: { type: sql.NVarChar(300), value: done ? `${t.bankName} · ${t.account} · ${t.holder}` : null },
+    }
+  );
+  if (!rows.length)
+    throw httpError(
+      done ? 'Phiếu này đã được xác nhận chuyển trước đó, hoặc đã nằm trong phiếu chi tiền mặt' : 'Không bỏ xác nhận được — bảng lương đã chi kèm phiếu chi tiền mặt',
+      409
+    );
+  await logAudit(
+    actor, actor, 'update', 'HrPayslip', `${month}/${userId}`,
+    done
+      ? `Xác nhận đã chuyển lương ${month} cho ${rows[0].UserName}: ${fmtN(rows[0].Net)} → ${t.bankName} ${t.account}`
+      : `Bỏ xác nhận đã chuyển lương ${month} của ${rows[0].UserName}`
+  );
+  return getPayroll(month);
+}
+
+/**
+ * Đánh dấu đã chi lương; `createVoucher` → ghi 1 phiếu chi tiền mặt (mỗi người 1 dòng định khoản Nợ 334 / Có 1111).
+ * Người đã chuyển khoản KHÔNG nằm trong phiếu chi tiền mặt.
+ */
 export async function markPaid(month: string, actor: string, createVoucher: boolean) {
   const r = await getPayroll(month);
   if (!r.payroll || r.payroll.Status !== 'published') throw httpError('Chỉ chi lương khi bảng lương đã công bố');
   let voucherId: number | null = null;
   if (createVoucher) {
-    const rows = r.payslips.filter((s) => s.Net > 0);
-    if (!rows.length) throw httpError('Không có phiếu lương nào thực lĩnh > 0');
+    const rows = r.payslips.filter((s) => s.Net > 0 && !s.TransferredAt);
+    if (!rows.length) throw httpError('Không còn ai nhận tiền mặt — bỏ tích lập phiếu chi tiền mặt');
     const total = rows.reduce((s, x) => s + x.Net, 0);
     const label = `${month.slice(5)}/${month.slice(0, 4)}`;
     voucherId = await saveVoucher(
@@ -748,7 +849,7 @@ export function samplePayslip(rules: HrRules, month: string): PayslipDetail {
   } as unknown as HrEmployee;
   const totals = {
     units: 25, hours: 200, minutes: 12000, roundedMinutes: 12000, paidLeave: 0, unpaidLeave: 0, business: 0, holidayPaidDays: 1, bonusHolidays: 0,
-    lateCount: 0, earlyCount: 0, lateMinutes: 0, earlyMinutes: 0, excused: 0, otMinutes: 28 * 60, otHolidayMinutes: 3.5 * 60, holidayWorkUnits: 0,
+    lateCount: 0, earlyCount: 0, lateMinutes: 0, earlyMinutes: 0, excused: 0, otMinutes: 28 * 60, otHolidayMinutes: 3.5 * 60, holidayWorkUnits: 0, holidayMinutes: 0,
     absent: 0, missingOut: 0, workDays: 25,
   };
   const ts = { UserId: 0, Name: emp.Name, EmployeeCode: 'NV001', Department: 'Bán hàng', EmploymentType: 'fulltime', Enabled: true, days: [], totals } as TsRow;

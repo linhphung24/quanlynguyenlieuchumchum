@@ -49,7 +49,7 @@ export default function InvoicePrintModal({
           <div className="flex items-center gap-3">
             <button
               onClick={handlePrint}
-              className="h-8 px-3 bg-[#c8773a] hover:bg-[#b0652d] text-white text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
+              className="h-9 px-4 bg-[#1a0f07] hover:bg-[#3a2616] text-white text-[13px] font-bold rounded-lg flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
             >
               <span>In phiếu ngay</span>
             </button>

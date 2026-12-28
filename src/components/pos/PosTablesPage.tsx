@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { PosFloor, PosTable, PosOrder } from '@/types';
-import { fmtPrice } from '@/lib/utils';
+import { fmtVnd } from '@/lib/utils';
 import PosOrderDrawer from './PosOrderDrawer';
 import { Icon, Spinner } from '@/components/shared/ui';
 import { tBtnPrimary, tBtnSecondary, tChip, tIconBtn } from './posUi';
@@ -18,6 +18,9 @@ import {
   closeCustomerDisplayWindow,
 } from '@/lib/customerDisplaySync';
 
+/** Bàn có khách = đang phục vụ hoặc đang chờ thanh toán */
+const isBusy = (t: PosTable) => t.Status === 'occupied' || t.Status === 'billing';
+
 export default function PosTablesPage() {
   const { setActivePage, user } = useApp();
   const isSalesStaff = user?.Role === 'staff' || user?.Role === 'banhang';
@@ -32,6 +35,8 @@ export default function PosTablesPage() {
   // Selected Table for Order Drawer
   const [selectedTable, setSelectedTable] = useState<PosTable | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // Secondary display option state (persistent per POS machine)
   const [secondaryEnabled, setSecondaryEnabled] = useState(false);
@@ -70,19 +75,15 @@ export default function PosTablesPage() {
     return () => clearInterval(interval);
   }, [fetchTables]);
 
-  // Filtered tables
-  const filteredTables = useMemo(() => {
-    return tables.filter((t) => {
-      const matchFloor = selectedFloorId === 'all' || t.FloorId === selectedFloorId;
-      const matchStatus = statusFilter === 'all' || t.Status === statusFilter;
-      return matchFloor && matchStatus;
-    });
-  }, [tables, selectedFloorId, statusFilter]);
-
-  // Stats
-  const totalTables = tables.length;
-  const occupiedCount = tables.filter((t) => t.Status === 'occupied' || t.Status === 'billing').length;
-  const availableCount = tables.filter((t) => t.Status === 'available').length;
+  // Lọc theo khu vực trước → số bàn trên từng nút lọc khớp với danh sách đang xem
+  const inFloor = useMemo(
+    () => tables.filter((t) => selectedFloorId === 'all' || t.FloorId === selectedFloorId),
+    [tables, selectedFloorId]
+  );
+  const filteredTables = useMemo(
+    () => inFloor.filter((t) => statusFilter === 'all' || (statusFilter === 'occupied' ? isBusy(t) : !isBusy(t))),
+    [inFloor, statusFilter]
+  );
   const liveTotalAmount = tables.reduce((sum, t) => sum + (t.CurrentOrder?.FinalAmount || 0), 0);
 
   const handleUpdateLocalTable = useCallback(
@@ -158,234 +159,166 @@ export default function PosTablesPage() {
     }
   };
 
+  const statusTabs = [
+    { id: 'all', label: 'Tất cả', count: inFloor.length },
+    { id: 'available', label: 'Trống', count: inFloor.filter((t) => !isBusy(t)).length },
+    { id: 'occupied', label: 'Có khách', count: inFloor.filter(isBusy).length },
+  ];
+  const menuItemCls =
+    'w-full min-h-12 px-4 flex items-center gap-3 text-left text-sm font-semibold text-slate-900 hover:bg-slate-50 active:bg-slate-100 touch-manipulation';
+
   return (
     <div className="flex flex-col h-full bg-slate-50 select-none overflow-hidden">
-      {/* Toolbar */}
-      <div className="bg-white border-b border-slate-200 px-4 xl:px-6 py-3 short:py-2 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        {/* Left: Quick Stats */}
-        <div className="flex items-center gap-4 text-xs">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span className="text-slate-400">Trống:</span>
-            <strong className="text-slate-700 font-semibold">{availableCount}</strong>
+      <div className="bg-white border-b border-slate-200 px-4 xl:px-6 py-3 short:py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+        {/* Khu vực: chỉ hiện khi có từ 2 tầng */}
+        {floors.length > 1 && (
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar max-w-full">
+            <button type="button" onClick={() => setSelectedFloorId('all')} className={`${tChip(selectedFloorId === 'all')} whitespace-nowrap`}>
+              Mọi khu vực
+            </button>
+            {floors.map((f) => (
+              <button
+                key={f.Id}
+                type="button"
+                onClick={() => setSelectedFloorId(f.Id)}
+                className={`${tChip(selectedFloorId === f.Id)} whitespace-nowrap`}
+              >
+                {f.Name}
+              </button>
+            ))}
           </div>
+        )}
 
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-amber-500" />
-            <span className="text-slate-400">Có khách:</span>
-            <strong className="text-slate-700 font-semibold">{occupiedCount}</strong>
-          </div>
-
-          <div className="hidden xl:flex items-center gap-2 pl-3 border-l border-slate-200">
-            <span className="text-slate-400">Tạm tính tại bàn:</span>
-            <strong className="text-slate-900 font-bold font-mono">
-              {fmtPrice(liveTotalAmount)} đ
-            </strong>
-          </div>
+        <div className="flex items-center bg-slate-100 p-0.5 rounded-xl" role="group" aria-label="Lọc theo tình trạng bàn">
+          {statusTabs.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              aria-pressed={statusFilter === s.id}
+              onClick={() => setStatusFilter(s.id)}
+              className={`min-h-11 px-3.5 rounded-[10px] text-sm font-semibold whitespace-nowrap touch-manipulation transition-colors ${
+                statusFilter === s.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-700 hover:text-slate-900'
+              }`}
+            >
+              {s.label} <span className="tabular-nums">{s.count}</span>
+            </button>
+          ))}
         </div>
 
-        {/* Right: Quick actions */}
-        <div className="flex items-center gap-2">
+        {liveTotalAmount > 0 && (
+          <p className="hidden lg:block text-sm text-slate-700">
+            Đang tạm tính <b className="text-slate-900 tabular-nums">{fmtVnd(liveTotalAmount)} đ</b>
+          </p>
+        )}
+
+        <div className="ml-auto flex items-center gap-2">
           <button type="button" onClick={handleOpenTakeaway} className={tBtnPrimary}>
-            <Icon name="bag" size={18} />
-            <span>Mang về nhanh</span>
+            <Icon name="bag" size={18} /> Bán mang về
           </button>
-
-          {/* Secondary display toggle option */}
-          {secondaryEnabled ? (
-            <div className="flex items-center rounded-xl border border-slate-300 bg-white overflow-hidden">
-              <button
-                type="button"
-                onClick={handleToggleSecondaryDisplay}
-                className="min-h-11 px-3 text-slate-700 text-sm font-semibold flex items-center gap-2 hover:bg-slate-50 touch-manipulation"
-                title="Tắt tính năng màn hình phụ"
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span className="hidden xl:inline">Màn hình phụ: bật</span>
-                <span className="xl:hidden">Màn phụ</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => openCustomerDisplayWindow()}
-                className="min-h-11 px-3 border-l border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-medium flex items-center gap-1.5 touch-manipulation"
-                title="Mở hoặc đưa màn hình phụ lên trước"
-              >
-                <Icon name="maximize" size={16} />
-                <span className="hidden xl:inline">Mở màn 2</span>
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={handleToggleSecondaryDisplay}
-              className={tBtnSecondary}
-              title="Bật tính năng màn hình phụ đối với máy có 2 màn hình"
-            >
-              <Icon name="monitor" size={16} />
-              <span className="hidden xl:inline">Màn hình phụ: tắt</span>
-              <span className="xl:hidden">Màn phụ: tắt</span>
-            </button>
-          )}
-
-          {!isSalesStaff && (
-            <button
-              type="button"
-              onClick={() => setActivePage('pos-table-settings')}
-              className={tBtnSecondary}
-              title="Cài đặt và cấu hình sơ đồ tầng & bàn"
-            >
-              <Icon name="settings" size={16} />
-              <span>Cài đặt bàn</span>
-            </button>
-          )}
-
           <button
             type="button"
             onClick={fetchTables}
-            title="Làm mới trạng thái bàn"
-            className={`${tIconBtn} border border-slate-300 bg-white hover:bg-slate-50 text-slate-600`}
+            title="Tải lại bàn"
+            aria-label="Tải lại bàn"
+            className={`${tIconBtn} border border-slate-300 bg-white hover:bg-slate-50 text-slate-900`}
           >
             <Icon name="refresh" size={18} />
           </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label="Thao tác khác"
+              title="Màn hình khách, cài đặt bàn"
+              className={`${tIconBtn} border border-slate-300 bg-white hover:bg-slate-50 text-slate-900`}
+            >
+              <Icon name="dots" size={22} />
+            </button>
+            {menuOpen && (
+              <>
+                <button type="button" aria-label="Đóng danh sách thao tác" className="fixed inset-0 z-20 cursor-default" onClick={() => setMenuOpen(false)} />
+                <div role="menu" className="absolute right-0 top-full mt-1.5 z-30 w-72 bg-white border border-slate-300 rounded-xl shadow-xl py-1">
+                  <button type="button" role="menuitemcheckbox" aria-checked={secondaryEnabled} className={menuItemCls} onClick={handleToggleSecondaryDisplay}>
+                    <Icon name="monitor" size={18} />
+                    <span className="flex-1">Màn hình khách</span>
+                    <span className="text-xs text-slate-600">{secondaryEnabled ? 'Đang bật' : 'Đang tắt'}</span>
+                  </button>
+                  {secondaryEnabled && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={menuItemCls}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        openCustomerDisplayWindow();
+                      }}
+                    >
+                      <Icon name="maximize" size={18} /> Mở lại màn hình khách
+                    </button>
+                  )}
+                  {!isSalesStaff && (
+                    <button type="button" role="menuitem" className={menuItemCls} onClick={() => setActivePage('pos-table-settings')}>
+                      <Icon name="settings" size={18} /> Cài đặt tầng và bàn
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Floor Filter Tabs & Status Chips */}
-      <div className="bg-white border-b border-slate-200 px-4 xl:px-6 py-2.5 short:py-2 flex flex-wrap items-center justify-between gap-3">
-        {/* Floors */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <button
-            onClick={() => setSelectedFloorId('all')}
-            className={`${tChip(selectedFloorId === 'all')} whitespace-nowrap`}
-          >
-            Tất cả khu vực ({totalTables})
-          </button>
-          {floors.map((f) => {
-            const floorTablesCount = tables.filter((t) => t.FloorId === f.Id).length;
-            const isSelected = selectedFloorId === f.Id;
-            return (
-              <button
-                key={f.Id}
-                onClick={() => setSelectedFloorId(f.Id)}
-                className={`${tChip(isSelected)} whitespace-nowrap`}
-              >
-                {f.Name} ({floorTablesCount})
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Status Chips */}
-        <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl">
-          <button
-            onClick={() => setStatusFilter('all')}
-            className={`min-h-10 px-3 rounded-lg text-sm font-medium transition-all touch-manipulation ${
-              statusFilter === 'all'
-                ? 'bg-white text-slate-900 shadow-2xs font-semibold'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Tất cả
-          </button>
-          <button
-            onClick={() => setStatusFilter('available')}
-            className={`min-h-10 px-3 rounded-lg text-sm font-medium transition-all touch-manipulation ${
-              statusFilter === 'available'
-                ? 'bg-white text-emerald-800 shadow-2xs font-semibold'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Bàn trống
-          </button>
-          <button
-            onClick={() => setStatusFilter('occupied')}
-            className={`min-h-10 px-3 rounded-lg text-sm font-medium transition-all touch-manipulation ${
-              statusFilter === 'occupied'
-                ? 'bg-white text-amber-800 shadow-2xs font-semibold'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Đang phục vụ
-          </button>
-        </div>
-      </div>
-
-      {/* Main Content: Tables Grid */}
       <div className="flex-1 overflow-y-auto p-4 xl:p-6 custom-scrollbar">
         {loading ? (
           <div className="h-64 flex items-center justify-center text-sm">
             <Spinner label="Đang tải sơ đồ bàn..." />
           </div>
         ) : filteredTables.length === 0 ? (
-          <div className="h-64 flex flex-col items-center justify-center text-slate-400 text-sm">
-            <span className="mb-2 text-slate-300">
-              <Icon name="chair" size={32} />
-            </span>
-            <span>Không tìm thấy bàn nào theo bộ lọc</span>
+          <div className="h-64 flex flex-col items-center justify-center gap-3 text-slate-700 text-sm">
+            <span>{statusFilter === 'occupied' ? 'Chưa có bàn nào có khách' : 'Không có bàn nào ở đây'}</span>
+            {(statusFilter !== 'all' || selectedFloorId !== 'all') && (
+              <button
+                type="button"
+                className={tBtnSecondary}
+                onClick={() => {
+                  setStatusFilter('all');
+                  setSelectedFloorId('all');
+                }}
+              >
+                Xem tất cả bàn
+              </button>
+            )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 xl:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 xl:gap-3">
             {filteredTables.map((tbl) => {
-              const isOccupied = tbl.Status === 'occupied' || tbl.Status === 'billing';
+              const busy = isBusy(tbl);
               const order = tbl.CurrentOrder;
               const itemCount = (order?.Details || []).length;
-              const finalAmount = order?.FinalAmount || 0;
-
               return (
-                <div
+                <button
                   key={tbl.Id}
+                  type="button"
                   onClick={() => handleSelectTable(tbl)}
-                  className={`relative min-h-32 short:min-h-28 rounded-xl p-4 short:p-3 border bg-white transition-colors cursor-pointer select-none touch-manipulation active:scale-[0.98] flex flex-col justify-between hover:border-slate-400 ${
-                    isOccupied ? 'border-[#e0b48c] shadow-[inset_3px_0_0_#c8773a]' : 'border-slate-200'
+                  className={`min-h-16 rounded-xl p-3 text-left flex flex-col justify-between gap-1 touch-manipulation transition-colors ${
+                    busy ? 'bg-white ring-2 ring-[#1a0f07] active:bg-[#ffe7c7]' : 'ring-1 ring-slate-300 text-slate-700 hover:bg-white active:bg-white'
                   }`}
                 >
-                  {/* Status Indicator Pill */}
-                  <div className="flex items-center justify-between mb-3">
-                    <span
-                      className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
-                        isOccupied ? 'bg-[#fdf6ec] text-[#a35f2c]' : 'bg-slate-100 text-slate-500'
-                      }`}
-                    >
-                      {isOccupied ? 'Đang phục vụ' : 'Bàn trống'}
+                  <span className="w-full flex items-baseline justify-between gap-2">
+                    <span className={`truncate font-bold ${busy ? 'text-sm text-slate-900' : 'text-base'}`}>{tbl.Name}</span>
+                    <span className="text-xs whitespace-nowrap">{busy ? `${itemCount} món` : `${tbl.Capacity} chỗ`}</span>
+                  </span>
+                  {busy && (
+                    <span className="w-full min-w-0">
+                      <span className="block text-xl leading-tight font-extrabold tracking-tight tabular-nums text-slate-900 truncate">
+                        {fmtVnd(order?.FinalAmount || 0)} đ
+                      </span>
+                      <span className="block text-xs text-slate-700 truncate">{order?.CustomerName || 'Khách lẻ'}</span>
                     </span>
-
-                    <span className="text-[11px] text-slate-400 font-normal">
-                      {tbl.Capacity} chỗ
-                    </span>
-                  </div>
-
-                  {/* Table Name */}
-                  <div className="my-1">
-                    <h3 className="font-bold text-base text-slate-900 leading-tight">
-                      {tbl.Name}
-                    </h3>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{tbl.Code}</p>
-                  </div>
-
-                  {/* Details / Amount */}
-                  <div className="mt-3 pt-2.5 border-t border-slate-100">
-                    {isOccupied ? (
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[11px] text-slate-500">
-                          <span>{itemCount} món</span>
-                          <span className="font-bold text-slate-900 font-mono">
-                            {fmtPrice(finalAmount)} đ
-                          </span>
-                        </div>
-                        {order?.CustomerName && (
-                          <div className="text-[11px] text-slate-500 truncate flex items-center gap-1">
-                            <Icon name="user" size={11} />
-                            {order.CustomerName}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="text-[11px] text-slate-400 italic">
-                        Chưa có khách
-                      </div>
-                    )}
-                  </div>
-                </div>
+                  )}
+                </button>
               );
             })}
           </div>

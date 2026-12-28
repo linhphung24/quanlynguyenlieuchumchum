@@ -5,7 +5,8 @@
 import crypto from 'crypto';
 import { executeQuery, executeNonQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
-import { ensureProfileColumns } from '@/services/profileService';
+import { UNASSIGNED_ROLE } from '@/lib/constants';
+import { ensureProfileColumns } from '@/lib/users/profileService';
 import { ensureGroupSchema } from '@/lib/production/groups';
 import { ensureHrSchema, parseIdList, parseJson } from './schema';
 import { isDateStr, isHhmm } from './time';
@@ -612,14 +613,14 @@ export async function saveEmployee(userId: number, input: any, actor: string, op
   return after;
 }
 
-/** Hồ sơ (CCCD, ngân hàng, hợp đồng...) + ngày sinh / SĐT / địa chỉ trên Users + lương (khi có quyền). */
+/** Hồ sơ (CCCD, ngân hàng...; hợp đồng ghi riêng ở lib/hr/contracts.ts) + ngày sinh / SĐT / địa chỉ trên Users + lương (khi có quyền). */
 async function saveProfileAndSalary(userId: number, input: any, actor: string, canSalary: boolean, before: HrEmployee) {
   const date = (v: unknown) => (isDateStr(v) ? v : null);
   const has = (k: string) => input && Object.prototype.hasOwnProperty.call(input, k);
-  if (['Gender', 'IdNumber', 'BankAccount', 'ContractNo', 'EmergencyName', 'EndDate'].some(has)) {
+  if (['Gender', 'IdNumber', 'BankAccount', 'EmergencyName', 'EndDate'].some(has)) {
     await executeNonQuery(
       `UPDATE HrEmployees SET Gender=@G, IdNumber=@IdN, IdIssueDate=@IdD, IdIssuePlace=@IdP, TaxCode=@Tax, BankName=@BN, BankAccount=@BA,
-         BankHolder=@BH, EmergencyName=@EN, EmergencyPhone=@EP, ContractNo=@CN, ContractStart=@CS, ContractEnd=@CE, EndDate=@End
+         BankHolder=@BH, EmergencyName=@EN, EmergencyPhone=@EP, EndDate=@End
        WHERE UserId=@U`,
       {
         U: { type: sql.Int, value: userId },
@@ -633,9 +634,6 @@ async function saveProfileAndSalary(userId: number, input: any, actor: string, c
         BH: { type: sql.NVarChar(100), value: str(input.BankHolder, 100) || null },
         EN: { type: sql.NVarChar(100), value: str(input.EmergencyName, 100) || null },
         EP: { type: sql.NVarChar(20), value: str(input.EmergencyPhone, 20) || null },
-        CN: { type: sql.NVarChar(50), value: str(input.ContractNo, 50) || null },
-        CS: { type: sql.Date, value: date(input.ContractStart) },
-        CE: { type: sql.Date, value: date(input.ContractEnd) },
         End: { type: sql.Date, value: date(input.EndDate) },
       }
     );
@@ -698,7 +696,7 @@ export async function createEmployee(input: any, actor: string, opts: { canSalar
   const fullName = str(input?.FullName, 255);
   if (!fullName) throw httpError('Nhập họ và tên');
   if (!/^[A-Za-z0-9._@-]{3,50}$/.test(username)) throw httpError('Tên đăng nhập 3–50 ký tự, chỉ gồm chữ không dấu, số và . _ @ -');
-  const role = str(acc.Role, 20) || 'staff';
+  const role = str(acc.Role, 20) || UNASSIGNED_ROLE;
   if (role === 'admin' && opts.actorRole !== 'admin') throw httpError('Chỉ quản trị viên được tạo tài khoản quản trị', 403);
   // Kiểm tra trước khi tạo tài khoản → lỗi hồ sơ không để lại tài khoản "mồ côi"
   if (input?.Enabled !== false && !(parseIdList(Array.isArray(input?.ShiftIds) ? input.ShiftIds : []) || []).length) {
@@ -711,7 +709,7 @@ export async function createEmployee(input: any, actor: string, opts: { canSalar
   }
   const dup = await executeQuery<any>('SELECT Id FROM Users WHERE Username = @U', { U: { type: sql.NVarChar(50), value: username } });
   if (dup.length) throw httpError(`Tên đăng nhập "${username}" đã có`);
-  const { saveUser } = await import('@/services/userService');
+  const { saveUser } = await import('@/lib/users/userService');
   await saveUser({ Username: username, FullName: fullName, Role: role as any }, String(acc.Password || ''), actor);
   const rows = await executeQuery<any>('SELECT Id FROM Users WHERE Username = @U', { U: { type: sql.NVarChar(50), value: username } });
   const id = Number(rows[0]?.Id);

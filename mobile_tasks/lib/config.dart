@@ -46,4 +46,7 @@ class Brand {
   static const warnBg = 0xFFFFE7C7;
   static const warnBgLight = 0xFFFFF7EC;
   static const orangeBg = 0xFFFDF4EA;
+
+  /// Chữ cam trên nền sáng (link, chữ nhấn): đậm hơn `orange` để đọc rõ. `orange` chỉ dùng cho hình, gạch chân, nền icon.
+  static const link = 0xFFA35A24;
 }

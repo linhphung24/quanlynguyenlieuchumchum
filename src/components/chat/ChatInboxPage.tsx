@@ -18,7 +18,7 @@ import {
 import CustomerPanel from './CustomerPanel';
 import ChatOrderModal, { OrderPrefill } from './ChatOrderModal';
 import PushSettingsPopover from './PushSettingsPopover';
-import { SearchInput } from '@/components/shared/ui';
+import { Badge, btnIcon, btnPrimary, btnSecondary, Icon, SearchInput, Spinner } from '@/components/shared/ui';
 
 interface PendingFile {
   key: string;
@@ -104,27 +104,12 @@ function Avatar({ url, name, channel, size = 'w-10 h-10' }: { url?: string | nul
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="" className={`${size} rounded-full object-cover border border-slate-200`} />
       ) : (
-        <div className={`${size} rounded-full bg-gradient-to-br from-teal-100 to-slate-200 text-teal-800 flex items-center justify-center text-xs font-bold`}>
+        <div className={`${size} rounded-full bg-[#eadfd2] text-[#5b4a3b] flex items-center justify-center text-[13px] font-bold`}>
           {initialsOf(name)}
         </div>
       )}
       <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${CHANNEL_META[channel]?.dot}`} />
     </div>
-  );
-}
-
-/** Nhãn tài khoản cửa hàng (Page / OA / số Zalo) mà hội thoại đi qua */
-function AccountTag({ name, avatar, channel, className = '' }: { name?: string | null; avatar?: string | null; channel: Channel; className?: string }) {
-  return (
-    <span className={`inline-flex items-center gap-1 min-w-0 max-w-full ${className}`}>
-      {avatar ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={avatar} alt="" className="w-3.5 h-3.5 rounded-full object-cover shrink-0" />
-      ) : (
-        <span className={`w-2 h-2 rounded-full shrink-0 ${CHANNEL_META[channel]?.dot}`} />
-      )}
-      <span className="truncate">{name || CHANNEL_META[channel]?.short}</span>
-    </span>
   );
 }
 
@@ -160,8 +145,11 @@ export default function ChatInboxPage() {
   const [panelKey, setPanelKey] = useState(0);
   const [quick, setQuick] = useState<string[]>(DEFAULT_QUICK);
   const [showQuick, setShowQuick] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const [showPanel, setShowPanel] = useState(true);
-  // Màn hình nhỏ (< lg): hồ sơ khách mở dạng ngăn trượt
+  // Màn hình hẹp (< xl): hồ sơ khách mở dạng ngăn trượt
   const [panelSheet, setPanelSheet] = useState(false);
   const [pending, setPending] = useState<PendingFile[]>([]);
   const [dragOver, setDragOver] = useState(false);
@@ -206,6 +194,31 @@ export default function ChatInboxPage() {
     }
   };
 
+  // Ô soạn tin cao theo nội dung (tối đa ~6 dòng)
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
+  }, [text, selectedId, threadInfo]);
+
+  // Menu "⋯" của hội thoại: bấm ra ngoài / Esc để đóng
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+
   // Mở thread được yêu cầu từ trang khác (CRM) hoặc từ thông báo đẩy (PushBridge)
   useEffect(() => {
     const consume = () => {
@@ -234,11 +247,17 @@ export default function ChatInboxPage() {
     loadAccounts();
   }, [loadAccounts]);
 
-  const channelAccounts = useMemo(() => accounts.filter((a) => channel === 'all' || a.Channel === channel), [accounts, channel]);
   const multiAccount = accounts.length > 1;
   useEffect(() => {
-    if (accountId && !channelAccounts.some((a) => a.Id === accountId)) setAccountId(0);
-  }, [accountId, channelAccounts]);
+    if (accountId && accounts.length && !accounts.some((a) => a.Id === accountId)) setAccountId(0);
+  }, [accountId, accounts]);
+  // 1 ô chọn gộp cả kênh lẫn tài khoản: 'all' | 'c:<kênh>' | 'a:<tài khoản>'
+  const source = accountId ? `a:${accountId}` : channel === 'all' ? 'all' : `c:${channel}`;
+  const pickSource = (v: string) => {
+    setAccountId(v.startsWith('a:') ? Number(v.slice(2)) : 0);
+    setChannel(v.startsWith('c:') ? (v.slice(2) as Channel) : 'all');
+  };
+  const channelsInUse = (['facebook', 'zalo_oa', 'zalo_personal'] as Channel[]).filter((c) => accounts.some((a) => a.Channel === c));
 
   // ── Tải danh sách hội thoại ──
   const loadThreads = useCallback(async () => {
@@ -448,6 +467,7 @@ export default function ChatInboxPage() {
       return [];
     });
     setPanelSheet(false);
+    setMenuOpen(false);
   }, [selectedId]);
 
   // ── Gửi tin ──
@@ -528,7 +548,6 @@ export default function ChatInboxPage() {
   const headerName = threadInfo?.DisplayName || selected?.DisplayName || 'Khách hàng';
   const headerChannel: Channel = (threadInfo?.Channel || selected?.Channel || 'facebook') as Channel;
   const headerAccountName: string | null = threadInfo?.AccountName || selected?.AccountName || null;
-  const headerAccountAvatar: string | null = threadInfo?.AccountAvatar || selected?.AccountAvatar || null;
   const isGroupThread = String(threadInfo?.PlatformThreadId || '').startsWith('g:') || !!selected?.IsGroup;
 
   // Nhóm tin theo ngày
@@ -543,85 +562,107 @@ export default function ChatInboxPage() {
     return out;
   }, [messages]);
 
+  const mine = threadInfo?.AssignedTo === me;
+  const isDone = threadInfo?.Status === 'done';
+  const toggleDone = () => patchThread({ status: isDone ? 'open' : 'done' });
+  const unreadLabel = (n: number) => (n ? ` (${n} chưa đọc)` : '');
+  const menuItem = 'w-full h-11 md:h-10 px-3.5 flex items-center gap-2.5 text-left text-sm font-medium hover:bg-[#f7f2ec]';
+
   return (
     <div className="flex h-full bg-white">
       {/* ── Cột 1: danh sách ── */}
-      <aside className={`w-full md:w-80 border-r border-slate-200 flex flex-col min-h-0 ${selectedId ? 'hidden md:flex' : 'flex'}`}>
-        <div className="p-3 space-y-2 border-b border-slate-100">
-          <div className="flex gap-1 overflow-x-auto">
-            {(['all', 'facebook', 'zalo_oa', 'zalo_personal'] as const).map((c) => {
-              const n = c === 'all' ? totalUnread : unreadByChannel[c] || 0;
-              return (
-                <button
-                  key={c}
-                  onClick={() => setChannel(c)}
-                  className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] border flex items-center gap-1 ${
-                    channel === c ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                  }`}
-                >
-                  {c === 'all' ? 'Tất cả' : `${CHANNEL_META[c].icon} ${CHANNEL_META[c].short}`}
-                  {n > 0 && <span className={`px-1 rounded-full text-[9px] ${channel === c ? 'bg-white/25' : 'bg-red-500 text-white'}`}>{n}</span>}
-                </button>
-              );
-            })}
+      <aside className={`w-full md:w-72 lg:w-80 md:shrink-0 border-r border-[#e6dccf] flex flex-col min-h-0 ${selectedId ? 'hidden md:flex' : 'flex'}`}>
+        <div className="px-3 pt-1 pb-3 space-y-2.5 border-b border-[#e6dccf]">
+          <div className="flex items-center gap-4">
+            {(
+              [
+                ['threads', 'Hội thoại'],
+                ['contacts', 'Danh bạ'],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                onClick={() => setTab(k)}
+                aria-pressed={tab === k}
+                className={`h-11 text-[15px] border-b-2 ${tab === k ? 'font-extrabold text-[#1a0f07] border-[#1a0f07]' : 'font-medium text-[#5b4a3b] border-transparent hover:text-[#1a0f07]'}`}
+              >
+                {label}
+              </button>
+            ))}
+            <div className="ml-auto">
+              <PushSettingsPopover />
+            </div>
           </div>
-          {channelAccounts.length > 1 && (
+          <SearchInput value={search} onChange={setSearch} placeholder={tab === 'threads' ? 'Tìm tên, SĐT, nội dung' : 'Tìm tên, SĐT'} className="w-full" />
+          {multiAccount && (
             <select
-              value={accountId}
-              onChange={(e) => setAccountId(Number(e.target.value))}
-              className="w-full text-base md:text-[11px] border border-slate-200 rounded-lg px-2 py-1.5 bg-white"
-              title="Lọc theo tài khoản nhận tin"
+              value={source}
+              onChange={(e) => pickSource(e.target.value)}
+              aria-label="Lọc theo kênh và tài khoản"
+              className="w-full h-9 text-base md:text-[13px] font-medium border border-[#ddd0c1] rounded-lg px-2.5 bg-white text-[#1a0f07] focus:outline-none focus:border-[#c8773a]"
             >
-              <option value={0}>Tất cả tài khoản ({channelAccounts.length})</option>
-              {channelAccounts.map((a) => {
-                const n = unreadByAccount[a.Id] || 0;
-                return (
-                  <option key={a.Id} value={a.Id}>
-                    {CHANNEL_META[a.Channel].short} · {a.Name || a.Id}
-                    {n ? ` (${n} chưa đọc)` : ''}
+              <option value="all">Mọi kênh{unreadLabel(totalUnread)}</option>
+              {channelsInUse.length > 1 && (
+                <optgroup label="Theo kênh">
+                  {channelsInUse.map((c) => (
+                    <option key={c} value={`c:${c}`}>
+                      {CHANNEL_META[c].short}
+                      {unreadLabel(unreadByChannel[c] || 0)}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <optgroup label="Theo tài khoản">
+                {accounts.map((a) => (
+                  <option key={a.Id} value={`a:${a.Id}`}>
+                    {a.Name || a.Id} · {CHANNEL_META[a.Channel].short}
+                    {unreadLabel(unreadByAccount[a.Id] || 0)}
                   </option>
-                );
-              })}
+                ))}
+              </optgroup>
             </select>
           )}
-          <SearchInput value={search} onChange={setSearch} placeholder="Tìm tên, SĐT, nội dung…" className="w-full" />
-          <div className="flex items-center justify-between">
-            <div className="flex rounded-lg border border-slate-200 overflow-hidden text-[11px]">
-              <button onClick={() => setTab('threads')} className={`px-2.5 py-1 ${tab === 'threads' ? 'bg-slate-800 text-white' : 'bg-white text-slate-600'}`}>
-                Hội thoại
-              </button>
-              <button onClick={() => setTab('contacts')} className={`px-2.5 py-1 ${tab === 'contacts' ? 'bg-slate-800 text-white' : 'bg-white text-slate-600'}`}>
-                Danh bạ
-              </button>
+          {tab === 'threads' && (
+            <div className="flex gap-1 bg-[#f4efe8] rounded-lg p-1" role="group" aria-label="Lọc hội thoại">
+              {(
+                [
+                  ['all', 'Tất cả'],
+                  ['unread', 'Chưa đọc'],
+                  ['mine', 'Của tôi'],
+                  ['done', 'Đã xong'],
+                ] as const
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  onClick={() => setFilter(k)}
+                  aria-pressed={filter === k}
+                  className={`flex-1 h-9 md:h-8 rounded-md text-[13px] whitespace-nowrap ${filter === k ? 'bg-white font-bold text-[#1a0f07] shadow-sm' : 'font-medium text-[#5b4a3b] hover:text-[#1a0f07]'}`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-            <div className="flex items-center gap-1.5">
-            <PushSettingsPopover />
-            {tab === 'threads' && (
-              <select
-                value={filter}
-                onChange={(e) => setFilter(e.target.value as any)}
-                className="text-[11px] border border-slate-200 rounded-lg px-1.5 py-1 bg-white"
-              >
-                <option value="all">Tất cả</option>
-                <option value="unread">Chưa đọc</option>
-                <option value="mine">Tôi phụ trách</option>
-                <option value="done">Đã xử lý xong</option>
-              </select>
-            )}
-            </div>
-          </div>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto">
           {tab === 'threads' ? (
             loadingThreads ? (
-              <div className="p-6 text-center text-xs text-slate-400">Đang tải…</div>
+              <div className="p-6 text-[13px]">
+                <Spinner label="Đang tải hội thoại" />
+              </div>
             ) : threads.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-400 space-y-2">
-                <div>Chưa có hội thoại nào.</div>
-                <button onClick={() => setActivePage('chat-settings')} className="text-teal-700 underline">
-                  Kết nối kênh chat
-                </button>
+              <div className="p-6 text-center text-sm text-[#5b4a3b] space-y-3">
+                {accounts.length ? (
+                  <p>{search || filter !== 'all' || source !== 'all' ? 'Không có hội thoại khớp bộ lọc.' : 'Chưa có khách nào nhắn tin.'}</p>
+                ) : (
+                  <>
+                    <p>Chưa kết nối kênh chat nào nên chưa có tin nhắn.</p>
+                    <button onClick={() => setActivePage('chat-settings')} className={`${btnSecondary} mx-auto`}>
+                      Kết nối kênh chat
+                    </button>
+                  </>
+                )}
               </div>
             ) : (
               threads.map((t) => {
@@ -631,40 +672,32 @@ export default function ChatInboxPage() {
                   <button
                     key={t.Id}
                     onClick={() => openThread(t.Id)}
-                    className={`w-full text-left px-3 py-2.5 flex gap-2.5 border-b border-slate-50 ${active ? 'bg-teal-50' : 'hover:bg-slate-50'}`}
+                    aria-current={active || undefined}
+                    className={`w-full text-left pl-3 pr-3 py-3 flex gap-3 border-b border-[#f1e9df] ${active ? 'bg-[#f4efe8] shadow-[inset_4px_0_0_#c8773a]' : 'hover:bg-[#faf6f1]'}`}
                   >
-                    <Avatar url={t.AvatarUrl} name={t.DisplayName} channel={t.Channel} />
+                    <Avatar url={t.AvatarUrl} name={t.DisplayName} channel={t.Channel} size="w-11 h-11" />
                     <div className="flex-1 min-w-0">
-                      <div className="flex justify-between gap-2">
-                        <span className={`text-xs truncate ${unread ? 'font-bold text-slate-900' : 'font-medium text-slate-700'}`}>
-                          {t.CustomerName || t.DisplayName || 'Khách hàng'}
-                        </span>
-                        <span className="text-[10px] text-slate-400 shrink-0">{fmtTime(t.LastMessageAt)}</span>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className={`text-sm truncate text-[#1a0f07] ${unread ? 'font-extrabold' : 'font-semibold'}`}>{t.CustomerName || t.DisplayName || 'Khách hàng'}</span>
+                        <span className="text-xs text-[#7a6656] shrink-0">{fmtTime(t.LastMessageAt)}</span>
                       </div>
-                      <div className="flex justify-between gap-2 mt-0.5">
-                        <span className={`text-[11px] truncate ${unread ? 'text-slate-800 font-medium' : 'text-slate-500'}`}>
+                      <div className="flex items-center justify-between gap-2 mt-0.5">
+                        <span className={`text-[13px] truncate ${unread ? 'text-[#1a0f07] font-semibold' : 'text-[#5b4a3b]'}`}>
                           {t.LastDirection === 'out' ? 'Bạn: ' : ''}
                           {t.LastMessage}
                         </span>
-                        {unread && <span className="shrink-0 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] flex items-center justify-center">{t.UnreadCount}</span>}
+                        {unread && (
+                          <span className="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full bg-[#8c1d16] text-white text-xs font-bold flex items-center justify-center tabular-nums">{t.UnreadCount}</span>
+                        )}
                       </div>
-                      <div className="flex gap-1 mt-1 items-center min-w-0">
-                        {t.IsGroup && <span className="text-[9px] text-slate-500 bg-slate-100 rounded px-1 py-px shrink-0">Nhóm</span>}
-                        {multiAccount && (
-                          <AccountTag
-                            name={t.AccountName}
-                            avatar={t.AccountAvatar}
-                            channel={t.Channel}
-                            className="text-[9px] text-slate-500 bg-slate-100 rounded px-1 py-px max-w-[55%]"
-                          />
-                        )}
-                        {t.CustomerRank && (
-                          <span className={`text-[9px] px-1 rounded border ${(RANK_META[t.CustomerRank] || RANK_META.regular).cls}`}>
-                            {(RANK_META[t.CustomerRank] || RANK_META.regular).label}
-                          </span>
-                        )}
-                        {t.AssignedTo && <span className="text-[9px] text-slate-400 truncate">👤 {t.AssignedTo}</span>}
-                        {t.Status === 'done' && <span className="text-[9px] text-emerald-600">✓ xong</span>}
+                      <div className="flex gap-1.5 mt-1 items-center min-w-0 text-xs text-[#7a6656]">
+                        {t.IsGroup && <Badge>Nhóm</Badge>}
+                        {(t.CustomerRank === 'vip' || t.CustomerRank === 'diamond') && <Badge tone="amber">{RANK_META[t.CustomerRank].label}</Badge>}
+                        {t.Status === 'done' && <Badge tone="green">Đã xong</Badge>}
+                        <span className="truncate">
+                          {multiAccount ? t.AccountName || CHANNEL_META[t.Channel]?.short : CHANNEL_META[t.Channel]?.short}
+                          {t.AssignedTo ? ` · ${t.AssignedTo === me ? 'Tôi' : t.AssignedTo} phụ trách` : ''}
+                        </span>
                       </div>
                     </div>
                   </button>
@@ -672,17 +705,17 @@ export default function ChatInboxPage() {
               })
             )
           ) : contacts.length === 0 ? (
-            <div className="p-6 text-center text-xs text-slate-400">Chưa có danh bạ. Vào Cài đặt kênh → Đồng bộ.</div>
+            <div className="p-6 text-center text-sm text-[#5b4a3b]">{search ? 'Không tìm thấy liên hệ nào.' : 'Chưa có danh bạ. Vào Cài đặt kênh chat rồi bấm Đồng bộ.'}</div>
           ) : (
             contacts.map((c) => (
-              <button key={c.Id} onClick={() => openContact(c)} className="w-full text-left px-3 py-2 flex gap-2.5 items-center border-b border-slate-50 hover:bg-slate-50">
-                <Avatar url={c.AvatarUrl} name={c.DisplayName} channel={c.Channel} size="w-8 h-8" />
+              <button key={c.Id} onClick={() => openContact(c)} className="w-full text-left px-3 py-2.5 flex gap-3 items-center border-b border-[#f1e9df] hover:bg-[#faf6f1]">
+                <Avatar url={c.AvatarUrl} name={c.DisplayName} channel={c.Channel} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-medium text-slate-700 truncate">{c.DisplayName || 'Không tên'}</div>
-                  <div className="text-[10px] text-slate-400 truncate">
-                    {CHANNEL_META[c.Channel].short} · {c.AccountName}
-                    {c.CustomerName ? ` · KH: ${c.CustomerName}` : ''}
-                    {c.Phone ? ` · ${c.Phone}` : ''}
+                  <div className="text-sm font-semibold text-[#1a0f07] truncate">{c.CustomerName || c.DisplayName || 'Không tên'}</div>
+                  <div className="text-xs text-[#7a6656] truncate">
+                    {c.Phone ? `${c.Phone} · ` : ''}
+                    {c.AccountName || CHANNEL_META[c.Channel].short}
+                    {c.CustomerName && c.DisplayName && c.CustomerName !== c.DisplayName ? ` · ${c.DisplayName}` : ''}
                   </div>
                 </div>
               </button>
@@ -693,7 +726,7 @@ export default function ChatInboxPage() {
 
       {/* ── Cột 2: hội thoại ── */}
       <section
-        className={`relative flex-1 flex flex-col min-w-0 min-h-0 bg-slate-50 ${selectedId ? 'flex' : 'hidden md:flex'}`}
+        className={`relative flex-1 flex flex-col min-w-0 min-h-0 bg-[#f4efe8] ${selectedId ? 'flex' : 'hidden md:flex'}`}
         onDragOver={(e) => {
           if (!selectedId || selected?.AccountActive === false || !e.dataTransfer.types.includes('Files')) return;
           e.preventDefault();
@@ -710,29 +743,29 @@ export default function ChatInboxPage() {
         }}
       >
         {dragOver && (
-          <div className="absolute inset-0 z-20 bg-teal-50/90 border-2 border-dashed border-teal-400 rounded-lg flex items-center justify-center text-teal-700 text-sm font-semibold pointer-events-none">
-            📎 Thả ảnh / tệp vào đây để đính kèm
+          <div className="absolute inset-2 z-20 bg-[#f4efe8]/95 border-2 border-dashed border-[#c8773a] rounded-2xl flex items-center justify-center text-[#1a0f07] text-base font-bold pointer-events-none">
+            Thả ảnh hoặc tệp vào đây
           </div>
         )}
         {!selectedId ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-slate-400 text-xs gap-2">
-            <div className="text-4xl">💬</div>
-            Chọn một hội thoại để bắt đầu trả lời
-          </div>
+          <div className="flex-1 flex items-center justify-center text-[#5b4a3b] text-sm">Chọn một hội thoại để trả lời</div>
         ) : (
           <>
-            <div className="px-2 md:px-4 py-2 md:py-2.5 bg-white border-b border-slate-200 flex items-center gap-2 md:gap-3">
-              <button onClick={() => setSelectedId(null)} className="md:hidden text-slate-500 text-xl px-2 py-1" aria-label="Quay lại danh sách">
-                ←
+            <header className="px-2 md:px-4 h-16 bg-white border-b border-[#e6dccf] flex items-center gap-2 md:gap-3">
+              <button
+                onClick={() => setSelectedId(null)}
+                className="md:hidden h-11 w-9 shrink-0 flex items-center justify-center rounded-lg text-[#1a0f07] rotate-180"
+                aria-label="Quay lại danh sách"
+              >
+                <Icon name="chevronRight" size={22} />
               </button>
-              <Avatar url={threadInfo?.ContactAvatar || selected?.AvatarUrl} name={headerName} channel={headerChannel} size="w-9 h-9" />
+              <Avatar url={threadInfo?.ContactAvatar || selected?.AvatarUrl} name={headerName} channel={headerChannel} />
               <div className="flex-1 min-w-0">
-                <div className="text-sm font-semibold text-slate-800 truncate">{headerName}</div>
-                <div className="text-[11px] text-slate-500 flex items-center gap-1 min-w-0">
-                  <span className={`px-1 rounded border shrink-0 ${CHANNEL_META[headerChannel].chip}`}>{CHANNEL_META[headerChannel].short}</span>
-                  <AccountTag name={headerAccountName} avatar={headerAccountAvatar} channel={headerChannel} className="font-medium text-slate-600" />
-                  {threadInfo?.AssignedTo ? <span className="truncate hidden sm:inline">· 👤 {threadInfo.AssignedTo}</span> : null}
-                </div>
+                <h2 className="text-base font-extrabold text-[#1a0f07] truncate leading-tight">{headerName}</h2>
+                <p className="text-xs text-[#7a6656] truncate mt-0.5">
+                  {CHANNEL_META[headerChannel].short}
+                  {headerAccountName && headerAccountName !== CHANNEL_META[headerChannel].short ? ` · ${headerAccountName}` : ''}
+                </p>
               </div>
               <div className="flex gap-1.5 shrink-0">
                 <button
@@ -746,118 +779,163 @@ export default function ChatInboxPage() {
                       customerPoints: Number(threadCustomer?.Points) || 0,
                     })
                   }
-                  title="Tạo đơn"
-                  className="text-[11px] px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold"
+                  className={btnPrimary}
                 >
-                  🧾<span className="hidden sm:inline"> Tạo đơn</span>
+                  Tạo đơn
                 </button>
-                {threadInfo?.AssignedTo !== me && (
-                  <button
-                    onClick={() => patchThread({ assignTo: 'me' })}
-                    title="Nhận xử lý"
-                    className="text-[11px] px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 bg-white"
-                  >
-                    ✋<span className="hidden sm:inline"> Nhận xử lý</span>
-                  </button>
-                )}
-                <button
-                  onClick={markUnread}
-                  title="Đánh dấu chưa đọc"
-                  className="text-[11px] px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 bg-white"
-                >
-                  ●<span className="hidden sm:inline"> Chưa đọc</span>
-                </button>
-                <button
-                  onClick={() => patchThread({ status: threadInfo?.Status === 'done' ? 'open' : 'done' })}
-                  title={threadInfo?.Status === 'done' ? 'Mở lại' : 'Đánh dấu xong'}
-                  className="text-[11px] px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 bg-white"
-                >
-                  {threadInfo?.Status === 'done' ? '↺' : '✓'}
-                  <span className="hidden sm:inline">{threadInfo?.Status === 'done' ? ' Mở lại' : ' Xong'}</span>
+                <button onClick={toggleDone} disabled={!threadInfo} title={isDone ? 'Mở lại hội thoại' : 'Đánh dấu đã xử lý xong'} aria-label={isDone ? 'Mở lại' : 'Xong'} className={`${btnSecondary} !hidden sm:!flex`}>
+                  <Icon name={isDone ? 'undo' : 'check'} size={16} />
+                  <span className="hidden 2xl:inline">{isDone ? 'Mở lại' : 'Xong'}</span>
                 </button>
                 <button
                   onClick={() => setShowPanel((v) => !v)}
-                  title="Hồ sơ khách"
-                  className="hidden lg:block text-[11px] px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 bg-white"
+                  title={showPanel ? 'Ẩn hồ sơ khách' : 'Hiện hồ sơ khách'}
+                  aria-label="Hồ sơ khách"
+                  aria-pressed={showPanel}
+                  className={`${btnIcon} !hidden xl:!flex ${showPanel ? '!bg-[#f1e9df] !text-[#1a0f07]' : ''}`}
                 >
-                  👤
+                  <Icon name="user" size={16} />
                 </button>
-                <button
-                  onClick={() => setPanelSheet(true)}
-                  title="Hồ sơ khách"
-                  className="lg:hidden text-[11px] px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 bg-white"
-                >
-                  👤
+                <button onClick={() => setPanelSheet(true)} title="Hồ sơ khách" aria-label="Hồ sơ khách" className={`${btnIcon} xl:!hidden`}>
+                  <Icon name="user" size={16} />
+                </button>
+                <div className="relative" ref={menuRef}>
+                  <button onClick={() => setMenuOpen((v) => !v)} aria-label="Thao tác khác" aria-haspopup="menu" aria-expanded={menuOpen} className={btnIcon}>
+                    <Icon name="dots" size={18} />
+                  </button>
+                  {menuOpen && (
+                    <div role="menu" className="absolute right-0 top-full mt-1 z-30 w-60 py-1 bg-white border border-[#ddd0c1] rounded-xl shadow-xl text-[#1a0f07]">
+                      {!mine && (
+                        <button
+                          role="menuitem"
+                          className={menuItem}
+                          onClick={() => {
+                            setMenuOpen(false);
+                            patchThread({ assignTo: 'me' });
+                          }}
+                        >
+                          <Icon name="user" size={16} /> Nhận xử lý
+                        </button>
+                      )}
+                      <button
+                        role="menuitem"
+                        className={`${menuItem} sm:hidden`}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          toggleDone();
+                        }}
+                      >
+                        <Icon name={isDone ? 'undo' : 'check'} size={16} /> {isDone ? 'Mở lại hội thoại' : 'Đánh dấu xong'}
+                      </button>
+                      <button
+                        role="menuitem"
+                        className={menuItem}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          markUnread();
+                        }}
+                      >
+                        <Icon name="bell" size={16} /> Đánh dấu chưa đọc
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </header>
+            {threadInfo && !mine && !isDone && (
+              <div className="px-3 md:px-4 py-1.5 bg-white border-b border-[#e6dccf] flex items-center justify-between gap-3 text-[13px] text-[#5b4a3b]">
+                <span className="truncate">
+                  {threadInfo.AssignedTo ? (
+                    <>
+                      <b className="text-[#1a0f07]">{threadInfo.AssignedTo}</b> đang phụ trách
+                    </>
+                  ) : (
+                    'Chưa có ai phụ trách'
+                  )}
+                </span>
+                <button onClick={() => patchThread({ assignTo: 'me' })} className="h-8 px-2 -mr-2 rounded-md shrink-0 font-bold text-[#1a0f07] underline underline-offset-4 decoration-[#c8773a] decoration-2 hover:bg-[#f7f2ec]">
+                  {threadInfo.AssignedTo ? 'Nhận thay' : 'Nhận xử lý'}
                 </button>
               </div>
-            </div>
+            )}
 
-            <div ref={scrollRef} className="flex-1 overflow-y-auto px-2.5 md:px-4 py-3 space-y-1 overscroll-contain">
+            <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 md:px-5 py-3 overscroll-contain">
               {hasMore && (
-                <div className="text-center mb-2">
-                  <button onClick={loadOlder} className="text-[11px] px-3 py-1 rounded-full bg-white border border-slate-200 text-slate-600 hover:bg-slate-100">
-                    Tải tin nhắn cũ hơn
+                <div className="flex justify-center mb-2">
+                  <button onClick={loadOlder} className={btnSecondary}>
+                    Tải tin cũ hơn
                   </button>
                 </div>
               )}
-              {loadingMsgs && <div className="text-center text-xs text-slate-400 py-6">Đang tải tin nhắn…</div>}
+              {loadingMsgs && (
+                <div className="py-6 text-[13px]">
+                  <Spinner label="Đang tải tin nhắn" />
+                </div>
+              )}
+              {!loadingMsgs && !messages.length && <p className="py-10 text-center text-sm text-[#5b4a3b]">Chưa có tin nhắn nào.</p>}
               {grouped.map((g) => (
-                <div key={g.day} className="space-y-1">
-                  <div className="text-center my-3">
-                    <span className="text-[10px] text-slate-500 bg-slate-200/70 rounded-full px-2.5 py-0.5">{g.day}</span>
-                  </div>
-                  {g.items.map((m) => {
+                <div key={g.day}>
+                  <div className="text-center my-4 text-xs font-medium text-[#7a6656]">{g.day}</div>
+                  {g.items.map((m, idx) => {
                     const out = m.Direction === 'out';
-                    return (
-                      m.MsgType === 'call' ? (
-                        <div key={m.Id} className="flex justify-center my-1.5">
-                          <span
-                            className={`inline-flex items-center gap-1.5 text-[11px] px-3 py-1 rounded-full border ${
-                              /nhỡ/i.test(m.Content || '') ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-slate-200 text-slate-600'
-                            }`}
-                          >
-                            📞 {out ? 'Gọi đi' : 'Khách gọi'} · {m.Content || 'Cuộc gọi'} ·{' '}
-                            {new Date(m.SentAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                    const time = new Date(m.SentAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+                    if (m.MsgType === 'call') {
+                      const missed = /nhỡ/i.test(m.Content || '');
+                      return (
+                        <div key={m.Id} className="flex justify-center my-2">
+                          <span className={`inline-flex items-center gap-1.5 text-[13px] font-medium px-3 py-1.5 rounded-lg ${missed ? 'bg-[#fbd9d6] text-[#8c1d16]' : 'bg-white text-[#5b4a3b]'}`}>
+                            <Icon name="phone" /> {out ? 'Gọi đi' : 'Khách gọi'} · {m.Content || 'Cuộc gọi'} · {time}
                           </span>
                         </div>
-                      ) :
-                      <div key={m.Id} className={`flex ${out ? 'justify-end' : 'justify-start'}`}>
-                        <div className={`max-w-[85%] md:max-w-[75%] ${out ? 'items-end' : 'items-start'} flex flex-col`}>
-                          {isGroupThread && !out && m.SenderName && (
-                            <span className="text-[10px] text-slate-500 font-medium px-1 mb-0.5">{m.SenderName}</span>
-                          )}
+                      );
+                    }
+                    // Tin liền nhau của cùng người trong 5 phút → gộp cụm, chỉ ghi người gửi + giờ ở tin cuối cụm
+                    const same = (a?: Message) =>
+                      !!a &&
+                      a.MsgType !== 'call' &&
+                      a.Direction === m.Direction &&
+                      a.SentBy === m.SentBy &&
+                      a.SenderName === m.SenderName &&
+                      Math.abs(new Date(a.SentAt).getTime() - new Date(m.SentAt).getTime()) < 5 * 60000;
+                    const first = !same(g.items[idx - 1]);
+                    const last = !same(g.items[idx + 1]);
+                    return (
+                      <div key={m.Id} className={`flex ${out ? 'justify-end' : 'justify-start'} ${last ? 'mb-3' : 'mb-1'}`}>
+                        <div className={`max-w-[86%] md:max-w-[75%] ${out ? 'items-end' : 'items-start'} flex flex-col min-w-0`}>
+                          {isGroupThread && !out && first && m.SenderName && <span className="text-xs text-[#5b4a3b] font-bold px-1 mb-1">{m.SenderName}</span>}
                           <div
-                            className={`px-3 py-2 rounded-2xl text-[13px] leading-snug whitespace-pre-wrap break-words ${
-                              out ? 'bg-teal-600 text-white rounded-br-md' : 'bg-white text-slate-800 border border-slate-200 rounded-bl-md'
+                            title={fmtDateTime(m.SentAt)}
+                            className={`max-w-full px-3.5 py-2 rounded-2xl text-[15px] md:text-sm leading-relaxed whitespace-pre-wrap break-words text-[#1a0f07] ${out ? 'bg-[#eed3b8]' : 'bg-white'} ${
+                              last ? (out ? 'rounded-br-md' : 'rounded-bl-md') : ''
                             }`}
                           >
                             {m.Attachments?.map((a, i) =>
                               a.type === 'image' || a.type === 'sticker' ? (
                                 <a key={i} href={a.url} target="_blank" rel="noreferrer">
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img src={a.thumb || a.url} alt="" className="max-w-[240px] max-h-60 rounded-lg mb-1" />
+                                  <img src={a.thumb || a.url} alt={a.type === 'sticker' ? 'Nhãn dán' : 'Ảnh đính kèm'} className="max-w-full w-auto max-h-60 rounded-lg my-1" />
                                 </a>
                               ) : a.type === 'video' ? (
-                                <video key={i} src={a.url} controls preload="metadata" className="max-w-[260px] max-h-64 rounded-lg mb-1 bg-black" />
+                                <video key={i} src={a.url} controls preload="metadata" className="max-w-full max-h-64 rounded-lg my-1 bg-black" />
                               ) : a.type === 'audio' ? (
-                                <audio key={i} src={a.url} controls preload="none" className="max-w-[260px] mb-1" />
+                                <audio key={i} src={a.url} controls preload="none" className="max-w-full my-1" />
                               ) : (
-                                <a key={i} href={a.url} target="_blank" rel="noreferrer" className="underline block mb-1">
-                                  📎 {a.name || 'Tệp đính kèm'}
+                                <a key={i} href={a.url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 underline underline-offset-2 my-1 break-all">
+                                  <span className="shrink-0">
+                                    <Icon name="clip" size={16} />
+                                  </span>
+                                  {a.name || 'Tệp đính kèm'}
                                 </a>
                               )
                             )}
-                            {m.Content || (!m.Attachments?.length ? (m.MsgType === 'sticker' ? '[Sticker]' : '[Tin nhắn không hỗ trợ hiển thị]') : null)}
+                            {m.Content || (!m.Attachments?.length ? (m.MsgType === 'sticker' ? '[Nhãn dán]' : '[Không hiển thị được tin này]') : null)}
                           </div>
-                          <span className="text-[10px] text-slate-400 mt-0.5 px-1">
-                            {out && (
-                              <>
-                                {m.SentBy ? `${m.SentBy} · ` : 'Gửi từ app gốc · '}
-                                {multiAccount && headerAccountName ? `${headerAccountName} · ` : ''}
-                              </>
-                            )}
-                            {new Date(m.SentAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-                          </span>
+                          {last && (
+                            <span className="text-xs text-[#7a6656] mt-1 px-1">
+                              {out ? `${m.SentBy || 'Gửi từ app gốc'} · ` : ''}
+                              {time}
+                            </span>
+                          )}
                         </div>
                       </div>
                     );
@@ -867,57 +945,74 @@ export default function ChatInboxPage() {
               <div ref={bottomRef} />
             </div>
 
-            {/* Composer */}
-            <div className="bg-white border-t border-slate-200 p-2 md:p-3 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-              {!threadInfo || selected?.AccountActive === false ? (
-                <div className="text-[11px] text-red-600">Tài khoản kênh này đã ngắt kết nối — không thể gửi tin.</div>
+            {/* Ô soạn tin */}
+            <div className="bg-white border-t border-[#e6dccf] p-2 md:p-3 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+              {!threadInfo ? (
+                <div className="h-11" />
+              ) : selected?.AccountActive === false ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[#8c1d16] font-medium">
+                  Tài khoản này đã ngắt kết nối nên chưa gửi được tin.
+                  <button onClick={() => setActivePage('chat-settings')} className={btnSecondary}>
+                    Mở cài đặt kênh
+                  </button>
+                </div>
               ) : (
                 <>
-                  {multiAccount && (
-                    <div className="mb-1.5 flex items-center gap-1 text-[10px] text-slate-500 min-w-0">
-                      <span className="shrink-0">Gửi từ:</span>
-                      <AccountTag name={headerAccountName} avatar={headerAccountAvatar} channel={headerChannel} className="font-semibold text-slate-700" />
-                    </div>
-                  )}
                   {showQuick && (
-                    <div className="mb-2 flex flex-wrap gap-1.5">
+                    <div className="mb-2 max-h-56 overflow-y-auto border border-[#ddd0c1] rounded-xl divide-y divide-[#f1e9df]">
                       {quick.map((q, i) => (
-                        <span key={i} className="group inline-flex items-center gap-1 text-[11px] bg-slate-100 hover:bg-teal-50 border border-slate-200 rounded-full pl-2.5 pr-1 py-1">
-                          <button onClick={() => setText((t) => (t ? t + ' ' : '') + q)} className="max-w-[260px] truncate text-left">
+                        <div key={i} className="flex items-center hover:bg-[#faf6f1]">
+                          <button
+                            onClick={() => {
+                              setText((t) => (t ? t + ' ' : '') + q);
+                              setShowQuick(false);
+                              composerRef.current?.focus();
+                            }}
+                            className="flex-1 min-w-0 px-3 py-2.5 text-left text-[13px] text-[#1a0f07]"
+                          >
                             {q}
                           </button>
-                          <button onClick={() => saveQuick(quick.filter((_, idx) => idx !== i))} className="text-slate-400 hover:text-red-500 px-1">
-                            ×
+                          <button onClick={() => saveQuick(quick.filter((_, idx) => idx !== i))} aria-label="Xoá câu mẫu này" title="Xoá câu mẫu này" className="h-10 w-10 shrink-0 flex items-center justify-center text-[#7a6656] hover:text-[#8c1d16]">
+                            <Icon name="trash" />
                           </button>
-                        </span>
+                        </div>
                       ))}
-                      {text.trim() && (
-                        <button onClick={() => saveQuick([...quick, text.trim()])} className="text-[11px] text-teal-700 border border-dashed border-teal-300 rounded-full px-2.5 py-1">
-                          + Lưu nội dung đang gõ làm mẫu
-                        </button>
-                      )}
+                      <button
+                        disabled={!text.trim()}
+                        onClick={() => saveQuick([...quick, text.trim()])}
+                        className="w-full px-3 py-2.5 text-left text-[13px] font-bold text-[#1a0f07] disabled:font-normal disabled:text-[#7a6656] flex items-center gap-1.5"
+                      >
+                        {text.trim() ? (
+                          <>
+                            <Icon name="plus" /> Lưu nội dung đang gõ làm câu mẫu
+                          </>
+                        ) : (
+                          'Gõ nội dung vào ô bên dưới để lưu thêm câu mẫu'
+                        )}
+                      </button>
                     </div>
                   )}
                   {pending.length > 0 && (
-                    <div className="mb-2 flex flex-wrap gap-2">
+                    <div className="mb-2 flex flex-wrap gap-2.5 pt-1.5">
                       {pending.map((p) => (
-                        <div key={p.key} className="relative group">
+                        <div key={p.key} className="relative">
                           {p.preview ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={p.preview} alt={p.file.name} title={p.file.name} className="w-16 h-16 object-cover rounded-lg border border-slate-200" />
+                            <img src={p.preview} alt={p.file.name} title={p.file.name} className="w-16 h-16 object-cover rounded-lg border border-[#ddd0c1]" />
                           ) : (
-                            <div title={p.file.name} className="h-16 w-40 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 flex flex-col justify-center">
-                              <div className="text-[11px] font-medium text-slate-700 truncate">📎 {p.file.name}</div>
-                              <div className="text-[10px] text-slate-400">{fmtSize(p.file.size)}</div>
+                            <div title={p.file.name} className="h-16 w-40 rounded-lg border border-[#ddd0c1] bg-[#faf6f1] px-3 flex flex-col justify-center">
+                              <div className="text-[13px] font-semibold text-[#1a0f07] truncate">{p.file.name}</div>
+                              <div className="text-xs text-[#7a6656]">{fmtSize(p.file.size)}</div>
                             </div>
                           )}
                           <button
                             onClick={() => removePending(p.key)}
                             disabled={sending}
                             title="Bỏ tệp này"
-                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-700 text-white text-[11px] leading-5 text-center hover:bg-red-600"
+                            aria-label={`Bỏ tệp ${p.file.name}`}
+                            className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-[#1a0f07] text-white flex items-center justify-center hover:bg-[#8c1d16]"
                           >
-                            ×
+                            <Icon name="x" size={12} />
                           </button>
                         </div>
                       ))}
@@ -944,39 +1039,12 @@ export default function ChatInboxPage() {
                       e.target.value = '';
                     }}
                   />
-                  <div className="flex gap-1.5 md:gap-2 items-end">
-                    <button onClick={() => setShowQuick((v) => !v)} title="Câu trả lời mẫu" className="px-2 md:px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-sm">
-                      ⚡
-                    </button>
-                    <button
-                      onClick={() => imageInputRef.current?.click()}
-                      disabled={sending}
-                      title="Gửi ảnh / video"
-                      className="px-2 md:px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-sm disabled:opacity-40"
-                    >
-                      🖼
-                    </button>
-                    <button
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={sending}
-                      title="Đính kèm tệp (tối đa 25 MB)"
-                      className="px-2 md:px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-sm disabled:opacity-40"
-                    >
-                      📎
-                    </button>
-                    {aiFeatures.chatSuggest && (
-                      <button
-                        onClick={aiSuggest}
-                        disabled={aiBusy || sending}
-                        title={text.trim() ? 'AI viết lại ý bạn đang gõ cho lịch sự, đủ ý (chưa gửi)' : 'AI gợi ý câu trả lời (chưa gửi — sửa rồi bấm Gửi)'}
-                        className="px-2 md:px-2.5 py-2 rounded-lg border border-teal-300 text-teal-700 bg-teal-50 hover:bg-teal-100 text-xs font-bold disabled:opacity-50 whitespace-nowrap"
-                      >
-                        {aiBusy ? '…' : text.trim() ? 'AI sửa' : 'AI'}
-                      </button>
-                    )}
+                  <div className="rounded-xl border border-[#ddd0c1] focus-within:border-[#c8773a] focus-within:ring-2 focus-within:ring-[#c8773a]/20">
                     <textarea
+                      ref={composerRef}
                       rows={1}
                       value={text}
+                      aria-label="Nội dung tin nhắn"
                       onPaste={(e) => {
                         const files = Array.from(e.clipboardData.files || []);
                         if (files.length) {
@@ -991,17 +1059,42 @@ export default function ChatInboxPage() {
                           send();
                         }
                       }}
-                      placeholder={aiBusy ? 'AI đang soạn…' : 'Nhập tin nhắn…'}
+                      placeholder={aiBusy ? 'AI đang soạn' : multiAccount && headerAccountName ? `Trả lời từ ${headerAccountName}` : 'Nhập tin nhắn'}
                       enterKeyHint="send"
-                      className="flex-1 min-w-0 resize-none max-h-32 min-h-[38px] px-3 py-2 rounded-lg border border-slate-200 text-base md:text-[13px] focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+                      className="block w-full resize-none max-h-36 px-3 pt-2.5 pb-1 bg-transparent text-base md:text-sm text-[#1a0f07] placeholder-[#7a6656] focus:outline-none"
                     />
-                    <button
-                      disabled={sending || (!text.trim() && !pending.length)}
-                      onClick={() => send()}
-                      className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-40 whitespace-nowrap"
-                    >
-                      {sending ? (pending.length ? 'Đang tải…' : '…') : pending.length ? `Gửi (${pending.length})` : 'Gửi'}
-                    </button>
+                    <div className="flex items-center gap-1 p-1.5">
+                      {(
+                        [
+                          ['image', 'Gửi ảnh hoặc video', () => imageInputRef.current?.click()],
+                          ['clip', 'Đính kèm tệp (tối đa 25 MB)', () => fileInputRef.current?.click()],
+                        ] as const
+                      ).map(([icon, label, fn]) => (
+                        <button key={icon} onClick={fn} disabled={sending} title={label} aria-label={label} className="h-10 w-10 md:h-9 md:w-9 rounded-lg flex items-center justify-center text-[#5b4a3b] hover:bg-[#f4efe8] hover:text-[#1a0f07] disabled:opacity-40">
+                          <Icon name={icon} size={18} />
+                        </button>
+                      ))}
+                      <button
+                        onClick={() => setShowQuick((v) => !v)}
+                        aria-expanded={showQuick}
+                        className={`h-10 md:h-9 px-2.5 rounded-lg text-[13px] font-semibold whitespace-nowrap ${showQuick ? 'bg-[#f1e9df] text-[#1a0f07]' : 'text-[#5b4a3b] hover:bg-[#f4efe8] hover:text-[#1a0f07]'}`}
+                      >
+                        Câu mẫu
+                      </button>
+                      {aiFeatures.chatSuggest && (
+                        <button
+                          onClick={aiSuggest}
+                          disabled={aiBusy || sending}
+                          title={text.trim() ? 'AI viết lại ý bạn đang gõ cho lịch sự, đủ ý (chưa gửi)' : 'AI gợi ý câu trả lời (chưa gửi, sửa rồi bấm Gửi)'}
+                          className="h-10 md:h-9 px-2.5 rounded-lg text-[13px] font-semibold text-[#5b4a3b] hover:bg-[#f4efe8] hover:text-[#1a0f07] disabled:opacity-50 whitespace-nowrap"
+                        >
+                          {aiBusy ? 'Đang soạn' : text.trim() ? 'AI sửa' : 'AI gợi ý'}
+                        </button>
+                      )}
+                      <button disabled={sending || (!text.trim() && !pending.length)} onClick={() => send()} className={`${btnPrimary} ml-auto whitespace-nowrap`}>
+                        {sending ? 'Đang gửi' : pending.length ? `Gửi ${pending.length} tệp` : 'Gửi'}
+                      </button>
+                    </div>
                   </div>
                 </>
               )}
@@ -1010,22 +1103,22 @@ export default function ChatInboxPage() {
         )}
       </section>
 
-      {/* ── Cột 3: khách hàng (lg+: cột cố định; nhỏ hơn: ngăn trượt từ phải) ── */}
+      {/* ── Cột 3: khách hàng (xl+: cột cố định; nhỏ hơn: ngăn trượt từ phải) ── */}
       {selectedId && panelSheet && (
-        <div className="lg:hidden fixed inset-0 z-40 bg-slate-900/40" onClick={() => setPanelSheet(false)} aria-hidden />
+        <div className="xl:hidden fixed inset-0 z-40 bg-slate-900/40" onClick={() => setPanelSheet(false)} aria-hidden />
       )}
       {selectedId && (showPanel || panelSheet) && (
         <aside
-          className={`border-l border-slate-200 bg-white overflow-y-auto ${
+          className={`border-l border-[#e6dccf] bg-white overflow-y-auto xl:w-80 xl:shrink-0 ${
             panelSheet
-              ? 'fixed inset-y-0 right-0 z-50 w-[88vw] max-w-sm shadow-xl lg:static lg:z-auto lg:w-80 lg:max-w-none lg:shadow-none'
+              ? 'fixed inset-y-0 right-0 z-50 w-[88vw] max-w-sm shadow-xl xl:static xl:z-auto xl:w-80 xl:max-w-none xl:shadow-none'
               : 'hidden'
-          } ${showPanel ? 'lg:block' : 'lg:hidden'}`}
+          } ${showPanel ? 'xl:block' : 'xl:hidden'}`}
         >
-          <div className="lg:hidden sticky top-0 z-10 bg-white border-b border-slate-100 px-3 py-2 flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-700">Hồ sơ khách</span>
-            <button onClick={() => setPanelSheet(false)} className="text-slate-500 text-lg px-2" aria-label="Đóng">
-              ×
+          <div className="xl:hidden sticky top-0 z-10 bg-white border-b border-slate-100 px-3 py-2 flex items-center justify-between">
+            <span className="text-base font-extrabold text-[#1a0f07]">Hồ sơ khách</span>
+            <button onClick={() => setPanelSheet(false)} className={btnIcon} aria-label="Đóng">
+              <Icon name="x" />
             </button>
           </div>
           <CustomerPanel
@@ -1051,7 +1144,7 @@ export default function ChatInboxPage() {
             }
           />
           {threadInfo?.LastMessageAt && (
-            <div className="px-4 pb-4 text-[10px] text-slate-400">Tin cuối: {fmtDateTime(threadInfo.LastMessageAt)}</div>
+            <div className="px-4 pb-4 text-xs text-slate-500">Tin cuối: {fmtDateTime(threadInfo.LastMessageAt)}</div>
           )}
         </aside>
       )}
