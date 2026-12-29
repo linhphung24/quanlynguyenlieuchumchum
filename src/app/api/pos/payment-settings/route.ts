@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeQuery, executeNonQuery } from '@/lib/db';
 import { requirePermission } from '@/lib/serverAuth';
+import { SAMPLE_ACCOUNT } from '@/lib/vietqr';
 
 // Đọc DB mỗi lần gọi: không có dòng này Next build sẵn GET thành file tĩnh → dữ liệu cũ + PUT bị 405
 export const dynamic = 'force-dynamic';
@@ -12,16 +13,20 @@ export async function GET() {
     );
 
     if (rows.length === 0) {
-      // Default fallback
+      // Chưa cấu hình: để trống số tài khoản, màn hình sẽ không tạo QR
       return NextResponse.json({
         BankBin: '970422',
         BankName: 'MBBank',
-        AccountNumber: '0988123456',
-        AccountHolder: 'TIEM BANH CHUM CHUM',
+        AccountNumber: '',
+        AccountHolder: '',
         QrPrefix: 'CCB',
       });
     }
 
+    // Số mẫu lúc cài đặt coi như chưa cấu hình → popup QR, bill tạm tính, màn hình khách đều không hiện QR
+    if (String(rows[0].AccountNumber || '').trim() === SAMPLE_ACCOUNT) {
+      return NextResponse.json({ ...rows[0], AccountNumber: '', AccountHolder: '' });
+    }
     return NextResponse.json(rows[0]);
   } catch (error: any) {
     console.error('Error fetching payment settings:', error);
@@ -44,6 +49,7 @@ export async function PUT(req: NextRequest) {
 
     if (!/^\d{6}$/.test(BankBin)) return NextResponse.json({ error: 'Mã BIN ngân hàng phải gồm 6 chữ số' }, { status: 400 });
     if (!/^[0-9A-Za-z]{4,30}$/.test(AccountNumber)) return NextResponse.json({ error: 'Số tài khoản không hợp lệ' }, { status: 400 });
+    if (AccountNumber === SAMPLE_ACCOUNT) return NextResponse.json({ error: 'Đây là số tài khoản mẫu, không phải của tiệm. Nhập số tài khoản thật.' }, { status: 400 });
     if (!AccountHolder) return NextResponse.json({ error: 'Vui lòng nhập tên chủ tài khoản' }, { status: 400 });
 
     const params = {

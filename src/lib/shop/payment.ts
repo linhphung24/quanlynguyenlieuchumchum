@@ -11,6 +11,7 @@
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { ShopSettings } from './settings';
 import { ceilMoney } from '@/lib/utils';
+import { SAMPLE_ACCOUNT } from '@/lib/vietqr';
 
 export type PayMethod = 'cod' | 'transfer';
 
@@ -39,9 +40,6 @@ export interface BankAccount {
   accountNumber: string;
   accountHolder: string;
 }
-
-/** Số tài khoản mẫu ghi sẵn lúc cài đặt, không phải của tiệm: không bao giờ đưa cho khách */
-const SAMPLE_ACCOUNT = '0988123456';
 
 /** Tài khoản nhận tiền đã cấu hình ở POS (null = chưa cấu hình → không cho chuyển khoản) */
 export async function getBankAccount(): Promise<BankAccount | null> {
