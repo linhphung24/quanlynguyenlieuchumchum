@@ -34,10 +34,10 @@ const city = args.city || (cfg.address || "").split(",").map((s) => s.trim()).fi
 const support = {
   title: "Hình thức hỗ trợ trực tuyến", url: base + R.complaint,
   body: `<table><tr><th>Kênh hỗ trợ</th><th>Thông tin</th><th>Thời gian</th></tr>
-    <tr><td>Hotline</td><td>${cfg.contactPhone}</td><td>${cfg.workingHours || ""}</td></tr>
-    <tr><td>Zalo</td><td>https://zalo.me/${String(cfg.contactPhone).replace(/\D/g, "")}</td><td>${cfg.workingHours || ""}</td></tr>
-    <tr><td>Email</td><td>${cfg.contactEmail}</td><td>Tiếp nhận 24/7, phản hồi trong 24 giờ làm việc</td></tr>
-    <tr><td>Nút liên hệ trên website</td><td>Cố định trên mọi trang</td><td>24/7</td></tr></table>
+    ${(cfg.supportChannels || [
+      ["Hotline", cfg.contactPhone, cfg.workingHours || ""],
+      ["Email", cfg.contactEmail, "Tiếp nhận 24/7"],
+    ]).map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>
     <p>Phản ánh, khiếu nại xử lý theo quy trình công bố tại ${base + R.complaint}</p>`,
 };
 const slots = [
@@ -53,15 +53,15 @@ const slots = [
 
 const css = `*{box-sizing:border-box}body{font-family:"Times New Roman",Times,serif;font-size:12.5pt;line-height:1.5;color:#111;margin:0}
 .head{display:flex;justify-content:space-between;gap:12mm;border-bottom:1.5px solid #111;padding-bottom:3mm;margin-bottom:6mm;font-size:11pt}
-.head>div{text-align:center}.head b{display:block}h1{text-align:center;font-size:15.5pt;text-transform:uppercase;margin:4mm 0 2mm}
+.head>div{text-align:center}.head>div:last-child{white-space:nowrap;font-size:10.5pt}.head b{display:block}h1{text-align:center;font-size:15.5pt;text-transform:uppercase;margin:4mm 0 2mm}
 .sub{text-align:center;font-style:italic;margin-bottom:6mm}h2{font-size:13pt;margin:5mm 0 2mm}h3{font-size:12.5pt;margin:3mm 0 1.5mm;font-style:italic}
-p{margin:1.5mm 0;text-align:justify}ul,ol{margin:1mm 0 2mm;padding-left:7mm}li{margin:.8mm 0;text-align:justify}a{color:#111;text-decoration:none}
+h2,h3{break-after:avoid}p{margin:1.5mm 0;text-align:justify}ul,ol{margin:1mm 0 2mm;padding-left:7mm}li{margin:.8mm 0;text-align:justify}a{color:#111;text-decoration:none}
 table{width:100%;border-collapse:collapse;margin:2mm 0 4mm;font-size:12pt}td,th{border:1px solid #444;padding:2mm 2.5mm;vertical-align:top;text-align:left}
 th{background:#eee}td.k{width:36%;font-weight:bold}.sign{margin-top:12mm;display:flex;justify-content:flex-end;page-break-inside:avoid}
 .sign div{text-align:center;width:78mm}.note{border:1px dashed #777;padding:3mm;font-size:11pt;margin-top:5mm}.pb{page-break-before:always}`;
 const header = `<div class="head"><div><b>${cfg.legalName}</b>MST: ${cfg.taxCode}<br/>Website: ${cfg.domainName}</div>
 <div><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><b><u>Độc lập - Tự do - Hạnh phúc</u></b></div></div>`;
-const sign = `<div class="sign"><div><i>${city}, ngày ..... tháng ..... năm ${new Date().getFullYear()}</i><br/><b>NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT</b><br/>
+const sign = `<div class="sign"><div><i>${city}, ngày ..... tháng ..... năm 20.....</i><br/><b>NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT</b><br/>
 <i>(Ký, ghi rõ họ tên và đóng dấu)</i><br/><br/><br/><br/><br/><b>${cfg.representativeName}</b></div></div>`;
 const wrap = (x) => `<!doctype html><html lang="vi"><head><meta charset="utf-8"/><style>${css}</style></head><body>${header}${x}</body></html>`;
 const pdfOpts = {
@@ -77,7 +77,7 @@ async function grab(page, route) {
     if (!fs.existsSync(file)) throw new Error(`Không thấy ${file}`);
     await page.setContent(fs.readFileSync(file, "utf8").replace(/<script[\s\S]*?<\/script>/gi, ""), { waitUntil: "domcontentloaded" });
   } else {
-    const res = await page.goto(url, { waitUntil: "networkidle", timeout: 45000 });
+    const res = await page.goto(url, { waitUntil: "load", timeout: 45000 }); // không dùng networkidle: Kaspersky giữ kết nối dài trong mọi trang
     const st = res && res.status();
     if (st === 403 || st === 429) throw new Error(`${url} trả về ${st}: CDN/WAF đang chặn trình duyệt tự động. Chạy lại với --local <thư mục build> (không vượt chặn).`);
     if (st !== 200) throw new Error(`${url} trả về ${st} — sửa trước khi xuất PDF`);
@@ -120,7 +120,26 @@ async function grab(page, route) {
   for (const [file, , parts] of slots) {
     const secs = parts.map((p) => (typeof p === "string" ? cache[p] : p));
     const html = wrap(secs.map((s, i) => `<h1${i ? ' class="pb"' : ""}>${s.title}</h1><div class="sub">Công bố tại: ${s.url}</div>${s.body}`).join("") + sign);
-    await page.setContent(html, { waitUntil: "load" });
+    // Ô ký tên không được đứng riêng 1 trang trắng: thu cỡ chữ dần tới khi vừa cùng trang với nội dung
+    const pages = async (h) => {
+      await page.setContent(h, { waitUntil: "load" });
+      return ((await page.pdf(pdfOpts)).toString("latin1").match(/\/Type\s*\/Page\b/g) || []).length;
+    };
+    let out = html;
+    let fits = false;
+    for (const pt of [12.5, 12, 11.5, 11]) {
+      out = html.replace("</style>", `body{font-size:${pt}pt}${pt < 12.5 ? "h2{margin:4mm 0 1.5mm}.sign{margin-top:8mm}" : ""}</style>`);
+      if ((await pages(out)) === (await pages(out.replace(sign, "")))) { fits = true; break; }
+    }
+    // Vẫn không vừa → đẩy mục cuối cùng sang trang ký để trang đó có nội dung
+    if (!fits) out = html;
+    await page.setContent(out, { waitUntil: "load" });
+    if (!fits) {
+      await page.evaluate(() => {
+        const hs = document.querySelectorAll("h2");
+        if (hs.length) hs[hs.length - 1].style.breakBefore = "page";
+      });
+    }
     await page.pdf({ ...pdfOpts, path: path.join(OUT, file) });
     console.log("OK", file);
   }
