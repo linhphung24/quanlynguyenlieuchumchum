@@ -108,12 +108,14 @@ export async function desktopPrintReceipt(el: HTMLElement, paperWidthMm: number)
   clone.removeAttribute('id');
   clone.classList.add('receipt-root');
   await absolutize(clone);
+  // globals.css ép @page A4 cho trang in → phải trả về khổ bill của app, không thì bill bị thu nhỏ theo A4
   const css = `<style>
     html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
     .receipt-root { width: ${printableMm}mm !important; max-width: none !important; margin: 0 !important;
       padding: 1mm 0 !important; box-sizing: border-box !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; }
     .receipt-root, .receipt-root * { color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  </style>`;
+  </style>
+  <style>@page { size: auto !important; margin: 0 !important; }</style>`;
   await desktopInvoke('print_html', {
     job: { kind: 'receipt', styles: pageStyles() + css, body: clone.outerHTML, widthMm: paperWidthMm },
   });
