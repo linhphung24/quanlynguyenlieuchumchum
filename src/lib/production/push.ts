@@ -7,6 +7,7 @@
  * Việc có AssignedTo → chỉ gửi thiết bị của người đó; giao cho nhóm → các thành viên nhóm;
  * chưa giao ai → gửi mọi thiết bị (trừ người vừa tạo).
  */
+import { helperNames } from './taskHelpers';
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { isFcmConfigured, sendFcm, type AppPlatform } from '@/lib/chat/fcm';
 import { fmtPickupTime } from '@/lib/chat/orderText';
@@ -137,6 +138,16 @@ export async function notifyTask(taskId: number, reason: 'new' | 'assigned' | 'u
       devices = await executeQuery<DeviceRow>('SELECT Id, Token, UserName FROM ProductionPushDevices');
       if (exceptUser) devices = devices.filter((d) => d.UserName !== exceptUser);
     }
+    // Người hỗ trợ: việc đổi nội dung / chuyển GẤP cũng cần biết (lúc được gọi có thông báo riêng — notifyHelpers)
+    if (reason === 'urgent' || reason === 'changed') {
+      const extra = new Set((await helperNames(taskId)).filter((n) => n !== exceptUser && !personal.includes(n)));
+      if (extra.size) {
+        const have = new Set(devices.map((d) => d.Id));
+        const more = await executeQuery<DeviceRow>('SELECT Id, Token, UserName FROM ProductionPushDevices');
+        devices = [...devices, ...more.filter((d) => extra.has(d.UserName) && !have.has(d.Id))];
+        personal = [...personal, ...Array.from(extra)];
+      }
+    }
     if (!devices.length && !personal.length) return;
 
     let items = '';
@@ -199,6 +210,28 @@ export async function notifyStepGroup(taskId: number, groupId: number, stepLabel
   }
 }
 
+/** Vừa được gọi vào hỗ trợ 1 việc. Không ném lỗi. */
+export async function notifyHelpers(taskId: number, names: string[], byUser: string) {
+  try {
+    const [t] = await executeQuery<any>(
+      `SELECT t.Title, t.Code, t.DueAt, t.Priority, t.AssignedTo, (SELECT Name FROM ProductionGroups g WHERE g.Id = t.AssignedGroupId) AS GroupName
+       FROM ProductionTasks t WHERE t.Id = @Id`,
+      { Id: { type: sql.Int, value: taskId } }
+    );
+    if (!t) return;
+    const main = t.AssignedTo || (t.GroupName ? `tổ ${t.GroupName}` : '');
+    const body = [t.DueAt ? `Hạn ${fmtPickupTime(new Date(t.DueAt))}` : '', main ? `Làm cùng ${main}` : '', `${byUser} gọi`].filter(Boolean).join(' · ');
+    await notifyUsers(
+      taskId,
+      names.filter((n) => n !== byUser),
+      `${Number(t.Priority) >= 3 ? 'GẤP · ' : ''}Bạn được gọi hỗ trợ: ${t.Title}`,
+      body
+    );
+  } catch (e) {
+    console.error('[production-push] lỗi báo người hỗ trợ', (e as Error).message);
+  }
+}
+
 /** Báo cho vài người cụ thể (theo tên đăng nhập / họ tên lưu trên thiết bị). Không ném lỗi. */
 export async function notifyUsers(taskId: number, users: string[], title: string, body: string) {
   try {
@@ -231,7 +264,7 @@ export async function notifyComment(taskId: number, author: string, text: string
       { Id: { type: sql.Int, value: taskId } }
     );
     const users = new Set<string>(
-      [t.AssignedTo, t.CreatedBy, t.StartedBy, t.CompletedBy, ...commenters.map((c) => c.UserName)].filter(
+      [t.AssignedTo, t.CreatedBy, t.StartedBy, t.CompletedBy, ...(await helperNames(taskId)), ...commenters.map((c) => c.UserName)].filter(
         (u): u is string => !!u && u !== author && u !== 'system'
       )
     );

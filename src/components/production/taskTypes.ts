@@ -1,6 +1,8 @@
 // Kiểu dữ liệu + tiện ích dùng chung cho bảng Công việc bếp (web). Khớp với src/lib/production/tasks.ts và app mobile_tasks.
 
 export type TaskStatus = 'todo' | 'doing' | 'done' | 'received' | 'delivered' | 'cancelled';
+import type { StocktakeReview, StocktakeState } from '@/lib/production/stocktakeRules';
+
 export type TaskKind = 'order' | 'retail' | 'wholesale' | 'ready' | 'waste' | 'material' | 'stocktake' | 'transfer';
 /** Nhóm nhân sự (GET /api/production/workers → groups) */
 export interface WorkerGroup {
@@ -166,6 +168,8 @@ export interface Task {
   Items: TaskItem[];
   DueAt: string | null;
   AssignedTo: string | null;
+  /** Người hỗ trợ (gọi thêm từ tổ / tầng khác) */
+  Helpers?: string[];
   /** Nhóm nhân sự được giao (Quản trị → App Bếp: tab & nhóm) */
   AssignedGroupId?: number | null;
   AssignedGroupName?: string | null;
@@ -197,6 +201,9 @@ export interface Task {
   FromStoreName?: string | null;
   /** Chuyển hàng: báo cáo lệch khi nhận */
   Discrepancy?: TransferDiscrepancy | null;
+  /** Kiểm kê cuối ca: trạng thái xử lý lệch + quyết định của quản lý */
+  StocktakeState?: StocktakeState | null;
+  StocktakeReview?: StocktakeReview | null;
   CreatedBy: string;
   CreatedAt: string;
   OrderCode: string | null;

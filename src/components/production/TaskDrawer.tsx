@@ -5,6 +5,9 @@ import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { printStocktake } from './stocktakePrint';
 import { printTransfer, transferFromTask } from './transferPrint';
+import PeoplePicker, { usePeople } from './PeoplePicker';
+import StocktakeReviewSection from './StocktakeReviewSection';
+import ViolationsSection, { type ViolationDraft } from './ViolationsSection';
 import DeliverySection from '@/components/delivery/DeliverySection';
 import { Badge, Icon, Spinner, btnDanger, btnPrimary, btnSecondary, fieldCls, rowIconBtnDanger, textareaCls } from '@/components/shared/ui';
 import {
@@ -60,6 +63,7 @@ export default function TaskDrawer({
   const [comments, setComments] = useState<TaskComment[]>([]);
   const [busy, setBusy] = useState(false);
   const [viewer, setViewer] = useState<string | null>(null);
+  const [violationDraft, setViolationDraft] = useState<ViolationDraft | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -145,6 +149,8 @@ export default function TaskDrawer({
               </Section>
 
               <WorkflowSection t={t} onView={setViewer} />
+
+              <ViolationsSection key={`v${t.Id}`} task={t} draft={violationDraft} onDraftDone={() => setViolationDraft(null)} />
 
               {(t.Kind === 'order' || t.Kind === 'wholesale') && t.DeliveryMethod === 'delivery' && (
                 <DeliverySection
@@ -244,7 +250,7 @@ export default function TaskDrawer({
                     </tbody>
                   </table>
                   {!t.IsFinished && <p className="mt-2 text-slate-500">Tổ bán hàng đếm thực tế rồi bấm "Hoàn thành kiểm kê" ở bước quy trình.</p>}
-                  <p className="mt-2 text-slate-500">Biên bản chỉ ghi nhận kết quả, kho không tự đổi. Quản lý quyết định điều chỉnh sau ở trang Kho thành phẩm.</p>
+                  <StocktakeReviewSection key={t.Id} task={t} canResolve={canCreate} onApplied={applied} onViolation={setViolationDraft} />
                   <div className="mt-2">
                     <button
                       className={btnSecondary}
@@ -383,6 +389,7 @@ function Info({
       <span className="flex-1 min-w-0">{v}</span>
     </div>
   );
+  const people = usePeople();
   const workerList = t.AssignedTo && !workers.includes(t.AssignedTo) ? [t.AssignedTo, ...workers] : workers;
   return (
     <div>
@@ -461,6 +468,21 @@ function Info({
             t.AssignedGroupName || <span className="text-slate-400">Không</span>
           )
         )}
+      {row(
+        'Hỗ trợ',
+        canCreate && t.Status !== 'cancelled' && !t.IsFinished ? (
+          <PeoplePicker
+            value={t.Helpers || []}
+            options={people.workers}
+            data={people}
+            disabled={busy}
+            addLabel="Gọi người hỗ trợ"
+            onChange={(helpers) => patch({ action: 'update', helpers }, 'Đã cập nhật người hỗ trợ')}
+          />
+        ) : (
+          t.Helpers?.join(', ') || <span className="text-slate-400">Không</span>
+        )
+      )}
       {row('Tạo bởi', `${t.CreatedBy} · ${fmtShort(t.CreatedAt)}`)}
     </div>
   );
@@ -812,7 +834,7 @@ function Actions({
       </button>
     );
   });
-  if (t.StepIndex >= 0 && t.Status !== 'cancelled' && rights.create)
+  if (t.StepIndex >= 0 && t.Status !== 'cancelled' && rights.create && !t.StocktakeReview)
     btns.unshift(
       <button
         key="undo"

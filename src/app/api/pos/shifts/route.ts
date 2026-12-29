@@ -158,19 +158,20 @@ export async function POST(req: NextRequest) {
         user,
         confirmPending: !!body.confirmPending,
       });
-      const report = await buildShiftReport(shiftId);
+      const closedReport = await buildShiftReport(shiftId);
       await logAudit(
         user,
         user,
         'UPDATE',
         'PosShifts',
         String(shiftId),
-        `Chốt ca ${report?.shift.ShiftCode} (${storeLabel}) — tiền thực tế ${vnd(report?.summary.closingCashActual || 0)}, chênh lệch ${vnd(difference)}${
+        `Chốt ca ${closedReport?.shift.ShiftCode} (${storeLabel}) — tiền thực tế ${vnd(closedReport?.summary.closingCashActual || 0)}, chênh lệch ${vnd(difference)}${
           transferDifference === null ? ', chưa đối soát chuyển khoản' : `, chênh lệch chuyển khoản ${vnd(transferDifference)}`
         }`
       );
       // Chốt ca → việc kiểm kê thành phẩm cho Tổ bán hàng (lỗi không ảnh hưởng chốt ca)
       const stocktake = await createStocktakeForClosedShift(shiftId, user);
+      const report = stocktake.code ? await buildShiftReport(shiftId) : closedReport; // kèm phiếu kiểm kê vừa tạo
       return NextResponse.json({
         success: true,
         message: 'Chốt ca bán hàng thành công!' + (stocktake.code ? ` Đã giao việc kiểm kê ${stocktake.code} cho Tổ bán hàng.` : ''),

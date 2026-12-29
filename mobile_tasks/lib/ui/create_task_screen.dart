@@ -7,6 +7,7 @@ import '../api.dart';
 import '../models.dart';
 import '../session.dart';
 import '../config.dart';
+import 'people_picker.dart';
 import 'product_picker.dart';
 import 'task_extras.dart';
 import 'widgets.dart';
@@ -104,6 +105,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   /// Nhóm nhân sự (Quản trị → App Bếp: tab & nhóm) — giao việc cho cả nhóm
   List<WorkerGroup> _groups = const [];
   int? _groupId;
+  List<String> _helpers = const [];
 
   ProductionTask? get _editing => widget.task;
   bool get _isEdit => widget.task != null;
@@ -137,6 +139,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
     _due = t.dueAt;
     _assignee.text = t.assignedTo ?? '';
     _groupId = t.assignedGroupId;
+    _helpers = t.helpers;
     _customer.text = t.customerName ?? '';
     _phone.text = t.phone ?? '';
     _address.text = t.address ?? '';
@@ -373,6 +376,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           },
           if (_waste) ...{'wasteType': 'damaged', 'detail': _detail.text.trim()},
           if (_groupId != null) 'assignedGroupId': _groupId,
+          if (_helpers.isNotEmpty) 'helpers': _helpers,
           'items': items,
           'dueAt': _due?.toUtc().toIso8601String(),
           if (_hasCustomer) ...{
@@ -432,6 +436,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           if (!_workflowLocked && _workflow != null && _workflow!.id != t.workflowId) 'workflowId': _workflow!.id,
           if (!_store) ...{'priority': _priority, 'detail': _detail.text.trim(), 'assignedTo': _assignee.text.trim()},
           'assignedGroupId': _groupId ?? 0,
+          // Chỉ gửi khi đổi: màn mở lâu không ghi đè người vừa được gọi thêm
+          if (!_sameHelpers(t.helpers)) 'helpers': _helpers,
           // Bánh lẻ / bán sẵn: tên việc luôn theo danh sách món (gửi trống để server sinh lại)
           if (_store || autoWholesaleTitle) 'title': '',
           if (!_itemsLocked || _order) 'items': items,
@@ -460,6 +466,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  bool _sameHelpers(List<String> old) => old.length == _helpers.length && old.toSet().containsAll(_helpers);
 
   @override
   Widget build(BuildContext context) {
@@ -804,6 +812,16 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                     style: const TextStyle(fontSize: 12, color: Color(Brand.muted)),
                   ),
                 ),
+            ],
+            if (AppScope.of(context).canAssign) ...[
+              const SizedBox(height: 12),
+              PeopleField(
+                label: 'Người hỗ trợ (tổ, tầng khác)',
+                value: _helpers,
+                workersOnly: true,
+                addLabel: 'Gọi người hỗ trợ',
+                onChanged: (v) => setState(() => _helpers = v),
+              ),
             ],
             if (!_menuOnly) ...[
               const SizedBox(height: 8),

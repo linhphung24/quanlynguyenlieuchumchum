@@ -236,6 +236,8 @@ interface BoardTaskLike {
   Priority?: number;
   DeliveredAt?: Date | string | null;
   AssignedTo?: string | null;
+  /** Người hỗ trợ */
+  Helpers?: string[];
   AssignedGroupId?: number | null;
   /** Tổ phụ trách bước đang chờ làm (WorkflowStep.groupId) */
   StepGroupId?: number | null;
@@ -370,6 +372,7 @@ export const priorityBucket = (p: number | undefined) => ((p ?? 1) >= 2 ? 2 : (p
  * Tổ đang giữ việc ("owner") = tổ được chọn khi lên việc (việc chưa làm / đang làm) → tổ của bước đang chờ → tổ được giao → tổ của người được giao.
  *  - owner là tổ của người xem: tổ đã làm bước trước đó (hoặc người làm thuộc tổ) → Đang làm; chưa ai trong tổ bắt tay → Chờ nhận việc
  *  - owner là tổ khác nhưng 1 bước SAU thuộc tổ người xem (hoặc việc giao tổ / giao người xem) → Dự kiến
+ *  - người hỗ trợ (Helpers): xem như người của tổ đang giữ việc
  *  - còn lại: không hiện
  * Người xem không thuộc tổ nào → mọi việc: đã làm ≥ 1 bước = Đang làm; chưa làm: hạn từ mai = Dự kiến, còn lại Chờ nhận việc.
  * Trong tab: ưu tiên Cao → Bình thường → Thấp, cùng mức theo compareBoardTasks.
@@ -400,7 +403,10 @@ export function assignFlowTabs<T extends BoardTaskLike>(tasks: T[], groups: Boar
         (t.StepGroupId && ids.has(t.StepGroupId) ? t.StepGroupId : null) ??
         (t.AssignedGroupId && ids.has(t.AssignedGroupId) ? t.AssignedGroupId : null) ??
         groupOfUser(t.AssignedTo);
-      if (owner && mine.has(owner)) {
+      // Người hỗ trợ xem việc như người của tổ đang giữ việc
+      const helping = !!viewer && !!t.Helpers?.includes(viewer);
+      if (helping && !owner) tab = started ? 'flow_doing' : 'flow_waiting';
+      else if (owner && (mine.has(owner) || helping)) {
         const last = started ? steps[idx] : undefined;
         const lastBy = t.StepLog?.length ? t.StepLog[t.StepLog.length - 1].by : null;
         const byGroup =

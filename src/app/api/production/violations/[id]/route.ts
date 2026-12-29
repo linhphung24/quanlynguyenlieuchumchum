@@ -30,7 +30,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
 /**
  * POST { action: 'comment', body, suggest?: {type:'group'|'user', groupId?, user?} }  — ai xem được Công việc
- *      { action: 'resolve', type: 'group'|'user', groupId?, user?, penalty?, note? }  — quản lý chốt lỗi
+ *      { action: 'resolve', targets: [{type, groupId?, user?, penalty?}], note? } (app cũ: type, groupId?, user?, penalty?)  — quản lý chốt lỗi
  *      { action: 'reopen' | 'cancel', reason }                                       — quản lý
  */
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {

@@ -39,7 +39,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
  *  - advance { stepKey?, note? } : qua bước tiếp theo của quy trình (bước không cần ảnh). Có ảnh → POST /advance
  *  - start / receive / deliver   : (API cũ) bước kế tiếp có trạng thái Đang làm / CH đã nhận / Đã giao khách
  *    → quyền theo nhóm người làm của bước: bếp = sửa, cửa hàng = xem, quản lý = thêm
- *  - update { assignedTo?, dueAt?, title?, detail?, priority? }  — cần quyền giao việc (create)
+ *  - update { assignedTo?, helpers?: string[], dueAt?, title?, detail?, priority? }  — cần quyền giao việc (create)
  *  - edit { workflowId?, items?, customerName?, phone?, address?, deliveryMethod?, dueAt?, title?, detail?, priority?, assignedTo?,
  *          bánh đặt: cakeMessage?, accessories?, shippingFee?, deposit?, items[].price } — quản lý sửa toàn bộ thông tin
  *          (bánh đặt sửa vào đơn chat), ghi nhật ký "cũ → mới" — quyền create
@@ -117,6 +117,14 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         if (d) return d;
         task = await resolveTransferTask(id, { shortage: body.shortage, surplus: body.surplus, note: body.note }, a.user);
         break;
+      }
+      case 'resolve_stocktake': {
+        // Kiểm kê lệch: quản lý chọn cách xử lý từng món { lines: [{ menuItemId, action }], note } → kho thành phẩm đổi theo
+        const d = need(rights.create);
+        if (d) return d;
+        const { resolveStocktake } = await import('@/lib/production/stocktakeReview');
+        const r = await resolveStocktake(id, { lines: body.lines, note: body.note }, a.user);
+        return NextResponse.json({ success: true, task: r.task, warning: r.warning });
       }
       case 'material_invoice': {
         // Gọi nguyên liệu: lập lại phiếu xuất kho khi lần tự lập bị lỗi

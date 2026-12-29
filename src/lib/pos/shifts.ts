@@ -483,6 +483,9 @@ export async function buildShiftReport(shiftId: number) {
     getMovements(shiftId),
     getShiftOrders(shiftId),
   ]);
+  // Kiểm kê thành phẩm cuối ca (null = ca đang mở / không có món theo dõi tồn)
+  const { stocktakesByShift } = await import('@/lib/production/stocktakeReview');
+  const stocktake = (await stocktakesByShift([shiftId])).get(shiftId) ?? null;
   const transferActual =
     closed && shift.ClosingTransferActual !== null && shift.ClosingTransferActual !== undefined ? num(shift.ClosingTransferActual) : null;
 
@@ -517,6 +520,7 @@ export async function buildShiftReport(shiftId: number) {
     itemStats,
     movements,
     orders,
+    stocktake,
   };
 }
 
@@ -537,7 +541,7 @@ export async function listClosedShifts(from?: string | null, to?: string | null,
     where.push(`OpenedAt < DATEADD(DAY, 1, CAST(@To AS DATETIME))`);
     params.To = { type: sql.Date, value: to };
   }
-  return executeQuery<any>(
+  const rows = await executeQuery<any>(
     `SELECT TOP 200 Id, ShiftCode, CashierName, ClosedBy, StoreId,
        (SELECT Name FROM Stores s WHERE s.Id = PosShifts.StoreId) AS StoreName, OpenedAt, ClosedAt, OpeningCash,
        TotalCashSales, TotalQRSales, TotalOtherSales, TotalPaidIn, TotalPaidOut,
@@ -550,4 +554,10 @@ export async function listClosedShifts(from?: string | null, to?: string | null,
      ORDER BY ISNULL(ClosedAt, OpenedAt) DESC, Id DESC`,
     params
   );
+  const { stocktakesByShift } = await import('@/lib/production/stocktakeReview');
+  const st = await stocktakesByShift(rows.map((r) => Number(r.Id)));
+  return rows.map((r) => {
+    const s = st.get(Number(r.Id));
+    return { ...r, StocktakeState: s?.state ?? null, StocktakeTaskId: s?.taskId ?? null, StocktakeDiffs: s?.diffs.length ?? 0 };
+  });
 }

@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../api.dart';
 import '../config.dart';
 import '../models.dart';
 import '../session.dart';
+import 'people_picker.dart';
 import 'task_detail_screen.dart';
 import 'widgets.dart';
 
 /// Vi phạm theo công việc được giao (server: src/lib/production/violations.ts).
-/// Quản lý ghi vi phạm trên việc → mặc định lỗi thuộc TỔ của việc. Mọi người "Phản ánh" (bình luận + chỉ ra tổ / nhân sự khác)
-/// cho tới khi quản lý "Chốt lỗi" cho 1 tổ hoặc 1 nhân sự.
+/// Quản lý ghi vi phạm trên việc cho các tổ và / hoặc từng nhân sự (kể cả ngoài tổ), mỗi đối tượng 1 mức phạt. Mọi người "Phản ánh" (bình luận + chỉ ra tổ / nhân sự khác)
+/// cho tới khi quản lý "Chốt lỗi".
 
 final _money = NumberFormat.decimalPattern('vi');
 String _vnd(num? v) =>
@@ -38,12 +40,42 @@ class Violation {
       : responsibleGroupName != null
       ? 'Tổ $responsibleGroupName'
       : '';
+
+  /// Đối tượng lúc ghi / đã chốt (server mới). Server cũ → rỗng, dùng groupName / responsible.
+  List<ViolationTarget> get targets => ViolationTarget.list(j['Targets']);
+  List<ViolationTarget> get finalTargets => ViolationTarget.list(j['FinalTargets']);
+  String get who {
+    final list = status == 'final' ? finalTargets : targets;
+    if (list.isNotEmpty) return list.map((t) => t.label).join(', ');
+    if (status == 'final') return responsible;
+    return groupName != null ? 'Tổ $groupName' : 'Chưa gắn tổ';
+  }
+
   String? get resolveNote => j['ResolveNote'] as String?;
   String? get resolvedBy => j['ResolvedBy'] as String?;
   DateTime? get resolvedAt => _dt(j['ResolvedAt']);
   String get createdBy => '${j['CreatedBy'] ?? ''}';
   DateTime? get createdAt => _dt(j['CreatedAt']);
   int get commentCount => (j['CommentCount'] as num?)?.toInt() ?? 0;
+}
+
+class ViolationTarget {
+  ViolationTarget.group(int this.groupId, String this.groupName, this.penalty) : user = null;
+  ViolationTarget.user(String this.user, this.penalty) : groupId = null, groupName = null;
+  final int? groupId;
+  final String? groupName;
+  final String? user;
+  num? penalty;
+  String get key => user != null ? 'u$user' : 'g$groupId';
+  String get label => user ?? 'Tổ $groupName';
+
+  static List<ViolationTarget> list(dynamic raw) => [
+    for (final e in (raw as List? ?? const []).whereType<Map>())
+      if (e['type'] == 'user')
+        ViolationTarget.user('${e['user'] ?? ''}', e['penalty'] as num?)
+      else if (e['groupId'] is num)
+        ViolationTarget.group((e['groupId'] as num).toInt(), '${e['groupName'] ?? ''}', e['penalty'] as num?),
+  ];
 }
 
 class ViolationComment {
@@ -58,30 +90,6 @@ class ViolationComment {
       : j['SuggestType'] == 'user'
       ? '${j['SuggestUser'] ?? ''}'
       : '';
-}
-
-/// Tổ + nhân sự để chọn (GET /api/production/workers): nhân sự = người làm được việc bếp + thành viên các tổ.
-class _People {
-  _People(this.groups, this.users);
-  final List<WorkerGroup> groups;
-  final List<String> users;
-
-  static _People? _cache;
-  static DateTime? _at;
-  static Future<_People> load(BuildContext context) async {
-    if (_cache != null && _at != null && DateTime.now().difference(_at!).inMinutes < 5) return _cache!;
-    final d = await AppScope.of(context).api.get('/api/production/workers');
-    final groups = ((d['groups'] as List?) ?? const [])
-        .whereType<Map>()
-        .map((g) => WorkerGroup(g.cast<String, dynamic>()))
-        .toList();
-    final users = <String>{
-      for (final w in (d['workers'] as List? ?? const [])) '${(w as Map)['name'] ?? ''}',
-      for (final g in groups) ...g.members,
-    }.where((n) => n.isNotEmpty).toList()..sort();
-    _at = DateTime.now();
-    return _cache = _People(groups, users);
-  }
 }
 
 Color _statusColor(String s) => switch (s) {
@@ -240,7 +248,6 @@ class ViolationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final who = v.status == 'final' ? v.responsible : (v.groupName != null ? 'Tổ ${v.groupName}' : 'Chưa gắn tổ');
     return Card(
       margin: margin ?? const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: InkWell(
@@ -274,17 +281,16 @@ class ViolationCard extends StatelessWidget {
               Row(
                 children: [
                   Icon(
-                    v.responsibleType == 'user' ? Icons.person_outline : Icons.groups_outlined,
+                    (v.status == 'final' ? v.finalTargets : v.targets).any((t) => t.user == null) || v.targets.isEmpty
+                        ? Icons.groups_outlined
+                        : Icons.person_outline,
                     size: 16,
                     color: const Color(Brand.sub),
                   ),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
-                      [
-                        if (v.status == 'final') 'Chịu lỗi: $who' else 'Mặc định: $who',
-                        if (_vnd(v.penalty).isNotEmpty) 'phạt ${_vnd(v.penalty)}',
-                      ].join(' · '),
+                      ['Chịu lỗi: ${v.who}', if (_vnd(v.penalty).isNotEmpty) 'phạt ${_vnd(v.penalty)}'].join(' · '),
                       style: const TextStyle(fontSize: 13, color: Color(Brand.sub)),
                     ),
                   ),
@@ -450,11 +456,19 @@ class _ViolationDetailScreenState extends State<ViolationDetailScreen> {
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(Brand.brown)),
                   ),
                   const SizedBox(height: 10),
-                  _line(
-                    Icons.groups_outlined,
-                    'Lỗi mặc định: ${v.groupName != null ? 'Tổ ${v.groupName}' : 'chưa gắn tổ'}',
-                  ),
-                  if (_vnd(v.penalty).isNotEmpty) _line(Icons.payments_outlined, 'Phạt: ${_vnd(v.penalty)}'),
+                  if (v.targets.isEmpty)
+                    _line(
+                      Icons.groups_outlined,
+                      'Lỗi thuộc: ${v.groupName != null ? 'Tổ ${v.groupName}' : 'chưa gắn tổ'}',
+                    )
+                  else
+                    for (final t in v.targets)
+                      _line(
+                        t.user != null ? Icons.person_outline : Icons.groups_outlined,
+                        '${t.label}${_vnd(t.penalty).isEmpty ? '' : ' · phạt ${_vnd(t.penalty)}'}',
+                      ),
+                  if (v.status != 'final' && v.targets.length != 1 && _vnd(v.penalty).isNotEmpty)
+                    _line(Icons.payments_outlined, 'Tổng phạt: ${_vnd(v.penalty)}'),
                   _line(Icons.edit_note, 'Ghi bởi ${v.createdBy} · ${fmtDateTime(v.createdAt)}'),
                   if (v.status == 'final')
                     Container(
@@ -468,9 +482,15 @@ class _ViolationDetailScreenState extends State<ViolationDetailScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Chốt: ${v.responsible} chịu trách nhiệm',
+                            'Chốt: ${v.finalTargets.isEmpty ? v.responsible : 'các đối tượng sau'} chịu trách nhiệm',
                             style: const TextStyle(fontWeight: FontWeight.w800, color: Color(Brand.good)),
                           ),
+                          for (final t in v.finalTargets)
+                            Text(
+                              '${t.label}: ${_vnd(t.penalty).isEmpty ? 'không phạt tiền' : 'phạt ${_vnd(t.penalty)}'}',
+                            ),
+                          if (v.finalTargets.length != 1 && _vnd(v.penalty).isNotEmpty)
+                            Text('Tổng phạt: ${_vnd(v.penalty)}'),
                           if ((v.resolveNote ?? '').isNotEmpty) Text(v.resolveNote!),
                           Text(
                             '${v.resolvedBy ?? ''} · ${fmtDateTime(v.resolvedAt)}',
@@ -589,13 +609,11 @@ class _WhoPicker extends StatelessWidget {
     required this.groupId,
     required this.user,
     required this.onChanged,
-    this.allowNone = true,
   });
-  final _People? people;
+  final PeopleData? people;
   final String type; // '' | 'group' | 'user'
   final int? groupId;
   final String? user;
-  final bool allowNone;
   final void Function(String type, int? groupId, String? user) onChanged;
 
   @override
@@ -607,7 +625,7 @@ class _WhoPicker extends StatelessWidget {
         SegmentedButton<String>(
           showSelectedIcon: false,
           segments: [
-            if (allowNone) const ButtonSegment(value: '', label: Text('Không chỉ ra')),
+            const ButtonSegment(value: '', label: Text('Không chỉ ra')),
             const ButtonSegment(value: 'group', label: Text('Tổ')),
             const ButtonSegment(value: 'user', label: Text('Nhân sự')),
           ],
@@ -655,7 +673,7 @@ class _DisputeSheet extends StatefulWidget {
 
 class _DisputeSheetState extends State<_DisputeSheet> {
   final _text = TextEditingController();
-  _People? _people;
+  PeopleData? _people;
   String _type = '';
   int? _groupId;
   String? _user;
@@ -665,7 +683,7 @@ class _DisputeSheetState extends State<_DisputeSheet> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
-        final p = await _People.load(context);
+        final p = await PeopleData.load(context);
         if (mounted) setState(() => _people = p);
       } catch (_) {}
     });
@@ -746,27 +764,14 @@ class _ResolveSheet extends StatefulWidget {
 
 class _ResolveSheetState extends State<_ResolveSheet> {
   final _note = TextEditingController();
-  late final _penalty = TextEditingController(text: widget.v.penalty == null ? '' : '${widget.v.penalty!.round()}');
-  _People? _people;
-  String _type = 'group';
-  int? _groupId;
-  String? _user;
+
+  /// Chọn sẵn đối tượng + mức phạt lúc ghi, quản lý sửa lại theo phản ánh
+  late final List<ViolationTarget> _targets = widget.v.targets;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      try {
-        final p = await _People.load(context);
-        if (!mounted) return;
-        setState(() {
-          _people = p;
-          // Mặc định = tổ ghi lúc đầu
-          final name = widget.v.groupName;
-          _groupId = p.groups.where((g) => g.name == name).firstOrNull?.id;
-        });
-      } catch (_) {}
-    });
+  void dispose() {
+    _note.dispose();
+    super.dispose();
   }
 
   @override
@@ -788,24 +793,7 @@ class _ResolveSheetState extends State<_ResolveSheet> {
               Text('Phản ánh chỉ ra: ${suggestions.join(', ')}', style: const TextStyle(color: Color(Brand.muted))),
             ],
             const SizedBox(height: 12),
-            _WhoPicker(
-              people: _people,
-              type: _type,
-              groupId: _groupId,
-              user: _user,
-              allowNone: false,
-              onChanged: (t, g, u) => setState(() {
-                _type = t;
-                _groupId = g;
-                _user = u;
-              }),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _penalty,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Tiền phạt (đ, để trống = không phạt)'),
-            ),
+            _TargetsEditor(targets: _targets),
             const SizedBox(height: 10),
             TextField(
               controller: _note,
@@ -815,22 +803,8 @@ class _ResolveSheetState extends State<_ResolveSheet> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () {
-                if (_type == 'group' && _groupId == null) {
-                  showSnack(context, 'Chọn tổ', error: true);
-                  return;
-                }
-                if (_type == 'user' && (_user ?? '').isEmpty) {
-                  showSnack(context, 'Chọn nhân sự', error: true);
-                  return;
-                }
-                final p = _penalty.text.replaceAll(RegExp(r'[^0-9]'), '');
-                Navigator.pop(context, {
-                  'type': _type,
-                  'groupId': _groupId,
-                  'user': _user,
-                  'penalty': p.isEmpty ? null : int.parse(p),
-                  'note': _note.text.trim(),
-                });
+                if (_targets.isEmpty) return showSnack(context, 'Chọn ít nhất 1 tổ hoặc 1 nhân sự', error: true);
+                Navigator.pop(context, {'targets': _targetsJson(_targets), 'note': _note.text.trim()});
               },
               child: const Text('Chốt lỗi'),
             ),
@@ -841,10 +815,178 @@ class _ResolveSheetState extends State<_ResolveSheet> {
   }
 }
 
-/// Mục "Vi phạm" trong chi tiết việc: danh sách + nút "Ghi vi phạm" (quản lý).
+List<Map<String, dynamic>> _targetsJson(List<ViolationTarget> list) => [
+  for (final t in list)
+    {
+      'type': t.user != null ? 'user' : 'group',
+      'groupId': t.groupId,
+      'user': t.user,
+      'penalty': (t.penalty ?? 0) > 0 ? t.penalty : null,
+    },
+];
+
+/// Chọn các tổ + nhân sự chịu lỗi, mỗi đối tượng 1 mức phạt (sửa thẳng vào `targets`).
+class _TargetsEditor extends StatefulWidget {
+  const _TargetsEditor({required this.targets, this.amount});
+  final List<ViolationTarget> targets;
+
+  /// Khoản tiền gợi ý, chia đều cho các đối tượng chưa sửa tay
+  final num? amount;
+  @override
+  State<_TargetsEditor> createState() => _TargetsEditorState();
+}
+
+class _TargetsEditorState extends State<_TargetsEditor> {
+  PeopleData? _people;
+  final _money = <String, TextEditingController>{};
+  final _edited = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final p = await PeopleData.load(context);
+        if (mounted) setState(() => _people = p);
+      } catch (_) {
+        if (mounted) showSnack(context, 'Không tải được danh sách tổ', error: true);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final c in _money.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  TextEditingController _ctl(ViolationTarget t) =>
+      _money.putIfAbsent(t.key, () => TextEditingController(text: (t.penalty ?? 0) > 0 ? '${t.penalty!.round()}' : ''));
+
+  void _change(VoidCallback f) {
+    setState(() {
+      f();
+      final amount = widget.amount ?? 0;
+      if (amount <= 0 || widget.targets.isEmpty) return;
+      final share = (amount / widget.targets.length).ceil();
+      for (final t in widget.targets.where((t) => !_edited.contains(t.key))) {
+        t.penalty = share;
+        _ctl(t).text = '$share';
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.targets;
+    final users = [
+      for (final t in list)
+        if (t.user != null) t.user!,
+    ];
+    final total = list.fold<num>(0, (a, t) => a + (t.penalty ?? 0));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Tổ chịu lỗi', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 6),
+        if (_people == null)
+          const LinearProgressIndicator()
+        else
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final g in _people!.groups)
+                FilterChip(
+                  label: Text(g.name),
+                  selected: list.any((t) => t.groupId == g.id),
+                  onSelected: (on) => _change(
+                    () => on
+                        ? list.add(ViolationTarget.group(g.id, g.name, null))
+                        : list.removeWhere((t) => t.groupId == g.id),
+                  ),
+                ),
+            ],
+          ),
+        const SizedBox(height: 12),
+        PeopleField(
+          label: 'Nhân sự chịu lỗi (chọn được người ngoài tổ)',
+          value: users,
+          onChanged: (names) => _change(() {
+            list.removeWhere((t) => t.user != null && !names.contains(t.user));
+            for (final n in names) {
+              if (!list.any((t) => t.user == n)) list.add(ViolationTarget.user(n, null));
+            }
+          }),
+        ),
+        if (list.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text('Tiền phạt (để trống nếu không phạt)', style: Theme.of(context).textTheme.labelLarge),
+          for (final t in list)
+            Padding(
+              key: ValueKey(t.key),
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: [
+                  Expanded(child: Text(t.label)),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 150,
+                    child: TextField(
+                      controller: _ctl(t),
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      textAlign: TextAlign.right,
+                      decoration: const InputDecoration(suffixText: 'đ', hintText: '0'),
+                      onChanged: (v) => setState(() {
+                        _edited.add(t.key);
+                        t.penalty = num.tryParse(v);
+                      }),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (list.length > 1 && total > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Tổng: ${_vnd(total)}',
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Mở form ghi vi phạm cho 1 việc. `content` / `amount` điền sẵn (kiểm kê thiếu hàng). Trả true khi đã ghi.
+Future<bool> createViolation(BuildContext context, ProductionTask task, {String? content, num? amount}) async {
+  final r = await showModalBottomSheet<Map<String, dynamic>>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => _CreateSheet(task: task, content: content, amount: amount),
+  );
+  if (r == null || !context.mounted) return false;
+  try {
+    await AppScope.of(context).api.post('/api/production/violations', data: {'taskId': task.id, ...r});
+    if (context.mounted) showSnack(context, 'Đã ghi vi phạm');
+    return true;
+  } catch (e) {
+    if (context.mounted) showSnack(context, errorMessage(e), error: true);
+    return false;
+  }
+}
+
 class ViolationsSection extends StatefulWidget {
   const ViolationsSection({super.key, required this.task});
   final ProductionTask task;
+
   @override
   State<ViolationsSection> createState() => _ViolationsSectionState();
 }
@@ -874,19 +1016,7 @@ class _ViolationsSectionState extends State<ViolationsSection> {
   }
 
   Future<void> _create() async {
-    final r = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _CreateSheet(task: widget.task),
-    );
-    if (r == null || !mounted) return;
-    try {
-      await AppScope.of(context).api.post('/api/production/violations', data: {'taskId': widget.task.id, ...r});
-      if (mounted) showSnack(context, 'Đã ghi vi phạm');
-      _load();
-    } catch (e) {
-      if (mounted) showSnack(context, errorMessage(e), error: true);
-    }
+    if (await createViolation(context, widget.task)) _load();
   }
 
   @override
@@ -930,33 +1060,30 @@ class _ViolationsSectionState extends State<ViolationsSection> {
 }
 
 class _CreateSheet extends StatefulWidget {
-  const _CreateSheet({required this.task});
+  const _CreateSheet({required this.task, this.content, this.amount});
   final ProductionTask task;
+  final String? content;
+  final num? amount;
   @override
   State<_CreateSheet> createState() => _CreateSheetState();
 }
 
 class _CreateSheetState extends State<_CreateSheet> {
-  final _content = TextEditingController();
-  final _penalty = TextEditingController();
-  _People? _people;
-  int? _groupId;
+  late final _content = TextEditingController(text: widget.content ?? '');
+  // Chọn sẵn tổ của việc; kiểm kê thiếu hàng thì quản lý tự chọn người chịu trách nhiệm
+  late final List<ViolationTarget> _targets = [
+    if (widget.amount == null && widget.task.assignedGroupId != null)
+      ViolationTarget.group(widget.task.assignedGroupId!, widget.task.assignedGroupName ?? '', null),
+  ];
 
   @override
-  void initState() {
-    super.initState();
-    _groupId = widget.task.assignedGroupId ?? widget.task.stepGroupId;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      try {
-        final p = await _People.load(context);
-        if (mounted) setState(() => _people = p);
-      } catch (_) {}
-    });
+  void dispose() {
+    _content.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final p = _people;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
       child: SingleChildScrollView(
@@ -969,7 +1096,7 @@ class _CreateSheetState extends State<_CreateSheet> {
             const SizedBox(height: 12),
             TextField(
               controller: _content,
-              autofocus: true,
+              autofocus: widget.content == null,
               minLines: 2,
               maxLines: 4,
               decoration: const InputDecoration(
@@ -977,43 +1104,23 @@ class _CreateSheetState extends State<_CreateSheet> {
                 hintText: 'vd: Giao trễ 30 phút, sai chữ trên bánh',
               ),
             ),
-            const SizedBox(height: 10),
-            if (p == null)
-              const LinearProgressIndicator()
-            else
-              DropdownButtonFormField<int?>(
-                initialValue: p.groups.any((g) => g.id == _groupId) ? _groupId : null,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Tổ chịu lỗi (mặc định = tổ của việc)',
-                  helperText: 'Mọi người có thể phản ánh nếu lỗi thuộc tổ / người khác',
+            const SizedBox(height: 12),
+            _TargetsEditor(targets: _targets, amount: widget.amount),
+            if (widget.amount != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Giá bán số hàng thiếu: ${_vnd(widget.amount)}, chia đều cho người được chọn. Sửa được từng dòng.',
+                  style: const TextStyle(color: Color(Brand.muted)),
                 ),
-                items: [
-                  const DropdownMenuItem<int?>(value: null, child: Text('Theo tổ của việc')),
-                  for (final g in p.groups) DropdownMenuItem<int?>(value: g.id, child: Text(g.name)),
-                ],
-                onChanged: (v) => setState(() => _groupId = v),
               ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _penalty,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Tiền phạt dự kiến (đ, không bắt buộc)'),
-            ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () {
                 final c = _content.text.trim();
-                if (c.isEmpty) {
-                  showSnack(context, 'Nhập nội dung vi phạm', error: true);
-                  return;
-                }
-                final pen = _penalty.text.replaceAll(RegExp(r'[^0-9]'), '');
-                Navigator.pop(context, {
-                  'content': c,
-                  'groupId': _groupId,
-                  'penalty': pen.isEmpty ? null : int.parse(pen),
-                });
+                if (c.isEmpty) return showSnack(context, 'Nhập nội dung vi phạm', error: true);
+                if (_targets.isEmpty) return showSnack(context, 'Chọn ít nhất 1 tổ hoặc 1 nhân sự', error: true);
+                Navigator.pop(context, {'content': c, 'targets': _targetsJson(_targets)});
               },
               child: const Text('Ghi vi phạm'),
             ),

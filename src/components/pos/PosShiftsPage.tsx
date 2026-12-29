@@ -3,13 +3,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/contexts/AppContext';
 import { toLocalDateStr, ceilMoney } from '@/lib/utils';
-import { Badge, Icon, Kpi, KpiGrid, Spinner, fmtMoney, pageCls, SearchInput } from '@/components/shared/ui';
+import { Badge, Icon, Kpi, KpiGrid, Spinner, fmtMoney, fmtQty, pageCls, SearchInput } from '@/components/shared/ui';
 import EditPaidOrderModal from './EditPaidOrderModal';
 import { tBtnPrimary, tBtnSecondary, tChip, tIconBtn, tInput } from './posUi';
 import { canReviewSales } from '@/lib/constants';
 import { companyHeaderHtml, escHtml, printA4, signHtml } from '@/lib/printA4';
 import type { CompanyInfo } from '@/types';
 import DateInput from '@/components/shared/DateInput';
+import TaskDrawer from '@/components/production/TaskDrawer';
+import StepModal from '@/components/production/StepModal';
+import { usePeople } from '@/components/production/PeoplePicker';
+import type { Task, WorkflowStep } from '@/components/production/taskTypes';
+import { STOCKTAKE_ACTION_LABELS, STOCKTAKE_STATE_LABELS, type StocktakeDiff, type StocktakeReview, type StocktakeState } from '@/lib/production/stocktakeRules';
 
 // Mệnh giá — giữ khớp DENOMINATIONS ở src/lib/pos/shifts.ts
 const DENOMINATIONS = [500000, 200000, 100000, 50000, 20000, 10000, 5000, 2000, 1000];
@@ -89,7 +94,28 @@ interface ShiftReport {
     Status?: string | null;
   }[];
   orders: ShiftOrder[];
+  /** Kiểm kê thành phẩm cuối ca (null = chưa chốt ca / không có món theo dõi tồn) */
+  stocktake?: ShiftStocktake | null;
 }
+
+interface ShiftStocktake {
+  taskId: number;
+  code: string;
+  state: StocktakeState;
+  total: number;
+  matched: number;
+  diffs: StocktakeDiff[];
+  countedBy: string | null;
+  reason: string;
+  review: StocktakeReview | null;
+}
+const STOCKTAKE_TONE = { counting: 'neutral', matched: 'green', pending: 'red', resolved: 'amber' } as const;
+const stocktakeSummary = (s: ShiftStocktake) =>
+  s.state === 'counting' ? `${s.total} món, tổ bán hàng chưa kiểm xong` : `${s.total} món, ${s.matched} khớp, ${s.diffs.length} lệch`;
+const stocktakeActionOf = (s: ShiftStocktake, d: StocktakeDiff) => {
+  const l = s.review?.lines.find((x) => x.menuItemId === d.menuItemId && x.name === d.name);
+  return l ? STOCKTAKE_ACTION_LABELS[l.action] : 'Chờ xử lý';
+};
 
 function DiffBadge({ diff }: { diff: number | null | undefined }) {
   if (diff === null || diff === undefined) return <span className="text-slate-600">—</span>;
@@ -126,6 +152,7 @@ async function cancelPendingOrderReq(o: any, toast: (m: string, t?: any) => void
 export default function PosShiftsPage() {
   const { user, toast, setActivePage, hasPermission } = useApp();
   const canOperate = hasPermission('Menu_POSShifts', 'create');
+  const [stocktakeOf, setStocktakeOf] = useState<{ taskId: number; shiftId: number } | null>(null);
   // Sửa đơn đã thanh toán: chỉ Quản lý / Kế toán / Thủ kho (theo vai trò)
   const canEditOrders = canReviewSales(user?.Role);
   // Huỷ đơn treo chưa thanh toán: CHỈ admin
@@ -557,7 +584,26 @@ export default function PosShiftsPage() {
         />
       )}
 
-      {report && <ZReportModal report={report} onClose={() => setReport(null)} onEditOrder={canEditOrders ? (id) => setEditOrderId(id) : undefined} />}
+      {report && (
+        <ZReportModal
+          report={report}
+          onClose={() => setReport(null)}
+          onEditOrder={canEditOrders ? (id) => setEditOrderId(id) : undefined}
+          onOpenTask={hasPermission('Menu_ProductionTasks', 'view') ? (id) => setStocktakeOf({ taskId: id, shiftId: report.shift.Id }) : undefined}
+        />
+      )}
+
+      {stocktakeOf && (
+        <StocktakeTaskDrawer
+          taskId={stocktakeOf.taskId}
+          onClose={async () => {
+            const { shiftId } = stocktakeOf;
+            setStocktakeOf(null);
+            await openReport(shiftId);
+            if (tab === 'history') await fetchHistory();
+          }}
+        />
+      )}
 
       {editOrderId && (
         <EditPaidOrderModal
@@ -718,13 +764,14 @@ function HistoryTable({ rows, loading, onView }: { rows: any[]; loading: boolean
             <th className={`${thT} text-right`}>Lệch tiền mặt</th>
             <th className={`${thT} text-right`}>Chuyển khoản</th>
             <th className={`${thT} text-right`}>Lệch CK</th>
+            <th className={`${thT} text-left`}>Kiểm kê</th>
             <th className={thT} />
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={9} className="py-10 text-center text-slate-600">
+              <td colSpan={10} className="py-10 text-center text-slate-600">
                 Không có ca nào đã chốt trong khoảng này
               </td>
             </tr>
@@ -753,6 +800,15 @@ function HistoryTable({ rows, loading, onView }: { rows: any[]; loading: boolean
                     <DiffBadge diff={Number(r.TransferDifference)} />
                   )}
                 </td>
+                <td className={tdT}>
+                  {r.StocktakeState ? (
+                    <Badge tone={STOCKTAKE_TONE[r.StocktakeState as StocktakeState]}>
+                      {r.StocktakeState === 'pending' ? `Lệch ${r.StocktakeDiffs} món, chờ xử lý` : STOCKTAKE_STATE_LABELS[r.StocktakeState as StocktakeState]}
+                    </Badge>
+                  ) : (
+                    <span className="text-xs text-slate-600">Không có</span>
+                  )}
+                </td>
                 <td className={`${tdT} text-right`}>
                   <button type="button" className={tBtnSecondary} onClick={() => onView(r.Id)}>
                     <Icon name="receipt" size={16} /> Xem
@@ -773,6 +829,7 @@ function HistoryTable({ rows, loading, onView }: { rows: any[]; loading: boolean
               <td className={`${tdT} text-right tabular-nums ${totals.diff < 0 ? 'text-rose-700' : ''}`}>{signed(totals.diff)}</td>
               <td />
               <td className={`${tdT} text-right tabular-nums ${totals.trDiff < 0 ? 'text-rose-700' : ''}`}>{signed(totals.trDiff)}</td>
+              <td />
               <td />
             </tr>
           </tfoot>
@@ -1113,6 +1170,40 @@ function Row({ label, value, strong, hint }: { label: string; value: string; str
   );
 }
 
+/** Phiếu kiểm kê của ca, mở ngay trong trang Chốt ca (nằm trên hộp báo cáo). */
+function StocktakeTaskDrawer({ taskId, onClose }: { taskId: number; onClose: () => void }) {
+  const { user, hasPermission } = useApp();
+  const people = usePeople();
+  const [step, setStep] = useState<{ task: Task; step: WorkflowStep } | null>(null);
+  const [version, setVersion] = useState(0);
+  return (
+    <div className="relative z-[60]">
+      <TaskDrawer
+        key={version}
+        taskId={taskId}
+        workers={people.workers}
+        groups={people.groups}
+        rights={{ view: true, edit: hasPermission('Menu_ProductionTasks', 'edit'), create: hasPermission('Menu_ProductionTasks', 'create') }}
+        me={user?.FullName || user?.Username || ''}
+        onClose={onClose}
+        onChanged={() => {}}
+        onStep={(task, s) => setStep({ task, step: s })}
+      />
+      {step && (
+        <StepModal
+          task={step.task}
+          step={step.step}
+          onClose={() => setStep(null)}
+          onDone={() => {
+            setStep(null);
+            setVersion((v) => v + 1);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
 /* ======================= Báo cáo chốt ca (Z-Report) ======================= */
 const esc = escHtml;
 
@@ -1179,7 +1270,7 @@ function buildShiftA4Html(
       .map((l) => `<tr${l.strong ? ' class="b"' : ''}><td>${esc(l.label.trim())}</td><td class="r">${esc(l.value)}</td></tr>`)
       .join('')}</table>`;
   let sec = 4;
-  const next = () => ['V', 'VI', 'VII', 'VIII', 'IX'][sec++ - 4];
+  const next = () => ['V', 'VI', 'VII', 'VIII', 'IX', 'X'][sec++ - 4];
   const parts: string[] = groups.filter((g) => g.length).map((g, i) => `<h3>${titles[i] || ''}</h3>${kv(g)}`);
 
   if (denomRows.length) {
@@ -1197,6 +1288,25 @@ function buildShiftA4Html(
           )}</td><td class="r">${m.Type === 'in' ? fmtMoney(m.Amount) : ''}</td><td class="r">${m.Type === 'out' ? fmtMoney(m.Amount) : ''}</td></tr>`
       )
       .join('')}</tbody></table>`);
+  }
+  if (r.stocktake) {
+    const s = r.stocktake;
+    parts.push(
+      `<h3>${next()}. Kiểm kê thành phẩm (${esc(s.code)})</h3><p>${esc(stocktakeSummary(s))}. ${esc(STOCKTAKE_STATE_LABELS[s.state])}.${
+        s.countedBy ? ` Người kiểm: ${esc(s.countedBy)}.` : ''
+      }${s.reason ? ` Lý do lệch: ${esc(s.reason)}.` : ''}</p>${
+        s.diffs.length
+          ? `<table><thead><tr><th style="width:40px">STT</th><th>Tên món</th><th>Theo dữ liệu</th><th>Thực tế</th><th>Chênh</th><th>Cách xử lý</th></tr></thead><tbody>${s.diffs
+              .map(
+                (d, i) =>
+                  `<tr><td class="c">${i + 1}</td><td>${esc(d.name)}</td><td class="r">${fmtQty(d.qty)}</td><td class="r">${fmtQty(d.counted)}</td><td class="r">${
+                    d.delta > 0 ? '+' : ''
+                  }${fmtQty(d.delta)}</td><td>${esc(stocktakeActionOf(s, d))}</td></tr>`
+              )
+              .join('')}</tbody></table>`
+          : ''
+      }${s.review ? `<p>Ý kiến quản lý: ${esc(s.review.note)} (${esc(s.review.by)})</p>` : ''}`
+    );
   }
   if (r.itemStats.length) {
     const tQty = r.itemStats.reduce((t, x) => t + Number(x.TotalQty || 0), 0);
@@ -1239,7 +1349,17 @@ ${signHtml([
 ])}`;
 }
 
-function ZReportModal({ report, onClose, onEditOrder }: { report: ShiftReport; onClose: () => void; onEditOrder?: (id: number) => void }) {
+function ZReportModal({
+  report,
+  onClose,
+  onEditOrder,
+  onOpenTask,
+}: {
+  report: ShiftReport;
+  onClose: () => void;
+  onEditOrder?: (id: number) => void;
+  onOpenTask?: (taskId: number) => void;
+}) {
   const { toast } = useApp();
   const lines = buildZReportLines(report);
   const closed = report.shift.Status === 'closed';
@@ -1298,6 +1418,41 @@ function ZReportModal({ report, onClose, onEditOrder }: { report: ShiftReport; o
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {report.stocktake && (
+          <div className="border border-slate-200 rounded-xl p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-semibold text-slate-800">Kiểm kê thành phẩm</p>
+              <Badge tone={STOCKTAKE_TONE[report.stocktake.state]}>{STOCKTAKE_STATE_LABELS[report.stocktake.state]}</Badge>
+            </div>
+            <p className="mt-1 text-slate-600">
+              {stocktakeSummary(report.stocktake)}
+              {report.stocktake.countedBy ? ` · ${report.stocktake.countedBy} kiểm` : ''}
+            </p>
+            {report.stocktake.reason && <p className="mt-1 text-slate-600">Lý do lệch: {report.stocktake.reason}</p>}
+            {report.stocktake.diffs.map((d) => (
+              <div key={`${d.menuItemId}-${d.name}`} className="mt-2 flex justify-between gap-3">
+                <span>
+                  {d.name}: {fmtQty(d.qty)} → {fmtQty(d.counted)}
+                  <span className="block text-xs text-slate-600">{stocktakeActionOf(report.stocktake!, d)}</span>
+                </span>
+                <span className="tabular-nums font-semibold text-rose-700">
+                  {d.delta > 0 ? 'Thừa' : 'Thiếu'} {fmtQty(Math.abs(d.delta))}
+                </span>
+              </div>
+            ))}
+            {report.stocktake.review && (
+              <p className="mt-2 text-slate-600">
+                {report.stocktake.review.by}: {report.stocktake.review.note}
+              </p>
+            )}
+            {onOpenTask && (
+              <button type="button" className={`${tBtnSecondary} w-full mt-3`} onClick={() => onOpenTask(report.stocktake!.taskId)}>
+                {report.stocktake.state === 'pending' ? 'Xử lý lệch' : 'Xem phiếu kiểm kê'}
+              </button>
+            )}
           </div>
         )}
 

@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-/** POST { taskId, content, penalty?, groupId? } — quản lý ghi vi phạm (mặc định lỗi thuộc tổ của việc). */
+/** POST { taskId, content, targets: [{type:'group'|'user', groupId?, user?, penalty?}] } (app cũ: penalty?, groupId?) — quản lý ghi vi phạm (mặc định lỗi thuộc tổ của việc). */
 export async function POST(req: NextRequest) {
   const a = await requirePermission(req, FEATURE, 'create');
   if (a instanceof NextResponse) return a;
