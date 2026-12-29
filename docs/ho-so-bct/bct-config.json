@@ -20,6 +20,11 @@
   "vatIncludedInPrice": true,
   "paymentMethods": ["cod"],
   "refundWindowBusinessDays": 7,
+  "supportChannels": [
+    ["Điện thoại / Zalo", "0983112676", "08:00 - 21:00 hằng ngày"],
+    ["Email", "tiembanhchumchum@gmail.com", "Tiếp nhận 24/7, phản hồi trong 24 giờ"],
+    ["Tra cứu đơn hàng", "https://shop.chumchumbakery.com/don-hang", "24/7"]
+  ],
   "policyRoutes": {
     "privacy": "/chinh-sach/bao-mat",
     "complaint": "/chinh-sach/khieu-nai",
