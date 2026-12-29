@@ -11,6 +11,8 @@ import '../chat_services.dart';
 import '../../../config.dart';
 import '../models.dart';
 import '../realtime.dart';
+import '../../sales/sales_format.dart';
+import 'order_invoice.dart';
 import 'thread_orders.dart';
 import 'widgets.dart';
 
@@ -110,8 +112,28 @@ class _ThreadScreenState extends State<ThreadScreen> {
   }
 
   Future<void> _openOrders() async {
-    await showThreadOrders(context, _s.session, widget.threadId, initial: _orders);
+    final o = await showThreadOrders(context, _s.session, widget.threadId, initial: _orders);
+    if (o != null && mounted) return _sendInvoice(o);
     _loadOrders();
+  }
+
+  /// Xem trước hóa đơn + QR của đơn rồi gửi vào hội thoại
+  Future<void> _sendInvoice(ThreadOrder o) async {
+    final t = _thread;
+    final channel = channelLabels[t?.channel];
+    final sent = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => OrderInvoiceScreen(
+          api: _api,
+          threadId: widget.threadId,
+          orderId: o.id,
+          recipient: '${t?.title ?? 'khách'}${channel != null ? ' qua $channel' : ''}',
+          isGroup: t?.isGroup ?? false,
+        ),
+      ),
+    );
+    _loadOrders();
+    if (sent == true) await _fetchNew();
   }
 
   Future<void> _fetchNew() async {
@@ -159,6 +181,8 @@ class _ThreadScreenState extends State<ThreadScreen> {
       if (e.direction == 'in') _markRead();
     } else if (e.type == 'thread' && e.threadId == widget.threadId) {
       _fetchNew();
+    } else if (e.type == 'order') {
+      _loadOrders(); // đơn đổi trạng thái / tiền vừa về
     }
   }
 
@@ -384,6 +408,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
+                  '${first.canInvoice ? '${first.paid ? 'Đã thanh toán' : 'Còn ${fmtMoney(first.remain)}'} · ' : ''}'
                   '${first.code} · ${orderStatusLabels[first.status] ?? first.status}'
                   '${kitchen != null ? ' · $kitchen' : ''}'
                   '${more > 0 ? ' · +$more đơn khác' : ''}',
@@ -392,10 +417,17 @@ class _ThreadScreenState extends State<ThreadScreen> {
                   style: const TextStyle(fontSize: 12, color: Color(Brand.warn), fontWeight: FontWeight.w600),
                 ),
               ),
-              const Text(
-                'Xem',
-                style: TextStyle(fontSize: 12, color: Color(Brand.link), fontWeight: FontWeight.w700),
-              ),
+              if (first.canInvoice)
+                TextButton(
+                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                  onPressed: () => _sendInvoice(first),
+                  child: Text(first.invoiceSentAt != null ? 'Gửi lại hóa đơn' : 'Gửi hóa đơn'),
+                )
+              else
+                const Text(
+                  'Xem',
+                  style: TextStyle(fontSize: 12, color: Color(Brand.link), fontWeight: FontWeight.w700),
+                ),
               const Icon(Icons.chevron_right, size: 18, color: Color(Brand.orange)),
             ],
           ),

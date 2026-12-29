@@ -1032,6 +1032,15 @@ class _TaskCard extends StatelessWidget {
                   ],
                 ],
               ),
+              if (t.helpers.isNotEmpty && !t.isFinished) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Hỗ trợ: ${t.helpers.join(', ')}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(Brand.sub)),
+                ),
+              ],
               if (badges.isNotEmpty) ...[const SizedBox(height: 6), Row(children: badges)],
               if (t.steps.isNotEmpty && t.status != 'cancelled') ...[const SizedBox(height: 8), StepProgress(t)],
               if (notifyFailed) ...[

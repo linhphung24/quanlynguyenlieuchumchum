@@ -401,6 +401,7 @@ class _ShiftTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cashDiff = s['CashDifference'] == null ? null : asNum(s['CashDifference']);
     final trDiff = s['TransferDifference'] == null ? null : asNum(s['TransferDifference']);
+    final stockPending = s['StocktakeState'] == 'pending';
     final warn = (cashDiff != null && cashDiff != 0) || (trDiff != null && trDiff != 0);
     return ListTile(
       tileColor: Colors.white,
@@ -408,10 +409,11 @@ class _ShiftTile extends StatelessWidget {
       subtitle: Text(
         '${fmtDT(s['OpenedAt'])} → ${fmtHM(s['ClosedAt'])} · ${asNum(s['TotalOrders']).toInt()} đơn'
         '${warn ? '\nLệch: ${cashDiff != null && cashDiff != 0 ? 'két ${fmtMoney(cashDiff)} ' : ''}'
-                  '${trDiff != null && trDiff != 0 ? 'CK ${fmtMoney(trDiff)}' : ''}' : ''}',
-        style: TextStyle(color: warn ? Color(Brand.danger) : null),
+                  '${trDiff != null && trDiff != 0 ? 'CK ${fmtMoney(trDiff)}' : ''}' : ''}'
+        '${stockPending ? '\nKiểm kê lệch ${asNum(s['StocktakeDiffs']).toInt()} món, chờ xử lý' : ''}',
+        style: TextStyle(color: warn || stockPending ? Color(Brand.danger) : null),
       ),
-      isThreeLine: warn,
+      isThreeLine: warn || stockPending,
       trailing: Text(fmtMoney(s['TotalSales']), style: const TextStyle(fontWeight: FontWeight.w700)),
       onTap: () =>
           Navigator.of(context)

@@ -71,13 +71,14 @@ export default function PosQrPaymentModal({
   }, [isOpen]);
 
   const bankBin = settings?.BankBin || '970422';
-  const accountNumber = settings?.AccountNumber || '0988123456';
+  const accountNumber = settings?.AccountNumber || '';
   const accountHolder = settings?.AccountHolder || 'CHUM CHUM BAKERY';
   const bankName = settings?.BankName || 'MBBank';
   const qrPrefix = settings?.QrPrefix || 'CCB';
   const transferContent = order ? `${qrPrefix} ${order.OrderCode}` : '';
 
-  const vietQrUrl = order
+  // Chưa có số tài khoản thật → không tạo QR (khách sẽ chuyển nhầm người)
+  const vietQrUrl = order && accountNumber
     ? `https://img.vietqr.io/image/${bankBin}-${accountNumber}-compact2.png?amount=${order.FinalAmount}&addInfo=${encodeURIComponent(
         transferContent
       )}&accountName=${encodeURIComponent(accountHolder)}`
@@ -206,7 +207,8 @@ export default function PosQrPaymentModal({
         await loadSettings();
         setShowQuickSettings(false);
       } else {
-        alert('Lỗi lưu cài đặt');
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || 'Lỗi lưu cài đặt');
       }
     } catch (e) {
       alert('Lỗi kết nối máy chủ');
@@ -333,6 +335,22 @@ export default function PosQrPaymentModal({
                   <div className="w-60 h-60 short:w-52 short:h-52 flex items-center justify-center text-slate-400">
                     <span className="w-8 h-8 border-2 border-slate-300 border-t-[#c8773a] rounded-full animate-spin" />
                   </div>
+                ) : !vietQrUrl ? (
+                  <div className="w-72 max-w-full p-4 flex flex-col items-center gap-3 text-center">
+                    <p className="text-base font-bold text-[#8c1d16]">
+                      {settings ? 'Chưa có số tài khoản của tiệm' : 'Không tải được tài khoản nhận tiền'}
+                    </p>
+                    <p className="text-sm text-slate-700">
+                      {settings ? 'Nhập số tài khoản thật để tạo mã QR cho khách.' : 'Kiểm tra mạng rồi thử lại.'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => (settings ? setShowQuickSettings(true) : loadSettings())}
+                      className={`${tBtnPrimary} w-full`}
+                    >
+                      {settings ? 'Nhập số tài khoản' : 'Thử lại'}
+                    </button>
+                  </div>
                 ) : (
                   <img
                     src={vietQrUrl}
@@ -342,6 +360,8 @@ export default function PosQrPaymentModal({
                 )}
 
               </div>
+              {vietQrUrl && (
+              <>
               <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-emerald-800">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-700 motion-safe:animate-pulse" />
                 Đang chờ tiền về, nhận được sẽ tự in hóa đơn
@@ -361,6 +381,8 @@ export default function PosQrPaymentModal({
                   Đổi
                 </button>
               </div>
+              </>
+              )}
 
               {/* Actions */}
               <div className="w-full grid grid-cols-2 gap-2 mt-4">

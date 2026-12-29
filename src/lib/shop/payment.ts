@@ -11,6 +11,7 @@
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { ShopSettings } from './settings';
 import { ceilMoney } from '@/lib/utils';
+import { SAMPLE_ACCOUNT } from '@/lib/vietqr';
 
 export type PayMethod = 'cod' | 'transfer';
 
@@ -47,6 +48,7 @@ export async function getBankAccount(): Promise<BankAccount | null> {
   ).catch(() => []);
   const r = rows[0];
   if (!r || !String(r.AccountNumber || '').trim() || !String(r.BankBin || '').trim()) return null;
+  if (String(r.AccountNumber).trim() === SAMPLE_ACCOUNT) return null;
   return {
     bin: String(r.BankBin).trim(),
     bankName: String(r.BankName || '').trim(),

@@ -27,7 +27,9 @@ import { readUpload, saveUpload, StoredFile, extOf, kindOf, mimeOfExt, imageSize
 import { sendPhotosToCustomer } from '@/lib/chat/sendToCustomer';
 import { addTrelloComment } from '@/lib/chat/trello';
 import { buildOrderLines, fmtPickupTime } from '@/lib/chat/orderText';
-import { notifyTask, notifyComment, notifyStepGroup, notifyUsers } from './push';
+import { notifyTask, notifyComment, notifyHelpers, notifyStepGroup, notifyUsers } from './push';
+import { HELPER_SCHEMA, parseHelpers, saveHelpers } from './taskHelpers';
+import { StocktakeReview, stocktakeDiffs, stocktakeState } from './stocktakeRules';
 import {
   ACTOR_LABELS,
   DEFAULT_STEPS,
@@ -231,6 +233,9 @@ export function ensureTaskSchema(): Promise<void> {
       -- Kiểm kê cuối ca: ca POS đã chốt sinh ra việc (1 việc / ca)
       IF COL_LENGTH('ProductionTasks', 'ShiftId') IS NULL
         ALTER TABLE ProductionTasks ADD ShiftId INT NULL;
+      -- Kiểm kê lệch: cách xử lý của quản lý (JSON, stocktakeReview.ts)
+      IF COL_LENGTH('ProductionTasks', 'StocktakeReview') IS NULL
+        ALTER TABLE ProductionTasks ADD StocktakeReview NVARCHAR(MAX) NULL;
       IF OBJECT_ID('ChatOrders') IS NOT NULL AND COL_LENGTH('ChatOrders', 'CakeMessage') IS NULL
         ALTER TABLE ChatOrders ADD CakeMessage NVARCHAR(1000) NULL;
       IF OBJECT_ID('ChatOrders') IS NOT NULL AND COL_LENGTH('ChatOrders', 'Accessories') IS NULL
@@ -260,6 +265,8 @@ export function ensureTaskSchema(): Promise<void> {
         );
         CREATE INDEX IX_ProductionTaskComments_Task ON ProductionTaskComments (TaskId, Id);
       END`)
+      // Người hỗ trợ việc
+      .then(() => executeNonQuery(HELPER_SCHEMA))
       // Nhóm nhân sự (giao việc theo nhóm) + cột ProductionTasks.AssignedGroupId
       .then(() => ensureGroupSchema())
       // Quy trình: tạo mặc định + chạy di chuyển dữ liệu 1 lần (bước Giao hàng, bánh lẻ không ảnh)
@@ -354,6 +361,7 @@ function mapTask(r: any) {
   const nextApplicable = steps.slice(stepIndex + 1).find((s) => !s.notApplicable);
   const stepLog = parseJson<StepLogEntry[]>(r.StepLog, []);
   const isFinished = stepIndex >= lastApplicable;
+  const stocktakeReview = kind === 'stocktake' ? parseJson<StocktakeReview | null>(r.StocktakeReview, null) : null;
   return {
     Id: Number(r.Id),
     Code: r.Code as string,
@@ -378,6 +386,9 @@ function mapTask(r: any) {
     WasteType: (r.WasteType as 'expired' | 'damaged' | null) || null,
     /** Kiểm kê cuối ca: ca POS sinh ra việc */
     ShiftId: r.ShiftId != null ? Number(r.ShiftId) : null,
+    /** Kiểm kê: trạng thái xử lý lệch + quyết định của quản lý (stocktakeRules.ts) */
+    StocktakeState: kind === 'stocktake' ? stocktakeState(parseJson<TaskItem[]>(r.Items, []), isFinished, stocktakeReview) : null,
+    StocktakeReview: stocktakeReview,
     /** Cửa hàng / kho của việc (chuyển hàng: kho ĐẾN) — lib/stores.ts */
     StoreId: r.StoreId != null ? Number(r.StoreId) : 1,
     StoreName: (r.StoreName as string) || null,
@@ -396,6 +407,8 @@ function mapTask(r: any) {
     Items: parseJson<TaskItem[]>(r.Items, []),
     DueAt: r.DueAt as Date | null,
     AssignedTo: (r.AssignedTo as string) || null,
+    /** Người hỗ trợ (gọi thêm từ tổ / tầng khác) — taskHelpers.ts */
+    Helpers: parseJson<{ n: string }[]>(r.Helpers, []).map((h) => h.n),
     /** Nhóm được giao (mọi thành viên thấy + nhận thông báo) */
     AssignedGroupId: r.AssignedGroupId != null ? Number(r.AssignedGroupId) : null,
     AssignedGroupName: (r.AssignedGroupName as string) || null,
@@ -488,6 +501,7 @@ const SELECT_TASK = `
          o.GiftRecipient AS OrderGiftRecipient, o.GiftPhone AS OrderGiftPhone, o.GiftNote AS OrderGiftNote,
          (SELECT COUNT(*) FROM ProductionTaskComments c WHERE c.TaskId = t.Id AND c.Kind = 'comment') AS CommentCount,
          pg.Name AS AssignedGroupName,
+         (SELECT h.UserName AS n FROM ProductionTaskHelpers h WHERE h.TaskId = t.Id ORDER BY h.AddedAt, h.UserName FOR JSON PATH) AS Helpers,
          (SELECT ISNULL(inv.ApprovalStatus, 'approved') FROM Invoices inv WHERE inv.Id = t.InvoiceId) AS InvoiceStatus,
          sb.ShipId, sb.ShipProvider, sb.ShipStatus, sb.ShipLink, sb.ShipDriverName, sb.ShipDriverPhone, sb.ShipDriverPlate,
          sb.ShipFee, sb.ShipFeePayer, sb.ShipCod,
@@ -592,8 +606,8 @@ export async function listTasks(f: ListTaskFilter = {}) {
     params.K = { type: sql.VarChar(20), value: f.kind };
   }
   if (f.assignedTo) {
-    // Việc của tôi = giao cho tôi | chưa giao ai | giao cho nhóm có tôi (chưa có người cụ thể)
-    where.push(`(t.AssignedTo = @A OR (t.AssignedTo IS NULL AND (t.AssignedGroupId IS NULL OR t.AssignedGroupId IN (
+    // Việc của tôi = giao cho tôi | tôi hỗ trợ | chưa giao ai | giao cho nhóm có tôi (chưa có người cụ thể)
+    where.push(`(t.AssignedTo = @A OR EXISTS (SELECT 1 FROM ProductionTaskHelpers h WHERE h.TaskId = t.Id AND h.UserName = @A) OR (t.AssignedTo IS NULL AND (t.AssignedGroupId IS NULL OR t.AssignedGroupId IN (
       SELECT m.GroupId FROM ProductionGroupMembers m JOIN Users u ON u.Id = m.UserId WHERE u.Username = @A OR u.FullName = @A))))`);
     params.A = { type: sql.NVarChar(100), value: f.assignedTo };
   }
@@ -675,6 +689,8 @@ export interface CreateTaskInput {
   assignedTo?: string | null;
   /** Giao cho nhóm nhân sự (Quản trị → App Bếp: tab & nhóm) */
   assignedGroupId?: number | null;
+  /** Người hỗ trợ (tổ / tầng bất kỳ) */
+  helpers?: string[];
   priority?: number;
   /** Đơn sỉ / bánh đặt */
   customerName?: string;
@@ -789,6 +805,33 @@ async function requireMenuItems(items: TaskItem[]): Promise<TaskItem[]> {
  */
 export async function createManualTasks(input: CreateTaskInput, user: string) {
   await ensureTaskSchema();
+  const helpers = await parseHelpers(input.helpers); // kiểm tra TRƯỚC khi tạo việc
+  const tasks = await createTasksOnly(input, user);
+  if (!helpers?.length) return tasks;
+  const out = [];
+  for (const t of tasks) {
+    if (t) await changeHelpers(t, helpers, user);
+    out.push(t ? await getTask(t.Id) : t);
+  }
+  return out;
+}
+
+/** Đổi người hỗ trợ + nhật ký + báo người mới được gọi. Trả true nếu có thay đổi. `next` = undefined → giữ nguyên. */
+async function changeHelpers(t: ProductionTask, next: string[] | undefined, user: string): Promise<boolean> {
+  if (!next) return false;
+  if (next.length === t.Helpers.length && next.every((n) => t.Helpers.includes(n))) return false;
+  if (t.IsFinished || t.Status === 'cancelled') throw new Error('Việc đã xong, không đổi người hỗ trợ được');
+  const { added, removed } = await saveHelpers(t.Id, t.Helpers, next, user);
+  const text = [added.length ? `gọi hỗ trợ: ${added.join(', ')}` : '', removed.length ? `bỏ hỗ trợ: ${removed.join(', ')}` : '']
+    .filter(Boolean)
+    .join('; ');
+  await logTaskEvent(t.Id, user, text);
+  await logAudit(user, user, 'UPDATE', 'ProductionTasks', String(t.Id), `${t.Code}: ${text}`);
+  if (added.length) void notifyHelpers(t.Id, added, user);
+  return true;
+}
+
+async function createTasksOnly(input: CreateTaskInput, user: string) {
   if (input.kind === 'retail' || input.kind === 'ready') {
     const items = await requireMenuItems(cleanItems(input.items));
     if (items.length > 1) {
@@ -1378,6 +1421,8 @@ export interface UpdateTaskPatch {
   assignedTo?: string | null;
   /** null / 0 = bỏ nhóm */
   assignedGroupId?: number | null;
+  /** Danh sách người hỗ trợ MỚI (không gửi = giữ nguyên, [] = bỏ hết) */
+  helpers?: string[];
   dueAt?: string | null;
   title?: string;
   detail?: string;
@@ -1432,7 +1477,8 @@ export async function updateTask(id: number, patch: UpdateTaskPatch, user: strin
     sets.push('Detail = @D');
     params.D = { type: sql.NVarChar(sql.MAX), value: String(patch.detail).trim() || null };
   }
-  if (!sets.length) return t;
+  const helpersChanged = await changeHelpers(t, await parseHelpers(patch.helpers), user);
+  if (!sets.length) return helpersChanged ? getTask(id) : t;
   await executeNonQuery(
     `UPDATE ProductionTasks SET ${sets.join(', ')}, UpdatedBy = @U, UpdatedAt = SYSUTCDATETIME(), EditedBy = @U, EditedAt = SYSUTCDATETIME() WHERE Id = @Id`,
     params
@@ -1653,7 +1699,8 @@ export async function editTask(id: number, input: EditTaskInput, user: string) {
     newGroup = !!group;
   }
 
-  if (!changes.length) return t;
+  const helpersChanged = await changeHelpers(t, await parseHelpers(input.helpers), user);
+  if (!changes.length) return helpersChanged ? getTask(id) : t;
   await executeNonQuery(
     `UPDATE ProductionTasks SET ${sets.join(', ')}, UpdatedBy = @U, UpdatedAt = SYSUTCDATETIME(), EditedBy = @U, EditedAt = SYSUTCDATETIME()
      WHERE Id = @Id`,
@@ -2019,7 +2066,10 @@ async function moveToStep(t: ProductionTask, targetIdx: number, o: MoveOptions) 
         : `· CHƯA lập được phiếu xuất kho: ${materialInvoice.error}`
     );
   }
-  if (t.Kind === 'stocktake' && target.countStock) parts.push(`· ${stocktakeSummary(t.Items)}`);
+  // Cờ countStock bị stepsToPersist bỏ khỏi `target` → đọc từ t.Steps
+  const counted = t.Kind === 'stocktake' && !!t.Steps[targetIdx]?.countStock;
+  if (counted) parts.push(`· ${stocktakeSummary(t.Items)}`);
+  const stockDiffs = counted ? stocktakeDiffs(t.Items) : [];
   if (discrepancy) parts.push(`· BÁO CÁO LỆCH: ${discrepancy.lines}`);
   if (o.note) parts.push(`· ${o.note}`);
   await logTaskEvent(t.Id, user, `xong bước ${parts.join(' ')}`, o.photos);
@@ -2031,6 +2081,12 @@ async function moveToStep(t: ProductionTask, targetIdx: number, o: MoveOptions) 
   if (discrepancy) {
     const to = Array.from(new Set([...(await managerNames()), t.CreatedBy].filter((x) => x && x !== user)));
     void notifyUsers(t.Id, to, `Báo cáo lệch chuyển hàng ${t.Code}`, `${t.StoreName || ''}: ${discrepancy.lines}${discrepancy.note ? ' — ' + discrepancy.note : ''}`);
+  }
+  // Kiểm kê lệch → báo quản lý vào xử lý (kho chưa đổi)
+  if (stockDiffs.length) {
+    const to = (await managerNames()).filter((x) => x !== user);
+    const text = stockDiffs.map((d) => `${d.name} ${d.qty} → ${d.counted}`).join(', ');
+    void notifyUsers(t.Id, to, `Kiểm kê lệch ${stockDiffs.length} món, cần xử lý: ${t.Title}`, `${text}${o.note ? '. Lý do: ' + o.note : ''}`);
   }
   // Gọi nguyên liệu: kho bàn giao xong → báo người gọi vào chụp ảnh + xác nhận số lượng
   if (t.Kind === 'material' && targetIdx === lastApplicableIndex(steps) - 1 && t.CreatedBy && t.CreatedBy !== user) {
@@ -2251,6 +2307,7 @@ async function splitTaskUnits(t: ProductionTask, n: number, user: string) {
     }).catch(() => {});
     throw new Error('Không tạo được việc cho phần bánh còn lại, thử lại');
   }
+  if (t.Helpers.length) await saveHelpers(newId, [], t.Helpers, user);
   const total = unitCount(t.Items);
   const text = `bàn giao trước ${unitCount(kept)}/${total} chiếc — ${restUnits} chiếc còn lại tách sang việc ${code}`;
   await logTaskEvent(t.Id, user, text);
@@ -2292,6 +2349,7 @@ export async function undoTaskStep(id: number, user: string) {
   }
   // Chuyển hàng: lệch đã được quản lý xử lý → không lùi bước nhận được
   if (t.Kind === 'transfer' && cur.stock === 'in') assertCanUndoReceive(t.Discrepancy);
+  if (t.StocktakeReview) throw new Error('Kiểm kê lệch đã được quản lý xử lý, không hoàn tác được. Cần sửa tồn thì vào Kho thành phẩm');
   // Gọi nguyên liệu đã xác nhận: xoá phiếu xuất chưa duyệt (đã duyệt → chặn hoàn tác)
   let voidedInvoice: string | null = null;
   if (t.Kind === 'material' && t.IsFinished) {
@@ -2307,7 +2365,7 @@ export async function undoTaskStep(id: number, user: string) {
   if (rank < 1) sets.push('StartedBy = NULL', 'StartedAt = NULL');
   const r = await executeQuery<any>(
     `UPDATE ProductionTasks SET ${sets.join(', ')} OUTPUT INSERTED.Id
-     WHERE Id = @Id AND Status = @PrevS AND ISNULL(StepIndex, @PrevIdx) = @PrevIdx`,
+     WHERE Id = @Id AND Status = @PrevS AND ISNULL(StepIndex, @PrevIdx) = @PrevIdx AND StocktakeReview IS NULL`,
     {
       Id: { type: sql.Int, value: id },
       S: { type: sql.VarChar(20), value: prevPhase },

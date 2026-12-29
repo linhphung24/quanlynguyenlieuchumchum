@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../api.dart';
 import '../../config.dart';
+import '../../models.dart';
 import '../../session.dart';
+import '../../ui/task_detail_screen.dart';
 import 'order_screen.dart';
 import 'expense_screen.dart';
 import 'sales_format.dart';
@@ -133,6 +135,7 @@ class _ShiftReportScreenState extends State<ShiftReportScreen> {
               SalesRow('Chênh lệch', diffText(s['transferDifference']), color: diffColor(s['transferDifference'])),
             ],
           ),
+        if (_r!['stocktake'] is Map) _stocktake((_r!['stocktake'] as Map).cast<String, dynamic>()),
         if (denoms is Map && denoms.isNotEmpty)
           SalesCard(
             title: 'Bảng kê tiền',
@@ -205,6 +208,48 @@ class _ShiftReportScreenState extends State<ShiftReportScreen> {
         if ((shift['Notes'] ?? '').toString().isNotEmpty)
           SalesCard(title: 'Ghi chú', children: [Text('${shift['Notes']}')]),
         const SizedBox(height: 24),
+      ],
+    );
+  }
+
+  Widget _stocktake(Map<String, dynamic> s) {
+    final state = '${s['state']}';
+    final diffs = [for (final d in (s['diffs'] as List? ?? const [])) (d as Map).cast<String, dynamic>()];
+    final review = s['review'] is Map ? (s['review'] as Map).cast<String, dynamic>() : null;
+    final canOpen = AppScope.of(context).modules.contains('tasks');
+    return SalesCard(
+      title: 'Kiểm kê thành phẩm',
+      children: [
+        SalesRow(
+          state == 'counting'
+              ? '${_qty(s['total'])} món cần kiểm'
+              : '${_qty(s['total'])} món, ${_qty(s['matched'])} khớp',
+          stocktakeStateLabels[state] ?? state,
+          hint: '${s['countedBy'] ?? ''}'.isEmpty ? null : '${s['countedBy']} kiểm',
+          color: state == 'pending' ? const Color(Brand.danger) : null,
+        ),
+        for (final d in diffs)
+          SalesRow(
+            '${d['name']}: ${_qty(d['qty'])} → ${_qty(d['counted'])}',
+            '${asNum(d['delta']) < 0 ? 'Thiếu' : 'Thừa'} ${_qty(asNum(d['delta']).abs())}',
+            hint: stocktakeActionLabels[stocktakeActionOf(review, d)] ?? 'Chờ xử lý',
+            color: const Color(Brand.danger),
+          ),
+        if ('${s['reason'] ?? ''}'.isNotEmpty) Text('Lý do lệch: ${s['reason']}'),
+        if (review != null) Text('${review['by']}: ${review['note']}'),
+        if (canOpen)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () async {
+                await Navigator.of(
+                  context,
+                ).push(MaterialPageRoute<void>(builder: (_) => TaskDetailScreen(taskId: asNum(s['taskId']).toInt())));
+                _load();
+              },
+              child: Text(state == 'pending' ? 'Xử lý lệch' : 'Xem phiếu kiểm kê'),
+            ),
+          ),
       ],
     );
   }

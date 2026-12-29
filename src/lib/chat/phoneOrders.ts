@@ -30,6 +30,11 @@ export interface PhoneOrder {
   Items: { name: string; qty: number; price?: number; unit?: string; discount?: number }[];
   Total: number;
   Deposit: number;
+  /** Đã trả đủ tiền (chuyển khoản đủ / cọc đủ / hóa đơn quầy) */
+  Paid: boolean;
+  /** Lần gần nhất gửi hóa đơn cho khách trong chat (UTC) */
+  InvoiceSentAt: string | null;
+  InvoiceSentBy: string | null;
   Status: string;
   CakeMessage: string | null;
   Note: string | null;
@@ -64,9 +69,15 @@ export async function getThreadPhoneOrders(threadId: number, limit = 30) {
   });
   const phoneExpr = phoneConds.length ? `(${phoneConds.join(' OR ')})` : '1=0';
 
+  // Các cột thanh toán + gửi hóa đơn được tự thêm (CSDL cũ chưa có)
+  const [{ ensureOrderColumns }, { ensurePaymentColumns }] = await Promise.all([import('./orders'), import('@/lib/shop/payment')]);
+  await ensureOrderColumns();
+  await ensurePaymentColumns();
+
   const chatRows = await executeQuery<any>(
     `SELECT TOP (@L) o.Id, o.OrderCode, o.Channel, o.CustomerName, o.Phone, o.Address, o.DeliveryMethod, o.DeliveryAt,
             o.Items, o.Total, o.Deposit, o.Status, o.CakeMessage, o.Note, o.CreatedAt AS At,
+            o.PaidAt, o.InvoiceSentAt, o.InvoiceSentBy,
             CASE WHEN ${phoneExpr} THEN 'phone'
                  WHEN o.ThreadId = @Th OR (@Ct > 0 AND o.ContactId = @Ct) THEN 'thread'
                  ELSE 'customer' END AS MatchedBy
@@ -111,6 +122,9 @@ export async function getThreadPhoneOrders(threadId: number, limit = 30) {
       Items: Array.isArray(items) ? items : [],
       Total: Number(o.Total) || 0,
       Deposit: Number(o.Deposit) || 0,
+      Paid: !!o.PaidAt || (Number(o.Total) > 0 && Number(o.Deposit) >= Number(o.Total)),
+      InvoiceSentAt: o.InvoiceSentAt || null,
+      InvoiceSentBy: o.InvoiceSentBy || null,
       Status: o.Status,
       CakeMessage: o.CakeMessage || null,
       Note: o.Note || null,
@@ -163,6 +177,9 @@ export async function getThreadPhoneOrders(threadId: number, limit = 30) {
       Items: [],
       Total: Number(o.Total) || 0,
       Deposit: 0,
+      Paid: true,
+      InvoiceSentAt: null,
+      InvoiceSentBy: null,
       Status: o.Status,
       CakeMessage: null,
       Note: null,

@@ -417,7 +417,7 @@ export default function PosPrintReceiptModal({
               )}
 
               <p className="text-[9px] text-slate-400 pt-1">
-                Phần mềm Chum Chum POS • Powered by Antigravity
+                Cảm ơn Quý khách đã mua hàng!
               </p>
             </div>
           </div>

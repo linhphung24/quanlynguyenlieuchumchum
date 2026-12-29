@@ -7,6 +7,7 @@ import { useChatApi } from '@/components/chat/chatClient';
 import { DEFAULT_ACCESSORIES } from '@/lib/chat/orderText';
 import { Icon, Modal, btnPrimary, btnSecondary, fieldCls, labelCls, rowIconBtnDanger, textareaCls } from '@/components/shared/ui';
 import { KIND_LABELS, PRIORITY_LABELS, TASK_KINDS, Task, TaskKind, UNIT_SUGGESTIONS, Workflow, WorkerGroup, priorityCls, toLocalInput } from './taskTypes';
+import PeoplePicker, { usePeople } from './PeoplePicker';
 import { ceilMoney } from '@/lib/utils';
 
 const norm = (s: string) =>
@@ -69,6 +70,8 @@ export default function CreateTaskModal({
   const [due, setDue] = useState('');
   const [assignee, setAssignee] = useState('');
   const [groupId, setGroupId] = useState(0);
+  const [helpers, setHelpers] = useState<string[]>([]);
+  const people = usePeople();
   const [detail, setDetail] = useState('');
   const [refFiles, setRefFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
@@ -184,6 +187,7 @@ export default function CreateTaskModal({
           dueAt: due ? new Date(due).toISOString() : null,
           assignedTo: assignee,
           assignedGroupId: groupId || null,
+          helpers,
           detail: detail.trim(),
           ...(isOrder
             ? { cakeMessage: cakeMessage.trim(), shippingFee: Number(shippingFee) || 0, deposit: Number(deposit) || 0, accessories }
@@ -442,6 +446,11 @@ export default function CreateTaskModal({
               ))}
             </select>
           </div>
+        </div>
+
+        <div>
+          <span className={labelCls}>Người hỗ trợ (chọn được người tổ, tầng khác)</span>
+          <PeoplePicker value={helpers} options={people.workers} data={people} onChange={setHelpers} addLabel="Gọi người hỗ trợ" />
         </div>
 
         <div>

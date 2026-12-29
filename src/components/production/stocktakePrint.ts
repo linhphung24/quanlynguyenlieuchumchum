@@ -1,6 +1,7 @@
 // Biên bản kiểm kê thành phẩm (việc 'stocktake') in A4. Chưa hoàn thành → in phiếu trống cột Thực tế để đếm trên giấy.
-// Biên bản CHỈ ghi nhận kết quả — điều chỉnh kho do quản lý quyết định sau (Kho thành phẩm → Kiểm kê).
+// Lệch: quản lý xử lý ở chi tiết việc (StocktakeReviewSection) → in kèm cách xử lý từng món.
 import { companyHeaderHtml, escHtml, printA4, signHtml } from '@/lib/printA4';
+import { STOCKTAKE_ACTION_LABELS } from '@/lib/production/stocktakeRules';
 import type { Task } from './taskTypes';
 
 const fmt = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 3 });
@@ -53,8 +54,15 @@ ${last?.note ? `<p><b>Lý do / ghi chú:</b> ${escHtml(last.note)}</p>` : ''}`
     : '<p class="muted" style="margin-top:8px">Lý do lệch: ..............................................................................................................................</p>'
 }
 <h3>Ý kiến xử lý của quản lý</h3>
-<p>□ Giữ nguyên số liệu &nbsp;&nbsp; □ Điều chỉnh tồn kho theo số thực tế &nbsp;&nbsp; □ Khác: ..........................................</p>
-<p class="muted"><i>Biên bản chỉ ghi nhận kết quả kiểm kê, chưa điều chỉnh tồn kho trên phần mềm. Việc điều chỉnh do quản lý quyết định.</i></p>
+${
+  t.StocktakeReview
+    ? `<ul>${t.StocktakeReview.lines
+        .map((l) => `<li>${escHtml(l.name)}: ${l.delta > 0 ? 'thừa' : 'thiếu'} ${fmt(Math.abs(l.delta))}, ${escHtml(STOCKTAKE_ACTION_LABELS[l.action])}</li>`)
+        .join('')}</ul>
+<p>${escHtml(t.StocktakeReview.note)} (${escHtml(t.StocktakeReview.by)}, ${escHtml(fmtDT(t.StocktakeReview.at))})</p>`
+    : `<p>□ Giữ nguyên số liệu &nbsp;&nbsp; □ Điều chỉnh tồn kho theo số thực tế &nbsp;&nbsp; □ Khác: ..........................................</p>
+<p class="muted"><i>Tồn kho trên phần mềm chỉ thay đổi khi quản lý xác nhận cách xử lý.</i></p>`
+}
 <p class="date">Ngày ...... tháng ...... năm ......</p>
 ${signHtml([{ title: 'Người kiểm kê', name: done ? last?.by : '' }, { title: 'Tổ trưởng bán hàng' }, { title: 'Quản lý' }])}`;
   });

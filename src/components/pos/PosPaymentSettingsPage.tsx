@@ -52,8 +52,8 @@ export default function PosPaymentSettingsPage() {
 
   const [bankBin, setBankBin] = useState('970422');
   const [bankName, setBankName] = useState('MBBank');
-  const [accountNumber, setAccountNumber] = useState('0988123456');
-  const [accountHolder, setAccountHolder] = useState('TIEM BANH CHUM CHUM');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [accountHolder, setAccountHolder] = useState('');
   const [qrPrefix, setQrPrefix] = useState('CCB');
   const [webhookSecret, setWebhookSecret] = useState('');
   const [testAmount, setTestAmount] = useState('50000');
@@ -305,7 +305,7 @@ export default function PosPaymentSettingsPage() {
                     type="text"
                     value={accountNumber}
                     onChange={(e) => setAccountNumber(e.target.value.replace(/\s+/g, ''))}
-                    placeholder="VD: 0988123456"
+                    placeholder="Số tài khoản của tiệm"
                     className={`${fieldCls} tabular-nums font-semibold`}
                   />
                   <p className="text-xs text-slate-400 mt-1">Số tài khoản của cửa hàng để nhận tiền chuyển khoản.</p>

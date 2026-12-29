@@ -114,7 +114,7 @@ export default function ProductionBoardPage() {
     const q = search.trim().toLowerCase();
     if (!q) return tasks;
     return tasks.filter((t) =>
-      [t.Code, t.Title, t.CustomerName, t.Phone, t.OrderCode, t.AssignedTo, t.WorkflowName, ...t.Items.map((i) => i.name)]
+      [t.Code, t.Title, t.CustomerName, t.Phone, t.OrderCode, t.AssignedTo, ...(t.Helpers || []), t.WorkflowName, ...t.Items.map((i) => i.name)]
         .filter(Boolean)
         .some((s) => String(s).toLowerCase().includes(q))
     );
@@ -424,6 +424,12 @@ function TaskCard({
             <Icon name="user" size={11} /> {t.AssignedTo}
           </span>
         )}
+        {!!t.Helpers?.length && (
+          <span className={t.Helpers.includes(me) ? 'text-[#8a4f22] font-bold' : ''} title={`Hỗ trợ: ${t.Helpers.join(', ')}`}>
+            Hỗ trợ: {t.Helpers.length > 2 ? `${t.Helpers.slice(0, 2).join(', ')} +${t.Helpers.length - 2}` : t.Helpers.join(', ')}
+          </span>
+        )}
+        {t.StocktakeState === 'pending' && <span className="text-rose-700 font-bold">Lệch, chờ xử lý</span>}
         {t.AssignedGroupName && (
           <span className="inline-flex items-center gap-1">
             <Icon name="users" size={11} /> {t.AssignedGroupName}

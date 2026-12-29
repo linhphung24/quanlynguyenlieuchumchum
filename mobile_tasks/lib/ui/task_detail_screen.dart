@@ -7,7 +7,9 @@ import '../features/delivery/call_ship_screen.dart';
 import '../models.dart';
 import '../session.dart';
 import 'create_task_screen.dart';
+import 'people_picker.dart';
 import 'step_screen.dart';
+import 'stocktake_review.dart';
 import 'task_extras.dart';
 import 'unit_labels.dart';
 import 'violations_screen.dart';
@@ -26,6 +28,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   ProductionTask? _task;
   List<TaskComment> _comments = const [];
   List<TaskUnit> _units = const [];
+
+  /// Tăng để khối Vi phạm tải lại (ghi vi phạm từ khung kiểm kê lệch)
+  int _violationsVersion = 0;
   bool _busy = false;
   String? _error;
 
@@ -222,6 +227,33 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     }
   }
 
+  Future<void> _changeHelpers() async {
+    final t = _task!;
+    final r = await pickPeople(context, title: 'Người hỗ trợ', selected: t.helpers, workersOnly: true);
+    if (r == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final d = await AppScope.of(context).api
+          .patch('/api/production/tasks/${t.id}', data: {'action': 'update', 'helpers': r});
+      if (!mounted) return;
+      setState(() => _task = ProductionTask((d['task'] as Map).cast<String, dynamic>()));
+      showSnack(context, 'Đã cập nhật người hỗ trợ');
+      _loadComments();
+    } catch (e) {
+      if (mounted) showSnack(context, errorMessage(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _reviewed(ProductionTask t) {
+    setState(() {
+      _task = t;
+      _violationsVersion++;
+    });
+    _loadComments();
+  }
+
   /// Quản lý đổi mức ưu tiên (server yêu cầu quyền giao việc).
   Future<void> _changePriority() async {
     final t = _task!;
@@ -342,7 +374,11 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               onPressed: _busy ? null : _confirmCancel,
               icon: const Icon(Icons.delete_outline),
             ),
-          if (t != null && session.canAssign && t.stepIndex >= 0 && t.status != 'cancelled')
+          if (t != null &&
+              session.canAssign &&
+              t.stepIndex >= 0 &&
+              t.status != 'cancelled' &&
+              t.stocktakeReview == null)
             PopupMenuButton<String>(
               onSelected: (_) => _confirmUndo(),
               itemBuilder: (_) => [PopupMenuItem(value: 'undo', child: Text('Hoàn tác bước "${t.currentStepLabel}"'))],
@@ -420,6 +456,16 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         _InfoRow(icon: Icons.storefront_outlined, text: 'Cửa hàng: ${t.storeName}', color: Color(Brand.muted)),
       if (t.assignedTo != null) _InfoRow(icon: Icons.badge_outlined, text: 'Người làm: ${t.assignedTo}'),
       if (t.assignedGroupName != null) _InfoRow(icon: Icons.groups_outlined, text: 'Nhóm: ${t.assignedGroupName}'),
+      if (t.helpers.isNotEmpty) _InfoRow(icon: Icons.group_add_outlined, text: 'Hỗ trợ: ${t.helpers.join(', ')}'),
+      if (AppScope.of(context).canAssign && !t.isFinished && t.status != 'cancelled')
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _busy ? null : _changeHelpers,
+            icon: const Icon(Icons.person_add_alt, size: 18),
+            label: Text(t.helpers.isEmpty ? 'Gọi người hỗ trợ' : 'Đổi người hỗ trợ'),
+          ),
+        ),
       if (t.createdBy.isNotEmpty)
         _InfoRow(
           icon: Icons.person_add_alt_outlined,
@@ -532,6 +578,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         ),
       ],
       if (t.isTransfer && t.discrepancy != null) ...[const SizedBox(height: 12), _discrepancyBox(t)],
+      StocktakeReviewBox(task: t, onChanged: _reviewed),
       if (_units.isNotEmpty) UnitLabelsSection(units: _units, title: '${t.code} · ${t.title}'),
       RefPhotosSection(task: t, onChanged: _taskChanged),
       ChecklistSection(task: t, onChanged: _taskChanged),
@@ -572,7 +619,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         const SizedBox(height: 12),
         _notifyBox(t),
       ],
-      ViolationsSection(key: ValueKey('vio-${t.id}'), task: t),
+      ViolationsSection(key: ValueKey('vio-${t.id}-$_violationsVersion'), task: t),
       CommentsSection(taskId: t.id, comments: _comments, onChanged: _loadComments),
     ];
   }

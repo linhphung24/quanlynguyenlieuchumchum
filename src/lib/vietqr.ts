@@ -87,6 +87,9 @@ export function crc16(s: string): string {
   return crc.toString(16).toUpperCase().padStart(4, '0');
 }
 
+/** Số tài khoản mẫu ghi sẵn lúc cài đặt, không phải của tiệm: không bao giờ đưa cho khách */
+export const SAMPLE_ACCOUNT = '0988123456';
+
 export function vietQrPayload(o: { bin: string; account: string; amount: number; content: string }): string {
   const account = tlv('00', o.bin) + tlv('01', o.account);
   const body =

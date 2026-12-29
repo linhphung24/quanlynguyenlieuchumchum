@@ -151,6 +151,14 @@ class ProductionTask {
   DateTime? get dueAt => _date(j['DueAt']);
   String? get assignedTo => j['AssignedTo'] as String?;
 
+  /// Người hỗ trợ (gọi thêm từ tổ / tầng khác)
+  List<String> get helpers => [for (final n in (j['Helpers'] as List? ?? const [])) '$n'];
+
+  /// Kiểm kê: counting | matched | pending (lệch, chờ xử lý) | resolved. Null = việc khác / server cũ
+  String? get stocktakeState => j['StocktakeState'] as String?;
+  Map<String, dynamic>? get stocktakeReview =>
+      j['StocktakeReview'] is Map ? (j['StocktakeReview'] as Map).cast<String, dynamic>() : null;
+
   /// Nhóm nhân sự được giao (Quản trị → App Bếp: tab & nhóm)
   int? get assignedGroupId => (j['AssignedGroupId'] as num?)?.toInt();
   String? get assignedGroupName => j['AssignedGroupName'] as String?;
@@ -451,6 +459,31 @@ const shortageLabels = {
   'found': 'Cửa hàng đếm sót, nhận thêm vào kho đến',
 };
 const surplusLabels = {'source': 'Kho đi gửi thừa, trừ thêm kho đi', 'dest': 'Cửa hàng đếm nhầm, trừ lại kho đến'};
+
+/// Cách xử lý kiểm kê lệch — khớp src/lib/production/stocktakeRules.ts
+const stocktakeActionLabels = {
+  'damaged': 'Hỏng, vỡ chưa ghi huỷ',
+  'lost': 'Mất, thiếu',
+  'found': 'Nhập thiếu',
+  'miscount': 'Đếm sai, giữ nguyên kho',
+};
+List<String> stocktakeActionsFor(num delta) =>
+    delta < 0 ? const ['damaged', 'lost', 'miscount'] : const ['found', 'miscount'];
+
+/// Cách quản lý đã chọn cho 1 món lệch (null = chưa xử lý)
+String? stocktakeActionOf(Map<String, dynamic>? review, Map<String, dynamic> d) {
+  for (final l in (review?['lines'] as List? ?? const []).whereType<Map>()) {
+    if (l['menuItemId'] == d['menuItemId'] && l['name'] == d['name']) return l['action'] as String?;
+  }
+  return null;
+}
+
+const stocktakeStateLabels = {
+  'counting': 'Chưa kiểm kê',
+  'matched': 'Khớp hết',
+  'pending': 'Lệch, chờ xử lý',
+  'resolved': 'Lệch, đã xử lý',
+};
 const priorityLabels = ['Thấp', 'Bình thường', 'Cao', 'Gấp'];
 
 /// Đơn vị gợi ý khi nhập món (giống cách ghi trên Trello: 5h = 5 hộp, 15 lốc).

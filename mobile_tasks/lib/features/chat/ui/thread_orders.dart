@@ -34,6 +34,10 @@ class ThreadOrder {
       items = ((j['Items'] as List?) ?? const []).whereType<Map>().map((m) => m.cast<String, dynamic>()).toList(),
       total = asNum(j['Total']),
       deposit = asNum(j['Deposit']),
+      canInvoice = j.containsKey('Paid') && j['Source'] != 'pos' && j['Status'] != 'cancelled',
+      paid = j['Paid'] == true,
+      invoiceSentAt = parseTime(j['InvoiceSentAt']),
+      invoiceSentBy = asStr(j['InvoiceSentBy']),
       status = asStr(j['Status']) ?? '',
       cakeMessage = asStr(j['CakeMessage']),
       note = asStr(j['Note']),
@@ -53,6 +57,12 @@ class ThreadOrder {
   final List<Map<String, dynamic>> items;
   final num total;
   final num deposit;
+
+  /// Gửi hóa đơn được: đơn đặt chưa huỷ (hóa đơn tại quầy đã in cho khách). Server cũ không trả `Paid` → ẩn nút.
+  final bool canInvoice;
+  final bool paid;
+  final DateTime? invoiceSentAt;
+  final String? invoiceSentBy;
   final String status;
   final String? cakeMessage;
   final String? note;
@@ -64,6 +74,8 @@ class ThreadOrder {
   bool get isActive => !isPos && status != 'done' && status != 'cancelled';
   bool get delivery => deliveryMethod == 'delivery';
   bool get taskFinished => task?['finished'] == true;
+
+  num get remain => paid || total < deposit ? 0 : total - deposit;
 
   String get channelText {
     if (isPos) return 'Tại quầy';
@@ -96,9 +108,9 @@ Future<ThreadOrdersData> fetchThreadOrders(ApiClient api, int threadId) async {
   return ThreadOrdersData(phones, orders);
 }
 
-/// Mở danh sách đơn (bottom sheet cao gần full màn hình).
-Future<void> showThreadOrders(BuildContext context, Session session, int threadId, {ThreadOrdersData? initial}) {
-  return showModalBottomSheet<void>(
+/// Mở danh sách đơn (bottom sheet cao gần full màn hình). Trả về đơn cần gửi hóa đơn nếu người dùng bấm gửi.
+Future<ThreadOrder?> showThreadOrders(BuildContext context, Session session, int threadId, {ThreadOrdersData? initial}) {
+  return showModalBottomSheet<ThreadOrder>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -302,6 +314,21 @@ class _ThreadOrdersSheetState extends State<ThreadOrdersSheet> {
                   _statusChip(o),
                 ],
               ),
+              if (o.isActive && o.canInvoice && o.total > 0) ...[
+                const SizedBox(height: 4),
+                Text(
+                  o.paid
+                      ? 'Đã thanh toán'
+                      : o.deposit > 0
+                      ? 'Đã trả ${fmtMoney(o.deposit)}, còn ${fmtMoney(o.remain)}'
+                      : 'Chưa thanh toán',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Color(o.paid ? Brand.good : Brand.warn),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
               if (kitchen != null) ...[
                 const SizedBox(height: 4),
                 Text(
@@ -335,7 +362,6 @@ class _ThreadOrdersSheetState extends State<ThreadOrdersSheet> {
         ),
       ),
     );
-    final remain = (o.total - o.deposit) < 0 ? 0 : o.total - o.deposit;
     final canOpenTask = o.task != null && widget.session.has(AppModule.tasks);
     return [
       const Divider(height: 18),
@@ -351,7 +377,7 @@ class _ThreadOrdersSheetState extends State<ThreadOrdersSheet> {
                 ),
               ),
               if (it['price'] != null)
-                Text(fmtMoney(asNum(it['qty']) * asNum(it['price'])), style: const TextStyle(fontSize: 13)),
+                Text(fmtMoney(asNum(it['qty']) * asNum(it['price']) - asNum(it['discount'])), style: const TextStyle(fontSize: 13)),
             ],
           ),
         ),
@@ -359,7 +385,7 @@ class _ThreadOrdersSheetState extends State<ThreadOrdersSheet> {
         line('Người nhận', [o.customerName, o.phone].whereType<String>().where((s) => s.isNotEmpty).join(' · ')),
         line(o.delivery ? 'Giao tới' : 'Hình thức', o.delivery ? (o.address ?? '—') : 'Lấy tại cửa hàng'),
         if ((o.cakeMessage ?? '').isNotEmpty) line('Chữ trên bánh', o.cakeMessage!),
-        if (o.deposit > 0) line('Đã cọc', '${fmtMoney(o.deposit)} · còn ${fmtMoney(remain)}'),
+        if (o.deposit > 0) line('Đã cọc', '${fmtMoney(o.deposit)} · còn ${fmtMoney(o.remain)}'),
         if ((o.note ?? '').isNotEmpty) line('Ghi chú', o.note!),
       ],
       const SizedBox(height: 6),
@@ -386,6 +412,24 @@ class _ThreadOrdersSheetState extends State<ThreadOrdersSheet> {
             ),
         ],
       ),
+      if (o.canInvoice) ...[
+        const SizedBox(height: 6),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton(
+            onPressed: () => Navigator.of(context).pop(o),
+            child: Text(o.invoiceSentAt != null ? 'Gửi lại hóa đơn' : 'Gửi hóa đơn cho khách'),
+          ),
+        ),
+        if (o.invoiceSentAt != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Đã gửi ${_dt(o.invoiceSentAt)}${o.invoiceSentBy != null ? ' · ${o.invoiceSentBy}' : ''}',
+              style: small,
+            ),
+          ),
+      ],
     ];
   }
 }

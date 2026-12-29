@@ -2,12 +2,14 @@
  * Vi phạm theo công việc được giao (app Bếp → menu "+" → Vi phạm; chi tiết việc → "Ghi vi phạm").
  *
  * Luồng:
- *  1. Quản lý (quyền Thêm Công việc) ghi vi phạm trên 1 việc → MẶC ĐỊNH lỗi thuộc TỔ của việc
- *     (tổ được giao → tổ của bước đang chờ → tổ của người được giao). Sửa được tổ lúc ghi.
+ *  1. Quản lý (quyền Thêm Công việc) ghi vi phạm trên 1 việc cho NHIỀU đối tượng: tổ và / hoặc từng nhân sự (kể cả ngoài tổ),
+ *     mỗi đối tượng 1 mức phạt (bảng ProductionViolationTargets, Phase 'initial'). Không chọn = TỔ của việc
+ *     (tổ được giao → tổ của bước đang chờ → tổ của người được giao).
  *  2. Ai xem được Công việc đều bấm "Phản ánh" → bình luận + chỉ ra tổ / nhân sự khác chịu lỗi (tuỳ chọn).
  *     Bình luận đầu tiên chuyển vi phạm sang "Đang phản ánh".
- *  3. Quản lý "Chốt lỗi": chọn tổ HOẶC nhân sự chịu trách nhiệm (+ số tiền phạt, ghi chú) → khoá bình luận.
+ *  3. Quản lý "Chốt lỗi": chọn các tổ / nhân sự chịu trách nhiệm (Phase 'final', mức phạt từng đối tượng, ghi chú) → khoá bình luận.
  *     Quản lý mở lại được (về "Đang phản ánh") hoặc huỷ vi phạm ghi nhầm.
+ * Cột cũ GroupId / Responsible* / Penalty = đối tượng ĐẦU TIÊN + tổng phạt, giữ cho app ≤ 2.18 (API vẫn nhận kiểu gửi cũ).
  * Bảng ProductionViolations + ProductionViolationComments tự tạo. CHƯA tự trừ vào bảng lương.
  */
 import { executeQuery, executeScalar, executeNonQuery, sql } from '@/lib/db';
@@ -16,6 +18,7 @@ import { getTask, logTaskEvent } from './tasks';
 import { ensureGroupSchema, groupMemberNames, listGroups } from './groups';
 import { notifyUsers } from './push';
 import { ceilMoney } from '@/lib/utils';
+import { ViolationTarget, ViolationTargetInput, normalizePenalty, normalizeTargets, targetsLabel, totalPenalty } from './violationTargets';
 
 export const VIOLATION_STATUSES = ['open', 'disputed', 'final', 'cancelled'] as const;
 export type ViolationStatus = (typeof VIOLATION_STATUSES)[number];
@@ -65,7 +68,20 @@ export function ensureViolationSchema(): Promise<void> {
           CreatedAt DATETIME2 NOT NULL CONSTRAINT DF_ProductionViolationComments_CreatedAt DEFAULT SYSUTCDATETIME()
         );
       IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ProductionViolationComments_V')
-        CREATE INDEX IX_ProductionViolationComments_V ON ProductionViolationComments (ViolationId);`)
+        CREATE INDEX IX_ProductionViolationComments_V ON ProductionViolationComments (ViolationId);
+      IF OBJECT_ID('ProductionViolationTargets') IS NULL
+      BEGIN
+        CREATE TABLE ProductionViolationTargets (
+          Id INT IDENTITY(1,1) PRIMARY KEY,
+          ViolationId INT NOT NULL,
+          Phase VARCHAR(10) NOT NULL, -- initial | final
+          Type VARCHAR(10) NOT NULL,  -- group | user
+          GroupId INT NULL,
+          UserName NVARCHAR(100) NULL,
+          Penalty DECIMAL(18,0) NULL
+        );
+        CREATE INDEX IX_ProductionViolationTargets_V ON ProductionViolationTargets (ViolationId, Phase);
+      END`)
       )
       .then(() => undefined)
       .catch((e) => {
@@ -113,9 +129,78 @@ function mapViolation(r: any) {
     CreatedAt: r.CreatedAt,
     UpdatedAt: r.UpdatedAt || null,
     CommentCount: Number(r.CommentCount) || 0,
+    /** Đối tượng lúc ghi + đối tượng đã chốt (rỗng khi chưa chốt) — withTargets điền */
+    Targets: [] as ViolationTarget[],
+    FinalTargets: [] as ViolationTarget[],
   };
 }
 export type ProductionViolation = ReturnType<typeof mapViolation>;
+
+/** Điền đối tượng. Vi phạm ghi trước khi có bảng đối tượng → dựng từ cột cũ. */
+async function withTargets(list: ProductionViolation[]): Promise<ProductionViolation[]> {
+  if (!list.length) return list;
+  const rows = await executeQuery<any>(
+    `SELECT x.*, g.Name AS GroupName FROM ProductionViolationTargets x LEFT JOIN ProductionGroups g ON g.Id = x.GroupId
+     WHERE x.ViolationId IN (${list.map((v) => v.Id).join(',')}) ORDER BY x.Id`
+  );
+  const byId = new Map(list.map((v) => [v.Id, v]));
+  for (const r of rows) {
+    const v = byId.get(Number(r.ViolationId));
+    if (!v) continue;
+    (r.Phase === 'final' ? v.FinalTargets : v.Targets).push({
+      type: r.Type === 'user' ? 'user' : 'group',
+      groupId: r.GroupId != null ? Number(r.GroupId) : null,
+      groupName: r.GroupName || null,
+      user: r.UserName || null,
+      penalty: r.Penalty != null ? Number(r.Penalty) : null,
+    });
+  }
+  for (const v of list) {
+    if (!v.Targets.length && v.GroupId) {
+      v.Targets = [{ type: 'group', groupId: v.GroupId, groupName: v.GroupName, user: null, penalty: v.Status === 'final' ? null : v.Penalty }];
+    }
+    if (!v.FinalTargets.length && v.Status === 'final' && v.ResponsibleType) {
+      v.FinalTargets = [
+        { type: v.ResponsibleType, groupId: v.ResponsibleGroupId, groupName: v.ResponsibleGroupName, user: v.ResponsibleUser, penalty: v.Penalty },
+      ];
+    }
+  }
+  return list;
+}
+
+/** Kiểm tra tổ / nhân sự có thật, chuẩn hoá tên người. */
+async function checkTargets(raw: unknown): Promise<ViolationTarget[]> {
+  const list = normalizeTargets(raw);
+  const out: ViolationTarget[] = [];
+  for (const t of list) {
+    if (t.type === 'group') out.push({ ...t, groupName: await requireGroupName(t.groupId!) });
+    else {
+      const user = await requireUserName(t.user!);
+      // Cùng 1 người chọn bằng tên đăng nhập và họ tên → giữ dòng đầu
+      if (!out.some((x) => x.user === user)) out.push({ ...t, user, groupName: null });
+    }
+  }
+  return out;
+}
+
+/** Câu INSERT các đối tượng (@V = Id vi phạm) + tham số. */
+function insertTargets(list: ViolationTargetInput[], phase: 'initial' | 'final') {
+  const params: Record<string, { type: any; value: any }> = {};
+  const text = list
+    .map((t, i) => {
+      params[`TT${i}`] = { type: sql.VarChar(10), value: t.type };
+      params[`TG${i}`] = { type: sql.Int, value: t.groupId };
+      params[`TU${i}`] = { type: sql.NVarChar(100), value: t.user };
+      params[`TP${i}`] = { type: sql.Decimal(18, 0), value: t.penalty };
+      return `INSERT INTO ProductionViolationTargets (ViolationId, Phase, Type, GroupId, UserName, Penalty) VALUES (@V, '${phase}', @TT${i}, @TG${i}, @TU${i}, @TP${i});`;
+    })
+    .join('\n');
+  return { text, params };
+}
+
+/** "tổ Tầng 2 (100.000đ), An (50.000đ)" */
+const targetsText = (list: ViolationTarget[]) =>
+  list.map((t) => `${targetsLabel([t])}${t.penalty ? ` (${fmtVnd(t.penalty)})` : ''}`).join(', ');
 
 export interface ViolationComment {
   Id: number;
@@ -132,7 +217,7 @@ export interface ViolationComment {
 export async function getViolation(id: number): Promise<ProductionViolation | null> {
   await ensureViolationSchema();
   const rows = await executeQuery<any>(`${SELECT_VIOLATION} WHERE v.Id = @Id`, { Id: { type: sql.Int, value: id } });
-  return rows[0] ? mapViolation(rows[0]) : null;
+  return rows[0] ? (await withTargets([mapViolation(rows[0])]))[0] : null;
 }
 
 export async function listViolationComments(id: number): Promise<ViolationComment[]> {
@@ -186,6 +271,8 @@ export async function listViolations(f: ListViolationFilter = {}): Promise<Produ
     where.push(`(
       v.ResponsibleUser = @U OR v.CreatedBy = @U OR t.AssignedTo = @U
       OR EXISTS (SELECT 1 FROM ProductionViolationComments c WHERE c.ViolationId = v.Id AND (c.UserName = @U OR c.SuggestUser = @U))
+      OR EXISTS (SELECT 1 FROM ProductionViolationTargets x WHERE x.ViolationId = v.Id AND (x.UserName = @U
+                 OR x.GroupId IN (SELECT m.GroupId FROM ProductionGroupMembers m JOIN Users u ON u.Id = m.UserId WHERE u.Username = @U OR u.FullName = @U)))
       OR EXISTS (SELECT 1 FROM ProductionGroupMembers m JOIN Users u ON u.Id = m.UserId
                  WHERE (u.Username = @U OR u.FullName = @U) AND m.GroupId IN (v.GroupId, v.ResponsibleGroupId)))`);
   }
@@ -194,7 +281,7 @@ export async function listViolations(f: ListViolationFilter = {}): Promise<Produ
      ORDER BY CASE WHEN v.Status IN ('open','disputed') THEN 0 ELSE 1 END, ISNULL(v.UpdatedAt, v.CreatedAt) DESC, v.Id DESC`,
     p
   );
-  return rows.map(mapViolation);
+  return withTargets(rows.map(mapViolation));
 }
 
 /** Tổ mặc định của việc: tổ được giao → tổ của bước đang chờ → tổ đầu tiên của người được giao. */
@@ -217,19 +304,12 @@ async function requireGroupName(id: number) {
 async function requireUserName(name: string) {
   const n = name.trim();
   if (!n) throw new Error('Chọn nhân sự');
-  const ok = await executeScalar<number>('SELECT TOP 1 1 FROM Users WHERE FullName = @N OR Username = @N', {
-    N: { type: sql.NVarChar(255), value: n },
-  });
-  if (!ok) throw new Error(`Không tìm thấy nhân sự "${n}"`);
-  return n.slice(0, 100);
-}
-
-function normalizePenalty(v: unknown): number | null {
-  if (v === undefined || v === null || v === '') return null;
-  const n = Math.round(Number(v));
-  if (!Number.isFinite(n) || n < 0) throw new Error('Số tiền phạt không hợp lệ');
-  if (n > 100_000_000) throw new Error('Số tiền phạt quá lớn');
-  return n;
+  const [u] = await executeQuery<any>(
+    'SELECT TOP 1 Username, FullName FROM Users WHERE FullName = @N OR Username = @N ORDER BY CASE WHEN FullName = @N THEN 0 ELSE 1 END',
+    { N: { type: sql.NVarChar(255), value: n } }
+  );
+  if (!u) throw new Error(`Không tìm thấy nhân sự "${n}"`);
+  return String(u.FullName || u.Username).trim().slice(0, 100);
 }
 
 const fmtVnd = (n: number | null) => (n ? `${ceilMoney(n).toLocaleString('vi-VN')}đ` : '');
@@ -237,7 +317,9 @@ const fmtVnd = (n: number | null) => (n ? `${ceilMoney(n).toLocaleString('vi-VN'
 /** Người cần báo khi có thay đổi: thành viên các tổ liên quan + người làm việc + người ghi + người đã bình luận. */
 async function stakeholders(v: ProductionViolation, extraGroups: (number | null)[] = [], extraUsers: (string | null)[] = []) {
   const users = new Set<string>();
-  for (const g of new Set([v.GroupId, v.ResponsibleGroupId, ...extraGroups].filter((x): x is number => !!x))) {
+  const targets = [...v.Targets, ...v.FinalTargets];
+  for (const t of targets) if (t.user) users.add(t.user);
+  for (const g of new Set([v.GroupId, v.ResponsibleGroupId, ...targets.map((t) => t.groupId), ...extraGroups].filter((x): x is number => !!x))) {
     for (const n of await groupMemberNames(g).catch(() => [])) users.add(n);
   }
   const commenters = await executeQuery<any>(
@@ -276,7 +358,9 @@ export interface CreateViolationInput {
   taskId: number;
   content: string;
   penalty?: number | string | null;
-  /** Tổ chịu lỗi mặc định — không gửi = tổ của việc */
+  /** Tổ + / hoặc nhân sự chịu lỗi, mức phạt riêng */
+  targets?: { type: 'group' | 'user'; groupId?: number | null; user?: string | null; penalty?: number | string | null }[];
+  /** Kiểu cũ (app ≤ 2.18): 1 tổ — không gửi = tổ của việc */
   groupId?: number | null;
 }
 
@@ -286,28 +370,40 @@ export async function createViolation(input: CreateViolationInput, user: string)
   if (!content) throw new Error('Nhập nội dung vi phạm');
   const t = await getTask(Number(input.taskId));
   if (!t) throw new Error('Không tìm thấy công việc');
-  const penalty = normalizePenalty(input.penalty);
-  let groupId = Number(input.groupId) || null;
-  if (groupId) await requireGroupName(groupId);
-  else groupId = await defaultGroupOfTask(t);
-  const id = Number(
-    await executeScalar<number>(
-      `INSERT INTO ProductionViolations (TaskId, Content, Penalty, GroupId, Status, CreatedBy)
-       OUTPUT INSERTED.Id VALUES (@T, @C, @P, @G, 'open', @U)`,
-      {
-        T: { type: sql.Int, value: t.Id },
-        C: { type: sql.NVarChar(1000), value: content },
-        P: { type: sql.Decimal(18, 0), value: penalty },
-        G: { type: sql.Int, value: groupId },
-        U: { type: sql.NVarChar(100), value: user },
-      }
-    )
+  let targets: ViolationTarget[] = [];
+  let penalty: number | null;
+  if (input.targets !== undefined) {
+    targets = await checkTargets(input.targets);
+    penalty = totalPenalty(targets);
+  } else {
+    penalty = normalizePenalty(input.penalty);
+    const groupId = Number(input.groupId) || (await defaultGroupOfTask(t));
+    if (groupId) targets = [{ type: 'group', groupId, groupName: await requireGroupName(groupId), user: null, penalty }];
+  }
+  const ins = insertTargets(targets, 'initial');
+  const [row] = await executeQuery<any>(
+    `SET XACT_ABORT ON; SET NOCOUNT ON;
+     BEGIN TRAN;
+     INSERT INTO ProductionViolations (TaskId, Content, Penalty, GroupId, Status, CreatedBy) VALUES (@T, @C, @P, @G, 'open', @U);
+     DECLARE @V INT = SCOPE_IDENTITY();
+     ${ins.text}
+     COMMIT;
+     SELECT @V AS Id;`,
+    {
+      ...ins.params,
+      T: { type: sql.Int, value: t.Id },
+      C: { type: sql.NVarChar(1000), value: content },
+      P: { type: sql.Decimal(18, 0), value: penalty },
+      G: { type: sql.Int, value: targets.find((x) => x.type === 'group')?.groupId ?? null },
+      U: { type: sql.NVarChar(100), value: user },
+    }
   );
+  const id = Number(row.Id);
   const v = (await getViolation(id))!;
-  const who = v.GroupName ? `tổ ${v.GroupName}` : 'chưa gắn tổ';
-  await logTaskEvent(t.Id, user, `ghi vi phạm (${who}${penalty ? ', phạt ' + fmtVnd(penalty) : ''}): ${content}`);
+  const who = targets.length ? targetsText(targets) : 'chưa gắn tổ';
+  await logTaskEvent(t.Id, user, `ghi vi phạm cho ${who}: ${content}`);
   await logAudit(user, user, 'CREATE', 'ProductionViolations', String(id), `Vi phạm việc ${t.Code} — ${who}: ${content}`);
-  await notify(v, user, `Vi phạm: ${t.Title}`, `${v.GroupName ? 'Tổ ' + v.GroupName + ' · ' : ''}${content}`);
+  await notify(v, user, `Vi phạm: ${t.Title}`, `${targets.length ? targetsLabel(targets) + ' · ' : ''}${content}`);
   return v;
 }
 
@@ -365,7 +461,10 @@ export async function addViolationComment(id: number, body: string, suggest: Vio
 }
 
 export interface ResolveViolationInput {
-  type: 'group' | 'user';
+  /** Các tổ / nhân sự chịu trách nhiệm, mức phạt riêng */
+  targets?: CreateViolationInput['targets'];
+  /** Kiểu cũ (app ≤ 2.18): 1 tổ HOẶC 1 người */
+  type?: 'group' | 'user';
   groupId?: number | null;
   user?: string | null;
   penalty?: number | string | null;
@@ -379,40 +478,49 @@ export async function resolveViolation(id: number, input: ResolveViolationInput,
   if (!v) throw new Error('Không tìm thấy vi phạm');
   if (v.Status === 'final') throw new Error('Vi phạm đã chốt');
   if (v.Status === 'cancelled') throw new Error('Vi phạm đã huỷ');
-  let groupId: number | null = null;
-  let who = '';
-  let respUser: string | null = null;
-  if (input.type === 'user') {
-    respUser = await requireUserName(String(input.user || ''));
-    who = respUser;
-  } else {
-    groupId = Number(input.groupId) || null;
-    if (!groupId) throw new Error('Chọn tổ chịu trách nhiệm');
-    who = 'tổ ' + (await requireGroupName(groupId));
+  let targets: ViolationTarget[];
+  if (input.targets !== undefined) targets = await checkTargets(input.targets);
+  else {
+    if (input.type === 'user' && !String(input.user || '').trim()) throw new Error('Chọn nhân sự');
+    if (input.type !== 'user' && !Number(input.groupId)) throw new Error('Chọn tổ chịu trách nhiệm');
+    const p = input.penalty === undefined ? v.Penalty : input.penalty;
+    targets = await checkTargets([{ type: input.type === 'user' ? 'user' : 'group', groupId: input.groupId, user: input.user, penalty: p }]);
   }
-  const penalty = input.penalty === undefined ? v.Penalty : normalizePenalty(input.penalty);
+  const penalty = totalPenalty(targets);
+  const who = targetsText(targets);
+  const first = targets[0];
   const note = String(input.note || '').trim().slice(0, 1000) || null;
-  const n = await executeNonQuery(
-    `UPDATE ProductionViolations SET Status = 'final', ResponsibleType = @RT, ResponsibleGroupId = @RG, ResponsibleUser = @RU,
+  const ins = insertTargets(targets, 'final');
+  const [row] = await executeQuery<any>(
+    `SET XACT_ABORT ON; SET NOCOUNT ON;
+     BEGIN TRAN;
+     UPDATE ProductionViolations SET Status = 'final', ResponsibleType = @RT, ResponsibleGroupId = @RG, ResponsibleUser = @RU,
        Penalty = @P, ResolveNote = @N, ResolvedBy = @U, ResolvedAt = SYSUTCDATETIME(), UpdatedAt = SYSUTCDATETIME()
-     WHERE Id = @Id AND Status IN ('open','disputed')`,
+     WHERE Id = @V AND Status IN ('open','disputed');
+     IF @@ROWCOUNT = 0 BEGIN ROLLBACK; SELECT 0 AS Ok; END
+     ELSE BEGIN
+       DELETE FROM ProductionViolationTargets WHERE ViolationId = @V AND Phase = 'final';
+       ${ins.text}
+       COMMIT; SELECT 1 AS Ok;
+     END`,
     {
-      Id: { type: sql.Int, value: id },
-      RT: { type: sql.VarChar(10), value: input.type === 'user' ? 'user' : 'group' },
-      RG: { type: sql.Int, value: groupId },
-      RU: { type: sql.NVarChar(100), value: respUser },
+      ...ins.params,
+      V: { type: sql.Int, value: id },
+      RT: { type: sql.VarChar(10), value: first.type },
+      RG: { type: sql.Int, value: first.groupId },
+      RU: { type: sql.NVarChar(100), value: first.user },
       P: { type: sql.Decimal(18, 0), value: penalty },
       N: { type: sql.NVarChar(1000), value: note },
       U: { type: sql.NVarChar(100), value: user },
     }
   );
-  if (!n) throw new Error('Vi phạm vừa được người khác xử lý — tải lại');
-  const text = `Chốt lỗi: ${who}${penalty ? ' · phạt ' + fmtVnd(penalty) : ''}${note ? ' · ' + note : ''}`;
+  if (!row?.Ok) throw new Error('Vi phạm vừa được người khác xử lý — tải lại');
+  const text = `Chốt lỗi: ${who}${targets.length > 1 && penalty ? ' · tổng phạt ' + fmtVnd(penalty) : ''}${note ? ' · ' + note : ''}`;
   await addSystemComment(id, user, text);
-  await logTaskEvent(v.TaskId, user, `chốt vi phạm "${v.Content.slice(0, 80)}" → ${who}${penalty ? ' (phạt ' + fmtVnd(penalty) + ')' : ''}`);
+  await logTaskEvent(v.TaskId, user, `chốt vi phạm "${v.Content.slice(0, 80)}" → ${who}`);
   await logAudit(user, user, 'UPDATE', 'ProductionViolations', String(id), `${text} (việc ${v.TaskCode})`);
   const updated = (await getViolation(id))!;
-  await notify(updated, user, `Đã chốt vi phạm: ${v.TaskTitle}`, text, [groupId], [respUser]);
+  await notify(updated, user, `Đã chốt vi phạm: ${v.TaskTitle}`, text);
   return updated;
 }
 
@@ -426,7 +534,8 @@ export async function changeViolationStatus(id: number, action: 'reopen' | 'canc
     if (v.Status !== 'final' && v.Status !== 'cancelled') throw new Error('Vi phạm đang mở');
     await executeNonQuery(
       `UPDATE ProductionViolations SET Status = 'disputed', ResponsibleType = NULL, ResponsibleGroupId = NULL, ResponsibleUser = NULL,
-         ResolveNote = NULL, ResolvedBy = NULL, ResolvedAt = NULL, UpdatedAt = SYSUTCDATETIME() WHERE Id = @Id`,
+         ResolveNote = NULL, ResolvedBy = NULL, ResolvedAt = NULL, UpdatedAt = SYSUTCDATETIME() WHERE Id = @Id;
+       DELETE FROM ProductionViolationTargets WHERE ViolationId = @Id AND Phase = 'final';`,
       { Id: { type: sql.Int, value: id } }
     );
     await addSystemComment(id, user, `Mở lại để phản ánh tiếp${why ? ': ' + why : ''}`);

@@ -895,6 +895,9 @@ export async function renameEmployeeAccount(
     const N = { O: { type: sql.NVarChar(100), value: oldName }, N: { type: sql.NVarChar(100), value: newName } };
     const updates = [
       `UPDATE ProductionTasks SET AssignedTo = @N WHERE AssignedTo = @O AND Status NOT IN ('cancelled')`,
+      `UPDATE ProductionTaskHelpers SET UserName = @N WHERE UserName = @O`,
+      `UPDATE ProductionViolationTargets SET UserName = @N WHERE UserName = @O`,
+      `UPDATE ProductionViolations SET ResponsibleUser = @N WHERE ResponsibleUser = @O`,
       `UPDATE ChatThreads SET AssignedTo = @N WHERE AssignedTo = @O`,
       `UPDATE ChatPushSubscriptions SET UserName = @N WHERE UserName = @O`,
       `UPDATE ProductionPushDevices SET UserName = @N WHERE UserName = @O`,

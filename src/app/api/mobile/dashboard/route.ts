@@ -122,8 +122,8 @@ async function chatSummary(req: NextRequest, me: string) {
 
 async function taskSummary(me: string) {
   await ensureTaskSchema();
-  // "Của tôi" giống listTasks({assignedTo}): giao cho tôi | chưa giao ai | giao nhóm có tôi (chưa có người cụ thể)
-  const mineSql = `(t.AssignedTo = @A OR (t.AssignedTo IS NULL AND (t.AssignedGroupId IS NULL OR t.AssignedGroupId IN (
+  // "Của tôi" giống listTasks({assignedTo}): giao cho tôi | tôi hỗ trợ | chưa giao ai | giao nhóm có tôi (chưa có người cụ thể)
+  const mineSql = `(t.AssignedTo = @A OR EXISTS (SELECT 1 FROM ProductionTaskHelpers h WHERE h.TaskId = t.Id AND h.UserName = @A) OR (t.AssignedTo IS NULL AND (t.AssignedGroupId IS NULL OR t.AssignedGroupId IN (
       SELECT m.GroupId FROM ProductionGroupMembers m JOIN Users u ON u.Id = m.UserId WHERE u.Username = @A OR u.FullName = @A))))`;
   const P = { A: { type: sql.NVarChar(100), value: me } };
   const todayVn = `CAST(DATEADD(HOUR, 7, SYSUTCDATETIME()) AS DATE)`;
