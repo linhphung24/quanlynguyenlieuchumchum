@@ -101,14 +101,16 @@ async function nextOrderCode() {
 
 let orderColumnsReady: Promise<void> | null = null;
 /** Cột CakeMessage / Accessories thêm sau — tự tạo nếu DB chưa có. */
-function ensureOrderColumns(): Promise<void> {
+export function ensureOrderColumns(): Promise<void> {
   if (!orderColumnsReady) {
     orderColumnsReady = executeNonQuery(`
       IF COL_LENGTH('ChatOrders', 'CakeMessage') IS NULL ALTER TABLE ChatOrders ADD CakeMessage NVARCHAR(1000) NULL;
       IF COL_LENGTH('ChatOrders', 'Accessories') IS NULL ALTER TABLE ChatOrders ADD Accessories NVARCHAR(2000) NULL;
       IF COL_LENGTH('ChatOrders', 'WorkflowId') IS NULL ALTER TABLE ChatOrders ADD WorkflowId INT NULL;
       IF COL_LENGTH('ChatOrders', 'GiftRecipient') IS NULL
-        ALTER TABLE ChatOrders ADD GiftRecipient NVARCHAR(255) NULL, GiftPhone NVARCHAR(20) NULL, GiftNote NVARCHAR(500) NULL;`)
+        ALTER TABLE ChatOrders ADD GiftRecipient NVARCHAR(255) NULL, GiftPhone NVARCHAR(20) NULL, GiftNote NVARCHAR(500) NULL;
+      IF COL_LENGTH('ChatOrders', 'InvoiceSentAt') IS NULL
+        ALTER TABLE ChatOrders ADD InvoiceSentAt DATETIME2 NULL, InvoiceSentBy NVARCHAR(100) NULL;`)
       .then(() => undefined)
       .catch((err) => {
         orderColumnsReady = null;

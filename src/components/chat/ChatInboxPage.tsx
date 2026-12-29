@@ -17,6 +17,8 @@ import {
 } from './chatClient';
 import CustomerPanel from './CustomerPanel';
 import ChatOrderModal, { OrderPrefill } from './ChatOrderModal';
+import OrderInvoiceModal from './OrderInvoiceModal';
+import ThreadOrdersBar from './ThreadOrdersBar';
 import PushSettingsPopover from './PushSettingsPopover';
 import { Badge, btnIcon, btnPrimary, btnSecondary, Icon, SearchInput, Spinner } from '@/components/shared/ui';
 
@@ -143,6 +145,8 @@ export default function ChatInboxPage() {
   const [aiFeatures, setAiFeatures] = useState({ chatSuggest: false, chatOrder: false });
   const [aiBusy, setAiBusy] = useState(false);
   const [panelKey, setPanelKey] = useState(0);
+  /** Đơn đang xem trước hóa đơn để gửi, gắn với đúng hội thoại lúc bấm */
+  const [invoice, setInvoice] = useState<{ threadId: number; orderId: number } | null>(null);
   const [quick, setQuick] = useState<string[]>(DEFAULT_QUICK);
   const [showQuick, setShowQuick] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -401,6 +405,8 @@ export default function ChatInboxPage() {
         if (ev.threadId === selectedRef.current) refreshThreadInfo();
       } else if (ev.type === 'account') {
         loadAccounts();
+      } else if (ev.type === 'order') {
+        setPanelKey((k) => k + 1); // đơn đổi trạng thái / tiền vừa về
       }
     },
     () => {
@@ -468,6 +474,7 @@ export default function ChatInboxPage() {
     });
     setPanelSheet(false);
     setMenuOpen(false);
+    setInvoice(null);
   }, [selectedId]);
 
   // ── Gửi tin ──
@@ -859,6 +866,10 @@ export default function ChatInboxPage() {
               </div>
             )}
 
+            {selected?.AccountActive !== false && (
+              <ThreadOrdersBar threadId={selectedId} refreshKey={panelKey} onSendInvoice={(orderId) => setInvoice({ threadId: selectedId, orderId })} />
+            )}
+
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 md:px-5 py-3 overscroll-contain">
               {hasMore && (
                 <div className="flex justify-center mb-2">
@@ -1128,6 +1139,7 @@ export default function ChatInboxPage() {
             customerId={threadInfo?.CustomerId ?? null}
             threadId={selectedId}
             refreshKey={panelKey}
+            onSendInvoice={selected?.AccountActive === false ? undefined : (orderId) => setInvoice({ threadId: selectedId, orderId })}
             onLinked={() => {
               refreshThreadInfo();
               scheduleReload();
@@ -1147,6 +1159,24 @@ export default function ChatInboxPage() {
             <div className="px-4 pb-4 text-xs text-slate-500">Tin cuối: {fmtDateTime(threadInfo.LastMessageAt)}</div>
           )}
         </aside>
+      )}
+
+      {invoice && (
+        <OrderInvoiceModal
+          key={`${invoice.threadId}-${invoice.orderId}`}
+          threadId={invoice.threadId}
+          orderId={invoice.orderId}
+          recipient={`${headerName} qua ${CHANNEL_META[headerChannel].short}`}
+          isGroup={isGroupThread}
+          onClose={() => setInvoice(null)}
+          onSent={() => {
+            setInvoice(null);
+            setPanelSheet(false);
+            setPanelKey((k) => k + 1);
+            if (selectedId) fetchNewMessages(selectedId);
+            scheduleReload();
+          }}
+        />
       )}
 
       {orderPrefill && (

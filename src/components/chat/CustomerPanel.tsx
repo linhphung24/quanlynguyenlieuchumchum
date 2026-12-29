@@ -22,9 +22,11 @@ interface Props {
   onOpenThread?: (threadId: number) => void;
   /** Hộp thư: hội thoại đang mở → hiện đơn khách đặt khớp SĐT */
   threadId?: number | null;
+  /** Hộp thư: gửi hóa đơn + QR của 1 đơn vào hội thoại đang mở */
+  onSendInvoice?: (orderId: number) => void;
 }
 
-export default function CustomerPanel({ contactId, contactName, contactPhone, customerId, onLinked, onCreateOrder, refreshKey, onOpenThread, threadId }: Props) {
+export default function CustomerPanel({ contactId, contactName, contactPhone, customerId, onLinked, onCreateOrder, refreshKey, onOpenThread, threadId, onSendInvoice }: Props) {
   const { toast } = useApp();
   const api = useChatApi();
   const [data, setData] = useState<any>(null);
@@ -160,7 +162,7 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
         <button onClick={() => onCreateOrder(null)} className={`${btnSecondary} w-full`}>
           Tạo đơn không tích điểm
         </button>
-        {threadId ? <PhoneOrdersSection threadId={threadId} refreshKey={refreshKey} /> : null}
+        {threadId ? <PhoneOrdersSection threadId={threadId} refreshKey={refreshKey} onSendInvoice={onSendInvoice} /> : null}
       </div>
     );
   }
@@ -320,7 +322,7 @@ export default function CustomerPanel({ contactId, contactName, contactPhone, cu
       )}
 
       {threadId ? (
-        <PhoneOrdersSection threadId={threadId} refreshKey={refreshKey} />
+        <PhoneOrdersSection threadId={threadId} refreshKey={refreshKey} onSendInvoice={onSendInvoice} />
       ) : (
       <div>
         <div className="text-sm font-extrabold text-[#1a0f07] mb-1.5">Lịch sử đặt hàng</div>
