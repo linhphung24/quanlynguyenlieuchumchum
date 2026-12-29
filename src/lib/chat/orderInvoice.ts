@@ -73,7 +73,7 @@ export async function getOrderInvoice(threadId: number, orderId: number): Promis
   let noQrReason: string | null = null;
   if (paid) noQrReason = o.Status === 'done' ? 'Đơn đã hoàn thành nên hóa đơn không kèm QR.' : 'Khách đã trả đủ nên hóa đơn không kèm QR.';
   else if (due <= 0) noQrReason = 'Đơn chưa có số tiền nên hóa đơn không kèm QR.';
-  else if (!bank) noQrReason = 'Chưa có tài khoản nhận tiền. Thêm ở Bán hàng → Cấu hình Ngân hàng QR để hóa đơn có QR.';
+  else if (!bank) noQrReason = 'Chưa có số tài khoản thật của tiệm. Nhập ở Bán hàng → Cấu hình Ngân hàng QR để hóa đơn có QR.';
   else {
     const content = transferContent(o.OrderCode);
     const payload = vietQrPayload({ bin: bank.bin, account: bank.accountNumber, amount: ceilMoney(due), content });
