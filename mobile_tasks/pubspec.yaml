@@ -1,7 +1,7 @@
 name: chumchum_bep
 description: App Chum Chum Bakery — chat khách hàng, giao việc bếp, bán hàng.
 publish_to: 'none'
-version: 2.18.0+37
+version: 2.19.0+38
 
 environment:
   sdk: ^3.13.2
