@@ -1422,9 +1422,9 @@
     "semantic_hash": ""
   },
   "src/lib/db.ts": {
-    "mtime": 1793844548.9608886,
-    "seen": 1794793255.727389,
-    "ast_hash": "6e7d75af619458c0067ba9e4adb5fda8",
+    "mtime": 1798734221.5152307,
+    "seen": 1798734325.710893,
+    "ast_hash": "a7df7392a106e6725757764e3f0cfac5",
     "semantic_hash": ""
   },
   "src/lib/excelReport.ts": {
@@ -5376,9 +5376,9 @@
     "semantic_hash": ""
   },
   "src/lib/services/fifoBatchService.ts": {
-    "mtime": 1798733462.3506713,
-    "seen": 1798733548.4470694,
-    "ast_hash": "afa5d0d8d8716ea508735d6e2734b295",
+    "mtime": 1798733555.4652436,
+    "seen": 1798734325.7415652,
+    "ast_hash": "478a8440cdb1ebffb00c2eef3f934864",
     "semantic_hash": ""
   },
   "src/lib/services/inventoryReportService.ts": {
@@ -5874,9 +5874,21 @@
     "semantic_hash": ""
   },
   "tests/support/register.mjs": {
-    "mtime": 1798732139.6643686,
-    "seen": 1798732247.3281722,
-    "ast_hash": "1fd45392dbecfa8b5bce4c88b6bd6ce5",
+    "mtime": 1798734209.4564772,
+    "seen": 1798734325.755275,
+    "ast_hash": "e3f6206e182f5f189b40ace350c57aa6",
+    "semantic_hash": ""
+  },
+  "tests/db.test.mjs": {
+    "mtime": 1798734209.5062132,
+    "seen": 1798734325.7537653,
+    "ast_hash": "2789b5a86941765b89a5e994cf4a4111",
+    "semantic_hash": ""
+  },
+  "tests/support/mssql.mjs": {
+    "mtime": 1798734209.2962847,
+    "seen": 1798734325.755275,
+    "ast_hash": "db98413345ff770c23118414301d73d6",
     "semantic_hash": ""
   },
   "desktop/pos/package-lock.json": {
