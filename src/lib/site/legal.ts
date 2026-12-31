@@ -1,5 +1,5 @@
 import { getCompanyInfo } from '@/lib/services/companyInfoService';
-import { getShopSettings, type ShopSettings } from '@/lib/shop/settings';
+import { getShopSettings, preorderRules, type ShopSettings } from '@/lib/shop/settings';
 import { listStores } from '@/lib/stores';
 import { getBankAccount } from '@/lib/shop/payment';
 import { getAiSettings } from '@/lib/ai/settings';
@@ -57,6 +57,8 @@ export interface PolicyFacts {
   openTime: string;
   closeTime: string;
   cakeEnabled: boolean;
+  /** Đang nhận đặt trước món hết hàng; null = không nhận */
+  preorder: { cutoff: string; from: string; maxDays: number } | null;
   /** Trợ lý AI đang đọc hội thoại chat để soạn nháp cho nhân viên → phải nêu trong Chính sách bảo mật */
   aiChat: boolean;
 }
@@ -77,6 +79,7 @@ export async function getPolicyFacts(): Promise<{ legal: LegalInfo; facts: Polic
       openTime: s.openTime,
       closeTime: s.closeTime,
       cakeEnabled: s.cakeEnabled,
+      preorder: preorderRules(s).enabled ? { cutoff: s.preorderCutoff, from: s.preorderFrom, maxDays: s.preorderMaxDays } : null,
       // Không đọc được cấu hình → vẫn nêu (thà nói thừa còn hơn thiếu)
       aiChat: !ai || (ai.enabled && (ai.chatSuggest || ai.chatOrder)),
     },

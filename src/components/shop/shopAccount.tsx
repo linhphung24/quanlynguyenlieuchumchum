@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { SERIF, SIcon, useShopBase } from './shopCommon';
-import { ShopLogo } from './ShopLogo';
+import { SIcon, TITLE, btnDark, btnLine, shopInputCls, useShopBase } from './shopCommon';
 import ConsentBox from './ConsentBox';
 import { CONSENT_REQUIRED } from '@/lib/shop/consent';
 
@@ -42,36 +41,6 @@ export function useShopAccount() {
     setAccount(null);
   }, []);
   return { account, ready, setAccount, refresh, logout };
-}
-
-export const shopInputCls =
-  'w-full h-12 px-4 rounded-xl bg-white border border-[#ece4d8] text-[16px] sm:text-sm placeholder-[#b5a79a] focus:outline-none focus:border-[#c8773a] transition-colors';
-
-/** Header dùng chung các trang khách mới (đặt bánh theo mẫu, tài khoản) */
-export function ShopTopBar({ shopName, account, active }: { shopName: string; account: ShopAccountInfo | null; active?: 'cakes' | 'account' }) {
-  const base = useShopBase();
-  const link = (on: boolean) => `h-10 px-3 sm:px-4 flex items-center gap-2 rounded-full text-sm ${on ? 'bg-[#f3ebdf] text-[#1a0f07] font-medium' : 'text-[#5c4a3a] hover:bg-[#f3ebdf]'}`;
-  return (
-    <header className="sticky top-0 z-30 bg-[#fbf8f3]/85 backdrop-blur border-b border-[#ece4d8]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-        <a href={base || '/'} aria-label={shopName} className="block">
-          <ShopLogo name={shopName} />
-        </a>
-        <nav className="flex items-center gap-1">
-          <a href={base || '/'} className={link(false) + ' hidden sm:flex'}>
-            <SIcon name="bag" size={17} /> Bánh có sẵn
-          </a>
-          <a href={`${base}/dat-banh`} className={link(active === 'cakes')} aria-label="Đặt bánh theo mẫu">
-            <SIcon name="cake" size={17} /> <span className="hidden sm:inline">Đặt bánh theo mẫu</span>
-          </a>
-          <a href={`${base}/tai-khoan`} className={link(active === 'account')} aria-label="Tài khoản">
-            <SIcon name="user" size={17} />
-            <span className="hidden sm:inline max-w-[9rem] truncate">{account ? account.fullName.split(' ').slice(-1)[0] : 'Đăng nhập'}</span>
-          </a>
-        </nav>
-      </div>
-    </header>
-  );
 }
 
 async function postAccount(body: Record<string, unknown>) {
@@ -143,12 +112,12 @@ export function OtpField({
           type="button"
           onClick={send}
           disabled={sending || wait > 0}
-          className="shrink-0 h-12 px-4 rounded-xl border border-[#1a0f07] text-sm font-medium hover:bg-[#f3ebdf] disabled:opacity-50 disabled:border-[#ece4d8]"
+          className={`${btnLine} shrink-0 !px-4 !text-sm`}
         >
           {sending ? 'Đang gửi...' : wait > 0 ? `Gửi lại (${wait}s)` : sentTo ? 'Gửi lại mã' : 'Gửi mã qua Zalo'}
         </button>
       </div>
-      <p className="text-xs text-[#8a7a6b] leading-relaxed">
+      <p className="text-sm text-shop-mut leading-relaxed">
         {sentTo
           ? `Đã gửi mã 6 số qua Zalo tới ${sentTo} (tin nhắn từ Chum Chum Bakery, có thể nằm trong mục "Tin nhắn từ người lạ"). Mã có hiệu lực 5 phút.`
           : 'Mã 6 số được gửi qua Zalo của số điện thoại này để xác minh đúng là số của bạn.'}
@@ -185,17 +154,17 @@ export function VerifyPhonePanel({ account, onDone, intro }: { account: ShopAcco
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="flex items-start gap-3">
-        <span className="w-10 h-10 shrink-0 rounded-full bg-[#f3ebdf] flex items-center justify-center text-[#c8773a]">
+        <span className="w-10 h-10 shrink-0 rounded-full bg-shop-tag flex items-center justify-center text-shop-choc">
           <SIcon name="lock" size={18} />
         </span>
-        <p className="text-sm text-[#5c4a3a] leading-relaxed">
+        <p className="text-sm text-shop-mut leading-relaxed">
           {intro || 'Xác minh số điện thoại để đặt bánh và xem đầy đủ lịch sử mua hàng.'} Mã sẽ gửi qua Zalo tới{' '}
-          <b className="text-[#1a0f07]">{account.phone}</b>.
+          <b className="text-shop-choc">{account.phone}</b>.
         </p>
       </div>
       <OtpField purpose="verify" getPhone={() => account.phone} value={otp} onChange={setOtp} onError={setError} />
-      {error && <p className="text-sm text-[#b4483a]">{error}</p>}
-      <button type="submit" disabled={sending} className="w-full h-12 rounded-full bg-[#1a0f07] text-white text-sm font-semibold hover:bg-[#3d2a1c] disabled:opacity-50">
+      {error && <p className="text-sm text-shop-err font-semibold">{error}</p>}
+      <button type="submit" disabled={sending} className={`${btnDark} w-full`}>
         {sending ? 'Đang xác minh...' : 'Xác minh'}
       </button>
     </form>
@@ -305,7 +274,7 @@ export function AuthPanel({ onDone, intro, initialMode = 'login' }: { onDone: (a
         maxLength={100}
       />
       {toggle && (
-        <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#8a7a6b] hover:text-[#1a0f07]">
+        <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-1 top-1/2 h-11 px-3 -translate-y-1/2 text-sm font-semibold text-shop-mut hover:text-shop-choc">
           {showPw ? 'Ẩn' : 'Hiện'}
         </button>
       )}
@@ -316,27 +285,27 @@ export function AuthPanel({ onDone, intro, initialMode = 'login' }: { onDone: (a
     <form onSubmit={submit} className="space-y-4">
       {mode === 'reset' ? (
         <div className="flex items-center justify-between">
-          <h3 className={`${SERIF} text-lg font-semibold`}>Đặt lại mật khẩu</h3>
-          <button type="button" onClick={() => switchMode('login')} className="text-sm text-[#5c4a3a] hover:text-[#1a0f07]">
+          <h3 className={`${TITLE} text-2xl`}>Đặt lại mật khẩu</h3>
+          <button type="button" onClick={() => switchMode('login')} className="text-sm text-shop-mut hover:text-shop-choc">
             Quay lại đăng nhập
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 p-1 rounded-full bg-[#f3ebdf] text-sm">
+        <div className="grid grid-cols-2 p-1 rounded-md bg-shop-tag text-sm">
           {(['login', 'register'] as const).map((m) => (
             <button
               key={m}
               type="button"
               onClick={() => switchMode(m)}
-              className={`h-10 rounded-full transition-colors ${mode === m ? 'bg-white font-semibold shadow-sm' : 'text-[#5c4a3a]'}`}
+              className={`h-11 rounded-md transition-colors ${mode === m ? 'bg-shop-choc font-semibold text-white' : 'text-shop-mut'}`}
             >
               {m === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
             </button>
           ))}
         </div>
       )}
-      {intro && mode !== 'reset' && <p className="text-sm text-[#5c4a3a] leading-relaxed">{intro}</p>}
-      {mode === 'reset' && <p className="text-sm text-[#5c4a3a] leading-relaxed">Nhận mã qua Zalo của số điện thoại đã đăng ký rồi đặt mật khẩu mới.</p>}
+      {intro && mode !== 'reset' && <p className="text-sm text-shop-mut leading-relaxed">{intro}</p>}
+      {mode === 'reset' && <p className="text-sm text-shop-mut leading-relaxed">Nhận mã qua Zalo của số điện thoại đã đăng ký rồi đặt mật khẩu mới.</p>}
       {mode === 'register' && (
         <input className={shopInputCls} placeholder="Họ và tên" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={100} />
       )}
@@ -360,19 +329,19 @@ export function AuthPanel({ onDone, intro, initialMode = 'login' }: { onDone: (a
       )}
       <input className="hidden" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} name="website" aria-hidden />
       {mode === 'register' && <ConsentBox kind="account" base={base} checked={agree} onChange={setAgree} />}
-      {error && <p className="text-sm text-[#b4483a]">{error}</p>}
-      <button type="submit" disabled={sending} className="w-full h-12 rounded-full bg-[#1a0f07] text-white text-sm font-semibold hover:bg-[#3d2a1c] disabled:opacity-50">
+      {error && <p className="text-sm text-shop-err font-semibold">{error}</p>}
+      <button type="submit" disabled={sending} className={`${btnDark} w-full`}>
         {sending ? 'Đang xử lý...' : mode === 'login' ? 'Đăng nhập' : mode === 'register' ? 'Tạo tài khoản' : 'Đặt mật khẩu mới'}
       </button>
       {mode === 'login' ? (
-        <p className="text-xs text-[#8a7a6b]">
-          <button type="button" onClick={() => switchMode('reset')} className="underline underline-offset-2 hover:text-[#1a0f07]">
+        <p className="text-sm text-shop-mut">
+          <button type="button" onClick={() => switchMode('reset')} className="underline underline-offset-2 hover:text-shop-choc">
             Quên mật khẩu?
           </button>{' '}
           Đặt lại bằng mã gửi qua Zalo.
         </p>
       ) : mode === 'register' ? (
-        <p className="text-xs text-[#8a7a6b] leading-relaxed">
+        <p className="text-sm text-shop-mut leading-relaxed">
           Tiệm lưu thông tin để liên hệ xác nhận đơn và lưu lịch sử mua hàng của bạn (cả đơn mua tại cửa hàng). Đơn hoàn thành được tích điểm.
         </p>
       ) : null}

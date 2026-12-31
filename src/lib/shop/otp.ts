@@ -50,7 +50,7 @@ function ensureOtpSchema(): Promise<void> {
 
 function otpKey(): Buffer {
   const s = process.env.AUTH_JWT_SECRET || '';
-  if (s.length < 32) throw new ShopError('Hệ thống xác minh chưa sẵn sàng, vui lòng gọi tiệm', 503);
+  if (s.length < 32) throw new ShopError('Hệ thống xác minh chưa sẵn sàng, vui lòng nhắn page của tiệm', 503);
   return crypto.createHmac('sha256', s).update('shop-otp/v1').digest();
 }
 
@@ -91,7 +91,7 @@ export async function sendOtp(phoneRaw: unknown, purpose: OtpPurpose, ip: string
   } catch (e) {
     console.warn('[shop-otp] không tìm được Zalo', phone, (e as Error).message);
     throw new ShopError(
-      'Không gửi được mã qua Zalo tới số này. Hãy kiểm tra số điện thoại đã dùng Zalo và đang cho phép tìm bằng số điện thoại, hoặc gọi tiệm để được hỗ trợ.',
+      'Không gửi được mã qua Zalo tới số này. Hãy kiểm tra số điện thoại đã dùng Zalo và đang cho phép tìm bằng số điện thoại, hoặc nhắn page của tiệm để được hỗ trợ.',
       422
     );
   }
@@ -127,7 +127,7 @@ export async function sendOtp(phoneRaw: unknown, purpose: OtpPurpose, ip: string
       }
     ).catch(() => {});
     console.error('[shop-otp] gửi Zalo lỗi', phone, e);
-    throw new ShopError('Chưa gửi được mã qua Zalo, vui lòng thử lại sau ít phút hoặc gọi tiệm', 502);
+    throw new ShopError('Chưa gửi được mã qua Zalo, vui lòng thử lại sau ít phút hoặc nhắn page của tiệm', 502);
   }
   return { resendIn: RESEND_SEC, via: target.accountName };
 }

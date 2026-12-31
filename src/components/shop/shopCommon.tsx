@@ -1,7 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ceilMoney } from '@/lib/utils';
+import type { PreorderRules } from '@/lib/shop/preorder';
+import { ContactLink } from './ContactPages';
+import { TITLE } from '@/lib/shop/uiTokens';
+
+export { TITLE };
 
 /** Dùng chung cho trang khách (/shop): kiểu dữ liệu, định dạng, icon SVG đơn sắc. */
 
@@ -25,6 +30,10 @@ export interface ShopInfo {
   payMode?: 'cod' | 'both' | 'transfer';
   /** Phút giữ đơn chờ chuyển khoản (0 = không tự huỷ) */
   payTimeoutMinutes?: number;
+  /** Đặt trước món đang hết (lib/shop/preorder.ts) */
+  preorder: PreorderRules;
+  /** Đang có mẫu bánh nhận đặt ở /dat-banh */
+  hasCakeDesigns: boolean;
 }
 
 /** Trạng thái thanh toán đơn web (server: lib/shop/payment.ts → buildWebPayment) */
@@ -41,6 +50,7 @@ export interface WebPayment {
 
 export interface ShopProduct {
   id: number;
+  code: string;
   name: string;
   category: string;
   unit: string;
@@ -50,6 +60,8 @@ export interface ShopProduct {
   available: number;
   /** Bánh bán sẵn chụp từng chiếc: khách chọn đúng chiếc theo ảnh (không đặt theo số lượng) */
   units?: { id: number; photoUrl: string }[];
+  /** Đang hết vẫn đặt trước được, nhận từ hôm sau */
+  preorder?: boolean;
 }
 
 /**
@@ -66,8 +78,96 @@ export function useShopBase() {
   return base;
 }
 
-/** Font tiêu đề (Playfair Display, nạp ở app/shop/layout.tsx) */
-export const SERIF = 'font-[family-name:var(--font-shop-serif)]';
+// ───────────── Bộ giao diện "Kệ bánh": nút xanh lá CHỈ cho việc dẫn tới đặt hàng, việc khác dùng nút viền / nút nâu ─────────────
+
+const BTN =
+  'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md px-5 text-base font-bold leading-tight transition-colors disabled:cursor-not-allowed disabled:opacity-45';
+export const btnGo = `${BTN} bg-shop-leaf text-shop-choc hover:bg-[#7fd05f]`;
+export const btnLine = `${BTN} border-2 border-shop-choc text-shop-choc hover:bg-shop-tag`;
+/** Việc chính nhưng không phải đặt hàng (đăng nhập, lưu, tra cứu) */
+export const btnDark = `${BTN} bg-shop-choc text-white hover:bg-[#55280a]`;
+export const btnLineGold = `${BTN} border-2 border-shop-gold text-shop-gold hover:bg-shop-gold hover:text-shop-choc`;
+/** Nút chỉ có biểu tượng, vùng chạm 44px */
+export const btnIcon = 'grid h-11 w-11 shrink-0 place-items-center rounded-md hover:bg-shop-tag';
+export const shopInputCls =
+  'w-full h-12 px-3.5 rounded-md bg-white border-2 border-shop-line text-base text-shop-choc placeholder-[#8f7564] focus:outline-none focus:border-shop-choc transition-colors aria-[invalid=true]:border-shop-err';
+export const labelCls = 'mb-1.5 block text-[15px] font-semibold';
+/** Lựa chọn dạng ô (hình thức nhận, giờ, size...) */
+export const choiceCls = (on: boolean) =>
+  `rounded-md border-2 transition-colors ${on ? 'border-shop-choc bg-shop-choc text-white' : 'border-shop-line bg-white hover:border-shop-choc'}`;
+
+/** Ô nhập có nhãn hiện sẵn; lỗi nằm ngay dưới ô */
+export function Field({ label, error, hint, htmlFor, children }: { label: string; error?: string; hint?: React.ReactNode; htmlFor?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label htmlFor={htmlFor} className={labelCls}>
+        {label}
+      </label>
+      {children}
+      {error ? <FieldError>{error}</FieldError> : hint ? <p className="mt-1.5 text-sm text-shop-mut">{hint}</p> : null}
+    </div>
+  );
+}
+
+export function FieldError({ children }: { children: React.ReactNode }) {
+  return (
+    <p role="alert" className="mt-1.5 text-sm font-semibold text-shop-err">
+      {children}
+    </p>
+  );
+}
+
+/** Hộp thoại / ngăn kéo: Esc để đóng, khoá cuộn trang, Tab chỉ chạy bên trong, đóng xong trả con trỏ về chỗ cũ */
+export function useDialog<T extends HTMLElement>(onClose: () => void) {
+  const box = useRef<T>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    box.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return close.current();
+      if (e.key !== 'Tab' || !box.current) return;
+      const list = Array.from(box.current.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),textarea,select')).filter((x) => x.offsetParent);
+      if (!list.length) return;
+      const active = document.activeElement;
+      const inside = box.current.contains(active);
+      if (e.shiftKey && (!inside || active === list[0] || active === box.current)) {
+        e.preventDefault();
+        list[list.length - 1].focus();
+      } else if (!e.shiftKey && (!inside || active === list[list.length - 1])) {
+        e.preventDefault();
+        list[0].focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+      before?.focus?.();
+    };
+  }, []);
+  return box;
+}
+
+// ───────────── Giỏ hàng lưu trên máy khách ─────────────
+
+export const CART_KEY = 'cc_shop_cart';
+export const UNITS_KEY = 'cc_shop_units';
+export type Cart = Record<number, number>;
+
+export function readCart(key = CART_KEY): Cart {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || '{}');
+    const out: Cart = {};
+    for (const [k, q] of Object.entries(v || {})) if (Number(k) > 0 && Number(q) > 0) out[Number(k)] = Math.floor(Number(q));
+    return out;
+  } catch {
+    return {};
+  }
+}
 
 export const vnd = (n: number) => ceilMoney(Number(n) || 0).toLocaleString('vi-VN') + 'đ';
 
@@ -84,6 +184,7 @@ export const fmtVnDateTime = (iso: string | Date | null) => {
 };
 
 const PATHS: Record<string, string[]> = {
+  menu: ['M4 7h16', 'M4 12h16', 'M4 17h16'],
   bag: ['M6 7h12l-1 13H7L6 7z', 'M9 7a3 3 0 0 1 6 0'],
   plus: ['M12 5v14', 'M5 12h14'],
   minus: ['M5 12h14'],
@@ -118,7 +219,7 @@ export function SIcon({ name, size = 18, className = '' }: { name: keyof typeof 
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.7}
+      strokeWidth={name === 'plus' || name === 'minus' ? 2.6 : 1.9}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
@@ -131,15 +232,18 @@ export function SIcon({ name, size = 18, className = '' }: { name: keyof typeof 
   );
 }
 
-/** Ảnh sản phẩm; chưa có ảnh → ô màu kem với chữ cái đầu */
-export function ProductImage({ p, className = '' }: { p: Pick<ShopProduct, 'name' | 'imageUrl'>; className?: string }) {
+/** Bản thu nhỏ của ảnh tiệm tải lên (lib/chat/files.ts → readThumb); ảnh nơi khác giữ nguyên */
+export const thumb = (url: string, w: 480 | 960) => (url.startsWith('/api/chat/files/') ? `${url}${url.includes('?') ? '&' : '?'}w=${w}` : url);
+
+/** Ảnh sản phẩm; chưa có ảnh → ô màu thẻ giá với hình bánh */
+export function ProductImage({ p, w = 480, eager, className = '' }: { p: Pick<ShopProduct, 'name' | 'imageUrl'>; w?: 480 | 960; eager?: boolean; className?: string }) {
   if (p.imageUrl) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={p.imageUrl} alt={p.name} loading="lazy" className={`h-full w-full object-cover ${className}`} />;
+    return <img src={thumb(p.imageUrl, w)} alt={p.name} loading={eager ? 'eager' : 'lazy'} className={`h-full w-full object-cover ${className}`} />;
   }
   return (
-    <div className={`h-full w-full flex items-center justify-center bg-[#f3ebdf] ${className}`}>
-      <span className={`${SERIF} text-5xl text-[#c8a27c] select-none`}>{p.name.trim().charAt(0).toUpperCase()}</span>
+    <div className={`grid h-full w-full place-items-center bg-shop-tag text-shop-choc/40 ${className}`}>
+      <SIcon name="cake" size={40} />
     </div>
   );
 }
@@ -238,12 +342,12 @@ export function TransferPanel({
 
   if (pay.paid) {
     return (
-      <div className="rounded-2xl border border-[#cfe3d0] bg-[#f1f8f1] p-5 text-center">
-        <div className="mx-auto h-12 w-12 rounded-full bg-[#2f7a3b] text-white flex items-center justify-center">
+      <div className="rounded-md border-2 border-shop-leafd p-5 text-center">
+        <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-shop-leafd text-white">
           <SIcon name="check" size={24} />
         </div>
-        <p className="mt-3 font-semibold text-[#2f5d34]">Đã nhận thanh toán</p>
-        <p className="mt-1 text-sm text-[#4b6b4f]">
+        <p className="mt-3 text-lg font-bold text-shop-leafd">Đã nhận thanh toán</p>
+        <p className="mt-1 text-base">
           Tiệm đã nhận {vnd(pay.paidAmount)} chuyển khoản{pay.paidAt ? ` lúc ${fmtVnDateTime(pay.paidAt)}` : ''}.
         </p>
       </div>
@@ -252,8 +356,8 @@ export function TransferPanel({
 
   if (cancelled) {
     return (
-      <div className="rounded-2xl border border-[#ecd4cf] bg-[#fbf1ef] p-5 text-center text-sm text-[#8a3a2e]">
-        Đơn đã huỷ{pay.deadline ? ' do quá hạn chuyển khoản' : ''}. Nếu bạn đã chuyển tiền, vui lòng gọi tiệm để được hỗ trợ.
+      <div className="rounded-md border-2 border-shop-err p-5 text-center text-base text-shop-err">
+        Đơn đã huỷ{pay.deadline ? ' do quá hạn chuyển khoản' : ''}. Nếu bạn đã chuyển tiền, <ContactLink topic="snack">nhắn page của tiệm</ContactLink> để được hỗ trợ.
       </div>
     );
   }
@@ -264,27 +368,27 @@ export function TransferPanel({
   const t = pay.transfer;
 
   return (
-    <div className="rounded-2xl bg-white border border-[#ece4d8] p-5 text-left">
+    <div className="rounded-md border-2 border-shop-choc bg-white p-5 text-left">
       <div className="flex items-center justify-between gap-3">
-        <p className="font-semibold">Quét mã để chuyển khoản</p>
+        <p className="text-lg font-bold">Quét mã để chuyển khoản</p>
         {left != null && (
-          <span className={`text-xs tabular-nums ${left < 5 * 60000 ? 'text-[#b4483a]' : 'text-[#8a7a6b]'}`}>
+          <span className={`text-sm font-semibold tabular-nums ${left < 5 * 60000 ? 'text-shop-err' : 'text-shop-mut'}`}>
             Giữ đơn {String(mm).padStart(2, '0')}:{String(ss).padStart(2, '0')}
           </span>
         )}
       </div>
       {pay.paidAmount > 0 && (
-        <p className="mt-2 text-sm text-[#8a5a1a]">
+        <p className="mt-2 text-base font-semibold">
           Đã nhận {vnd(pay.paidAmount)}. Vui lòng chuyển thêm {vnd(pay.due)} với cùng nội dung.
         </p>
       )}
       {t ? (
         <>
-          <div className="mt-4 mx-auto w-full max-w-[260px] aspect-square rounded-xl border border-[#ece4d8] bg-white p-2">
+          <div className="mt-4 mx-auto w-full max-w-[260px] aspect-square bg-white">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={t.qrUrl} alt="Mã QR chuyển khoản" className="w-full h-full object-contain" />
           </div>
-          <dl className="mt-4 space-y-2 text-sm">
+          <dl className="mt-4 space-y-1 text-base">
             {[
               ['Ngân hàng', t.bankName, ''],
               ['Số tài khoản', t.accountNumber, 'stk'],
@@ -293,32 +397,32 @@ export function TransferPanel({
               ['Nội dung', t.content, 'content'],
             ].map(([label, value, key]) => (
               <div key={label} className="flex items-center justify-between gap-3">
-                <dt className="text-[#8a7a6b]">{label}</dt>
+                <dt className="text-shop-mut">{label}</dt>
                 <dd className="flex items-center gap-2 font-medium text-right">
-                  <span className={key === 'content' ? 'tracking-wide text-[#c8773a]' : ''}>{value}</span>
+                  <span className={key === 'content' ? 'font-bold tracking-wide' : ''}>{value}</span>
                   {key && (
                     <button
                       type="button"
                       onClick={() => copy(key, key === 'amount' ? String(Math.round(pay.due)) : value)}
-                      className="h-7 w-7 rounded-full border border-[#ece4d8] flex items-center justify-center text-[#5c4a3a] hover:border-[#c8a27c]"
+                      className="grid h-11 w-11 place-items-center rounded-md hover:bg-shop-tag"
                       aria-label={`Sao chép ${label}`}
                     >
-                      <SIcon name={copied === key ? 'check' : 'copy'} size={13} />
+                      <SIcon name={copied === key ? 'check' : 'copy'} size={18} />
                     </button>
                   )}
                 </dd>
               </div>
             ))}
           </dl>
-          <p className="mt-4 text-xs text-[#8a7a6b] leading-relaxed">
+          <p className="mt-4 text-sm leading-relaxed text-shop-mut">
             Giữ nguyên <b>nội dung</b> và <b>số tiền</b> để đơn tự xác nhận. Trang này tự cập nhật khi tiệm nhận được tiền (thường dưới 1 phút).
           </p>
         </>
       ) : (
-        <p className="mt-3 text-sm text-[#8a7a6b]">Tiệm sẽ gửi thông tin chuyển khoản cho bạn.</p>
+        <p className="mt-3 text-base text-shop-mut">Tiệm sẽ gửi thông tin chuyển khoản cho bạn.</p>
       )}
-      <div className="mt-4 flex items-center gap-2 text-sm text-[#5c4a3a]">
-        <span className="h-4 w-4 rounded-full border-2 border-[#c8773a] border-t-transparent animate-spin" />
+      <div className="mt-4 flex items-center gap-2 text-base">
+        <span className="h-4 w-4 rounded-full border-2 border-shop-choc border-t-transparent animate-spin motion-reduce:animate-none" />
         Đang chờ thanh toán...
       </div>
     </div>

@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { RecentOrder, SERIF, SIcon, TransferPanel, WebPayment, fmtVnDateTime, readRecentOrders, useShopBase, vnd } from './shopCommon';
-import { ShopLogo } from './ShopLogo';
+import { Field, RecentOrder, SIcon, TITLE, TransferPanel, WebPayment, btnDark, btnLine, fmtVnDateTime, readRecentOrders, shopInputCls, vnd } from './shopCommon';
+import ShopHeader from './ShopHeader';
+import { ContactLink } from './ContactPages';
 import LegalFooter from './LegalFooter';
 
 interface TrackedOrder {
@@ -31,7 +32,6 @@ export default function TrackOrder() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [recent, setRecent] = useState<RecentOrder[]>([]);
-  const base = useShopBase();
 
   const lookup = useCallback(async (c: string, p: string) => {
     if (!c.trim() || !p.trim()) {
@@ -72,55 +72,51 @@ export default function TrackOrder() {
 
   return (
     <div className="pb-16">
-      <header className="sticky top-0 z-30 bg-[#fbf8f3]/85 backdrop-blur border-b border-[#ece4d8]">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <a href={base || '/'} className="flex items-center gap-2 text-sm text-[#5c4a3a] hover:text-[#1a0f07]">
-            <SIcon name="arrowLeft" size={18} /> Cửa hàng
-          </a>
-          <a href={base || '/'} aria-label="Chum Chum Bakery" className="block">
-            <ShopLogo />
-          </a>
-        </div>
-      </header>
+      <ShopHeader active="track" />
 
       <main className="max-w-3xl mx-auto px-4 sm:px-6 pt-10">
-        <h1 className={`${SERIF} text-4xl sm:text-5xl font-semibold tracking-tight`}>Tra cứu đơn hàng</h1>
+        <h1 className={`${TITLE} text-[40px] sm:text-5xl`}>Tra cứu đơn hàng</h1>
 
         <form
-          className="mt-8 grid sm:grid-cols-[1fr_1fr_auto] gap-3"
+          className="mt-6 grid items-end sm:grid-cols-[1fr_1fr_auto] gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             lookup(code, phone);
           }}
         >
+          <Field label="Mã đơn" htmlFor="tr-code">
           <input
-            className="h-12 px-4 rounded-xl bg-white border border-[#ece4d8] text-[16px] sm:text-sm uppercase placeholder:normal-case placeholder-[#b5a79a] focus:outline-none focus:border-[#c8773a]"
-            placeholder="Mã đơn, vd DHO-261126-001"
+            id="tr-code"
+            className={`${shopInputCls} uppercase placeholder:normal-case`}
+            placeholder="Vd DHO-261126-001"
             value={code}
             onChange={(e) => setCode(e.target.value)}
           />
+          </Field>
+          <Field label="Số điện thoại đặt hàng" htmlFor="tr-phone">
           <input
-            className="h-12 px-4 rounded-xl bg-white border border-[#ece4d8] text-[16px] sm:text-sm placeholder-[#b5a79a] focus:outline-none focus:border-[#c8773a]"
-            placeholder="Số điện thoại đặt hàng"
+            id="tr-phone"
+            className={shopInputCls}
             type="tel"
             inputMode="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
           />
-          <button type="submit" disabled={loading} className="h-12 px-6 rounded-full bg-[#1a0f07] text-white text-sm font-semibold hover:bg-[#3d2a1c] disabled:opacity-50">
+          </Field>
+          <button type="submit" disabled={loading} className={btnDark}>
             {loading ? 'Đang tìm...' : 'Tra cứu'}
           </button>
         </form>
-        {error && <p className="mt-3 text-sm text-[#b4483a]">{error}</p>}
+        {error && <p className="mt-3 text-sm text-shop-err font-semibold">{error}</p>}
 
         {!order && recent.length > 0 && (
           <div className="mt-10">
-            <p className="text-sm font-semibold text-[#1a0f07] mb-3">Đơn đã đặt trên máy này</p>
-            <ul className="divide-y divide-[#ece4d8] rounded-2xl bg-white border border-[#ece4d8]">
+            <p className="text-sm font-semibold text-shop-choc mb-3">Đơn đã đặt trên máy này</p>
+            <ul className="divide-y divide-shop-line rounded-md bg-white border border-shop-line">
               {recent.map((o) => (
                 <li key={o.code}>
                   <button
-                    className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-[#fbf8f3]"
+                    className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-white"
                     onClick={() => {
                       setCode(o.code);
                       setPhone(o.phone);
@@ -129,7 +125,7 @@ export default function TrackOrder() {
                   >
                     <span>
                       <span className="block text-sm font-medium tabular-nums">{o.code}</span>
-                      <span className="block text-xs text-[#8a7a6b]">{fmtVnDateTime(o.at)}</span>
+                      <span className="block text-sm text-shop-mut">{fmtVnDateTime(o.at)}</span>
                     </span>
                     <span className="text-sm tabular-nums">{vnd(o.total)}</span>
                   </button>
@@ -143,12 +139,12 @@ export default function TrackOrder() {
           <section className="mt-10 space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-sm text-[#5c4a3a]">Đơn {order.code}</p>
-                <p className={`${SERIF} mt-1 text-3xl font-semibold ${cancelled ? 'text-[#b4483a]' : ''}`}>{order.statusText}</p>
+                <p className="text-sm text-shop-mut">Đơn {order.code}</p>
+                <p className={`${TITLE} mt-1 text-4xl ${cancelled ? 'text-shop-err font-semibold' : ''}`}>{order.statusText}</p>
               </div>
               <button
                 onClick={() => lookup(order.code, phone)}
-                className="h-10 px-4 rounded-full border border-[#ece4d8] bg-white text-sm flex items-center gap-2 hover:border-[#c8a27c]"
+                className={btnLine}
               >
                 <SIcon name="refresh" size={16} /> Cập nhật
               </button>
@@ -165,7 +161,7 @@ export default function TrackOrder() {
             )}
 
             {order.steps.length > 0 && (
-              <ol className="rounded-2xl bg-white border border-[#ece4d8] p-5 space-y-0">
+              <ol className="rounded-md bg-white border border-shop-line p-5 space-y-0">
                 <Step label="Tiệm đã nhận đơn" done last={false} />
                 {order.steps.map((s, i) => (
                   <Step key={i} label={s.label} done={s.done || done} last={i === order.steps.length - 1} />
@@ -173,44 +169,44 @@ export default function TrackOrder() {
               </ol>
             )}
 
-            <div className="rounded-2xl bg-white border border-[#ece4d8] p-5 grid sm:grid-cols-2 gap-4 text-sm">
+            <div className="rounded-md bg-white border border-shop-line p-5 grid sm:grid-cols-2 gap-4 text-sm">
               <div>
-                <p className="text-xs text-[#8a7a6b]">{order.deliveryMethod === 'delivery' ? 'Giao lúc' : 'Đến lấy lúc'}</p>
+                <p className="text-sm text-shop-mut">{order.deliveryMethod === 'delivery' ? 'Giao lúc' : 'Đến lấy lúc'}</p>
                 <p className="mt-1 font-medium">{order.deliveryAt ? fmtVnDateTime(order.deliveryAt) : 'Chưa hẹn'}</p>
               </div>
               <div>
-                <p className="text-xs text-[#8a7a6b]">{order.deliveryMethod === 'delivery' ? 'Giao đến' : 'Hình thức'}</p>
+                <p className="text-sm text-shop-mut">{order.deliveryMethod === 'delivery' ? 'Giao đến' : 'Hình thức'}</p>
                 <p className="mt-1 font-medium">{order.deliveryMethod === 'delivery' ? order.address : 'Đến lấy tại tiệm'}</p>
               </div>
             </div>
 
-            <div className="rounded-2xl bg-white border border-[#ece4d8] p-5 space-y-2 text-sm">
+            <div className="rounded-md bg-white border border-shop-line p-5 space-y-2 text-sm">
               {order.items.map((i, k) => (
                 <div key={k} className="flex justify-between gap-3">
-                  <span className="text-[#5c4a3a]">
+                  <span className="text-shop-mut">
                     {i.qty} × {i.name}
                   </span>
                   <span className="tabular-nums">{vnd(i.qty * i.price)}</span>
                 </div>
               ))}
               {order.shippingFee > 0 && (
-                <div className="flex justify-between gap-3 text-[#5c4a3a]">
+                <div className="flex justify-between gap-3 text-shop-mut">
                   <span>Phí giao hàng</span>
                   <span className="tabular-nums">{vnd(order.shippingFee)}</span>
                 </div>
               )}
               {order.discount > 0 && (
-                <div className="flex justify-between gap-3 text-[#5c4a3a]">
+                <div className="flex justify-between gap-3 text-shop-mut">
                   <span>Giảm giá</span>
                   <span className="tabular-nums">−{vnd(order.discount)}</span>
                 </div>
               )}
-              <div className="flex justify-between gap-3 pt-2 border-t border-[#ece4d8] font-semibold">
+              <div className="flex justify-between gap-3 pt-2 border-t border-shop-line font-semibold">
                 <span>Tổng cộng</span>
                 <span className="tabular-nums">{vnd(order.total)}</span>
               </div>
               {order.payment && (
-                <p className="text-xs text-[#8a7a6b]">
+                <p className="text-sm text-shop-mut">
                   {order.payment.method === 'cod'
                     ? 'Thanh toán khi nhận hàng'
                     : order.payment.paid
@@ -219,7 +215,9 @@ export default function TrackOrder() {
                 </p>
               )}
             </div>
-            <p className="text-xs text-[#8a7a6b]">Đặt lúc {fmtVnDateTime(order.createdAt)}</p>
+            <p className="text-shop-mut">
+              Đặt lúc {fmtVnDateTime(order.createdAt)}. Cần đổi đơn? <ContactLink topic="snack">Nhắn page của tiệm</ContactLink>
+            </p>
           </section>
         )}
       </main>
@@ -232,12 +230,12 @@ function Step({ label, done, last }: { label: string; done: boolean; last: boole
   return (
     <li className="flex gap-3">
       <div className="flex flex-col items-center">
-        <span className={`h-6 w-6 rounded-full flex items-center justify-center ${done ? 'bg-[#1a0f07] text-white' : 'border-2 border-[#ece4d8] bg-white'}`}>
+        <span className={`h-6 w-6 rounded-full flex items-center justify-center ${done ? 'bg-shop-choc text-white' : 'border-2 border-shop-line bg-white'}`}>
           {done && <SIcon name="check" size={14} />}
         </span>
-        {!last && <span className={`w-px flex-1 min-h-[1.25rem] ${done ? 'bg-[#1a0f07]' : 'bg-[#ece4d8]'}`} />}
+        {!last && <span className={`w-px flex-1 min-h-[1.25rem] ${done ? 'bg-shop-choc' : 'bg-[#ece4d8]'}`} />}
       </div>
-      <p className={`pb-4 text-sm ${done ? 'font-medium' : 'text-[#7a6a5b]'}`}>{label}</p>
+      <p className={`pb-4 text-sm ${done ? 'font-medium' : 'text-shop-mut'}`}>{label}</p>
     </li>
   );
 }

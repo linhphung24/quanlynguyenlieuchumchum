@@ -28,12 +28,12 @@ export default function LegalFooter({ note }: { note?: React.ReactNode }) {
   const l = data?.legal;
 
   return (
-    <footer className="mx-auto mt-20 max-w-6xl border-t border-[#ece4d8] px-4 pb-28 pt-8 text-xs leading-relaxed text-[#8a7a6b] sm:px-6 sm:pb-10">
+    <footer className="mx-auto mt-20 max-w-[1240px] border-t border-shop-line px-4 pb-28 pt-8 text-sm leading-relaxed text-shop-mut sm:px-6 sm:pb-10">
       <div className="flex flex-col gap-6 md:flex-row md:justify-between">
         <div className="space-y-1">
           {l && (
             <>
-              <div className="text-sm font-semibold uppercase text-[#1a0f07]">{l.companyName}</div>
+              <div className="text-sm font-semibold uppercase text-shop-choc">{l.companyName}</div>
               {l.taxCode && (
                 <div>
                   Mã số doanh nghiệp: {l.taxCode}
@@ -64,7 +64,7 @@ export default function LegalFooter({ note }: { note?: React.ReactNode }) {
           {data?.policies && (
             <div className="flex flex-wrap gap-x-4 gap-y-1 pt-2">
               {data.policies.map((p) => (
-                <a key={p.slug} href={`${base}/chinh-sach/${p.slug}`} className="text-[#5c4a3a] underline-offset-2 hover:underline">
+                <a key={p.slug} href={`${base}/chinh-sach/${p.slug}`} className="text-shop-mut underline-offset-2 hover:underline">
                   {p.title}
                 </a>
               ))}

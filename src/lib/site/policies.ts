@@ -43,6 +43,9 @@ export const POLICY_LINKS: { slug: string; title: string }[] = [
 
 const vnd = (n: number) => ceilMoney(n).toLocaleString('vi-VN') + 'đ';
 
+const preorderLine = (p: NonNullable<PolicyFacts['preorder']>) =>
+  `Món đặt trước được làm mới theo đơn: đặt trước ${p.cutoff} thì nhận từ ${p.from} ngày hôm sau, đặt từ ${p.cutoff} trở đi thì nhận từ ${p.from} ngày kế tiếp nữa; đặt xa nhất ${p.maxDays} ngày. Một đơn có món đặt trước thì cả đơn nhận cùng ngày.`;
+
 function contactLines(l: LegalInfo): string[] {
   return [
     `Đơn vị: ${l.companyName}`,
@@ -82,7 +85,7 @@ export function buildPolicy(slug: string, l: LegalInfo, f: PolicyFacts): Policy 
           {
             heading: '2. Phạm vi áp dụng',
             blocks: [
-              'Điều kiện này áp dụng cho mọi đơn hàng đặt qua website của Chum Chum Bakery (bánh có sẵn trên quầy và bánh đặt theo mẫu). Trước khi gửi đơn, khách hàng đọc và tự tích ô đồng ý với điều kiện giao dịch chung, chính sách đổi trả & hoàn tiền và chính sách bảo mật; website không tích sẵn và không nhận đơn khi khách chưa đồng ý.',
+              `Điều kiện này áp dụng cho mọi đơn hàng đặt qua website của Chum Chum Bakery (bánh có sẵn trên quầy${f.preorder ? ', món đặt trước' : ''} và bánh đặt theo mẫu). Trước khi gửi đơn, khách hàng đọc và tự tích ô đồng ý với điều kiện giao dịch chung, chính sách đổi trả & hoàn tiền và chính sách bảo mật; website không tích sẵn và không nhận đơn khi khách chưa đồng ý.`,
             ],
           },
           {
@@ -92,7 +95,8 @@ export function buildPolicy(slug: string, l: LegalInfo, f: PolicyFacts): Policy 
                 'Thông tin, hình ảnh và giá sản phẩm được niêm yết trên website. Giá niêm yết là giá bán lẻ đã bao gồm thuế giá trị gia tăng, chưa bao gồm phí giao hàng (nếu có).',
                 'Bánh làm thủ công nên màu sắc, kích thước và chi tiết trang trí có thể chênh lệch nhỏ so với hình ảnh minh họa.',
                 'Số lượng bánh có sẵn hiển thị theo tủ bánh thực tế tại cửa hàng và được cập nhật liên tục.',
-              ],
+                f.preorder ? preorderLine(f.preorder) : '',
+              ].filter(Boolean),
             ],
           },
           {
@@ -164,7 +168,10 @@ export function buildPolicy(slug: string, l: LegalInfo, f: PolicyFacts): Policy 
                   ? 'Nhận tại cửa hàng, hoặc giao tận nơi trong khu vực mà nhân viên cửa hàng / đối tác vận chuyển nhận giao được. Địa chỉ ngoài phạm vi giao được cửa hàng báo lại để khách đổi hình thức nhận hoặc huỷ đơn miễn phí.'
                   : 'Hiện cửa hàng chỉ nhận đơn lấy tại cửa hàng.',
                 `Website nhận đơn 24/7 khi cửa hàng đang mở nhận đơn online; giao và trả bánh trong khung giờ ${f.openTime}–${f.closeTime}.`,
-                'Số lượng bánh có sẵn giới hạn theo tủ bánh thực tế; website không nhận đơn vượt số lượng còn lại.',
+                f.preorder
+                  ? 'Số lượng bánh có sẵn giới hạn theo tủ bánh thực tế. Món đã hết hoặc đặt nhiều hơn số còn lại được nhận dưới dạng đặt trước nếu website ghi "Đặt trước"; các món khác website không nhận đơn vượt số lượng còn lại.'
+                  : 'Số lượng bánh có sẵn giới hạn theo tủ bánh thực tế; website không nhận đơn vượt số lượng còn lại.',
+                f.preorder ? preorderLine(f.preorder) : '',
                 f.cakeEnabled ? 'Bánh đặt theo mẫu cần đặt trước theo thời gian chuẩn bị hiển thị khi chọn giờ nhận.' : '',
               ].filter(Boolean),
             ],
@@ -359,6 +366,7 @@ export function buildPolicy(slug: string, l: LegalInfo, f: PolicyFacts): Policy 
           {
             heading: '2. Thời gian',
             blocks: [
+              ...(f.preorder ? [preorderLine(f.preorder)] : []),
               `Cửa hàng nhận và giao đơn trong khung giờ ${f.openTime}–${f.closeTime} hằng ngày. Thời gian nhận hàng sớm nhất hiển thị khi đặt hàng, tùy theo thời gian chuẩn bị của từng loại bánh (bánh đặt theo mẫu cần đặt trước nhiều giờ hơn). Thời gian giao có thể chậm hơn dự kiến do thời tiết hoặc giao thông; cửa hàng sẽ chủ động thông báo cho khách.`,
             ],
           },

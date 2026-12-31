@@ -3,24 +3,27 @@ import appleIcon from '@/assets/brand/apple-180.png';
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { getLegalInfo } from '@/lib/site/legal';
+import { getShopSettings } from '@/lib/shop/settings';
 import { POLICY_LINKS } from '@/lib/site/policies';
 import { LegalProvider, type FooterLegal } from '@/components/shop/LegalContext';
 
 /** Chân trang pháp lý đọc CSDL lúc xem → không dựng sẵn lúc build */
 export const dynamic = 'force-dynamic';
 
-// Font lưu sẵn trong repo (src/app/fonts) — build không phụ thuộc Google Fonts. Bộ latin + bộ tiếng Việt ghép ở --font-shop-serif.
-const serifLatin = localFont({
-  src: '../fonts/playfair-latin.woff2',
-  weight: '400 900',
-  variable: '--font-shop-serif-latin',
+// Asap (giấy phép OFL), lưu sẵn trong repo. Trục độ rộng 75–125%: tiêu đề và giá dùng bản hẹp (TITLE ở shopCommon).
+const asapLatin = localFont({
+  src: '../fonts/asap-latin.woff2',
+  weight: '100 900',
+  declarations: [{ prop: 'font-stretch', value: '75% 125%' }],
+  variable: '--font-shop-latin',
   display: 'swap',
   adjustFontFallback: false,
 });
-const serifVi = localFont({
-  src: '../fonts/playfair-vietnamese.woff2',
-  weight: '400 900',
-  variable: '--font-shop-serif-vi',
+const asapVi = localFont({
+  src: '../fonts/asap-vietnamese.woff2',
+  weight: '100 900',
+  declarations: [{ prop: 'font-stretch', value: '75% 125%' }],
+  variable: '--font-shop-vi',
   display: 'swap',
   adjustFontFallback: false,
   preload: false,
@@ -39,7 +42,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#fbf8f3',
+  themeColor: '#351500',
 };
 
 let legalCache: { at: number; value: FooterLegal } | null = null;
@@ -47,8 +50,9 @@ let legalCache: { at: number; value: FooterLegal } | null = null;
 async function footerLegal(): Promise<FooterLegal | null> {
   if (legalCache && Date.now() - legalCache.at < 60_000) return legalCache.value;
   try {
-    const { stores: _stores, ...legal } = await getLegalInfo();
-    legalCache = { at: Date.now(), value: { legal, policies: POLICY_LINKS } };
+    const s = await getShopSettings();
+    const { stores: _stores, ...legal } = await getLegalInfo(s);
+    legalCache = { at: Date.now(), value: { legal, policies: POLICY_LINKS, contact: { cakeUrl: s.cakeContactUrl, snackUrl: s.snackContactUrl } } };
     return legalCache.value;
   } catch (e) {
     console.error('[shop] không nạp được thông tin pháp lý', e);
@@ -60,8 +64,8 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
   const legal = await footerLegal();
   return (
     <div
-      className={`${serifLatin.variable} ${serifVi.variable} min-h-[100dvh] bg-[#fbf8f3] text-[#1a0f07]`}
-      style={{ ['--font-shop-serif' as string]: 'var(--font-shop-serif-latin), var(--font-shop-serif-vi), Georgia, serif' }}
+      className={`${asapLatin.variable} ${asapVi.variable} min-h-[100dvh] bg-white text-shop-choc [&_:is(button,input,textarea,select)]:![font-family:inherit] [&_:focus-visible]:outline [&_:focus-visible]:outline-[3px] [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-shop-leaf`}
+      style={{ fontFamily: 'var(--font-shop-latin), var(--font-shop-vi), system-ui, sans-serif' }}
     >
       <LegalProvider value={legal}>{children}</LegalProvider>
     </div>
