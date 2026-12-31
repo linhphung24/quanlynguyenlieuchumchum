@@ -6,10 +6,12 @@
     "dev": "next dev",
     "dev:3001": "next dev -p 3001",
     "dev:3005": "next dev -p 3005",
+    "prebuild": "npm run test:unit",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test:unit": "node --test \"tests/*.test.mjs\"",
+    "typecheck": "tsc --noEmit --incremental false",
+    "test:unit": "node --import ./tests/support/register.mjs --test \"tests/*.test.mjs\"",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "db:purge-stock": "node scripts/purge_stock_and_invoices.js"
@@ -27,6 +29,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@types/mssql": "^12.3.2",
     "@types/node": "^20",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^18",

@@ -18,7 +18,7 @@ const SIZES: Record<string, [number, IconVariant]> = {
 export function GET(_req: Request, { params }: { params: { size: string } }) {
   const spec = SIZES[params.size];
   if (!spec) return new Response('Not found', { status: 404 });
-  return new Response(renderIconPng(spec[0], spec[1]), {
+  return new Response(new Uint8Array(renderIconPng(spec[0], spec[1])), {
     headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800' },
   });
 }
