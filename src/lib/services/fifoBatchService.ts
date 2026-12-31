@@ -46,7 +46,8 @@ export interface FifoRebuildPlan {
 
 type Query = <T = any>(text: string) => Promise<T[]>;
 
-async function computeFifoPlan(query: Query): Promise<FifoRebuildPlan> {
+/** Mô phỏng FIFO trong bộ nhớ, chỉ đọc. Export để kiểm thử (tests/stock.test.mjs). */
+export async function computeFifoPlan(query: Query): Promise<FifoRebuildPlan> {
   // Chạy tuần tự: các request cùng 1 transaction không chạy song song được
   const products = await query<any>('SELECT Id, Name, Unit, CostPrice, IsActive FROM Products');
   const adjRows = await query<any>('SELECT ProductId, ProductName, Year, Month, AdjQty, CostPrice FROM StockOpeningAdj');
@@ -148,16 +149,14 @@ async function computeFifoPlan(query: Query): Promise<FifoRebuildPlan> {
 
   const deductions: PlanDeduction[] = [];
   const shortages: FifoRebuildPlan['shortages'] = [];
-  // (InvoiceId|SP) → giá vốn FIFO để cập nhật đơn giá dòng xuất
-  const cost = new Map<string, { qty: number; cost: number; detailIds: number[] }>();
+  // Giá vốn FIFO của TỪNG dòng xuất — 1 phiếu có thể có nhiều dòng cùng hàng, không gộp (thành tiền sẽ bị nhân lên)
+  const cost = new Map<number, { qty: number; cost: number }>();
 
   for (const d of outLines) {
     const k = keyOf(d.ProductId);
     if (!k || !afterCutoff(k, new Date(d.InvDate))) continue;
-    const ck = `${d.InvoiceId}|${k}`;
-    if (!cost.has(ck)) cost.set(ck, { qty: 0, cost: 0, detailIds: [] });
-    const c = cost.get(ck)!;
-    c.detailIds.push(Number(d.DetailId));
+    const c = { qty: 0, cost: 0 };
+    cost.set(Number(d.DetailId), c);
 
     let need = round2(d.Amount);
     for (const idx of lots.get(k) || []) {
@@ -175,19 +174,17 @@ async function computeFifoPlan(query: Query): Promise<FifoRebuildPlan> {
     if (need > 0) shortages.push({ InvoiceCode: d.Code || '', ProductName: (d.ProductName || '').trim(), Missing: need });
   }
 
-  // Đơn giá dòng xuất = bình quân giá các lô đã trừ (giữ hành vi cũ); chỉ ghi các dòng thay đổi
+  // Đơn giá dòng xuất = bình quân giá các lô dòng đó đã trừ; chỉ ghi các dòng thay đổi
   const current = new Map<number, { Price: number; Subtotal: number }>();
   for (const d of outLines) current.set(Number(d.DetailId), { Price: Number(d.Price) || 0, Subtotal: Number(d.Subtotal) || 0 });
   const priceUpdates: FifoRebuildPlan['priceUpdates'] = [];
-  cost.forEach((c) => {
+  cost.forEach((c, id) => {
     if (c.qty <= 0) return;
     const price = round2(c.cost / c.qty);
     const subtotal = round2(c.cost);
-    for (const id of c.detailIds) {
-      const cur = current.get(id)!;
-      if (Math.abs(cur.Price - price) >= 0.01 || Math.abs(cur.Subtotal - subtotal) >= 0.01) {
-        priceUpdates.push({ DetailId: id, Price: price, Subtotal: subtotal });
-      }
+    const cur = current.get(id)!;
+    if (Math.abs(cur.Price - price) >= 0.01 || Math.abs(cur.Subtotal - subtotal) >= 0.01) {
+      priceUpdates.push({ DetailId: id, Price: price, Subtotal: subtotal });
     }
   });
 
