@@ -61,7 +61,8 @@ export async function executeQuery<T = any>(
   }
 
   const result = await request.query(queryText);
-  return result.recordset as T[];
+  // Lệnh không trả bảng nào (vd IF ... INSERT OUTPUT mà không chèn) → recordset là undefined
+  return (result.recordset ?? []) as T[];
 }
 
 export async function executeScalar<T = any>(

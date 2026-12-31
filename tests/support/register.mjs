@@ -10,6 +10,7 @@ import ts from 'typescript';
 
 const SRC = path.resolve(import.meta.dirname, '../../src');
 const FAKE_DB = pathToFileURL(path.join(import.meta.dirname, 'db.mjs')).href;
+const FAKE_MSSQL = pathToFileURL(path.join(import.meta.dirname, 'mssql.mjs')).href;
 const REAL_DB = path.join(SRC, 'lib', 'db');
 const EXTS = ['.ts', '.tsx', '/index.ts', ''];
 
@@ -28,6 +29,9 @@ globalThis.require ??= createRequire(import.meta.url);
 
 registerHooks({
   resolve(specifier, context, next) {
+    // Riêng tests/db.test.mjs kiểm tra lớp đọc CSDL thật, chạy trên mssql giả
+    if (specifier === '#db-that') return { url: pathToFileURL(`${REAL_DB}.ts`).href, shortCircuit: true };
+    if (specifier === 'mssql' && context.parentURL === pathToFileURL(`${REAL_DB}.ts`).href) return { url: FAKE_MSSQL, shortCircuit: true };
     if (specifier === 'mssql') throw new Error('Kiểm thử không được dùng mssql trực tiếp');
     const url = sourceFile(specifier, context.parentURL);
     if (url) return { url, shortCircuit: true };
