@@ -101,7 +101,8 @@ export function roundMinutes(m: number, rules: Pick<HrRules, 'roundMinutes' | 'r
 
 const minutesBetween = (a: string, b: string) => Math.max(0, Math.floor((new Date(b).getTime() - new Date(a).getTime()) / 60_000));
 
-function buildRow(
+/** Dựng bảng công 1 người từ dữ liệu đã nạp. Export để kiểm thử (tests/attendance.test.mjs). */
+export function buildRow(
   emp: HrEmployee,
   dates: string[],
   today: string,

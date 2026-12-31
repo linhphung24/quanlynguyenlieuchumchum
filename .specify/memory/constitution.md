@@ -92,6 +92,18 @@ Lý do: tiệm bán hàng liên tục và app trên máy nhân viên không cậ
 
 Lý do: hệ thống nhiều phân hệ, người bảo trì ít.
 
+### VIII. Kiểm thử là bắt buộc
+
+- Quy tắc nghiệp vụ mới hoặc sửa (tính tiền, công, lương, kho, công nợ, trạng thái, quyền) PHẢI
+  tách thành hàm thuần và có kiểm thử trong `tests/`.
+- Sửa lỗi PHẢI kèm kiểm thử tái hiện lỗi đó.
+- Kiểm thử hỏng hoặc còn lỗi kiểu TypeScript thì KHÔNG được deploy. KHÔNG bật lại
+  `ignoreBuildErrors`, KHÔNG dùng `any` hay `@ts-ignore` để né lỗi.
+- Phần không kiểm thử tự động được (giao diện, máy in, dịch vụ ngoài) PHẢI ghi rõ đã thử tay gì,
+  chưa thử gì.
+
+Lý do: lỗi tiền và lỗi kho chỉ lộ ra sau nhiều ngày bán, sửa dữ liệu tốn hơn nhiều so với kiểm thử.
+
 ## Ràng buộc kỹ thuật
 
 - **Web**: Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS. Trạng thái dùng `useApp()`,
@@ -111,11 +123,8 @@ Lý do: hệ thống nhiều phân hệ, người bảo trì ít.
 1. Đặc tả nêu rõ ai dùng, quyền nào, và các trường hợp huỷ, hoàn tác, chạy trùng.
 2. Kế hoạch PHẢI qua mục Constitution Check. Vi phạm có chủ đích PHẢI ghi lý do ở Complexity
    Tracking.
-3. Quy tắc nghiệp vụ thuần (tính tiền, công, kho, trạng thái) SHOULD tách thành hàm thuần và có
-   kiểm thử trong `tests/`.
-4. Trước khi báo xong PHẢI chạy `npm run test:unit` và `npm run build`. Build đang bỏ qua lỗi kiểu
-   (`ignoreBuildErrors`), nên PHẢI chạy thêm `npx tsc --noEmit` và không thêm lỗi kiểu mới. Phần
-   chưa kiểm được PHẢI nói rõ.
+3. `tasks.md` PHẢI có việc kiểm thử theo nguyên tắc VIII, dù mẫu của Spec Kit ghi là tuỳ chọn.
+4. Trước khi báo xong PHẢI chạy `npm run build` (gồm kiểm thử và kiểm tra kiểu) và đạt.
 5. Thay đổi rủi ro PHẢI thử trên bản test trước bản thật. KHÔNG thử nghiệm trên CSDL thật.
 6. Chỉ commit, push, deploy hoặc phát hành khi chủ dự án yêu cầu.
 7. Quy ước hay bài học mới PHẢI được ghi vào `CLAUDE.md`. Sửa code xong chạy `graphify update .`.
@@ -130,4 +139,4 @@ Lý do: hệ thống nhiều phân hệ, người bảo trì ít.
 - Mỗi kế hoạch và mỗi lần review PHẢI đối chiếu với các nguyên tắc trên. Phần cũ chưa đạt không bắt
   buộc sửa ngay, nhưng phần mới KHÔNG được làm lệch thêm.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-31 | **Last Amended**: 2026-12-31
+**Version**: 1.1.0 | **Ratified**: 2026-12-31 | **Last Amended**: 2026-12-31

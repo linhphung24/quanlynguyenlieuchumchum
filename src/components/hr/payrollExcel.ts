@@ -23,7 +23,7 @@ const PR = {
   taxBH: 14, mealCap: 15, otPrem: 16, casualThr: 17, casualRate: 18,
 };
 /** Thuế luỹ tiến 5 bậc (Luật 109/2025/QH15) dạng rút gọn — khớp PIT_BRACKETS ở src/lib/hr/payroll.ts. */
-const PIT_EXCEL = (x: string) => `ROUND(MAX(0,${x}*5%,${x}*10%-500000,${x}*20%-3500000,${x}*30%-9500000,${x}*35%-14500000),0)`;
+export const PIT_EXCEL = (x: string) => `ROUND(MAX(0,${x}*5%,${x}*10%-500000,${x}*20%-3500000,${x}*30%-9500000,${x}*35%-14500000),0)`;
 
 function colName(i: number) {
   let s = '';
