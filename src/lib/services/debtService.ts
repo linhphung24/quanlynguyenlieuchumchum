@@ -376,6 +376,8 @@ export async function getSupplierDebtDetail(
   // 4. Combine and Sort all transactions
   interface RawTx {
     id: number | string;
+    docKind: 'invoice' | 'voucher';
+    docId: number;
     docType: 'nhap_kho' | 'xuat_kho' | 'phieu_chi' | 'phieu_thu';
     docTypeName: string;
     docDate: string;
@@ -392,6 +394,8 @@ export async function getSupplierDebtDetail(
     const amount = Number(inv.TotalAmount) || 0;
     rawTxList.push({
       id: `inv-${inv.Id}`,
+      docKind: 'invoice',
+      docId: Number(inv.Id),
       docType: 'nhap_kho',
       docTypeName: 'Nhập kho',
       docDate: inv.InvDate ? new Date(inv.InvDate).toISOString().split('T')[0] : '',
@@ -407,6 +411,8 @@ export async function getSupplierDebtDetail(
     const amount = Number(vou.Amount) || 0;
     rawTxList.push({
       id: `vou-${vou.Id}`,
+      docKind: 'voucher',
+      docId: Number(vou.Id),
       docType: isChi ? 'phieu_chi' : 'phieu_thu',
       docTypeName: isChi ? 'Phiếu chi' : 'Phiếu thu',
       docDate: vou.VoucherDate ? new Date(vou.VoucherDate).toISOString().split('T')[0] : '',
@@ -435,6 +441,8 @@ export async function getSupplierDebtDetail(
 
     return {
       Id: t.id,
+      DocKind: t.docKind,
+      DocId: t.docId,
       DocType: t.docType,
       DocTypeName: t.docTypeName,
       DocDate: t.docDate,

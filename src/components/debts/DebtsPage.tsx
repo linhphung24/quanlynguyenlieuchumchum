@@ -2,10 +2,11 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { toLocalDateStr, fmtDate } from '@/lib/utils';
-import { SupplierDebtSummary, SupplierDebtDetailReport, CompanyInfo, Product, Recipe } from '@/types';
+import { SupplierDebtSummary, SupplierDebtDetailReport, SupplierDebtTransaction, CompanyInfo, Product, Recipe } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import DebtPrintModal from './DebtPrintModal';
 import DebtOpeningModal from './DebtOpeningModal';
+import DebtDocModal from './DebtDocModal';
 import UnlinkedDocsModal, { UnlinkedDoc } from './UnlinkedDocsModal';
 import CashVoucherModal from '@/components/vouchers/CashVoucherModal';
 import InvoiceVoucherModal from '@/components/invoices/InvoiceVoucherModal';
@@ -59,6 +60,7 @@ export default function DebtsPage() {
   const [debtOpeningModalOpen, setDebtOpeningModalOpen] = useState(false);
   const [cashVoucherOpen, setCashVoucherOpen] = useState(false);
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
+  const [openDoc, setOpenDoc] = useState<SupplierDebtTransaction | null>(null); // chứng từ đang xem
   // Chứng từ chưa gắn NCC (không vào công nợ)
   const [unlinked, setUnlinked] = useState<UnlinkedDoc[]>([]);
   const [unlinkedOpen, setUnlinkedOpen] = useState(false);
@@ -463,10 +465,17 @@ export default function DebtsPage() {
                             </tr>
                           ) : (
                             detailReport.Transactions.map((tx) => (
-                              <tr key={`${tx.DocCode}-${tx.Id}`} className="align-top">
+                              <tr
+                                key={`${tx.DocCode}-${tx.Id}`}
+                                onClick={() => setOpenDoc(tx)}
+                                title="Bấm để xem và sửa chứng từ"
+                                className="align-top cursor-pointer hover:bg-slate-50"
+                              >
                                 <td className="px-3 md:pl-5 py-2 text-slate-600 tabular-nums hidden md:table-cell">{tx.DocDate ? fmtDate(tx.DocDate) : ''}</td>
                                 <td className="px-3 py-2">
-                                  <span className="font-semibold tabular-nums whitespace-nowrap">{tx.DocCode}</span>
+                                  <button type="button" className="font-semibold tabular-nums whitespace-nowrap underline decoration-[#ddd0c1] underline-offset-4 hover:decoration-[#1a0f07]">
+                                    {tx.DocCode}
+                                  </button>
                                   <span className="block text-xs text-slate-500">
                                     <span className="md:hidden">{tx.DocDate ? `${fmtDate(tx.DocDate)} · ` : ''}</span>
                                     {tx.DocTypeName}
@@ -506,6 +515,19 @@ export default function DebtsPage() {
           </section>
         </div>
       </div>
+
+      {openDoc && (
+        <DebtDocModal
+          key={openDoc.Id}
+          tx={openDoc}
+          companyInfo={companyInfo}
+          products={products}
+          recipes={recipes}
+          onProductsUpdated={setProducts}
+          onClose={() => setOpenDoc(null)}
+          onChanged={reload}
+        />
+      )}
 
       {/* Debt Print Modal */}
       {printModalOpen && detailReport && (

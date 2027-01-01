@@ -6,12 +6,13 @@ import { safeHeaderValue, toLocalDateStr, fmtDate } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
 import InvoiceVoucherModal from './InvoiceVoucherModal';
 import InvoicePrintModal from './InvoicePrintModal';
+import { InvoiceLines, StatusBadge, approvedNote } from './InvoiceLines';
 import DateInput from '@/components/shared/DateInput';
 import {
   pageCls, toolbarCls, inputCls, fieldCls, labelCls, btnPrimary, btnSecondary, btnDanger, btnIcon, theadCls, thCls, tdCls, tfootCls, selectedRowCls,
-  KpiGrid, Kpi, Badge, Spinner, SearchInput, Icon, fmtMoney, fmtQty,
+  KpiGrid, Kpi, Spinner, SearchInput, Icon, fmtMoney,
 } from '@/components/shared/ui';
-import { FilterMenu, ItemName, Tabs, ToolMenu } from '@/components/shared/controls';
+import { FilterMenu, Tabs, ToolMenu } from '@/components/shared/controls';
 import SupplierPicker from '@/components/shared/SupplierPicker';
 
 export default function InvoicesPage() {
@@ -276,9 +277,6 @@ export default function InvoicesPage() {
     if (selectedInvoice) loadSelectedDetails(selectedInvoice.Id);
   };
 
-  const approvedNote = (inv: Invoice) =>
-    `${inv.ApprovedBy || 'Kế toán'}${inv.ApprovedAt ? ` · ${new Date(inv.ApprovedAt).toLocaleDateString('vi-VN')}` : ''}`;
-
   const detailsReady = !!selectedInvoice && detailsOf === selectedInvoice.Id;
   const details = detailsReady ? selectedDetails : [];
   const showImage = detailTab === 'image' && !!selectedInvoice?.ImageUrl;
@@ -527,54 +525,7 @@ export default function InvoicesPage() {
                       <img src={selectedInvoice.ImageUrl!} alt={`Chứng từ gốc của phiếu ${selectedInvoice.Code}`} className="mx-auto max-h-[70vh] max-w-full rounded-lg object-contain" />
                     </a>
                   ) : (
-                    <table className="w-full text-left text-[13px] border-collapse">
-                      <thead className="sticky top-0 z-10 bg-white text-[#5b4a3b] text-xs border-b border-[#ddd0c1]">
-                        <tr>
-                          <th className="px-3 md:px-5 py-2 font-semibold">Tên hàng</th>
-                          <th className="px-3 py-2 w-28 text-right font-semibold">Số lượng</th>
-                          <th className="px-3 py-2 w-28 text-right font-semibold hidden md:table-cell">Đơn giá</th>
-                          <th className="px-3 py-2 w-32 text-right font-semibold">Thành tiền</th>
-                          <th className="px-3 md:px-5 py-2 w-32 font-semibold hidden md:table-cell">Hạn dùng</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {details.length === 0 ? (
-                          <tr>
-                            <td colSpan={5} className="p-6 text-center text-slate-500">
-                              {detailsReady ? 'Phiếu không có dòng hàng nào.' : <Spinner />}
-                            </td>
-                          </tr>
-                        ) : (
-                          details.map((d, i) => (
-                            <tr key={i}>
-                              <td className="px-3 md:px-5 py-2">
-                                <ItemName name={d.ProductName} code={d.ProductCode} />
-                              </td>
-                              <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">
-                                {fmtQty(Number(d.Amount))} {d.Unit}
-                                <span className="block md:hidden text-xs text-slate-500">× {fmtMoney(Number(d.Price))}</span>
-                              </td>
-                              <td className="px-3 py-2 text-right tabular-nums text-slate-600 hidden md:table-cell">{fmtMoney(Number(d.Price))}</td>
-                              <td className="px-3 py-2 text-right tabular-nums font-semibold">{fmtMoney(Number(d.Amount) * Number(d.Price))}</td>
-                              <td className="px-3 md:px-5 py-2 text-slate-600 tabular-nums hidden md:table-cell">
-                                {d.ExpDate ? fmtDate(String(d.ExpDate).slice(0, 10)) : ''}
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                      {details.length > 0 && (
-                        <tfoot className={tfootCls}>
-                          <tr>
-                            <td className="px-3 md:px-5 py-2 font-semibold">{details.length} dòng hàng</td>
-                            <td />
-                            <td className="hidden md:table-cell" />
-                            <td className="px-3 py-2 text-right font-bold tabular-nums">{fmtMoney(details.reduce((t, d) => t + Number(d.Amount) * Number(d.Price), 0))}</td>
-                            <td className="hidden md:table-cell" />
-                          </tr>
-                        </tfoot>
-                      )}
-                    </table>
+                    <InvoiceLines details={details} ready={detailsReady} />
                   )}
                   {selectedInvoice.Note && !showImage && <p className="px-3 md:px-5 py-2.5 text-[13px] text-slate-600">Diễn giải: {selectedInvoice.Note}</p>}
                 </div>
@@ -612,10 +563,4 @@ export default function InvoicesPage() {
       )}
     </div>
   );
-}
-
-function StatusBadge({ status, title }: { status: Invoice['ApprovalStatus']; title?: string }) {
-  if (status === 'approved') return <Badge tone="green" title={title}>Đã duyệt</Badge>;
-  if (status === 'rejected') return <Badge tone="red" title={title}>Từ chối</Badge>;
-  return <Badge tone="amber" title={title}>Chờ duyệt</Badge>;
 }
