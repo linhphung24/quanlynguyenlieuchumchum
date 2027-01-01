@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   if (body.website) return NextResponse.json({ error: 'Dữ liệu không hợp lệ' }, { status: 400 });
   if (body.agree !== true) return NextResponse.json({ error: CONSENT_REQUIRED }, { status: 400 });
   if (!shopRateOk(req, 'order', 6, 30 * 60_000)) {
-    return NextResponse.json({ error: 'Bạn đặt quá nhiều đơn trong thời gian ngắn, vui lòng gọi tiệm hoặc thử lại sau' }, { status: 429 });
+    return NextResponse.json({ error: 'Bạn đặt quá nhiều đơn trong thời gian ngắn, vui lòng nhắn page của tiệm hoặc thử lại sau' }, { status: 429 });
   }
   try {
     // Khách đã đăng nhập → đơn vào lịch sử mua hàng của tài khoản (không bắt buộc đăng nhập với bánh có sẵn)
@@ -28,6 +28,6 @@ export async function POST(req: NextRequest) {
   } catch (e: any) {
     if (e instanceof ShopError) return NextResponse.json({ error: e.message, ...(e.extra || {}) }, { status: e.status });
     console.error('[shop] đặt hàng lỗi', e);
-    return NextResponse.json({ error: 'Chưa đặt được đơn, vui lòng thử lại hoặc gọi tiệm' }, { status: 500 });
+    return NextResponse.json({ error: 'Chưa đặt được đơn, vui lòng thử lại hoặc nhắn page của tiệm' }, { status: 500 });
   }
 }

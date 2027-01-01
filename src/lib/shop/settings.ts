@@ -3,6 +3,7 @@
  * Mặt hàng bán online = món trong Menu bán (PosMenuItems), tồn = kho thành phẩm (FgMovements).
  */
 import { executeQuery, executeNonQuery, sql } from '@/lib/db';
+import type { PreorderRules } from './preorder';
 import { WorkflowStep, ensureWorkflowSchema, listWorkflows, saveWorkflow, shippingStep, PAYMENT_CHECK_ITEM } from '@/lib/production/workflows';
 
 export interface ShopSettings {
@@ -41,14 +42,31 @@ export interface ShopSettings {
   cakePriceThreshold: number;
   /** Đặt ngoài khung giờ (hoặc không kịp trong ngày) → sớm nhất giờ này của ngày làm kế tiếp */
   cakeNextDayTime: string;
-  /** Link nhắn tin Fanpage / Messenger cho khách cần gấp ngoài giờ */
+  /** Page tư vấn bánh sinh nhật, bánh theo mẫu */
   cakeContactUrl: string;
+  /** Page tư vấn trà, chè, ăn vặt và các món còn lại */
+  snackContactUrl: string;
   /** Tổ sản xuất nhận việc bánh theo mẫu — null = tự dùng / tạo tổ "Sản xuất tầng 2" */
   cakeGroupId: number | null;
   /** Đặt trước tối đa (ngày) cho bánh đặt theo mẫu */
   cakeMaxDays: number;
   /** Quy trình (loại Bánh đặt) cho đơn bánh theo mẫu — null = quy trình mặc định của Bánh đặt (bếp làm mới) */
   cakeWorkflowId: number | null;
+  /**
+   * Đặt trước món đang hết (lib/shop/preorder.ts): bếp làm theo đơn, nhận từ hôm sau. Chỉ món thuộc các danh mục đã chọn.
+   */
+  preorderEnabled: boolean;
+  preorderCategories: string[];
+  /** Đặt trước giờ này thì nhận từ hôm sau, từ giờ này trở đi thì ngày kia */
+  preorderCutoff: string;
+  /** Giờ nhận sớm nhất trong ngày của đơn đặt trước */
+  preorderFrom: string;
+  /** Đặt xa nhất bao nhiêu ngày */
+  preorderMaxDays: number;
+  /** Tổ nhận việc — null = chưa giao tổ nào */
+  preorderGroupId: number | null;
+  /** Quy trình (loại Bánh đặt) cho đơn đặt trước — null = tự tạo "Đặt trước trên web" */
+  preorderWorkflowId: number | null;
   /** Thanh toán đơn web: cod = khi nhận hàng · both = khách chọn · transfer = bắt buộc chuyển khoản QR */
   payMode: 'cod' | 'both' | 'transfer';
   /** Đơn chọn chuyển khoản mà chưa nhận tiền sau N phút → tự huỷ (trả hàng giữ). 0 = không tự huỷ */
@@ -92,10 +110,18 @@ export const DEFAULT_SHOP_SETTINGS: ShopSettings = {
   cakeLeadHoursLarge: 6,
   cakePriceThreshold: 300000,
   cakeNextDayTime: '12:00',
-  cakeContactUrl: '',
+  cakeContactUrl: 'https://www.facebook.com/tiembanhchumchum',
+  snackContactUrl: 'https://www.facebook.com/LeLaTraBanh',
   cakeGroupId: null,
   cakeMaxDays: 60,
   cakeWorkflowId: null,
+  preorderEnabled: false,
+  preorderCategories: [],
+  preorderCutoff: '18:00',
+  preorderFrom: '10:00',
+  preorderMaxDays: 7,
+  preorderGroupId: null,
+  preorderWorkflowId: null,
   payMode: 'cod',
   payTimeoutMinutes: 30,
   legalEmail: '',
@@ -136,6 +162,19 @@ const clampInt = (v: unknown, min: number, max: number, def: number) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
 };
 
+/** Danh sách tên danh mục: mảng (từ màn cài đặt) hoặc chuỗi JSON (từ CSDL) */
+function nameList(v: unknown): string[] {
+  let list: unknown = v;
+  if (typeof v === 'string') {
+    try {
+      list = JSON.parse(v || '[]');
+    } catch {
+      list = [];
+    }
+  }
+  return Array.isArray(list) ? Array.from(new Set(list.map((x) => String(x).trim()).filter(Boolean))) : [];
+}
+
 /** Chuẩn hoá cấu hình (cả khi đọc DB lẫn khi lưu) */
 export function normalizeShopSettings(raw: Partial<Record<keyof ShopSettings, unknown>>): ShopSettings {
   const d = DEFAULT_SHOP_SETTINGS;
@@ -145,6 +184,10 @@ export function normalizeShopSettings(raw: Partial<Record<keyof ShopSettings, un
   let closeTime = TIME_RE.test(String(raw.closeTime)) ? String(raw.closeTime) : d.closeTime;
   if (closeTime <= openTime) closeTime = d.closeTime > openTime ? d.closeTime : '23:30';
   const cakePickupFrom = TIME_RE.test(String(raw.cakePickupFrom)) ? String(raw.cakePickupFrom) : d.cakePickupFrom;
+  // Chưa từng lưu → link mặc định; đã lưu trống → tiệm chủ động bỏ
+  const link = (v: unknown, def: string) => (v == null ? def : /^https?:\/\//i.test(String(v).trim()) ? String(v).trim().slice(0, 300) : '');
+  let preorderFrom = TIME_RE.test(String(raw.preorderFrom)) ? String(raw.preorderFrom) : d.preorderFrom;
+  if (preorderFrom < openTime || preorderFrom >= closeTime) preorderFrom = openTime;
   let cakePickupTo = TIME_RE.test(String(raw.cakePickupTo)) ? String(raw.cakePickupTo) : d.cakePickupTo;
   if (cakePickupTo <= cakePickupFrom) cakePickupTo = d.cakePickupTo > cakePickupFrom ? d.cakePickupTo : '23:30';
   return {
@@ -171,10 +214,18 @@ export function normalizeShopSettings(raw: Partial<Record<keyof ShopSettings, un
     cakeLeadHoursLarge: clampInt(raw.cakeLeadHoursLarge, 0, 72, d.cakeLeadHoursLarge),
     cakePriceThreshold: clampInt(raw.cakePriceThreshold, 0, 100_000_000, d.cakePriceThreshold),
     cakeNextDayTime: TIME_RE.test(String(raw.cakeNextDayTime)) ? String(raw.cakeNextDayTime) : d.cakeNextDayTime,
-    cakeContactUrl: /^https?:\/\//i.test(String(raw.cakeContactUrl || '').trim()) ? String(raw.cakeContactUrl).trim().slice(0, 300) : '',
+    cakeContactUrl: link(raw.cakeContactUrl, d.cakeContactUrl),
+    snackContactUrl: link(raw.snackContactUrl, d.snackContactUrl),
     cakeGroupId: Number(raw.cakeGroupId) > 0 ? Number(raw.cakeGroupId) : null,
     cakeMaxDays: Math.max(clampInt(raw.cakeMaxDays, 1, 365, d.cakeMaxDays), clampInt(raw.cakeLeadDays, 0, 60, d.cakeLeadDays)),
     cakeWorkflowId: Number(raw.cakeWorkflowId) > 0 ? Number(raw.cakeWorkflowId) : null,
+    preorderEnabled: bool(raw.preorderEnabled, d.preorderEnabled),
+    preorderCategories: nameList(raw.preorderCategories),
+    preorderCutoff: TIME_RE.test(String(raw.preorderCutoff)) ? String(raw.preorderCutoff) : d.preorderCutoff,
+    preorderFrom,
+    preorderMaxDays: clampInt(raw.preorderMaxDays, 1, 60, d.preorderMaxDays),
+    preorderGroupId: Number(raw.preorderGroupId) > 0 ? Number(raw.preorderGroupId) : null,
+    preorderWorkflowId: Number(raw.preorderWorkflowId) > 0 ? Number(raw.preorderWorkflowId) : null,
     payMode: raw.payMode === 'both' || raw.payMode === 'transfer' ? raw.payMode : 'cod',
     payTimeoutMinutes: clampInt(raw.payTimeoutMinutes, 0, 24 * 60, d.payTimeoutMinutes),
     legalEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(raw.legalEmail || '').trim()) ? String(raw.legalEmail).trim().slice(0, 120) : '',
@@ -194,6 +245,20 @@ export async function getShopSettings(): Promise<ShopSettings> {
   return normalizeShopSettings(raw);
 }
 
+/** Quy tắc giờ nhận của đơn đặt trước (lib/shop/preorder.ts) */
+export function preorderRules(s: ShopSettings): PreorderRules {
+  return {
+    enabled: s.enabled && s.preorderEnabled && s.preorderCategories.length > 0,
+    cutoff: s.preorderCutoff,
+    from: s.preorderFrom,
+    to: s.closeTime,
+    maxDays: s.preorderMaxDays,
+  };
+}
+
+/** Giá trị lưu vào cột Value: danh sách → JSON, còn lại → chữ */
+const settingValue = (v: ShopSettings[keyof ShopSettings]) => (v == null ? null : Array.isArray(v) ? JSON.stringify(v) : String(v));
+
 export async function saveShopSettings(input: Partial<Record<keyof ShopSettings, unknown>>, user: string) {
   const current = await getShopSettings();
   const next = normalizeShopSettings({ ...current, ...input });
@@ -206,6 +271,15 @@ export async function saveShopSettings(input: Partial<Record<keyof ShopSettings,
     const { resolveWorkflowForKind } = await import('@/lib/production/workflows');
     await resolveWorkflowForKind('order', next.cakeWorkflowId);
   }
+  if (next.preorderWorkflowId) {
+    const { resolveWorkflowForKind } = await import('@/lib/production/workflows');
+    const w = await resolveWorkflowForKind('order', next.preorderWorkflowId);
+    if (w.Steps.some((x) => x.stock !== 'none')) {
+      throw new Error('Quy trình đơn đặt trước không được có bước tăng / giảm kho: món sẽ bị theo dõi tồn và quầy không bán được khi tồn bằng 0');
+    }
+  }
+  if (next.preorderEnabled && !next.preorderCategories.length) throw new Error('Chọn ít nhất 1 danh mục được đặt trước');
+  if (JSON.stringify(next.preorderCategories).length > 2000) throw new Error('Chọn quá nhiều danh mục được đặt trước');
   for (const k of KEYS) {
     await executeNonQuery(
       `MERGE ShopSettings AS t USING (SELECT @K AS [Key]) AS s ON t.[Key] = s.[Key]
@@ -213,7 +287,7 @@ export async function saveShopSettings(input: Partial<Record<keyof ShopSettings,
        WHEN NOT MATCHED THEN INSERT ([Key], [Value], UpdatedBy) VALUES (@K, @V, @U);`,
       {
         K: { type: sql.VarChar(50), value: k },
-        V: { type: sql.NVarChar(2000), value: next[k] == null ? null : String(next[k]) },
+        V: { type: sql.NVarChar(2000), value: settingValue(next[k]) },
         U: { type: sql.NVarChar(100), value: user },
       }
     );
@@ -311,6 +385,53 @@ export async function ensureWebWorkflowId(settings: ShopSettings, user = 'system
     }).catch(() => {});
   }
   return w.Id;
+}
+
+/** Đơn đặt trước trên web: bếp làm mới theo đơn */
+export const PREORDER_WORKFLOW_NAME = 'Đặt trước trên web';
+
+/**
+ * Mọi bước để stock 'none': tăng kho sẽ làm món bắt đầu bị theo dõi tồn (lib/pos/fgSale.ts), sau đó quầy không bán được
+ * món đó khi tồn bằng 0 (vd trà sữa pha theo ly).
+ */
+export function preorderWorkflowSteps(salesGroupId: number | null): WorkflowStep[] {
+  const g = salesGroupId ? { groupId: salesGroupId } : {};
+  const base = { requirePhoto: false, minPhotos: 0, requireChecklist: false, notifyCustomer: false, stock: 'none' as const, optional: false };
+  return [
+    { ...base, key: 'accept', label: 'Nhận việc', phase: 'doing', actor: 'kitchen', optional: true, hint: 'Bếp nhận làm món khách đặt trước' },
+    { ...base, key: 'made', label: 'Đã làm xong', phase: 'done', actor: 'kitchen', hint: 'Làm mới theo đơn, bàn giao cho cửa hàng (không nhập kho thành phẩm)' },
+    { ...base, key: 'packed', label: 'Đóng hộp', phase: 'received', actor: 'store', hint: 'Đóng hộp, ghi mã đơn và tên khách', ...g },
+    { ...shippingStep(), label: 'Đi ship', hint: 'Chụp ảnh hàng khi giao cho shipper, ảnh tự gửi Zalo cho khách', ...g },
+    { ...base, key: 'delivered', label: 'Đã giao khách', phase: 'delivered', actor: 'store', checklist: [PAYMENT_CHECK_ITEM], ...g },
+  ];
+}
+
+/** Quy trình cho đơn đặt trước. Chưa chọn / quy trình đã ngừng dùng → dùng lại theo tên, chưa có thì tạo 1 lần. */
+export async function ensurePreorderWorkflowId(settings: ShopSettings, user = 'system'): Promise<number> {
+  await ensureWorkflowSchema();
+  const active = await listWorkflows({ kind: 'order', activeOnly: true });
+  const current = settings.preorderWorkflowId ? active.find((w) => w.Id === settings.preorderWorkflowId) : undefined;
+  if (current) return current.Id;
+  const w =
+    active.find((x) => x.Name === PREORDER_WORKFLOW_NAME) ||
+    (await saveWorkflow(
+      {
+        name: PREORDER_WORKFLOW_NAME,
+        kind: 'order',
+        description: 'Khách đặt trước món đang hết trên web: bếp làm mới theo đơn. Không tăng giảm kho thành phẩm. Bước "Đi ship" chỉ áp dụng cho đơn giao hàng.',
+        isDefault: false,
+        steps: preorderWorkflowSteps(await ensureSalesGroupId(user)),
+      },
+      user
+    ));
+  if (!w) throw new Error('Không tạo được quy trình cho đơn đặt trước');
+  await saveShopSettings({ preorderWorkflowId: w.Id }, user);
+  return w.Id;
+}
+
+/** Danh mục đổi tên / gộp → danh sách danh mục được đặt trước đổi theo */
+export function renameInList(list: string[], from: string, to: string): string[] {
+  return Array.from(new Set(list.map((c) => (c === from ? to : c))));
 }
 
 /** Thứ tự danh mục trên cửa hàng online (ShopSettings key `categoryOrder`, JSON mảng tên). Danh mục chưa có trong danh sách xếp sau. */

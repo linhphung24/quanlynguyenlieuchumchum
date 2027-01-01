@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { useDb } from './support/db.mjs';
 import { computeFifoPlan } from '../src/lib/services/fifoBatchService.ts';
 import { computeLotQueues } from '../src/lib/production/fgExpiry.ts';
-import { getSupplierDebtSummary } from '../src/lib/services/debtService.ts';
+import { getSupplierDebtDetail, getSupplierDebtSummary } from '../src/lib/services/debtService.ts';
 
 const FLOUR = { Id: 1, Name: 'Bột mì', Unit: 'kg', CostPrice: 20000, IsActive: true };
 let detail = 0;
@@ -103,4 +103,23 @@ test('công nợ: cuối kỳ = đầu kỳ + nhập − trả; NCC trả dư kh
   assert.deepEqual(r.suppliers.map((s) => [s.CuoiKy, s.Status]), [[1200000, 'in_debt'], [-300000, 'overpaid'], [0, 'settled']]);
   assert.equal(r.totals.totalPayable, 1200000);
   assert.equal(r.totals.suppliersInDebtCount, 1);
+});
+
+test('sổ công nợ: mỗi dòng giữ mã phiếu thật để mở đúng phiếu nhập / phiếu thu chi, kể cả khi trùng mã số', async () => {
+  useDb((text) => {
+    if (/FROM Suppliers WHERE Id = @Id/.test(text)) return [{ Id: 9, Name: 'NCC A' }];
+    if (/FROM SupplierDebtOpening/.test(text)) return [];
+    if (/AS DauKy/.test(text)) return [{ DauKy: 100000 }];
+    if (/i\.InvDate,\s+i\.Code/.test(text)) return [{ Id: 7, Type: 'in', InvDate: '2026-11-02T00:00:00Z', Code: 'NK-7', TotalAmount: 500000 }];
+    return [
+      { Id: 7, Type: 'chi', VoucherDate: '2026-11-03T00:00:00Z', Code: 'PC-7', Amount: 300000 },
+      { Id: 8, Type: 'thu', VoucherDate: '2026-11-04T00:00:00Z', Code: 'PT-8', Amount: 50000 },
+    ];
+  });
+  const r = await getSupplierDebtDetail(9, '2026-11-01', '2026-11-30');
+  assert.deepEqual(r.Transactions.map((t) => [t.DocKind, t.DocId, t.RunningBalance]), [
+    ['invoice', 7, 600000],
+    ['voucher', 7, 300000],
+    ['voucher', 8, 350000],
+  ]);
 });

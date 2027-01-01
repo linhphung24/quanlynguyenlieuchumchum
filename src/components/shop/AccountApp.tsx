@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { SERIF, SIcon, fmtVnDateTime, useShopBase, vnd } from './shopCommon';
-import { AuthPanel, ShopAccountInfo, ShopTopBar, VerifyPhonePanel, shopInputCls, useShopAccount } from './shopAccount';
+import { SIcon, TITLE, btnDark, btnGo, btnLine, fmtVnDateTime, shopInputCls, useShopBase, vnd } from './shopCommon';
+import { AuthPanel, ShopAccountInfo, VerifyPhonePanel, useShopAccount } from './shopAccount';
+import ShopHeader from './ShopHeader';
 import LegalFooter from './LegalFooter';
 import DateInput from '@/components/shared/DateInput';
 
@@ -37,24 +38,16 @@ interface StoreOrder {
 }
 
 const STATUS_CLS: Record<string, string> = {
-  done: 'bg-[#e8f1e4] text-[#3d6b2f]',
-  cancelled: 'bg-[#f6e3df] text-[#9a3a2c]',
+  done: 'bg-white border border-shop-leafd text-shop-leafd',
+  cancelled: 'bg-white border border-shop-err text-shop-err font-semibold',
 };
 
 export default function AccountApp() {
   const { account, ready, setAccount, logout } = useShopAccount();
-  const [shopName, setShopName] = useState('Chum Chum Bakery');
   const [tab, setTab] = useState<'orders' | 'profile'>('orders');
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [storeOrders, setStoreOrders] = useState<StoreOrder[]>([]);
   const base = useShopBase();
-
-  useEffect(() => {
-    fetch('/api/shop/cakes', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => d?.shop?.name && setShopName(d.shop.name))
-      .catch(() => {});
-  }, []);
 
   const loadOrders = useCallback(async () => {
     try {
@@ -78,47 +71,47 @@ export default function AccountApp() {
 
   return (
     <div className="pb-16">
-      <ShopTopBar shopName={shopName} account={account} active="account" />
+      <ShopHeader account={account} active="account" />
       <main className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12">
         {!ready ? (
-          <p className="py-20 text-center text-sm text-[#8a7a6b]">Đang tải...</p>
+          <p className="py-20 text-center text-sm text-shop-mut">Đang tải...</p>
         ) : !account ? (
           <div className="max-w-md mx-auto">
-            <h1 className={`${SERIF} text-3xl sm:text-4xl font-semibold tracking-tight`}>Tài khoản</h1>
-            <p className="mt-2 mb-6 text-sm text-[#5c4a3a]">Đăng nhập bằng số điện thoại để đặt bánh theo mẫu và xem lại các đơn đã mua.</p>
+            <h1 className={`${TITLE} text-[40px] sm:text-5xl`}>Tài khoản</h1>
+            <p className="mt-2 mb-6 text-sm text-shop-mut">Đăng nhập bằng số điện thoại để đặt bánh theo mẫu và xem lại các đơn đã mua.</p>
             <AuthPanel onDone={setAccount} />
           </div>
         ) : (
           <>
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <h1 className={`${SERIF} text-3xl sm:text-4xl font-semibold tracking-tight truncate`}>{account.fullName}</h1>
-                <p className="mt-1 text-sm text-[#5c4a3a] tabular-nums flex items-center gap-2">
+                <h1 className={`${TITLE} text-[40px] sm:text-5xl truncate`}>{account.fullName}</h1>
+                <p className="mt-1 text-sm text-shop-mut tabular-nums flex items-center gap-2">
                   {account.phone}
                   {account.verified ? (
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-[#e8f1e4] text-[#3d6b2f]">Đã xác minh</span>
+                    <span className="text-sm px-2 py-0.5 rounded-md bg-white border border-shop-leafd text-shop-leafd">Đã xác minh</span>
                   ) : (
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-[#f6ead9] text-[#8a5a1c]">Chưa xác minh</span>
+                    <span className="text-sm px-2 py-0.5 rounded-md bg-shop-tag text-shop-choc">Chưa xác minh</span>
                   )}
                 </p>
               </div>
-              <button onClick={logout} className="h-10 px-4 rounded-full border border-[#ece4d8] bg-white text-sm flex items-center gap-2 hover:border-[#c8a27c] shrink-0">
+              <button onClick={logout} className={`${btnLine} shrink-0`}>
                 <SIcon name="logout" size={16} /> <span className="hidden sm:inline">Đăng xuất</span>
               </button>
             </div>
 
             {!account.verified && (
-              <div className="mt-6 p-5 rounded-2xl bg-white border border-[#ece4d8] max-w-md">
+              <div className="mt-6 p-5 rounded-md bg-white border border-shop-line max-w-md">
                 <VerifyPhonePanel account={account} onDone={setAccount} />
               </div>
             )}
 
-            <div className="mt-8 flex gap-6 border-b border-[#ece4d8] text-sm">
+            <div className="mt-8 flex gap-6 border-b border-shop-line text-sm">
               {(['orders', 'profile'] as const).map((t) => (
                 <button
                   key={t}
                   onClick={() => setTab(t)}
-                  className={`pb-3 -mb-px border-b-2 transition-colors ${tab === t ? 'border-[#1a0f07] font-semibold' : 'border-transparent text-[#8a7a6b] hover:text-[#1a0f07]'}`}
+                  className={`min-h-[44px] -mb-px border-b-[5px] transition-colors ${tab === t ? 'border-shop-choc font-bold' : 'border-transparent text-shop-mut hover:text-shop-choc'}`}
                 >
                   {t === 'orders' ? `Lịch sử mua hàng${orders ? ` (${orders.length + storeOrders.length})` : ''}` : 'Thông tin cá nhân'}
                 </button>
@@ -128,18 +121,18 @@ export default function AccountApp() {
             {tab === 'orders' ? (
               <div className="py-6">
                 {!orders ? (
-                  <p className="py-12 text-center text-sm text-[#8a7a6b]">Đang tải đơn...</p>
+                  <p className="py-12 text-center text-sm text-shop-mut">Đang tải đơn...</p>
                 ) : orders.length === 0 && storeOrders.length === 0 ? (
                   <div className="py-16 text-center">
-                    <SIcon name="receipt" size={36} className="mx-auto text-[#c8a27c]" />
-                    <p className="mt-4 text-sm text-[#8a7a6b]">
+                    <SIcon name="receipt" size={36} className="mx-auto text-shop-choc/40" />
+                    <p className="mt-4 text-sm text-shop-mut">
                       {account.verified ? 'Bạn chưa có đơn nào.' : 'Chưa có đơn nào. Xác minh số điện thoại để xem cả các đơn đã mua trước đây.'}
                     </p>
                     <div className="mt-6 flex justify-center gap-2">
-                      <a href={`${base}/dat-banh`} className="h-10 px-5 rounded-full bg-[#1a0f07] text-white text-sm font-medium flex items-center">
+                      <a href={`${base}/dat-banh`} className={btnGo}>
                         Đặt bánh theo mẫu
                       </a>
-                      <a href={base || '/'} className="h-10 px-5 rounded-full border border-[#1a0f07] text-sm font-medium flex items-center">
+                      <a href={base || '/'} className={btnLine}>
                         Bánh có sẵn
                       </a>
                     </div>
@@ -148,7 +141,7 @@ export default function AccountApp() {
                   <div className="space-y-8">
                     {orders.length > 0 && (
                       <section>
-                        <h2 className="text-base font-semibold text-[#1a0f07] mb-3">Đơn đặt bánh</h2>
+                        <h2 className="text-base font-semibold text-shop-choc mb-3">Đơn đặt bánh</h2>
                         <ul className="space-y-4">
                           {orders.map((o) => (
                             <OrderCard key={o.code} o={o} base={base} />
@@ -158,7 +151,7 @@ export default function AccountApp() {
                     )}
                     {storeOrders.length > 0 && (
                       <section>
-                        <h2 className="text-base font-semibold text-[#1a0f07] mb-3">Mua tại cửa hàng</h2>
+                        <h2 className="text-base font-semibold text-shop-choc mb-3">Mua tại cửa hàng</h2>
                         <ul className="space-y-3">
                           {storeOrders.map((o) => (
                             <StoreOrderCard key={o.code} o={o} />
@@ -183,30 +176,30 @@ export default function AccountApp() {
 function StoreOrderCard({ o }: { o: StoreOrder }) {
   const [open, setOpen] = useState(false);
   return (
-    <li className="rounded-2xl bg-white border border-[#ece4d8]">
+    <li className="rounded-md bg-white border border-shop-line">
       <button onClick={() => setOpen(!open)} className="w-full p-4 flex items-center justify-between gap-3 text-left">
         <div className="min-w-0">
           <div className="text-sm font-medium tabular-nums">{fmtVnDateTime(o.paidAt)}</div>
-          <div className="text-xs text-[#8a7a6b] truncate">
+          <div className="text-sm text-shop-mut truncate">
             {o.items.map((i) => `${i.qty} ${i.name}`).join(', ') || o.code}
           </div>
         </div>
         <div className="text-right shrink-0">
           <div className="text-sm font-semibold tabular-nums">{vnd(o.total)}</div>
-          {o.pointsEarned > 0 && <div className="text-xs text-[#c8773a]">+{o.pointsEarned} điểm</div>}
+          {o.pointsEarned > 0 && <div className="text-sm text-shop-choc">+{o.pointsEarned} điểm</div>}
         </div>
       </button>
       {open && (
-        <div className="px-4 pb-4 border-t border-[#f3ebdf] pt-3 space-y-1 text-sm">
+        <div className="px-4 pb-4 border-t border-shop-line pt-3 space-y-1 text-sm">
           {o.items.map((i, idx) => (
             <div key={idx} className="flex justify-between gap-3">
               <span>
                 {i.qty} × {i.name}
               </span>
-              <span className="tabular-nums text-[#5c4a3a]">{vnd(i.amount)}</span>
+              <span className="tabular-nums text-shop-mut">{vnd(i.amount)}</span>
             </div>
           ))}
-          <div className="pt-1 text-xs text-[#8a7a6b]">Hóa đơn {o.code}</div>
+          <div className="pt-1 text-sm text-shop-mut">Hóa đơn {o.code}</div>
         </div>
       )}
     </li>
@@ -217,27 +210,27 @@ function OrderCard({ o, base }: { o: Order; base: string }) {
   const [open, setOpen] = useState(false);
   const doneSteps = o.steps.filter((s) => s.done).length;
   return (
-    <li className="rounded-2xl bg-white border border-[#ece4d8] p-4 sm:p-5">
+    <li className="rounded-md bg-white border border-shop-line p-4 sm:p-5">
       <button className="w-full text-left" onClick={() => setOpen(!open)}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold tracking-wide tabular-nums">{o.code}</p>
-            <p className="text-xs text-[#8a7a6b] mt-0.5">Đặt {fmtVnDateTime(o.createdAt)}</p>
+            <p className="text-sm text-shop-mut mt-0.5">Đặt {fmtVnDateTime(o.createdAt)}</p>
           </div>
-          <span className={`text-xs px-2.5 py-1 rounded-full shrink-0 ${STATUS_CLS[o.status] || 'bg-[#f3ebdf] text-[#7a5230]'}`}>{o.statusText}</span>
+          <span className={`text-sm px-2.5 py-1 rounded-md shrink-0 ${STATUS_CLS[o.status] || 'bg-shop-tag text-shop-choc'}`}>{o.statusText}</span>
         </div>
         <div className="mt-3 space-y-1 text-sm">
           {o.items.map((i, idx) => (
             <div key={idx} className="flex justify-between gap-3">
-              <span className="text-[#5c4a3a]">
+              <span className="text-shop-mut">
                 {i.qty} × {i.name}
               </span>
               <span className="tabular-nums shrink-0">{vnd(i.qty * i.price)}</span>
             </div>
           ))}
         </div>
-        <div className="mt-3 pt-3 border-t border-[#ece4d8] flex justify-between items-center text-sm">
-          <span className="text-xs text-[#8a7a6b] flex items-center gap-1.5">
+        <div className="mt-3 pt-3 border-t border-shop-line flex justify-between items-center text-sm">
+          <span className="text-sm text-shop-mut flex items-center gap-1.5">
             <SIcon name={o.deliveryMethod === 'delivery' ? 'truck' : 'store'} size={14} />
             {o.deliveryMethod === 'delivery' ? 'Giao' : 'Nhận'} {fmtVnDateTime(o.deliveryAt)}
           </span>
@@ -246,19 +239,19 @@ function OrderCard({ o, base }: { o: Order; base: string }) {
       </button>
       {open && (
         <div className="mt-4 space-y-3 text-sm">
-          {o.cakeMessage && <p className="text-[#5c4a3a]">Chữ trên bánh: “{o.cakeMessage}”</p>}
-          <p className="text-[#5c4a3a]">
+          {o.cakeMessage && <p className="text-shop-mut">Chữ trên bánh: “{o.cakeMessage}”</p>}
+          <p className="text-shop-mut">
             Người nhận: {o.receiver} · {o.phone}
             {o.deliveryMethod === 'delivery' && o.address ? ` · ${o.address}` : ''}
           </p>
-          {o.shippingFee > 0 && <p className="text-[#5c4a3a]">Phí giao hàng: {vnd(o.shippingFee)}</p>}
-          {o.discount > 0 && <p className="text-[#5c4a3a]">Giảm giá: {vnd(o.discount)}</p>}
-          {o.pointsEarned > 0 && <p className="text-[#5c4a3a]">Điểm tích được: +{o.pointsEarned}</p>}
+          {o.shippingFee > 0 && <p className="text-shop-mut">Phí giao hàng: {vnd(o.shippingFee)}</p>}
+          {o.discount > 0 && <p className="text-shop-mut">Giảm giá: {vnd(o.discount)}</p>}
+          {o.pointsEarned > 0 && <p className="text-shop-mut">Điểm tích được: +{o.pointsEarned}</p>}
           {o.steps.length > 0 && (
             <ol className="space-y-1.5">
               {o.steps.map((s, i) => (
-                <li key={i} className={`flex items-center gap-2 ${s.done ? '' : 'text-[#7a6a5b]'}`}>
-                  <span className={`h-5 w-5 rounded-full flex items-center justify-center shrink-0 ${s.done ? 'bg-[#1a0f07] text-white' : 'border border-[#d9cdbd]'}`}>
+                <li key={i} className={`flex items-center gap-2 ${s.done ? '' : 'text-shop-mut'}`}>
+                  <span className={`h-5 w-5 rounded-full flex items-center justify-center shrink-0 ${s.done ? 'bg-shop-choc text-white' : 'border border-shop-line'}`}>
                     {s.done && <SIcon name="check" size={12} />}
                   </span>
                   {s.label}
@@ -267,7 +260,7 @@ function OrderCard({ o, base }: { o: Order; base: string }) {
             </ol>
           )}
           {o.steps.length > 0 && doneSteps < o.steps.length && o.status !== 'cancelled' && (
-            <a className="inline-flex text-xs underline underline-offset-4 text-[#8a7a6b] hover:text-[#c8773a]" href={`${base}/don-hang?code=${encodeURIComponent(o.code)}&phone=${encodeURIComponent(o.phone)}`}>
+            <a className="inline-flex text-sm underline underline-offset-4 text-shop-mut hover:text-shop-choc" href={`${base}/don-hang?code=${encodeURIComponent(o.code)}&phone=${encodeURIComponent(o.phone)}`}>
               Mở trang theo dõi đơn
             </a>
           )}
@@ -324,7 +317,7 @@ function ProfileForm({ account, onSaved }: { account: ShopAccountInfo; onSaved: 
     }
   };
 
-  const lbl = 'block text-xs text-[#8a7a6b] mb-1.5';
+  const lbl = 'mb-1.5 block text-[15px] font-semibold';
   return (
     <div className="py-6 space-y-10">
       <form onSubmit={save} className="space-y-4">
@@ -335,7 +328,7 @@ function ProfileForm({ account, onSaved }: { account: ShopAccountInfo; onSaved: 
           </div>
           <div>
             <label className={lbl}>Số điện thoại (không đổi được)</label>
-            <input className={shopInputCls + ' bg-[#f3ebdf] text-[#8a7a6b]'} value={account.phone} disabled />
+            <input className={shopInputCls + ' bg-shop-tag text-shop-mut'} value={account.phone} disabled />
           </div>
           <div>
             <label className={lbl}>Email</label>
@@ -350,13 +343,13 @@ function ProfileForm({ account, onSaved }: { account: ShopAccountInfo; onSaved: 
             <input className={shopInputCls} value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} maxLength={300} />
           </div>
         </div>
-        {msg && <p className={`text-sm ${msg.ok ? 'text-[#3d6b2f]' : 'text-[#b4483a]'}`}>{msg.text}</p>}
-        <button type="submit" disabled={saving} className="h-12 px-6 rounded-full bg-[#1a0f07] text-white text-sm font-semibold hover:bg-[#3d2a1c] disabled:opacity-50">
+        {msg && <p className={`text-sm ${msg.ok ? 'text-shop-leafd' : 'text-shop-err font-semibold'}`}>{msg.text}</p>}
+        <button type="submit" disabled={saving} className={btnDark}>
           Lưu thông tin
         </button>
       </form>
 
-      <form onSubmit={changePw} className="space-y-4 border-t border-[#ece4d8] pt-8">
+      <form onSubmit={changePw} className="space-y-4 border-t border-shop-line pt-8">
         <h2 className="text-sm font-semibold flex items-center gap-2">
           <SIcon name="lock" size={16} /> Đổi mật khẩu
         </h2>
@@ -365,8 +358,8 @@ function ProfileForm({ account, onSaved }: { account: ShopAccountInfo; onSaved: 
           <input className={shopInputCls} type="password" placeholder="Mật khẩu mới" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
           <input className={shopInputCls} type="password" placeholder="Nhập lại mật khẩu mới" autoComplete="new-password" value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} />
         </div>
-        {pwMsg && <p className={`text-sm ${pwMsg.ok ? 'text-[#3d6b2f]' : 'text-[#b4483a]'}`}>{pwMsg.text}</p>}
-        <button type="submit" disabled={saving || !pw.current || !pw.next} className="h-12 px-6 rounded-full border border-[#1a0f07] text-sm font-semibold hover:bg-white disabled:opacity-40">
+        {pwMsg && <p className={`text-sm ${pwMsg.ok ? 'text-shop-leafd' : 'text-shop-err font-semibold'}`}>{pwMsg.text}</p>}
+        <button type="submit" disabled={saving || !pw.current || !pw.next} className={btnLine}>
           Đổi mật khẩu
         </button>
       </form>

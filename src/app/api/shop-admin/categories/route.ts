@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/serverAuth';
 import { logAudit } from '@/lib/audit';
 import { executeNonQuery, sql } from '@/lib/db';
-import { getCategoryOrder, saveCategoryOrder } from '@/lib/shop/settings';
+import { getCategoryOrder, getShopSettings, renameInList, saveCategoryOrder, saveShopSettings } from '@/lib/shop/settings';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -46,6 +46,8 @@ export async function POST(req: NextRequest) {
     if (order.includes(from)) {
       await saveCategoryOrder(order.includes(to) ? order.filter((c) => c !== from) : order.map((c) => (c === from ? to : c)), a.user);
     }
+    const { preorderCategories } = await getShopSettings();
+    if (preorderCategories.includes(from)) await saveShopSettings({ preorderCategories: renameInList(preorderCategories, from, to) }, a.user);
     await logAudit(a.user, a.user, 'UPDATE', 'PosMenuItems', 'category', `Đổi tên danh mục "${from}" → "${to}"`);
     return NextResponse.json({ ok: true, updated });
   } catch (e: any) {

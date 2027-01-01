@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Vui lòng xác minh số điện thoại (mã gửi qua Zalo) trước khi đặt bánh', code: 'verify_required' }, { status: 403 });
   }
   if (!shopRateOk(req, 'cake-order', 6, 30 * 60_000)) {
-    return NextResponse.json({ error: 'Bạn đặt quá nhiều đơn trong thời gian ngắn, vui lòng gọi tiệm hoặc thử lại sau' }, { status: 429 });
+    return NextResponse.json({ error: 'Bạn đặt quá nhiều đơn trong thời gian ngắn, vui lòng nhắn page của tiệm hoặc thử lại sau' }, { status: 429 });
   }
   try {
     let input: Record<string, unknown> = {};
@@ -57,6 +57,6 @@ export async function POST(req: NextRequest) {
     if (e instanceof ShopError) return NextResponse.json({ error: e.message }, { status: e.status });
     if (e instanceof SyntaxError) return NextResponse.json({ error: 'Dữ liệu không hợp lệ' }, { status: 400 });
     console.error('[shop-cake] đặt bánh lỗi', e);
-    return NextResponse.json({ error: 'Chưa đặt được bánh, vui lòng thử lại hoặc gọi tiệm' }, { status: 500 });
+    return NextResponse.json({ error: 'Chưa đặt được bánh, vui lòng thử lại hoặc nhắn page của tiệm' }, { status: 500 });
   }
 }

@@ -3,10 +3,10 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { CashVoucher, CashVoucherDetail, CompanyInfo } from '@/types';
 import { useApp } from '@/contexts/AppContext';
-import { getAccountName } from '@/lib/accounts';
 import { fmtDate } from '@/lib/utils';
 import CashVoucherModal from './CashVoucherModal';
 import VoucherPrintModal from './VoucherPrintModal';
+import { VoucherLines } from './VoucherLines';
 import SupplierPicker from '@/components/shared/SupplierPicker';
 import { FilterMenu, ToolMenu } from '@/components/shared/controls';
 import { PeriodPicker, usePeriod } from '@/components/shared/period';
@@ -303,43 +303,7 @@ export default function CashVouchersPage() {
                 </div>
 
                 <div className="flex-1 min-h-0 overflow-auto custom-scrollbar">
-                  <table className="w-full text-left text-[13px] border-collapse">
-                    <thead className="sticky top-0 z-10 bg-white text-[#5b4a3b] text-xs border-b border-[#ddd0c1]">
-                      <tr>
-                        <th className="px-3 md:px-5 py-2 font-semibold">Diễn giải</th>
-                        <th className="px-3 py-2 w-60 font-semibold hidden md:table-cell">TK Nợ</th>
-                        <th className="px-3 py-2 w-60 font-semibold hidden md:table-cell">TK Có</th>
-                        <th className="px-3 md:px-5 py-2 w-36 text-right font-semibold">Số tiền</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {lines.length === 0 ? (
-                        <tr>
-                          <td colSpan={4} className="p-6 text-center text-slate-500">
-                            {detailsReady ? 'Phiếu không có dòng định khoản.' : <Spinner />}
-                          </td>
-                        </tr>
-                      ) : (
-                        lines.map((d, i) => (
-                          <tr key={i} className="align-top">
-                            <td className="px-3 md:px-5 py-2">
-                              {d.Description}
-                              <span className="block md:hidden text-xs text-slate-500 mt-0.5">
-                                Nợ {d.DebitAccount || '?'} / Có {d.CreditAccount || '?'}
-                              </span>
-                            </td>
-                            <td className="px-3 py-2 hidden md:table-cell">
-                              <AccountCell code={d.DebitAccount} />
-                            </td>
-                            <td className="px-3 py-2 hidden md:table-cell">
-                              <AccountCell code={d.CreditAccount} />
-                            </td>
-                            <td className="px-3 md:px-5 py-2 text-right tabular-nums font-semibold">{fmtMoney(Number(d.Amount))}</td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
+                  <VoucherLines details={lines} ready={detailsReady} />
                   {selected.Reason && <p className="px-3 md:px-5 py-2.5 text-[13px] text-slate-600">Lý do: {selected.Reason}</p>}
                 </div>
               </>
@@ -355,16 +319,5 @@ export default function CashVouchersPage() {
         <VoucherPrintModal isOpen onClose={() => setPrintOpen(false)} voucher={selected} details={lines} companyInfo={companyInfo} />
       )}
     </div>
-  );
-}
-
-function AccountCell({ code }: { code?: string }) {
-  if (!code) return <span className="text-slate-500">Chưa ghi</span>;
-  const name = getAccountName(code);
-  return (
-    <span className="text-slate-600">
-      <span className="font-semibold text-[#1a0f07]">{code}</span>
-      {name && ` ${name}`}
-    </span>
   );
 }

@@ -40,9 +40,9 @@ const isWeb = (t: Task) => channelOf(t) === 'web';
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-/** Bếp CHƯA làm xong (việc còn todo / doing): bánh đặt theo mẫu trên web hoặc đơn từ Chat → nhóm "Chờ hoàn thành" riêng.
+/** Bếp CHƯA làm xong (việc còn todo / doing): bánh đặt theo mẫu / món đặt trước trên web hoặc đơn từ Chat → nhóm "Chờ hoàn thành" riêng.
  *  Đơn web bánh có sẵn thì bước đầu do quầy làm → nhóm theo bước như thường. */
-const isDesignMaking = (t: Task) => (t.Order?.ShopKind === 'design' || !isWeb(t)) && (t.Status === 'todo' || t.Status === 'doing');
+const isDesignMaking = (t: Task) => (!!t.Order?.ShopKind || !isWeb(t)) && (t.Status === 'todo' || t.Status === 'doing');
 const MAKING_KEY = '_design_making';
 
 /** Việc đang chờ làm bước nào — để nhóm đơn theo bước trong tab */
@@ -459,6 +459,7 @@ function OrderCard({
               {t.Order?.ShopKind === 'design' && (
                 <span className="text-xs px-1.5 py-0.5 rounded bg-[#fdf6ec] text-[#a35f2c] border border-[#f0dcc6]">Bánh theo mẫu</span>
               )}
+              {t.Order?.ShopKind === 'preorder' && <span className="text-xs px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">Đặt trước</span>}
             </div>
             <div className="mt-1 font-semibold text-base text-slate-800 truncate">{t.CustomerName || 'Khách online'}</div>
             {t.Phone && (

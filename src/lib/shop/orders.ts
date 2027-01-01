@@ -3,13 +3,18 @@
  * Kho thành phẩm KHÔNG bị trừ lúc đặt: số lượng được "giữ" (catalog.getReservedByItem) cho tới khi
  * nhân viên làm bước giảm kho của quy trình (mặc định "Lấy bánh cất tủ cho khách").
  *
+ * Đơn ĐẶT TRƯỚC món đang hết (lib/shop/preorder.ts, ShopKind = 'preorder'): bếp làm mới theo quy trình riêng, không giữ và
+ * không trừ kho thành phẩm.
+ *
  * Kiểm tra tồn + tạo đơn chạy tuần tự trong process (PM2 1 instance) → 2 khách đặt cùng lúc không bán quá số còn.
  */
 import { unitBarcode } from '@/lib/production/unitCode';
 import { executeNonQuery, executeQuery, executeScalar, sql } from '@/lib/db';
 import { getShopItems } from './catalog';
 import { reserveUnits } from '@/lib/production/fgUnits';
-import { ensureWebWorkflowId, getShopSettings, ShopSettings } from './settings';
+import { ensurePreorderWorkflowId, ensureWebWorkflowId, getShopSettings, preorderRules, ShopSettings } from './settings';
+import { canPreorder, planOrder, PlanLine, preorderTimeError, soldOutToday, vnDayDiff } from './preorder';
+import { customerSteps } from './orderSteps';
 import { buildWebPayment, effectivePayMode, ensurePaymentColumns, getBankAccount, setOrderPayMethod, PayMethod } from './payment';
 
 export const WEB_CHANNEL = 'web';
@@ -82,7 +87,6 @@ export async function placeWebOrder(input: WebOrderInput, account?: { Id: number
   if (delivery && address.length < 6) throw new ShopError('Vui lòng nhập địa chỉ giao hàng');
   const at = new Date(String(input.deliveryAt || ''));
   if (isNaN(at.getTime())) throw new ShopError('Vui lòng chọn ngày giờ nhận hàng');
-  validateTime(at, s);
   const note = String(input.note || '').trim().slice(0, 500);
   const cakeMessage = String(input.cakeMessage || '').trim().slice(0, 200);
   const bank = await getBankAccount();
@@ -108,10 +112,12 @@ export async function placeWebOrder(input: WebOrderInput, account?: { Id: number
   if (wanted.size > 30) throw new ShopError('Đơn có quá nhiều món, vui lòng chia nhỏ');
 
   return withOrderLock(async () => {
-    const workflowId = await ensureWebWorkflowId(s, WEB_ORDER_USER);
+    const now = Date.now();
+    const rules = preorderRules(s);
     const all = new Map((await getShopItems()).map((i) => [i.id, i]));
     const shortages: { id: number; name: string; available: number }[] = [];
     const lines: { menuItemId: number; name: string; qty: number; price: number; note?: string }[] = [];
+    const planLines: PlanLine[] = [];
     const unitPhotos: { id: string; url: string; name: string }[] = [];
     // Chiếc bánh chọn theo ảnh: phải còn đang hiện trên web
     for (const [unitId, id] of Array.from(wantedUnits)) {
@@ -130,16 +136,49 @@ export async function placeWebOrder(input: WebOrderInput, account?: { Id: number
         shortages.push({ id, name: it?.name || 'Món không còn bán', available: 0 });
         continue;
       }
-      if (qty > s.maxQtyPerItem) throw new ShopError(`Mỗi món đặt tối đa ${s.maxQtyPerItem} ${it.unit || 'cái'} / đơn — cần nhiều hơn vui lòng gọi tiệm`);
+      if (qty > s.maxQtyPerItem) throw new ShopError(`Mỗi món đặt tối đa ${s.maxQtyPerItem} ${it.unit || 'cái'} / đơn — cần nhiều hơn vui lòng nhắn page của tiệm`);
       if (it.units.length) {
         // Bánh bán theo từng chiếc → phải chọn chiếc theo ảnh
         shortages.push({ id, name: `${it.name} (hãy chọn chiếc bánh theo ảnh)`, available: it.units.length });
         continue;
       }
-      if (qty > it.available) shortages.push({ id, name: it.name, available: it.available });
+      planLines.push({
+        id,
+        qty,
+        available: it.available,
+        preorder: canPreorder({ category: it.category, unitCount: it.units.length }, s.preorderCategories, rules.enabled),
+      });
       // Giá luôn lấy từ Menu bán phía server, không tin giá client gửi
       lines.push({ menuItemId: id, name: it.name, qty, price: it.price });
     }
+    const nameOf = (id: number) => all.get(id)?.name || 'Món';
+    // Tắt đặt trước → mọi đơn là hàng có sẵn, ngày nhận do validateTime kiểm tra như cũ
+    const plan = planOrder({
+      lines: planLines,
+      unitCount: wantedUnits.size,
+      dayDiff: vnDayDiff(at.getTime(), now),
+      stockMaxDays: rules.enabled ? s.maxDays : Infinity,
+    });
+    if (plan.kind === 'short') {
+      for (const id of plan.ids) shortages.push({ id, name: nameOf(id), available: all.get(id)?.available || 0 });
+    }
+    const timeError = plan.kind === 'preorder' ? preorderTimeError(at.getTime(), now, rules) : null;
+    if (timeError) {
+      const soldOut = soldOutToday(planLines, vnDayDiff(at.getTime(), now));
+      if (!soldOut.length) throw new ShopError(timeError);
+      for (const id of soldOut) shortages.push({ id, name: nameOf(id), available: all.get(id)?.available || 0 });
+    }
+    if (plan.kind === 'split' && !shortages.length) {
+      throw new ShopError(
+        plan.reason === 'units'
+          ? 'Chiếc bánh chọn theo ảnh chỉ lấy từ tủ, không đi chung đơn đặt trước. Hãy đặt thành 2 đơn'
+          : `${plan.ids.map(nameOf).join(', ')} không nhận đặt trước. Hãy đặt thành 2 đơn`,
+        409,
+        { split: plan.reason, ids: plan.ids }
+      );
+    }
+    const isPreorder = plan.kind === 'preorder';
+    if (!shortages.length && !isPreorder) validateTime(at, s);
     if (shortages.length) {
       throw new ShopError(
         `Không đủ hàng: ${shortages.map((x) => `${x.name} (còn ${x.available})`).join(', ')}`,
@@ -147,6 +186,7 @@ export async function placeWebOrder(input: WebOrderInput, account?: { Id: number
         { shortages }
       );
     }
+    const workflowId = isPreorder ? await ensurePreorderWorkflowId(s, WEB_ORDER_USER) : await ensureWebWorkflowId(s, WEB_ORDER_USER);
 
     // Khách đã có trong CRM theo SĐT → gắn để tích điểm khi đơn hoàn thành
     const customerId =
@@ -166,7 +206,7 @@ export async function placeWebOrder(input: WebOrderInput, account?: { Id: number
         items: lines,
         shippingFee: delivery ? s.shippingFee : 0,
         customerId: customerId || null,
-        note: ['Đơn đặt trên web', payMethod === 'transfer' ? 'Khách chọn chuyển khoản QR' : 'Thanh toán khi nhận', note ? `Khách ghi chú: ${note}` : '', delivery && !s.shippingFee ? 'Phí ship: báo khách khi xác nhận' : '']
+        note: [isPreorder ? 'Đặt trước trên web, bếp làm mới' : 'Đơn đặt trên web', payMethod === 'transfer' ? 'Khách chọn chuyển khoản QR' : 'Thanh toán khi nhận', note ? `Khách ghi chú: ${note}` : '', delivery && !s.shippingFee ? 'Phí ship: báo khách khi xác nhận' : '']
           .filter(Boolean)
           .join(' · '),
         cakeMessage,
@@ -174,9 +214,15 @@ export async function placeWebOrder(input: WebOrderInput, account?: { Id: number
         sendConfirmation: false,
         workflowId,
         channel: WEB_CHANNEL,
+        ...(isPreorder && s.preorderGroupId ? { task: { groupId: s.preorderGroupId } } : {}),
       },
       WEB_ORDER_USER
     );
+    if (isPreorder) {
+      await executeNonQuery(`UPDATE ChatOrders SET ShopKind = 'preorder' WHERE Id = @O`, { O: { type: sql.Int, value: order.id } }).catch((e) =>
+        console.error('[shop] đánh dấu đơn đặt trước lỗi', e)
+      );
+    }
     await setOrderPayMethod(order.id, payMethod, s.payTimeoutMinutes);
     if (wantedUnits.size) {
       try {
@@ -198,7 +244,7 @@ export async function placeWebOrder(input: WebOrderInput, account?: { Id: number
         { Id: { type: sql.Int, value: order.id } }
       )
     )[0];
-    return { id: order.id, code: order.code, total: order.total, phone, payment: payRow ? buildWebPayment(payRow, bank) : null };
+    return { id: order.id, code: order.code, total: order.total, phone, preorder: isPreorder, payment: payRow ? buildWebPayment(payRow, bank) : null };
   });
 }
 
@@ -232,14 +278,6 @@ export async function trackWebOrder(codeRaw: unknown, phoneRaw: unknown) {
   );
   const o = rows[0];
   if (!o) throw new ShopError('Không tìm thấy đơn — kiểm tra lại mã đơn và số điện thoại', 404);
-  let steps: { label: string; done: boolean }[] = [];
-  try {
-    const list = JSON.parse(o.Steps || '[]') as { label: string }[];
-    const idx = o.StepIndex != null ? Number(o.StepIndex) : -1;
-    steps = list.map((s, i) => ({ label: s.label, done: o.Status === 'done' || i <= idx }));
-  } catch {
-    steps = [];
-  }
   return {
     code: o.OrderCode,
     status: o.Status,
@@ -255,7 +293,7 @@ export async function trackWebOrder(codeRaw: unknown, phoneRaw: unknown) {
     discount: Number(o.Discount) || 0,
     total: Number(o.Total) || 0,
     createdAt: o.CreatedAt,
-    steps: o.Status === 'cancelled' ? [] : steps,
+    steps: customerSteps({ stepsJson: o.Steps, stepIndex: o.StepIndex, status: o.Status, deliveryMethod: o.DeliveryMethod }),
     payment: buildWebPayment(o, o.PayMethod === 'transfer' ? await getBankAccount() : null),
   };
 }

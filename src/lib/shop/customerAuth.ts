@@ -16,6 +16,7 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { executeNonQuery, executeQuery, executeScalar, sql } from '@/lib/db';
 import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from '@/lib/password';
+import { customerSteps } from './orderSteps';
 import { normalizePhone, ShopError } from './orders';
 
 export const SHOP_SESSION_COOKIE = 'cc_shop_session';
@@ -93,7 +94,7 @@ export function ensureAccountSchema(): Promise<void> {
 
 function sessionKey(): Buffer {
   const s = process.env.AUTH_JWT_SECRET || '';
-  if (s.length < 32) throw new ShopError('Hệ thống tài khoản chưa sẵn sàng, vui lòng gọi tiệm để đặt bánh', 503);
+  if (s.length < 32) throw new ShopError('Hệ thống tài khoản chưa sẵn sàng, vui lòng nhắn page của tiệm để đặt bánh', 503);
   return crypto.createHmac('sha256', s).update('shop-customer-session/v1').digest();
 }
 
@@ -274,7 +275,7 @@ export async function loginAccount(phoneRaw: unknown, passwordRaw: unknown): Pro
   // Băm giả khi không có tài khoản để thời gian phản hồi như nhau (không dò được SĐT nào đã đăng ký)
   const ok = row ? verifyPassword(password, row.PasswordHash) : (verifyPassword(password, hashPassword('x')), false);
   if (!row || !ok) throw new ShopError('Số điện thoại hoặc mật khẩu chưa đúng', 401);
-  if (!row.IsActive) throw new ShopError('Tài khoản đang bị khoá — vui lòng liên hệ tiệm', 403);
+  if (!row.IsActive) throw new ShopError('Tài khoản đang bị khoá — vui lòng nhắn page của tiệm', 403);
   await executeNonQuery('UPDATE ShopAccounts SET LastLoginAt = SYSUTCDATETIME() WHERE Id = @Id', { Id: { type: sql.Int, value: row.Id } });
   const { PasswordHash: _h, ...a } = row;
   return a;
@@ -329,7 +330,7 @@ export async function resetPasswordWithOtp(phoneRaw: unknown, otp: unknown, newP
     P: { type: sql.NVarChar(20), value: phone },
   });
   if (!r[0]) throw new ShopError('Số điện thoại này chưa có tài khoản — vui lòng tạo tài khoản', 404);
-  if (!r[0].IsActive) throw new ShopError('Tài khoản đang bị khoá — vui lòng liên hệ tiệm', 403);
+  if (!r[0].IsActive) throw new ShopError('Tài khoản đang bị khoá — vui lòng nhắn page của tiệm', 403);
   const { consumeOtp } = await import('./otp');
   await consumeOtp(phone, 'reset', otp);
   await executeNonQuery(
@@ -404,14 +405,6 @@ export async function listAccountOrders(account: HistoryOwner, limit = 50) {
     );
   });
   return rows.map((o) => {
-    let steps: { label: string; done: boolean }[] = [];
-    try {
-      const list = JSON.parse(o.Steps || '[]') as { label: string }[];
-      const idx = o.StepIndex != null ? Number(o.StepIndex) : -1;
-      steps = list.map((s, i) => ({ label: s.label, done: o.Status === 'done' || i <= idx }));
-    } catch {
-      steps = [];
-    }
     let items: { name: string; qty: number; price: number }[] = [];
     try {
       items = (JSON.parse(o.Items || '[]') as any[]).map((i) => ({ name: String(i.name), qty: Number(i.qty) || 0, price: Number(i.price) || 0 }));
@@ -435,7 +428,7 @@ export async function listAccountOrders(account: HistoryOwner, limit = 50) {
       receiver: o.CustomerName || '',
       createdAt: o.CreatedAt,
       pointsEarned: Number(o.PointsEarned) || 0,
-      steps: o.Status === 'cancelled' ? [] : steps,
+      steps: customerSteps({ stepsJson: o.Steps, stepIndex: o.StepIndex, status: o.Status, deliveryMethod: o.DeliveryMethod }),
     };
   });
 }

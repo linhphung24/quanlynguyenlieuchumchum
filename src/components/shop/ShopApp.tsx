@@ -1,156 +1,98 @@
 'use client';
 
-import LegalFooter from './LegalFooter';
-import ConsentBox from './ConsentBox';
-import { CONSENT_REQUIRED } from '@/lib/shop/consent';
-import { ShopLogo } from './ShopLogo';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import LegalFooter from './LegalFooter';
+import ShopHeader from './ShopHeader';
+import { ContactLink } from './ContactPages';
+import { useShopContact } from './LegalContext';
+import { CakeShelf, CategoryShelf, ProductTile, ShelfActions } from './Shelf';
+import { ProductSheet, UnitSheet } from './ProductSheet';
+import { CartView, CheckoutForm, CheckoutView, DoneView, Drawer, EMPTY_FORM, Line, Placed, dayName, isPreorderLine } from './CartDrawer';
 import {
-  ProductImage,
-  SERIF,
+  CART_KEY,
+  Cart,
+  RecentOrder,
   SIcon,
   ShopInfo,
   ShopProduct,
+  TITLE,
+  UNITS_KEY,
+  btnGo,
+  btnLine,
+  btnLineGold,
   pushRecentOrder,
-  useShopBase,
+  readCart,
   readRecentOrders,
-  RecentOrder,
-  TransferPanel,
-  WebPayment,
+  useShopBase,
   vnd,
 } from './shopCommon';
+import { groupShelves, isOrderable, pickHero, plainText } from '@/lib/shop/shelves';
+import { preorderEarliest, preorderLabel, stockSlots, vnDayDiff, vnDayMonth } from '@/lib/shop/preorder';
 
 /**
- * Cửa hàng online cho khách (/shop) — tối giản: danh mục → giỏ → thông tin nhận hàng → xác nhận.
- * Số lượng đặt được = kho thành phẩm − hàng đang giữ cho đơn khác; tự cập nhật mỗi 45 giây và khi quay lại tab.
- * Server kiểm tra lại giá + tồn lúc đặt (giá client gửi bị bỏ qua).
+ * Cửa hàng online cho khách (/shop), giao diện "Kệ bánh": mở đầu bằng món đặt được ngay → mỗi danh mục 1 kệ → giỏ → đặt.
+ * Chỉ hiện món đặt được (còn trong tủ, hoặc nhận đặt trước). Số còn = kho thành phẩm − hàng đang giữ cho đơn khác,
+ * tự cập nhật mỗi 45 giây và khi quay lại tab. Máy chủ kiểm tra lại giá + tồn lúc đặt.
  */
 
-const CART_KEY = 'cc_shop_cart';
-const UNITS_KEY = 'cc_shop_units';
 const REFRESH_MS = 45_000;
-type Cart = Record<number, number>;
-/** Chiếc bánh bán sẵn đã chọn: unitId → id món */
-type UnitCart = Record<number, number>;
-interface Line {
-  p: ShopProduct;
-  qty: number;
-  /** Có = 1 chiếc bánh cụ thể (chọn theo ảnh) */
-  unit?: { id: number; photoUrl: string };
-}
+const HERO_COUNT = 3;
 type Step = 'cart' | 'info' | 'done';
 
-interface Placed {
-  code: string;
-  total: number;
-  phone: string;
-  payment?: WebPayment | null;
-}
-
-function readCart(key = CART_KEY): Cart {
-  try {
-    const v = JSON.parse(localStorage.getItem(key) || '{}');
-    const out: Cart = {};
-    for (const [k, q] of Object.entries(v || {})) if (Number(k) > 0 && Number(q) > 0) out[Number(k)] = Math.floor(Number(q));
-    return out;
-  } catch {
-    return {};
-  }
-}
-
-/** Bỏ dấu tiếng Việt để tìm kiếm */
-const fold = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/đ/g, 'd');
-
-/** 220000 → "220k" */
-const tierLabel = (price: number) => (price % 1000 === 0 ? `${price / 1000}k` : vnd(price));
-
-interface CakeTier {
-  price: number;
-  /** Chiếc bánh chụp ảnh (FgUnits) của mọi món cùng giá */
-  units: { p: ShopProduct; unit: { id: number; photoUrl: string } }[];
-  /** Món cùng giá chưa có ảnh từng chiếc → đặt theo số lượng */
-  products: ShopProduct[];
-  count: number;
-}
-
-// ───────────── Giờ nhận hàng: tính theo giờ VN bất kể múi giờ máy khách ─────────────
-const VN_OFFSET = 7 * 3600_000;
-interface DayOption {
-  key: string; // YYYY-MM-DD (giờ VN)
-  label: string;
-  sub: string;
-  slots: { iso: string; label: string }[];
-}
-function buildDays(shop: ShopInfo, now: number): DayOption[] {
-  const [oh, om] = shop.openTime.split(':').map(Number);
-  const [ch, cm] = shop.closeTime.split(':').map(Number);
-  const earliest = now + shop.leadMinutes * 60_000;
-  const vnToday = new Date(now + VN_OFFSET);
-  const days: DayOption[] = [];
-  for (let d = 0; d <= shop.maxDays; d++) {
-    const base = Date.UTC(vnToday.getUTCFullYear(), vnToday.getUTCMonth(), vnToday.getUTCDate() + d);
-    const slots: DayOption['slots'] = [];
-    for (let m = oh * 60 + om; m <= ch * 60 + cm; m += 30) {
-      const t = base + m * 60_000 - VN_OFFSET;
-      if (t < earliest) continue;
-      slots.push({ iso: new Date(t).toISOString(), label: `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` });
-    }
-    if (!slots.length) continue;
-    const dt = new Date(base);
-    const dm = `${String(dt.getUTCDate()).padStart(2, '0')}/${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
-    const wd = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][dt.getUTCDay()];
-    days.push({ key: new Date(base).toISOString().slice(0, 10), label: d === 0 ? 'Hôm nay' : d === 1 ? 'Ngày mai' : wd, sub: dm, slots });
-  }
-  return days;
-}
+const shelfId = (i: number) => `ke-${i}`;
 
 export default function ShopApp() {
   const [shop, setShop] = useState<ShopInfo | null>(null);
   const [items, setItems] = useState<ShopProduct[]>([]);
+  const [heroCodes, setHeroCodes] = useState<string[]>([]);
   const [loadError, setLoadError] = useState('');
   const [cart, setCart] = useState<Cart>({});
-  const [unitCart, setUnitCart] = useState<UnitCart>({});
+  /** Chiếc bánh đã chọn theo ảnh: unitId → id món */
+  const [unitCart, setUnitCart] = useState<Cart>({});
   const [cartReady, setCartReady] = useState(false);
-  const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
-  /** Mặc định chỉ hiện món còn hàng; bỏ tick để xem cả món đang hết */
-  const [inStockOnly, setInStockOnly] = useState(true);
-  /** Tab mức giá của khu bánh gato (0 = tất cả) */
-  const [tier, setTier] = useState(0);
   const [unitView, setUnitView] = useState<{ productId: number; unitId: number } | null>(null);
-  const [detail, setDetail] = useState<ShopProduct | null>(null);
+  const [detailId, setDetailId] = useState<number | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [step, setStep] = useState<Step>('cart');
+  /** Đặt cả giỏ, hay chỉ phần có sẵn / phần đặt trước */
+  const [part, setPart] = useState<'all' | 'stock' | 'preorder'>('all');
+  const [form, setForm] = useState<CheckoutForm>(EMPTY_FORM);
   const [notice, setNotice] = useState('');
-  const [placed, setPlaced] = useState<Placed | null>(null);
+  const [placed, setPlaced] = useState<(Placed & { cake: boolean }) | null>(null);
   const [recent, setRecent] = useState<RecentOrder[]>([]);
+  const [now, setNow] = useState(() => Date.now());
   const lastLoad = useRef(0);
   const base = useShopBase();
 
   const load = useCallback(async () => {
     lastLoad.current = Date.now();
+    setNow(Date.now());
     try {
       const res = await fetch('/api/shop/catalog', { cache: 'no-store' });
       const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || 'Không tải được sản phẩm');
+      if (!res.ok) throw new Error(data?.error || 'Không tải được danh sách bánh');
       setShop(data.shop);
       setItems(data.items || []);
+      setHeroCodes(data.heroCodes || []);
       setLoadError('');
     } catch (e) {
-      setLoadError((e as Error).message);
+      const m = (e as Error).message;
+      setLoadError(m === 'Failed to fetch' ? 'Mất kết nối mạng' : m);
     }
   }, []);
 
   useEffect(() => {
-    setCart(readCart());
+    setCart(readCart(CART_KEY));
     setUnitCart(readCart(UNITS_KEY));
     setCartReady(true);
     setRecent(readRecentOrders());
+    try {
+      // Nhớ thông tin khách từ lần đặt trước (chỉ trên máy này)
+      const v = JSON.parse(localStorage.getItem('cc_shop_customer') || '{}');
+      setForm((f) => ({ ...f, name: v.name || '', phone: v.phone || '', address: v.address || '' }));
+    } catch {}
+    if (new URLSearchParams(window.location.search).get('gio')) setDrawer(true);
     load();
     const t = setInterval(() => {
       if (document.visibilityState === 'visible') load();
@@ -178,14 +120,21 @@ export default function ShopApp() {
   useEffect(() => {
     if (deepLinked.current || !items.length) return;
     deepLinked.current = true;
-    const p = byId.get(Number(new URLSearchParams(window.location.search).get('mon')));
-    if (p) setDetail(p);
+    const id = Number(new URLSearchParams(window.location.search).get('mon'));
+    if (byId.has(id)) setDetailId(id);
   }, [items, byId]);
-  const limitOf = useCallback((p: ShopProduct) => Math.min(p.available, shop?.maxQtyPerItem ?? 99), [shop]);
 
-  // Tồn thay đổi (khách khác vừa đặt / tiệm vừa bán) → giảm giỏ về số còn lại và báo khách
+  const limitOf = useCallback(
+    (p: ShopProduct) => {
+      const max = shop?.maxQtyPerItem ?? 99;
+      return p.preorder ? max : Math.min(p.available, max);
+    },
+    [shop]
+  );
+
+  // Tồn thay đổi (khách khác vừa đặt / tiệm vừa bán) → chỉnh giỏ và báo khách. Món nhận đặt trước thì giữ nguyên số lượng.
   useEffect(() => {
-    if (!cartReady || !shop) return;
+    if (!cartReady || !shop || !shop.enabled) return;
     const changes: string[] = [];
     const next: Cart = {};
     for (const [k, q] of Object.entries(cart)) {
@@ -203,7 +152,7 @@ export default function ShopApp() {
       else if (q > lim) changes.push(`${p.name} chỉ còn ${lim}`);
       if (lim > 0) next[Number(k)] = Math.min(q, lim);
     }
-    const nextUnits: UnitCart = {};
+    const nextUnits: Cart = {};
     for (const [u, id] of Object.entries(unitCart)) {
       const p = byId.get(Number(id));
       if (p?.units?.some((x) => x.id === Number(u))) nextUnits[Number(u)] = Number(id);
@@ -224,8 +173,7 @@ export default function ShopApp() {
       else n[unitId] = p.id;
       return n;
     });
-  const unitsOf = (p: ShopProduct) => Object.entries(unitCart).filter(([, id]) => id === p.id).length;
-
+  const isPicked = (unitId: number) => !!unitCart[unitId];
   const setQty = (p: ShopProduct, qty: number) => {
     const q = Math.max(0, Math.min(Math.floor(qty), limitOf(p)));
     setCart((c) => {
@@ -236,1179 +184,461 @@ export default function ShopApp() {
     });
   };
 
-  // Khu "Bánh gato" (danh mục cấu hình ở Quản trị → Cửa hàng online) chia tab theo mức giá; còn lại là bánh bán sẵn
-  const cakeCat = shop?.cakeCategory || '';
-  const isCake = useCallback((p: ShopProduct) => !!cakeCat && p.category === cakeCat, [cakeCat]);
-  const q = useMemo(() => fold(search.trim()), [search]);
-  const shown = useCallback((p: ShopProduct) => (!inStockOnly || p.available > 0) && (!q || fold(p.name).includes(q)), [inStockOnly, q]);
-
-  const tiers = useMemo((): CakeTier[] => {
-    const m = new Map<number, CakeTier>();
-    for (const p of items) {
-      if (!isCake(p) || !shown(p)) continue;
-      const t = m.get(p.price) || { price: p.price, units: [], products: [], count: 0 };
-      if (p.units?.length) for (const u of p.units) t.units.push({ p, unit: u });
-      else t.products.push(p);
-      t.count += p.units?.length || Math.max(0, p.available);
-      m.set(p.price, t);
-    }
-    return Array.from(m.values()).sort((a, b) => a.price - b.price);
-  }, [items, isCake, shown]);
-  const activeTier = tiers.some((t) => t.price === tier) ? tier : 0;
-  const hasCakeItems = useMemo(() => items.some(isCake), [items, isCake]);
-
-  const retail = useMemo(() => items.filter((i) => !isCake(i) && shown(i)), [items, isCake, shown]);
-  const categories = useMemo(() => Array.from(new Set(retail.map((i) => i.category))), [retail]);
-  const activeCategory = category && categories.includes(category) ? category : '';
-  const visible = useMemo(() => {
-    const list = activeCategory ? retail.filter((i) => i.category === activeCategory) : retail;
-    // Còn hàng lên trước, giữ thứ tự Menu bán
-    return [...list.filter((i) => i.available > 0), ...list.filter((i) => i.available <= 0)];
-  }, [retail, activeCategory]);
-
   const lines = useMemo((): Line[] => {
-    const qtyLines = Object.entries(cart)
-      .map(([k, q]) => ({ p: byId.get(Number(k)), qty: q }))
-      .filter((l): l is Line => !!l.p);
-    const unitLines: Line[] = [];
+    const out: Line[] = [];
     for (const [u, id] of Object.entries(unitCart)) {
       const p = byId.get(Number(id));
       const unit = p?.units?.find((x) => x.id === Number(u));
-      if (p && unit) unitLines.push({ p, qty: 1, unit });
+      if (p && unit) out.push({ p, qty: 1, unit });
     }
-    return [...unitLines, ...qtyLines];
+    for (const [k, qty] of Object.entries(cart)) {
+      const p = byId.get(Number(k));
+      if (p) out.push({ p, qty });
+    }
+    return out;
   }, [cart, unitCart, byId]);
+  const orderLines = useMemo(() => (part === 'all' ? lines : lines.filter((l) => isPreorderLine(l) === (part === 'preorder'))), [lines, part]);
   const count = lines.reduce((s, l) => s + l.qty, 0);
   const subtotal = lines.reduce((s, l) => s + l.qty * l.p.price, 0);
 
+  // ── Món hiện trên trang: hết giờ nhận hôm nay thì bánh trong tủ chỉ còn đặt được nếu nhận đặt trước ──
+  const today = shop ? stockSlots(now, shop) : [];
+  const stockOpen = today.length > 0;
+  const sellable = useMemo(
+    () => items.map((i) => (stockOpen || !i.available ? i : { ...i, available: 0, units: undefined })).filter(isOrderable),
+    [items, stockOpen]
+  );
+  const { cakes, shelves } = useMemo(() => groupShelves(sellable, shop?.cakeCategory || ''), [sellable, shop?.cakeCategory]);
+  const inStock = sellable.some((i) => i.available > 0);
+  const forToday = inStock && vnDayDiff(today[0].day, now) === 0;
+  const hero = useMemo(() => {
+    const ids = heroCodes.map((c) => sellable.find((i) => i.code === c)?.id ?? 0);
+    return pickHero(sellable, ids, HERO_COUNT, forToday);
+  }, [sellable, heroCodes, forToday]);
+  const q = plainText(search.trim());
+  const found = useMemo(() => (q ? sellable.filter((i) => plainText(i.name).includes(q)) : []), [q, sellable]);
+
   const openCart = () => {
     setStep('cart');
+    setPart('all');
     setDrawer(true);
   };
+  const closeDrawer = () => {
+    setDrawer(false);
+    setNotice('');
+  };
 
-  if (!shop && !loadError) {
+  if (!shop) {
     return (
       <>
-        <div className="min-h-[100dvh] flex items-center justify-center text-sm text-[#8a7a6b]">
-          <span className="h-4 w-4 mr-2 rounded-full border-2 border-[#c8773a] border-t-transparent animate-spin" /> Đang tải...
+        <ShopHeader active="shelf" cart={{ count, onOpen: openCart }} />
+        <div className="mx-auto min-h-[60dvh] max-w-[1240px] px-4 py-16 sm:px-6">
+          {loadError ? (
+            <>
+              <p className="text-lg">{loadError}</p>
+              <button type="button" onClick={load} className={`${btnLine} mt-4`}>
+                Tải lại
+              </button>
+            </>
+          ) : (
+            <p className="text-lg" role="status">
+              Đang tải bánh hôm nay...
+            </p>
+          )}
         </div>
-        {/* Có sẵn trong HTML gốc: thông tin doanh nghiệp + link chính sách */}
         <LegalFooter />
       </>
     );
   }
 
-  if (!shop) {
-    return (
-      <div className="min-h-[100dvh] flex flex-col items-center justify-center gap-3 px-6 text-center">
-        <p className="text-sm text-[#8a7a6b]">{loadError}</p>
-        <button onClick={load} className="h-10 px-5 rounded-full border border-[#1a0f07] text-sm font-medium">
-          Thử lại
-        </button>
-      </div>
-    );
-  }
+  const actions: ShelfActions = {
+    qtyOf: (p) => cart[p.id] || 0,
+    limitOf,
+    setQty,
+    open: (p) => setDetailId(p.id),
+    preorderText: preorderLabel(now, shop.preorder),
+  };
+  const sections = [
+    ...(cakes.length ? [{ id: 'banh-gato', label: 'Bánh gato' }] : []),
+    ...shelves.map((s, i) => ({ id: shelfId(i), label: s.category })),
+  ];
+  const birthday = <BirthdayBlock base={base} hasDesigns={shop.hasCakeDesigns} />;
+  const detail = detailId != null ? sellable.find((i) => i.id === detailId) || byId.get(detailId) : undefined;
+  const unitProduct = unitView ? byId.get(unitView.productId) : undefined;
+  const unit = unitProduct?.units?.find((u) => u.id === unitView?.unitId);
 
   return (
-    <div className="pb-28 md:pb-12">
-      {/* Header */}
-      <header className="sticky top-0 z-30 bg-[#fbf8f3]/85 backdrop-blur border-b border-[#ece4d8]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <a href={base || '/'} aria-label={shop.name} className="block">
-            <ShopLogo name={shop.name} />
-          </a>
-          <div className="flex items-center gap-1 sm:gap-2">
-            <a href={`${base}/dat-banh`} className="flex h-10 px-3 sm:px-4 items-center gap-2 rounded-full text-sm text-[#5c4a3a] hover:bg-[#f3ebdf]" aria-label="Đặt bánh theo mẫu">
-              <SIcon name="cake" size={17} /> <span className="hidden md:inline">Đặt bánh theo mẫu</span>
-            </a>
-            <a href={`${base}/tai-khoan`} className="h-10 px-3 sm:px-4 flex items-center gap-2 rounded-full text-sm text-[#5c4a3a] hover:bg-[#f3ebdf]" aria-label="Tài khoản">
-              <SIcon name="user" size={17} /> <span className="hidden md:inline">Tài khoản</span>
-            </a>
-            <a href={`${base}/don-hang`} className="hidden sm:flex h-10 px-4 items-center gap-2 rounded-full text-sm text-[#5c4a3a] hover:bg-[#f3ebdf]">
-              <SIcon name="receipt" size={17} /> Tra cứu đơn
-            </a>
-            <a href={`${base}/don-hang`} className="sm:hidden h-10 w-10 flex items-center justify-center rounded-full hover:bg-[#f3ebdf]" aria-label="Tra cứu đơn">
-              <SIcon name="receipt" size={19} />
-            </a>
-            <button onClick={openCart} className="relative h-10 pl-3 pr-4 flex items-center gap-2 rounded-full bg-[#1a0f07] text-white text-sm font-medium hover:bg-[#3d2a1c] transition-colors">
-              <SIcon name="bag" size={18} />
-              <span className="hidden sm:inline">Giỏ hàng</span>
-              <span className="min-w-[1.25rem] h-5 px-1.5 rounded-full bg-white text-[#1a0f07] font-semibold text-xs leading-5 text-center tabular-nums">{count}</span>
-            </button>
-          </div>
-        </div>
-      </header>
+    <div className={count > 0 ? 'pb-20 md:pb-0' : ''}>
+      <ShopHeader active="shelf" cart={{ count, onOpen: openCart }} />
 
-      {/* Hero */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-6">
-        <h1 className={`${SERIF} text-3xl sm:text-5xl font-semibold leading-[1.08] tracking-tight max-w-3xl`}>{(shop.tagline || shop.name).replace(/\s+[—–]\s+/g, ', ')}</h1>
-        <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[#5c4a3a]">
-          <span className="flex items-center gap-2">
-            <SIcon name="clock" size={16} className="text-[#c8773a]" /> Nhận hàng {shop.openTime} – {shop.closeTime}
-          </span>
-          {shop.address && (
-            <span className="flex items-center gap-2">
-              <SIcon name="pin" size={16} className="text-[#c8773a]" /> {shop.address}
-            </span>
-          )}
-          {shop.phone && (
-            <a href={`tel:${shop.phone.replace(/\s/g, '')}`} className="flex items-center gap-2 hover:text-[#1a0f07]">
-              <SIcon name="phone" size={16} className="text-[#c8773a]" /> {shop.phone}
-            </a>
-          )}
-        </div>
-        {shop.notice && <div className="mt-6 max-w-3xl rounded-2xl bg-[#f3ebdf] px-5 py-3 text-sm text-[#5c4a3a]">{shop.notice}</div>}
-        {!shop.enabled && (
-          <div className="mt-6 max-w-3xl rounded-2xl border border-[#ece4d8] bg-white px-5 py-4 text-sm">
-            Tiệm đang tạm ngừng nhận đơn online.{shop.phone ? ` Vui lòng gọi ${shop.phone} để đặt bánh.` : ''}
-          </div>
-        )}
-        {recent.length > 0 && (
-          <div className="mt-6 text-sm text-[#5c4a3a]">
-            Đơn gần đây của bạn:{' '}
-            {recent.slice(0, 3).map((o, i) => (
-              <React.Fragment key={o.code}>
-                {i > 0 && ', '}
-                <a className="underline underline-offset-4 hover:text-[#c8773a]" href={`${base}/don-hang?code=${encodeURIComponent(o.code)}&phone=${encodeURIComponent(o.phone)}`}>
-                  {o.code}
-                </a>
-              </React.Fragment>
-            ))}
-          </div>
-        )}
-      </section>
+      <Hero shop={shop} now={now} state={!shop.enabled ? 'closed' : hero.length || sellable.length ? (forToday ? 'today' : 'later') : items.some((i) => i.available > 0) ? 'afterHours' : 'empty'} stockDay={inStock ? today[0].slots[0] : null} firstShelf={sections[0]?.id}>
+        {hero.map((p) => (
+          <ProductTile key={p.id} p={p} actions={actions} gold eager />
+        ))}
+      </Hero>
 
-      {shop.enabled && (
-        <>
-          {/* Thanh lọc: chuyển khu + tìm kiếm + chỉ hiện còn hàng */}
-          <div className="sticky top-16 z-20 bg-[#fbf8f3]/90 backdrop-blur border-b border-[#ece4d8]/60">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-              {cakeCat && (
-                <nav className="flex gap-1 text-sm -ml-3">
-                  <a href="#banh-gato" className="h-9 px-3 flex items-center rounded-full hover:bg-[#f3ebdf] font-medium">
-                    Bánh gato
+      {(shop.notice || recent.length > 0 || loadError) && (
+        <div className="mx-auto max-w-[1240px] space-y-3 px-4 pt-6 sm:px-6">
+          {shop.notice && <p className="border-l-[6px] border-shop-choc bg-shop-tag px-4 py-3">{shop.notice}</p>}
+          {recent.length > 0 && (
+            <p>
+              Đơn gần đây của bạn:{' '}
+              {recent.slice(0, 3).map((o, i) => (
+                <React.Fragment key={o.code}>
+                  {i > 0 && ', '}
+                  <a className="font-semibold underline underline-offset-4" href={`${base}/don-hang?code=${encodeURIComponent(o.code)}&phone=${encodeURIComponent(o.phone)}`}>
+                    {o.code}
                   </a>
-                  <a href="#banh-ban-san" className="h-9 px-3 flex items-center rounded-full hover:bg-[#f3ebdf] font-medium">
-                    Bánh bán sẵn
-                  </a>
-                </nav>
-              )}
-              <label className="relative flex-1 min-w-[10rem] sm:max-w-xs sm:ml-auto">
-                <SIcon name="search" size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7a6a5b]" />
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Tìm bánh..."
-                  className="w-full h-9 pl-10 pr-3 rounded-full bg-white border border-[#ece4d8] text-sm placeholder-[#a8988a] focus:outline-none focus:border-[#c8773a]"
-                />
-              </label>
-              <label className="h-9 flex items-center gap-2 text-sm text-[#5c4a3a] cursor-pointer select-none">
-                <input type="checkbox" checked={inStockOnly} onChange={(e) => setInStockOnly(e.target.checked)} className="h-4 w-4 accent-[#c8773a]" />
-                Chỉ hiện còn hàng
-              </label>
-            </div>
-          </div>
-
+                </React.Fragment>
+              ))}
+            </p>
+          )}
           {loadError && (
-            <p className="max-w-6xl mx-auto px-4 sm:px-6 mt-4 text-xs text-[#7a6a5b]">
-              Không cập nhật được số lượng mới nhất.{' '}
-              <button className="underline" onClick={load}>
-                Thử lại
+            <p className="text-shop-mut">
+              Chưa cập nhật được số bánh mới nhất.{' '}
+              <button type="button" className="font-semibold underline underline-offset-4" onClick={load}>
+                Tải lại
               </button>
             </p>
           )}
+        </div>
+      )}
 
-          {/* Khu bánh gato: tab theo mức giá, ảnh chụp thật từng chiếc */}
-          {cakeCat && (
-            <section id="banh-gato" className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 scroll-mt-32">
-              <h2 className={`${SERIF} text-3xl sm:text-4xl font-semibold tracking-tight`}>Bánh gato</h2>
-              <p className="mt-1 text-sm text-[#5c4a3a]">Ảnh chụp thật từng chiếc đang có tại tiệm. Chọn đúng chiếc bạn thích.</p>
-              {tiers.length === 0 ? (
-                <div className="mt-5 rounded-2xl border border-dashed border-[#d9cbb8] bg-white/60 px-5 py-8 text-center text-sm text-[#5c4a3a]">
-                  {q ? 'Không có bánh gato phù hợp.' : 'Hiện chưa có bánh gato bày sẵn. Tiệm cập nhật ảnh ngay khi bánh ra lò.'}
-                  {shop.phone && (
-                    <span className="block mt-1">
-                      Đặt bánh theo mẫu / theo size: gọi{' '}
-                      <a className="underline underline-offset-4" href={`tel:${shop.phone.replace(/\s/g, '')}`}>
-                        {shop.phone}
-                      </a>
-                    </span>
-                  )}
-                  {inStockOnly && hasCakeItems && !q && (
-                    <button onClick={() => setInStockOnly(false)} className="block mx-auto mt-3 text-[#c8773a] underline underline-offset-4">
-                      Xem cả mẫu đang hết
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <div className="mt-5 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-4 px-4 sm:mx-0 sm:px-0">
-                    {[0, ...tiers.map((t) => t.price)].map((price) => {
-                      const n = price ? tiers.find((x) => x.price === price)?.count || 0 : tiers.reduce((s, x) => s + x.count, 0);
-                      const on = activeTier === price;
-                      return (
-                        <button
-                          key={price}
-                          onClick={() => setTier(price)}
-                          className={`shrink-0 h-10 px-4 rounded-full text-sm font-medium transition-colors ${
-                            on ? 'bg-[#1a0f07] text-white' : 'bg-white border border-[#ece4d8] text-[#5c4a3a] hover:border-[#c8a27c]'
-                          }`}
-                        >
-                          {price ? `Bánh ${tierLabel(price)}` : 'Tất cả'}
-                          <span className={`ml-1.5 text-xs tabular-nums ${on ? 'text-white/70' : 'text-[#7a6a5b]'}`}>{n}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-6 space-y-10">
-                    {tiers
-                      .filter((t) => !activeTier || t.price === activeTier)
-                      .map((t) => (
-                        <div key={t.price}>
-                          {!activeTier && (
-                            <h3 className="mb-4 flex items-baseline gap-3">
-                              <span className={`${SERIF} text-2xl font-semibold`}>Bánh {tierLabel(t.price)}</span>
-                              <span className="text-sm text-[#8a7a6b] tabular-nums">
-                                {vnd(t.price)} · {t.count} chiếc
-                              </span>
-                            </h3>
-                          )}
-                          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-8">
-                            {t.units.map(({ p, unit }, i) => (
-                              <CakeUnitCard
-                                key={unit.id}
-                                p={p}
-                                unit={unit}
-                                index={i + 1}
-                                selected={!!unitCart[unit.id]}
-                                onToggle={() => toggleUnit(p, unit.id)}
-                                onOpen={() => setUnitView({ productId: p.id, unitId: unit.id })}
-                              />
-                            ))}
-                            {t.products.map((p) => (
-                              <ProductCard key={p.id} p={p} qty={cart[p.id] || 0} limit={limitOf(p)} onOpen={() => setDetail(p)} onQty={(n) => setQty(p, n)} />
-                            ))}
-                          </div>
-                        </div>
-                      ))}
-                  </div>
-                </>
-              )}
-            </section>
-          )}
-
-          {/* Bánh bán sẵn (các danh mục còn lại) */}
-          <section id="banh-ban-san" className={`max-w-6xl mx-auto px-4 sm:px-6 scroll-mt-32 ${cakeCat ? 'pt-14' : 'pt-6'}`}>
-            {cakeCat && (
-              <div className="mb-5">
-                <h2 className={`${SERIF} text-3xl sm:text-4xl font-semibold tracking-tight`}>Bánh bán sẵn</h2>
-                <p className="mt-1 text-sm text-[#5c4a3a]">Số lượng cập nhật theo tủ bánh tại tiệm.</p>
-              </div>
-            )}
-            {categories.length > 1 && (
-              <div className="mb-6 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-4 px-4 sm:mx-0 sm:px-0">
-                {['', ...categories].map((c) => (
-                  <button
-                    key={c || 'all'}
-                    onClick={() => setCategory(c)}
-                    className={`shrink-0 h-9 px-4 rounded-full text-sm transition-colors ${
-                      activeCategory === c ? 'bg-[#1a0f07] text-white' : 'bg-white border border-[#ece4d8] text-[#5c4a3a] hover:border-[#c8a27c]'
-                    }`}
-                  >
-                    {c || 'Tất cả'}
-                  </button>
-                ))}
-              </div>
-            )}
-            {visible.length === 0 ? (
-              <div className="py-14 text-center text-sm text-[#8a7a6b]">
-                {q ? 'Không tìm thấy bánh phù hợp' : inStockOnly ? 'Hiện chưa có bánh bán sẵn còn hàng.' : 'Hiện chưa có sản phẩm nào'}
-                {inStockOnly && !q && items.some((i) => !isCake(i)) && (
-                  <button onClick={() => setInStockOnly(false)} className="block mx-auto mt-3 text-[#c8773a] underline underline-offset-4">
-                    Xem toàn bộ menu
-                  </button>
-                )}
-              </div>
+      {shop.enabled && sections.length > 0 && (
+        <>
+          <CategoryBar sections={sections} search={search} onSearch={setSearch} />
+          {q ? (
+            found.length ? (
+              <CategoryShelf id="ket-qua" title={`${found.length} món khớp "${search.trim()}"`} items={found} actions={actions} expanded />
             ) : (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-8 sm:gap-y-10">
-                {visible.map((p) => (
-                  <ProductCard
-                    key={p.id}
-                    p={p}
-                    qty={p.units?.length ? unitsOf(p) : cart[p.id] || 0}
-                    limit={limitOf(p)}
-                    onOpen={() => setDetail(p)}
-                    onQty={(n) => setQty(p, n)}
-                  />
-                ))}
+              <div className="mx-auto max-w-[1240px] px-4 py-14 sm:px-6">
+                <p className="text-lg">Không có món nào tên &quot;{search.trim()}&quot; đặt được lúc này.</p>
+                <button type="button" onClick={() => setSearch('')} className={`${btnLine} mt-4`}>
+                  Xem tất cả bánh
+                </button>
               </div>
-            )}
-          </section>
+            )
+          ) : (
+            <>
+              {cakes.length > 0 && (
+                <CakeShelf items={cakes} actions={actions} isPicked={isPicked} onToggleUnit={toggleUnit} onOpenUnit={(p, unitId) => setUnitView({ productId: p.id, unitId })} />
+              )}
+              {cakes.length > 0 && birthday}
+              {shelves.map((s, i) => (
+                <React.Fragment key={s.category}>
+                  <CategoryShelf id={shelfId(i)} title={s.category} items={s.items} actions={actions} />
+                  {i === 0 && !cakes.length && birthday}
+                </React.Fragment>
+              ))}
+            </>
+          )}
         </>
       )}
+      {(!shop.enabled || !sections.length) && birthday}
+
+      <AskFirst />
 
       <LegalFooter
         note={
-          <>
-            {shop.payMode === 'transfer'
-              ? 'Thanh toán chuyển khoản QR'
-              : shop.payMode === 'both'
-                ? 'Chuyển khoản QR hoặc thanh toán khi nhận'
-                : 'Thanh toán khi nhận hàng'}{' '}
-            · Số lượng cập nhật theo tủ bánh tại tiệm
-          </>
+          shop.payMode === 'transfer' ? 'Thanh toán chuyển khoản QR' : shop.payMode === 'both' ? 'Chuyển khoản QR hoặc thanh toán khi nhận' : 'Thanh toán khi nhận hàng'
         }
       />
 
-      {/* Thanh giỏ hàng cố định (điện thoại) */}
       {count > 0 && !drawer && (
-        <div className="md:hidden fixed inset-x-0 bottom-0 z-30 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <button onClick={openCart} className="w-full h-14 px-5 rounded-full bg-[#1a0f07] text-white flex items-center justify-between shadow-lg shadow-black/10">
-            <span className="flex items-center gap-2 text-sm">
-              <SIcon name="bag" size={18} /> {count} món
-            </span>
-            <span className="text-sm font-semibold tabular-nums">{vnd(subtotal)}</span>
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 bg-shop-choc px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] text-white md:hidden">
+          <p className="leading-tight">
+            {count} món
+            <br />
+            <b className="text-lg tabular-nums">{vnd(subtotal)}</b>
+          </p>
+          <button type="button" onClick={openCart} className={btnGo}>
+            Xem giỏ và đặt
           </button>
         </div>
       )}
 
-      {unitView &&
-        (() => {
-          const p = byId.get(unitView.productId);
-          const unit = p?.units?.find((u) => u.id === unitView.unitId);
-          if (!p || !unit) return null;
-          return <UnitSheet p={p} unit={unit} selected={!!unitCart[unit.id]} onToggle={() => toggleUnit(p, unit.id)} onClose={() => setUnitView(null)} />;
-        })()}
-
+      {unitProduct && unit && unitView && (
+        <UnitSheet p={unitProduct} unit={unit} selected={isPicked(unit.id)} onToggle={() => toggleUnit(unitProduct, unit.id)} onClose={() => setUnitView(null)} />
+      )}
       {detail && (
         <ProductSheet
-          p={byId.get(detail.id) || detail}
+          key={detail.id}
+          p={detail}
           qty={cart[detail.id] || 0}
-          limit={limitOf(byId.get(detail.id) || detail)}
-          selectedUnits={Object.keys(unitCart).map(Number)}
-          onToggleUnit={(u) => toggleUnit(byId.get(detail.id) || detail, u)}
-          onClose={() => setDetail(null)}
-          onAdd={(q) => {
-            setQty(byId.get(detail.id) || detail, q);
-            setDetail(null);
-          }}
+          limit={limitOf(detail)}
+          preorderText={actions.preorderText}
+          isPicked={isPicked}
+          onToggleUnit={(u) => toggleUnit(detail, u)}
+          onSetQty={(n) => setQty(detail, n)}
+          onClose={() => setDetailId(null)}
         />
       )}
 
       {drawer && (
-        <Drawer
-          onClose={() => {
-            setDrawer(false);
-            if (step === 'done') setStep('cart');
-          }}
-        >
+        <Drawer label={step === 'cart' ? 'Giỏ hàng' : step === 'info' ? 'Thông tin nhận hàng' : 'Đã đặt hàng'} onClose={closeDrawer}>
           {step === 'cart' && (
             <CartView
+              shop={shop}
               lines={lines}
-              subtotal={subtotal}
+              now={now}
               notice={notice}
-              onDismissNotice={() => setNotice('')}
+              preorderText={actions.preorderText}
               limitOf={limitOf}
               onQty={setQty}
-              onRemoveUnit={(u) =>
-                setUnitCart((c) => {
-                  const n = { ...c };
-                  delete n[u];
-                  return n;
-                })
-              }
-              onClose={() => setDrawer(false)}
-              onNext={() => setStep('info')}
-              enabled={shop.enabled}
+              onRemoveUnit={(u) => setUnitCart((c) => Object.fromEntries(Object.entries(c).filter(([k]) => Number(k) !== u)))}
+              onClose={closeDrawer}
+              onNext={(x) => {
+                setNotice('');
+                setPart(x);
+                setStep('info');
+              }}
             />
           )}
           {step === 'info' && (
             <CheckoutView
               shop={shop}
-              lines={lines}
-              subtotal={subtotal}
-              onBack={() => setStep('cart')}
-              onShortage={async (msg) => {
-                setNotice(msg);
-                await load();
-                setStep('cart');
+              lines={orderLines}
+              form={form}
+              onForm={setForm}
+              onBack={openCart}
+              onRejected={(msg) => {
+                openCart();
+                load().then(() => setNotice(msg));
               }}
               onPlaced={(r) => {
-                setPlaced(r);
                 pushRecentOrder({ code: r.code, phone: r.phone, total: r.total, at: new Date().toISOString() });
                 setRecent(readRecentOrders());
-                setCart({});
-                setUnitCart({});
+                setPlaced({ ...r, cake: orderLines.some((l) => !!shop.cakeCategory && l.p.category === shop.cakeCategory) });
+                // Chỉ bỏ khỏi giỏ phần vừa đặt; phần còn lại chờ đơn sau
+                const units = new Set(orderLines.filter((l) => l.unit).map((l) => l.unit!.id));
+                const ids = new Set(orderLines.filter((l) => !l.unit).map((l) => l.p.id));
+                setUnitCart((c) => Object.fromEntries(Object.entries(c).filter(([k]) => !units.has(Number(k)))));
+                setCart((c) => Object.fromEntries(Object.entries(c).filter(([k]) => !ids.has(Number(k)))));
+                setForm((f) => ({ ...f, note: '', cakeMessage: '' }));
                 setStep('done');
                 load();
               }}
             />
           )}
-          {step === 'done' && placed && (
-            <DoneView
-              placed={placed}
-              shop={shop}
-              onClose={() => {
-                setDrawer(false);
-                setStep('cart');
-              }}
-            />
-          )}
+          {step === 'done' && placed && <DoneView placed={placed} topic={placed.cake ? 'cake' : 'snack'} left={count} onMore={openCart} onClose={closeDrawer} />}
         </Drawer>
       )}
     </div>
   );
 }
 
-// ───────────────────────── Thẻ sản phẩm ─────────────────────────
+// ───────────── Mở đầu ─────────────
 
-function StockHint({ p }: { p: ShopProduct }) {
-  if (p.available <= 0) return <span className="text-[#b4483a]">Hết hàng</span>;
-  if (p.available <= 5) return <span className="text-[#c8773a]">Chỉ còn {p.available}</span>;
-  return <span className="text-[#6f8f5e]">Còn hàng</span>;
-}
+type HeroState = 'today' | 'later' | 'afterHours' | 'empty' | 'closed';
 
-function Stepper({ qty, limit, onQty, size = 'md' }: { qty: number; limit: number; onQty: (q: number) => void; size?: 'md' | 'lg' }) {
-  const h = size === 'lg' ? 'h-12' : 'h-9';
-  const w = size === 'lg' ? 'w-12' : 'w-9';
-  return (
-    <div className={`${h} inline-flex items-center rounded-full border border-[#1a0f07] bg-white`}>
-      <button type="button" onClick={() => onQty(qty - 1)} className={`${h} ${w} flex items-center justify-center rounded-full hover:bg-[#f3ebdf]`} aria-label="Bớt">
-        <SIcon name="minus" size={16} />
-      </button>
-      <span className="min-w-[1.75rem] text-center text-sm font-semibold tabular-nums">{qty}</span>
-      <button
-        type="button"
-        onClick={() => onQty(qty + 1)}
-        disabled={qty >= limit}
-        className={`${h} ${w} flex items-center justify-center rounded-full hover:bg-[#f3ebdf] disabled:opacity-30 disabled:hover:bg-transparent`}
-        aria-label="Thêm"
-      >
-        <SIcon name="plus" size={16} />
-      </button>
-    </div>
-  );
-}
-
-function ProductCard({ p, qty, limit, onOpen, onQty }: { p: ShopProduct; qty: number; limit: number; onOpen: () => void; onQty: (q: number) => void }) {
-  const soldOut = p.available <= 0;
-  // Bánh bán sẵn theo từng chiếc: mở khung chi tiết để chọn chiếc theo ảnh
-  const byUnit = !!p.units?.length;
-  return (
-    <article className="group">
-      <button type="button" onClick={onOpen} className="block w-full text-left">
-        <div className={`relative aspect-[4/5] rounded-2xl overflow-hidden bg-[#f3ebdf] ${soldOut ? 'grayscale opacity-60' : ''}`}>
-          <ProductImage p={byUnit && !p.imageUrl ? { name: p.name, imageUrl: p.units![0].photoUrl } : p} className="transition-transform duration-500 group-hover:scale-[1.03]" />
-          {soldOut && <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-medium">Hết hàng</span>}
-          {byUnit && (
-            <span className="absolute left-3 bottom-3 rounded-full bg-white/90 px-3 py-1 text-xs font-medium">
-              {p.units!.length} chiếc · chọn theo ảnh{qty ? ` · đã chọn ${qty}` : ''}
-            </span>
-          )}
-        </div>
-      </button>
-      <div className="mt-3 flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <button type="button" onClick={onOpen} className="text-left">
-            <h3 className="text-[15px] font-medium leading-snug line-clamp-2">{p.name}</h3>
-          </button>
-          <p className="mt-1 text-sm font-semibold tabular-nums">
-            {vnd(p.price)}
-            {p.unit && <span className="font-normal text-[#7a6a5b]"> / {p.unit}</span>}
-          </p>
-          <p className="mt-0.5 text-xs">
-            <StockHint p={p} />
-          </p>
-        </div>
-        {!soldOut && (qty === 0 || byUnit) && (
-          <button
-            type="button"
-            onClick={() => (byUnit ? onOpen() : onQty(1))}
-            className="shrink-0 h-9 w-9 rounded-full bg-[#1a0f07] text-white flex items-center justify-center hover:bg-[#3d2a1c] transition-colors"
-            aria-label={`Thêm ${p.name} vào giỏ`}
-          >
-            <SIcon name="plus" size={18} />
-          </button>
-        )}
-      </div>
-      {qty > 0 && !byUnit && (
-        <div className="mt-2">
-          <Stepper qty={qty} limit={limit} onQty={onQty} />
-        </div>
-      )}
-    </article>
-  );
-}
-
-// ───────────────────────── Bánh gato: từng chiếc theo ảnh ─────────────────────────
-
-function CakeUnitCard({
-  p,
-  unit,
-  index,
-  selected,
-  onToggle,
-  onOpen,
-}: {
-  p: ShopProduct;
-  unit: { id: number; photoUrl: string };
-  index: number;
-  selected: boolean;
-  onToggle: () => void;
-  onOpen: () => void;
-}) {
-  return (
-    <article className="group">
-      <button
-        type="button"
-        onClick={onOpen}
-        className={`relative block w-full aspect-[4/5] rounded-2xl overflow-hidden bg-[#f3ebdf] ring-2 ring-offset-2 ring-offset-[#fbf8f3] ${selected ? 'ring-[#c8773a]' : 'ring-transparent'}`}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={unit.photoUrl} alt={`${p.name}, chiếc ${index}`} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
-        <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold tabular-nums">#{index}</span>
-        {selected && (
-          <span className="absolute right-3 top-3 h-7 w-7 rounded-full bg-[#1a0f07] text-white flex items-center justify-center">
-            <SIcon name="check" size={16} />
-          </span>
-        )}
-      </button>
-      <div className="mt-3 flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="text-[15px] font-medium leading-snug line-clamp-2">{p.name}</h3>
-          <p className="mt-1 text-sm font-semibold tabular-nums">{vnd(p.price)}</p>
-        </div>
-        <button
-          type="button"
-          onClick={onToggle}
-          className={`shrink-0 h-9 px-3.5 rounded-full text-sm font-medium text-white transition-colors ${
-            selected ? 'bg-[#8a4f22] hover:bg-[#6b3a10]' : 'bg-[#1a0f07] hover:bg-[#3d2a1c]'
-          }`}
-          aria-pressed={selected}
-        >
-          {selected ? 'Đã chọn' : 'Chọn'}
-        </button>
-      </div>
-    </article>
-  );
-}
-
-function UnitSheet({
-  p,
-  unit,
-  selected,
-  onToggle,
-  onClose,
-}: {
-  p: ShopProduct;
-  unit: { id: number; photoUrl: string };
-  selected: boolean;
-  onToggle: () => void;
-  onClose: () => void;
-}) {
-  useEscape(onClose);
-  return (
-    <div className="fixed inset-0 z-40 flex items-end md:items-center justify-center bg-[#1a0f07]/40" onClick={onClose}>
-      <div
-        className="w-full md:max-w-3xl bg-[#fbf8f3] rounded-t-3xl md:rounded-3xl overflow-hidden max-h-[92dvh] flex flex-col md:flex-row shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={p.name}
-      >
-        <div className="relative md:w-3/5 bg-[#f3ebdf] shrink-0 flex items-center justify-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={unit.photoUrl} alt={p.name} className="w-full max-h-[55dvh] md:max-h-[85dvh] object-contain" />
-          <button onClick={onClose} className="absolute right-3 top-3 h-9 w-9 rounded-full bg-white/90 flex items-center justify-center" aria-label="Đóng">
-            <SIcon name="x" size={18} />
-          </button>
-        </div>
-        <div className="flex-1 p-6 md:p-8 flex flex-col overflow-y-auto">
-          <p className="text-sm text-[#5c4a3a]">Bánh {tierLabel(p.price)}</p>
-          <h2 className={`${SERIF} mt-2 text-2xl font-semibold leading-tight`}>{p.name}</h2>
-          <p className="mt-3 text-lg font-semibold tabular-nums">{vnd(p.price)}</p>
-          {p.description && <p className="mt-4 text-sm leading-relaxed text-[#5c4a3a] whitespace-pre-line">{p.description}</p>}
-          <p className="mt-4 text-xs text-[#7a6a5b]">Ảnh chụp thật chiếc bánh này tại tiệm. Bạn nhận đúng chiếc đã chọn.</p>
-          <div className="flex-1" />
-          <button
-            onClick={() => {
-              onToggle();
-              onClose();
-            }}
-            className={`mt-8 h-12 rounded-full text-sm font-semibold transition-colors ${
-              selected ? 'border border-[#1a0f07] hover:bg-white' : 'bg-[#1a0f07] text-white hover:bg-[#3d2a1c]'
-            }`}
-          >
-            {selected ? 'Bỏ chọn chiếc này' : `Chọn chiếc này · ${vnd(p.price)}`}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ───────────────────────── Chi tiết sản phẩm ─────────────────────────
-
-function ProductSheet({
-  p,
-  qty,
-  limit,
-  selectedUnits,
-  onToggleUnit,
-  onClose,
-  onAdd,
-}: {
-  p: ShopProduct;
-  qty: number;
-  limit: number;
-  selectedUnits: number[];
-  onToggleUnit: (unitId: number) => void;
-  onClose: () => void;
-  onAdd: (q: number) => void;
-}) {
-  const [n, setN] = useState(Math.max(1, Math.min(qty || 1, Math.max(limit, 1))));
-  const soldOut = limit <= 0;
-  const units = p.units || [];
-  const [focus, setFocus] = useState<number | null>(units[0]?.id ?? null);
-  const focusUnit = units.find((u) => u.id === focus);
-  const picked = units.filter((u) => selectedUnits.includes(u.id)).length;
-  useEscape(onClose);
-  return (
-    <div className="fixed inset-0 z-40 flex items-end md:items-center justify-center bg-[#1a0f07]/40" onClick={onClose}>
-      <div
-        className="w-full md:max-w-3xl bg-[#fbf8f3] rounded-t-3xl md:rounded-3xl overflow-hidden max-h-[92dvh] flex flex-col md:flex-row shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={p.name}
-      >
-        <div className="relative md:w-1/2 aspect-[4/3] md:aspect-auto bg-[#f3ebdf] shrink-0">
-          <ProductImage p={focusUnit ? { name: p.name, imageUrl: focusUnit.photoUrl } : p} className={soldOut ? 'grayscale opacity-60' : ''} />
-          <button onClick={onClose} className="absolute right-3 top-3 h-9 w-9 rounded-full bg-white/90 flex items-center justify-center" aria-label="Đóng">
-            <SIcon name="x" size={18} />
-          </button>
-        </div>
-        <div className="flex-1 p-6 md:p-8 flex flex-col overflow-y-auto">
-          <p className="text-sm text-[#5c4a3a]">{p.category}</p>
-          <h2 className={`${SERIF} mt-2 text-3xl font-semibold leading-tight`}>{p.name}</h2>
-          <p className="mt-3 text-lg font-semibold tabular-nums">
-            {vnd(p.price)}
-            {p.unit && <span className="text-sm font-normal text-[#7a6a5b]"> / {p.unit}</span>}
-          </p>
-          <p className="mt-1 text-sm">
-            <StockHint p={p} />
-          </p>
-          {p.description && <p className="mt-5 text-sm leading-relaxed text-[#5c4a3a] whitespace-pre-line">{p.description}</p>}
-          {units.length > 0 && (
-            <div className="mt-5">
-              <p className="text-sm font-semibold text-[#1a0f07] mb-2">
-                Chọn chiếc bánh bạn thích ({units.length} chiếc đang bày)
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                {units.map((u, i) => {
-                  const on = selectedUnits.includes(u.id);
-                  return (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() => {
-                        setFocus(u.id);
-                        onToggleUnit(u.id);
-                      }}
-                      onMouseEnter={() => setFocus(u.id)}
-                      className={`relative aspect-square rounded-xl overflow-hidden border-2 ${on ? 'border-[#c8773a]' : 'border-transparent'}`}
-                      aria-pressed={on}
-                      aria-label={`Chiếc ${i + 1}`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={u.photoUrl} alt={`${p.name}, chiếc ${i + 1}`} loading="lazy" className="h-full w-full object-cover" />
-                      <span
-                        className={`absolute right-1.5 top-1.5 h-6 w-6 rounded-full flex items-center justify-center text-xs font-semibold ${
-                          on ? 'bg-[#1a0f07] text-white' : 'bg-white/90 text-[#1a0f07]'
-                        }`}
-                      >
-                        {on ? <SIcon name="check" size={14} /> : i + 1}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="mt-2 text-xs text-[#7a6a5b]">Ảnh chụp thật từng chiếc tại tiệm. Bạn nhận đúng chiếc đã chọn.</p>
-            </div>
-          )}
-          <div className="flex-1" />
-          {units.length > 0 ? (
-            <button onClick={onClose} className="mt-8 h-12 rounded-full bg-[#1a0f07] text-white text-sm font-semibold hover:bg-[#3d2a1c] transition-colors">
-              {picked ? `Xong, ${picked} chiếc · ${vnd(picked * p.price)}` : 'Đóng'}
-            </button>
-          ) : soldOut ? (
-            <p className="mt-8 text-sm text-[#8a7a6b]">Món này tạm hết, tiệm sẽ cập nhật khi có mẻ mới.</p>
-          ) : (
-            <div className="mt-8 flex items-center gap-3">
-              <Stepper qty={n} limit={limit} onQty={(q) => setN(Math.max(1, Math.min(q, limit)))} size="lg" />
-              <button onClick={() => onAdd(n)} className="flex-1 h-12 rounded-full bg-[#1a0f07] text-white text-sm font-semibold hover:bg-[#3d2a1c] transition-colors">
-                {qty ? 'Cập nhật giỏ' : 'Thêm vào giỏ'} · {vnd(n * p.price)}
-              </button>
-            </div>
-          )}
-          {!soldOut && !units.length && limit < p.available && <p className="mt-2 text-xs text-[#7a6a5b]">Tối đa {limit} / đơn</p>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ───────────────────────── Ngăn kéo giỏ hàng / đặt hàng ─────────────────────────
-
-function useEscape(fn: () => void) {
-  const ref = useRef(fn);
-  ref.current = fn;
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && ref.current();
-    window.addEventListener('keydown', h);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', h);
-      document.body.style.overflow = prev;
-    };
-  }, []);
-}
-
-function Drawer({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
-  useEscape(onClose);
-  return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-[#1a0f07]/40" onClick={onClose}>
-      <aside
-        className="w-full md:max-w-md h-full bg-[#fbf8f3] flex flex-col shadow-2xl animate-[shopSlide_.25s_ease-out]"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-      >
-        <style>{`@keyframes shopSlide{from{transform:translateX(24px);opacity:.6}to{transform:none;opacity:1}}`}</style>
-        {children}
-      </aside>
-    </div>
-  );
-}
-
-function DrawerHeader({ title, onBack, onClose }: { title: string; onBack?: () => void; onClose?: () => void }) {
-  return (
-    <div className="h-16 px-5 flex items-center gap-3 border-b border-[#ece4d8] shrink-0">
-      {onBack && (
-        <button onClick={onBack} className="h-9 w-9 -ml-2 rounded-full flex items-center justify-center hover:bg-[#f3ebdf]" aria-label="Quay lại">
-          <SIcon name="arrowLeft" size={18} />
-        </button>
-      )}
-      <h2 className={`${SERIF} text-xl font-semibold flex-1`}>{title}</h2>
-      {onClose && (
-        <button onClick={onClose} className="h-9 w-9 -mr-2 rounded-full flex items-center justify-center hover:bg-[#f3ebdf]" aria-label="Đóng">
-          <SIcon name="x" size={18} />
-        </button>
-      )}
-    </div>
-  );
-}
-
-function CartView({
-  lines,
-  subtotal,
-  notice,
-  onDismissNotice,
-  limitOf,
-  onQty,
-  onRemoveUnit,
-  onClose,
-  onNext,
-  enabled,
-}: {
-  lines: Line[];
-  subtotal: number;
-  notice: string;
-  onDismissNotice: () => void;
-  limitOf: (p: ShopProduct) => number;
-  onQty: (p: ShopProduct, q: number) => void;
-  onRemoveUnit: (unitId: number) => void;
-  onClose: () => void;
-  onNext: () => void;
-  enabled: boolean;
-}) {
-  return (
-    <>
-      <DrawerHeader title="Giỏ hàng" onClose={onClose} />
-      <div className="flex-1 overflow-y-auto px-5">
-        {notice && (
-          <div className="mt-4 rounded-2xl bg-[#f3ebdf] px-4 py-3 text-sm text-[#5c4a3a] flex gap-3">
-            <span className="flex-1">{notice}</span>
-            <button onClick={onDismissNotice} aria-label="Ẩn" className="text-[#7a6a5b] hover:text-[#1a0f07]">
-              <SIcon name="x" size={16} />
-            </button>
-          </div>
-        )}
-        {lines.length === 0 ? (
-          <div className="py-20 text-center">
-            <SIcon name="bag" size={36} className="mx-auto text-[#c8a27c]" />
-            <p className="mt-4 text-sm text-[#8a7a6b]">Giỏ hàng đang trống</p>
-            <button onClick={onClose} className="mt-6 h-10 px-5 rounded-full border border-[#1a0f07] text-sm font-medium">
-              Xem bánh
-            </button>
-          </div>
-        ) : (
-          <ul className="divide-y divide-[#ece4d8]">
-            {lines.map(({ p, qty, unit }) => (
-              <li key={unit ? `u${unit.id}` : p.id} className="py-4 flex gap-4">
-                <div className="h-20 w-16 rounded-xl overflow-hidden bg-[#f3ebdf] shrink-0">
-                  <ProductImage p={unit ? { name: p.name, imageUrl: unit.photoUrl } : p} />
-                </div>
-                <div className="flex-1 min-w-0 flex flex-col">
-                  <div className="flex justify-between gap-2">
-                    <p className="text-sm font-medium leading-snug">{p.name}</p>
-                    <button onClick={() => (unit ? onRemoveUnit(unit.id) : onQty(p, 0))} className="text-[#7a6a5b] hover:text-[#b4483a] h-6 w-6 -mr-1 flex items-center justify-center shrink-0" aria-label="Bỏ khỏi giỏ">
-                      <SIcon name="x" size={15} />
-                    </button>
-                  </div>
-                  <p className="text-xs text-[#8a7a6b] tabular-nums">{vnd(p.price)}</p>
-                  <div className="mt-auto pt-2 flex items-center justify-between">
-                    {unit ? (
-                      <span className="text-xs text-[#8a7a6b]">1 chiếc đã chọn theo ảnh</span>
-                    ) : (
-                      <Stepper qty={qty} limit={limitOf(p)} onQty={(q) => onQty(p, q)} />
-                    )}
-                    <span className="text-sm font-semibold tabular-nums">{vnd(p.price * qty)}</span>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      {lines.length > 0 && (
-        <div className="border-t border-[#ece4d8] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-3 shrink-0">
-          <div className="flex justify-between text-sm">
-            <span className="text-[#8a7a6b]">Tạm tính</span>
-            <span className="font-semibold tabular-nums">{vnd(subtotal)}</span>
-          </div>
-          <button
-            onClick={onNext}
-            disabled={!enabled}
-            className="w-full h-12 rounded-full bg-[#1a0f07] text-white text-sm font-semibold flex items-center justify-center gap-2 hover:bg-[#3d2a1c] disabled:opacity-40"
-          >
-            Tiếp tục đặt hàng <SIcon name="arrowRight" size={16} />
-          </button>
-        </div>
-      )}
-    </>
-  );
-}
-
-const inputCls =
-  'w-full h-12 px-4 rounded-xl bg-white border border-[#ece4d8] text-[16px] sm:text-sm placeholder-[#b5a79a] focus:outline-none focus:border-[#c8773a] transition-colors';
-
-function CheckoutView({
+function Hero({
   shop,
-  lines,
-  subtotal,
-  onBack,
-  onShortage,
-  onPlaced,
+  now,
+  state,
+  stockDay,
+  firstShelf,
+  children,
 }: {
   shop: ShopInfo;
-  lines: Line[];
-  subtotal: number;
-  onBack: () => void;
-  onShortage: (msg: string) => void;
-  onPlaced: (r: Placed) => void;
+  now: number;
+  state: HeroState;
+  /** Mốc nhận sớm nhất của bánh có sẵn (khi hôm nay đã hết giờ) */
+  stockDay: number | null;
+  firstShelf?: string;
+  children: React.ReactNode;
 }) {
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [method, setMethod] = useState<'pickup' | 'delivery'>('pickup');
-  const [address, setAddress] = useState('');
-  const [note, setNote] = useState('');
-  const [cakeMessage, setCakeMessage] = useState('');
-  const payMode = shop.payMode || 'cod';
-  const [payMethod, setPayMethod] = useState<'cod' | 'transfer'>(payMode === 'cod' ? 'cod' : 'transfer');
-  const base = useShopBase();
-  const [agree, setAgree] = useState(false);
-  const [hp, setHp] = useState(''); // ô ẩn chống bot
-  const [dayKey, setDayKey] = useState('');
-  const [slot, setSlot] = useState('');
-  const [error, setError] = useState('');
-  const [sending, setSending] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
-
-  // Nhớ thông tin khách cho lần sau (chỉ trên máy này)
-  useEffect(() => {
-    try {
-      const v = JSON.parse(localStorage.getItem('cc_shop_customer') || '{}');
-      if (v.name) setName(v.name);
-      if (v.phone) setPhone(v.phone);
-      if (v.address) setAddress(v.address);
-    } catch {}
-    const t = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(t);
-  }, []);
-
-  const days = useMemo(() => buildDays(shop, now), [shop, now]);
-  const day = days.find((d) => d.key === dayKey) || days[0];
-  useEffect(() => {
-    if (day && !day.slots.some((s) => s.iso === slot)) setSlot('');
-  }, [day, slot]);
-
-  const ship = method === 'delivery' ? shop.shippingFee : 0;
-  const total = subtotal + ship;
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    if (name.trim().length < 2) return setError('Vui lòng nhập họ tên');
-    if (!/^(\+?84|0)\d{9}$/.test(phone.replace(/[\s.-]/g, ''))) return setError('Số điện thoại chưa đúng');
-    if (method === 'delivery' && address.trim().length < 6) return setError('Vui lòng nhập địa chỉ giao hàng');
-    if (!slot) return setError('Vui lòng chọn giờ nhận hàng');
-    if (!agree) return setError(CONSENT_REQUIRED);
-    setSending(true);
-    try {
-      const res = await fetch('/api/shop/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerName: name,
-          phone,
-          deliveryMethod: method,
-          address,
-          deliveryAt: slot,
-          note,
-          cakeMessage,
-          payMethod,
-          website: hp,
-          agree,
-          items: lines.map((l) => (l.unit ? { id: l.p.id, unitId: l.unit.id } : { id: l.p.id, qty: l.qty })),
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.status === 409) return onShortage(data.error || 'Một số món vừa hết, giỏ hàng đã được cập nhật.');
-      if (!res.ok) throw new Error(data.error || 'Chưa đặt được đơn, vui lòng thử lại');
-      try {
-        localStorage.setItem('cc_shop_customer', JSON.stringify({ name: name.trim(), phone: data.phone || phone, address: address.trim() }));
-      } catch {}
-      onPlaced({ code: data.code, total: data.total, phone: data.phone || phone, payment: data.payment || null });
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setSending(false);
-    }
+  const how = shop.allowDelivery ? 'Lấy tại tiệm hoặc giao tận nơi' : 'Lấy tại tiệm';
+  const from = stockDay ?? preorderEarliest(now, shop.preorder);
+  // Tiệm chưa mở cửa thì nói giờ mở, đang mở thì nói thời gian chuẩn bị
+  const waitsOpening = stockDay != null && stockDay - now > (shop.leadMinutes + 45) * 60_000;
+  const fromDay = vnDayDiff(from, now) === 1 ? 'ngày mai' : `${dayName(from, now).toLowerCase()} ${vnDayMonth(from)}`;
+  const lead = shop.leadMinutes >= 60 ? `${Math.round(shop.leadMinutes / 6) / 10} giờ`.replace('.', ',') : `${shop.leadMinutes} phút`;
+  const text: Record<HeroState, { title: string; body: string }> = {
+    today: { title: 'Chọn bánh cho hôm nay', body: `${waitsOpening ? `Nhận từ ${shop.openTime}. ` : shop.leadMinutes ? `Nhận sau khoảng ${lead}. ` : ''}${how}, ${shop.openTime} đến ${shop.closeTime}.` },
+    later: {
+      title: `Đặt bánh cho ${fromDay}`,
+      body: `${stockDay ? `Nhận từ ${shop.openTime}` : `Tiệm làm theo đơn, nhận từ ${shop.preorder.from}`} ${fromDay}. ${how}.`,
+    },
+    afterHours: { title: 'Hôm nay đã hết giờ nhận bánh', body: `Tiệm nhận đơn lại từ ${shop.openTime} sáng mai.` },
+    empty: { title: 'Tủ bánh đang trống', body: 'Bánh mới lên kệ là hiện ở đây ngay. Cần đặt cho hôm khác, nhắn page để tiệm làm.' },
+    closed: { title: 'Tiệm đang nghỉ nhận đơn online', body: 'Nhắn page để hỏi bánh và đặt cho hôm khác.' },
   };
-
+  const selling = state === 'today' || state === 'later';
+  const hasTiles = selling && React.Children.count(children) > 0;
   return (
-    <form onSubmit={submit} className="flex flex-col h-full min-h-0">
-      <DrawerHeader title="Thông tin nhận hàng" onBack={onBack} />
-      <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
-        <div className="space-y-3">
-          <input className={inputCls} placeholder="Họ và tên" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
-          <input className={inputCls} placeholder="Số điện thoại" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={15} />
-          <input className="hidden" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} name="website" aria-hidden />
-        </div>
-
-        <div>
-          <p className="text-sm font-semibold text-[#1a0f07] mb-3">Hình thức nhận</p>
-          <div className="grid grid-cols-2 gap-2">
-            {(['pickup', 'delivery'] as const).map((m) => {
-              const disabled = m === 'delivery' && !shop.allowDelivery;
-              return (
-                <button
-                  key={m}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => setMethod(m)}
-                  className={`h-14 rounded-xl border px-3 flex items-center gap-2 text-sm transition-colors disabled:opacity-40 ${
-                    method === m ? 'border-[#1a0f07] bg-white font-medium' : 'border-[#ece4d8] bg-white/60 text-[#5c4a3a]'
-                  }`}
-                >
-                  <SIcon name={m === 'pickup' ? 'store' : 'truck'} size={18} className={method === m ? 'text-[#c8773a]' : ''} />
-                  {m === 'pickup' ? 'Đến lấy tại tiệm' : 'Giao tận nơi'}
-                </button>
-              );
-            })}
-          </div>
-          {method === 'pickup' && shop.address && <p className="mt-2 text-xs text-[#8a7a6b]">Nhận tại: {shop.address}</p>}
-          {method === 'delivery' && (
-            <>
-              <textarea
-                className={inputCls + ' h-auto py-3 mt-3 resize-none'}
-                rows={2}
-                placeholder="Địa chỉ giao hàng"
-                autoComplete="street-address"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                maxLength={300}
-              />
-              <p className="mt-2 text-xs text-[#8a7a6b]">{shop.shippingFee ? `Phí giao hàng ${vnd(shop.shippingFee)}` : 'Phí giao hàng tiệm sẽ báo khi xác nhận đơn'}</p>
-            </>
-          )}
-        </div>
-
-        <div>
-          <p className="text-sm font-semibold text-[#1a0f07] mb-3">{method === 'delivery' ? 'Giờ giao' : 'Giờ đến lấy'}</p>
-          {days.length === 0 ? (
-            <p className="text-sm text-[#8a7a6b]">Hiện chưa có giờ nhận phù hợp, vui lòng gọi tiệm.</p>
+    <section className="bg-shop-choc text-white">
+      <div className={`mx-auto grid max-w-[1240px] gap-5 px-4 pt-6 sm:px-6 md:pt-8 ${hasTiles ? 'items-end lg:grid-cols-[4fr_8fr] lg:gap-9' : 'pb-10 md:pb-14'}`}>
+        <div className={hasTiles ? 'lg:pb-36' : ''}>
+          <h1 className={`${TITLE} text-[50px] text-shop-gold lg:text-[76px]`}>{text[state].title}</h1>
+          <p className="mt-2.5 text-base md:mt-4 md:text-lg lg:max-w-[20em]">{text[state].body}</p>
+          {selling && firstShelf ? (
+            <a href={`#${firstShelf}`} className={`${btnGo} mt-6 hidden lg:inline-flex`}>
+              Xem tủ bánh
+            </a>
           ) : (
-            <>
-              <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-5 px-5 pb-1">
-                {days.map((d) => (
-                  <button
-                    key={d.key}
-                    type="button"
-                    onClick={() => setDayKey(d.key)}
-                    className={`shrink-0 w-[4.5rem] py-2 rounded-xl border text-center transition-colors ${
-                      day?.key === d.key ? 'border-[#1a0f07] bg-[#1a0f07] text-white' : 'border-[#ece4d8] bg-white'
-                    }`}
-                  >
-                    <span className="block text-xs">{d.label}</span>
-                    <span className="block text-sm font-semibold tabular-nums">{d.sub}</span>
-                  </button>
-                ))}
+            !selling && (
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                <ContactLink topic="cake" className={btnLineGold} />
+                <ContactLink topic="snack" className={btnLineGold} />
               </div>
-              <div className="mt-3 grid grid-cols-4 gap-2">
-                {day?.slots.map((s) => (
-                  <button
-                    key={s.iso}
-                    type="button"
-                    onClick={() => setSlot(s.iso)}
-                    className={`h-10 rounded-lg border text-sm tabular-nums transition-colors ${
-                      slot === s.iso ? 'border-[#1a0f07] bg-[#1a0f07] text-white font-semibold' : 'border-[#ece4d8] bg-white hover:border-[#c8a27c]'
-                    }`}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-            </>
+            )
           )}
         </div>
-
-        <div>
-          <p className="text-sm font-semibold text-[#1a0f07] mb-3">Chữ viết trên bánh</p>
-          <input
-            className={inputCls}
-            placeholder="Vd: Happy Birthday Mẹ (để trống nếu không viết)"
-            value={cakeMessage}
-            onChange={(e) => setCakeMessage(e.target.value)}
-            maxLength={200}
-          />
-        </div>
-
-        <textarea
-          className={inputCls + ' h-auto py-3 resize-none'}
-          rows={2}
-          placeholder="Ghi chú cho tiệm (không bắt buộc)"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          maxLength={500}
-        />
-
-        <div className="rounded-2xl bg-white border border-[#ece4d8] p-4 space-y-2 text-sm">
-          {lines.map(({ p, qty, unit }) => (
-            <div key={unit ? `u${unit.id}` : p.id} className="flex justify-between gap-3">
-              <span className="text-[#5c4a3a]">
-                {qty} × {p.name}
-              </span>
-              <span className="tabular-nums">{vnd(qty * p.price)}</span>
-            </div>
-          ))}
-          {method === 'delivery' && (
-            <div className="flex justify-between gap-3 text-[#5c4a3a]">
-              <span>Phí giao hàng</span>
-              <span className="tabular-nums">{shop.shippingFee ? vnd(shop.shippingFee) : 'Báo sau'}</span>
-            </div>
-          )}
-          <div className="flex justify-between gap-3 pt-2 border-t border-[#ece4d8] font-semibold">
-            <span>Tổng cộng</span>
-            <span className="tabular-nums">{vnd(total)}</span>
-          </div>
-          {payMode === 'cod' && <p className="text-xs text-[#8a7a6b]">Thanh toán khi nhận hàng.</p>}
-        </div>
-
-        {payMode !== 'cod' && (
-          <div>
-            <p className="text-sm font-semibold text-[#1a0f07] mb-3">Thanh toán</p>
-            <div className={`grid gap-2 ${payMode === 'both' ? 'grid-cols-2' : 'grid-cols-1'}`}>
-              {(payMode === 'both' ? (['transfer', 'cod'] as const) : (['transfer'] as const)).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setPayMethod(m)}
-                  className={`h-14 rounded-xl border px-3 flex items-center gap-2 text-sm text-left transition-colors ${
-                    payMethod === m ? 'border-[#1a0f07] bg-white font-medium' : 'border-[#ece4d8] bg-white/60 text-[#5c4a3a]'
-                  }`}
-                >
-                  <SIcon name={m === 'transfer' ? 'qr' : 'cash'} size={18} className={payMethod === m ? 'text-[#c8773a]' : ''} />
-                  {m === 'transfer' ? 'Chuyển khoản QR' : 'Trả khi nhận hàng'}
-                </button>
-              ))}
-            </div>
-            {payMethod === 'transfer' && (
-              <p className="mt-2 text-xs text-[#8a7a6b]">
-                Sau khi đặt, quét mã QR bằng app ngân hàng. Đơn tự xác nhận khi tiệm nhận được tiền
-                {shop.payTimeoutMinutes ? ` (giữ đơn ${shop.payTimeoutMinutes} phút)` : ''}.
-                {method === 'delivery' && !shop.shippingFee ? ' Phí giao hàng trả khi nhận.' : ''}
-              </p>
-            )}
-          </div>
-        )}
+        {hasTiles && <div className="-mx-2 grid grid-cols-2 pb-6 sm:mx-0 md:grid-cols-3 md:pb-9 [&>:nth-child(3)]:hidden md:[&>:nth-child(3)]:flex">{children}</div>}
       </div>
-
-      <div className="border-t border-[#ece4d8] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-3 shrink-0">
-        <ConsentBox kind="order" base={base} checked={agree} onChange={setAgree} />
-        {error && <p className="text-sm text-[#b4483a]">{error}</p>}
-        <button type="submit" disabled={sending || !lines.length} className="w-full h-12 rounded-full bg-[#1a0f07] text-white text-sm font-semibold hover:bg-[#3a2616] disabled:opacity-50">
-          {sending ? 'Đang gửi đơn...' : payMethod === 'transfer' ? `Đặt hàng & thanh toán · ${vnd(total)}` : `Đặt hàng · ${vnd(total)}`}
-        </button>
-      </div>
-    </form>
+    </section>
   );
 }
 
-function DoneView({ placed, shop, onClose }: { placed: Placed; shop: ShopInfo; onClose: () => void }) {
-  const base = useShopBase();
-  const [pay, setPay] = useState<WebPayment | null>(placed.payment || null);
-  const awaitingTransfer = !!pay && pay.method === 'transfer' && !pay.paid;
-  const link = `${base}/don-hang?code=${encodeURIComponent(placed.code)}&phone=${encodeURIComponent(placed.phone)}`;
+// ───────────── Thanh danh mục + tìm bánh ─────────────
+
+function CategoryBar({ sections, search, onSearch }: { sections: { id: string; label: string }[]; search: string; onSearch: (v: string) => void }) {
+  const [active, setActive] = useState('');
+  const [searching, setSearching] = useState(false);
+  const nav = useRef<HTMLElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const key = sections.map((s) => s.id).join();
+
+  // Gạch chân danh mục đang xem
+  useEffect(() => {
+    const onScroll = () => {
+      let cur = '';
+      for (const id of key.split(',')) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top < 180) cur = id;
+      }
+      setActive(cur);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [key]);
+  useEffect(() => {
+    const el = nav.current?.querySelector<HTMLElement>(`[href="#${active}"]`);
+    if (el && nav.current) nav.current.scrollTo({ left: el.offsetLeft - 24, behavior: 'auto' });
+  }, [active]);
+  useEffect(() => {
+    if (searching) input.current?.focus();
+  }, [searching]);
+
   return (
-    <>
-      <DrawerHeader title={awaitingTransfer ? 'Thanh toán' : 'Đã đặt hàng'} onClose={onClose} />
-      <div className={`flex-1 overflow-y-auto px-6 text-center ${awaitingTransfer ? 'py-6' : 'py-12'}`}>
-        {!awaitingTransfer && (
-          <>
-            <div className="mx-auto h-16 w-16 rounded-full bg-[#1a0f07] text-white flex items-center justify-center">
-              <SIcon name="check" size={28} />
-            </div>
-            <h3 className={`${SERIF} mt-6 text-3xl font-semibold`}>Cảm ơn bạn!</h3>
-            <p className="mt-3 text-sm text-[#5c4a3a] leading-relaxed">
-              Tiệm đã nhận đơn và sẽ liên hệ số {placed.phone} để xác nhận. Bánh đã được giữ riêng cho bạn.
-            </p>
-          </>
-        )}
-        {pay?.method === 'transfer' && (
-          <div className={awaitingTransfer ? '' : 'mt-8'}>
-            <TransferPanel code={placed.code} phone={placed.phone} initial={pay} onChange={setPay} />
-          </div>
-        )}
-        <div className="mt-8 rounded-2xl bg-white border border-[#ece4d8] p-5">
-          <p className="text-sm text-[#5c4a3a]">Mã đơn</p>
-          <p className="mt-1 text-2xl font-semibold tracking-wide tabular-nums">{placed.code}</p>
-          <p className="mt-2 text-sm text-[#5c4a3a]">Tổng cộng {vnd(placed.total)}</p>
-        </div>
-        <a href={link} className="mt-6 inline-flex h-12 px-6 items-center gap-2 rounded-full border border-[#1a0f07] text-sm font-medium hover:bg-white">
-          Theo dõi đơn hàng <SIcon name="arrowRight" size={16} />
-        </a>
-        {shop.phone && (
-          <p className="mt-6 text-xs text-[#8a7a6b]">
-            Cần đổi đơn? Gọi{' '}
-            <a className="underline" href={`tel:${shop.phone.replace(/\s/g, '')}`}>
-              {shop.phone}
+    <div className="sticky top-0 z-20 mt-6 border-b-2 border-shop-choc bg-white md:top-[72px]">
+      <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-4 px-4 sm:px-6">
+        <nav
+          ref={nav}
+          aria-label="Danh mục bánh"
+          className={`${searching ? 'hidden md:flex' : 'flex'} relative h-full flex-1 gap-6 overflow-x-auto font-semibold [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+        >
+          {sections.map((s) => (
+            <a
+              key={s.id}
+              href={`#${s.id}`}
+              onClick={() => onSearch('')}
+              aria-current={active === s.id ? 'true' : undefined}
+              className={`flex shrink-0 items-center border-b-[5px] pt-[5px] ${active === s.id && !search ? 'border-shop-choc' : 'border-transparent hover:border-shop-line'}`}
+            >
+              {s.label}
             </a>
-          </p>
-        )}
+          ))}
+        </nav>
+        <label className={`${searching ? 'flex flex-1' : 'hidden md:flex'} h-11 items-center gap-2 rounded-md border-2 border-shop-line px-3 focus-within:border-shop-choc md:w-60 md:flex-none`}>
+          <SIcon name="search" size={18} />
+          <input
+            ref={input}
+            type="search"
+            aria-label="Tìm bánh"
+            placeholder="Tìm bánh"
+            value={search}
+            onChange={(e) => onSearch(e.target.value)}
+            className="w-full min-w-0 bg-transparent text-base placeholder-[#8f7564] !outline-none [&::-webkit-search-cancel-button]:hidden"
+          />
+        </label>
+        <button
+          type="button"
+          onClick={() => {
+            if (searching || search) onSearch('');
+            setSearching((v) => !v);
+          }}
+          aria-label={searching ? 'Đóng ô tìm bánh' : 'Tìm bánh'}
+          className="-mr-2 grid h-11 w-11 shrink-0 place-items-center md:hidden"
+        >
+          <SIcon name={searching ? 'x' : 'search'} size={22} />
+        </button>
       </div>
-    </>
+    </div>
+  );
+}
+
+// ───────────── Bánh sinh nhật + 2 page tư vấn ─────────────
+
+function BirthdayBlock({ base, hasDesigns }: { base: string; hasDesigns: boolean }) {
+  return (
+    <section aria-labelledby="banh-sinh-nhat" className="mt-12 overflow-hidden bg-shop-choc text-white md:mt-16">
+      <div className="mx-auto grid max-w-[1240px] items-center gap-2 px-4 py-9 sm:px-6 md:min-h-[380px] md:grid-cols-[7fr_5fr] md:py-0">
+        <div>
+          <h2 id="banh-sinh-nhat" className={`${TITLE} max-w-[9em] text-[46px] text-shop-gold lg:text-[68px]`}>
+            Bánh sinh nhật làm theo ý bạn
+          </h2>
+          <p className="mt-3 max-w-[32em] md:mt-4 md:text-lg">
+            {hasDesigns ? 'Chọn mẫu, size, vị và chữ viết trên bánh. Tiệm bắt đầu làm khi nhận đơn.' : 'Gửi ảnh mẫu bạn thích, tiệm báo size, giá và giờ nhận bánh.'}
+          </p>
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            {hasDesigns && (
+              <a href={`${base}/dat-banh`} className={btnGo}>
+                Chọn mẫu và đặt
+              </a>
+            )}
+            <ContactLink topic="cake" className={btnLineGold} />
+          </div>
+        </div>
+        <CakeCut className="order-first w-40 md:order-none md:-my-8 md:w-full md:max-w-[440px] md:justify-self-end" />
+      </div>
+    </section>
+  );
+}
+
+/** Vòng bánh cắt 1 miếng, vẽ theo hình trên logo tiệm */
+function CakeCut({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 400 400" className={className} aria-hidden>
+      <g fill="none">
+        <path d="M330.5 135 A146 146 0 1 1 254 64" stroke="#e9cf9f" strokeWidth="66" />
+        <path d="M341 118 A162 162 0 1 1 262 47" stroke="#351500" strokeWidth="5" />
+      </g>
+      <g transform="translate(22 -14)">
+        <path d="M262 178 L276 34 L376 122 Z" fill="#6cc04a" stroke="#e9cf9f" strokeWidth="14" strokeLinejoin="round" />
+        <circle cx="296" cy="88" r="9" fill="#351500" />
+        <circle cx="324" cy="108" r="9" fill="#351500" />
+        <circle cx="290" cy="122" r="9" fill="#351500" />
+      </g>
+    </svg>
+  );
+}
+
+function AskFirst() {
+  const c = useShopContact();
+  if (!c.cakeUrl && !c.snackUrl) return null;
+  const rows = [
+    { topic: 'cake' as const, url: c.cakeUrl, title: 'Bánh sinh nhật', body: 'Tư vấn mẫu, size, chữ trên bánh.' },
+    { topic: 'snack' as const, url: c.snackUrl, title: 'Bánh ăn vặt, trà, chè', body: 'Món thủ công làm mỗi ngày.' },
+  ].filter((r) => r.url);
+  return (
+    <section aria-labelledby="hoi-truoc" className="mx-auto max-w-[1240px] px-4 pt-12 sm:px-6 md:pt-16">
+      <h2 id="hoi-truoc" className={`${TITLE} text-[32px] md:text-[40px]`}>
+        Cần hỏi trước khi đặt?
+      </h2>
+      <div className="mt-5 grid gap-7 md:grid-cols-2 md:gap-10">
+        {rows.map((r) => (
+          <div key={r.topic} className="flex flex-col justify-between gap-4 border-t-[3px] border-shop-choc pt-4 lg:flex-row lg:items-center">
+            <p>
+              <b>{r.title}</b>
+              <br />
+              {r.body}
+            </p>
+            <ContactLink topic={r.topic} className={btnLine} />
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

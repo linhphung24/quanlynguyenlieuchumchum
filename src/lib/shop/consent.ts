@@ -4,7 +4,7 @@
  */
 
 /** Ngày cập nhật bộ chính sách = phiên bản khách đồng ý. Sửa nội dung chính sách thì đổi ngày này. */
-export const POLICY_UPDATED = '28/12/2026';
+export const POLICY_UPDATED = '01/01/2027';
 
 export type ConsentKind = 'order' | 'account' | 'invoice';
 /** Chuỗi = chữ thường, { slug, text } = link tới trang chính sách */

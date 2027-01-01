@@ -31,6 +31,7 @@ const config: Config = {
     './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
     './src/components/**/*.{js,ts,jsx,tsx,mdx}',
     './src/app/**/*.{js,ts,jsx,tsx,mdx}',
+    './src/lib/shop/uiTokens.ts',
   ],
   theme: {
     extend: {
@@ -58,6 +59,8 @@ const config: Config = {
         gold: '#e8a44a',
         soft: '#8b5e3c',
         card: '#fffaf4',
+        // Trang khách /shop (01/01/2027), lấy từ logo tiệm. `leaf` CHỈ dùng cho nút dẫn tới đặt hàng
+        shop: { choc: '#351500', gold: '#e9cf9f', tag: '#f4e3bd', leaf: '#6cc04a', leafd: '#2f6b22', mut: '#765743', line: '#dccfc4', err: '#a3261b' },
       },
       fontFamily: {
         sans: [

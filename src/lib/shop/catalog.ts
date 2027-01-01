@@ -16,6 +16,7 @@ import { executeQuery, sql } from '@/lib/db';
 import { ensureFgSchema, resolveMenuItemIds } from '@/lib/production/finishedGoods';
 import { DEFAULT_STEPS, TaskKind, WorkflowStep, deriveStepIndex, isTaskKind } from '@/lib/production/workflows';
 import { ensureShopSchema, getCategoryOrder } from './settings';
+import { canPreorder } from './preorder';
 import { availableUnitsByItem } from '@/lib/production/fgUnits';
 import { getExpiredQtyByItem, getExpiredUnitIds } from '@/lib/production/fgExpiry';
 import { getPendingWasteByItem } from '@/lib/production/wasteTasks';
@@ -161,6 +162,7 @@ export async function getShopItems(storeId: number = MAIN_STORE_ID): Promise<Sho
 
 export interface PublicItem {
   id: number;
+  code: string;
   name: string;
   category: string;
   unit: string;
@@ -170,14 +172,17 @@ export interface PublicItem {
   available: number;
   /** Có = bánh bán sẵn theo từng chiếc: khách bấm chọn ảnh chiếc muốn mua */
   units?: { id: number; photoUrl: string }[];
+  /** Đang hết vẫn đặt trước được, nhận từ hôm sau */
+  preorder?: boolean;
 }
 
-export async function publicCatalog(): Promise<PublicItem[]> {
+export async function publicCatalog(preorderCategories: string[] = []): Promise<PublicItem[]> {
   const items = await getShopItems();
   return items
     .filter((i) => i.onWeb)
-    .map(({ id, name, category, unit, price, imageUrl, description, available, units }) => ({
+    .map(({ id, code, name, category, unit, price, imageUrl, description, available, units }) => ({
       id,
+      code,
       name,
       category,
       unit,
@@ -186,5 +191,6 @@ export async function publicCatalog(): Promise<PublicItem[]> {
       description,
       available: units.length ? units.length : available,
       ...(units.length ? { units } : {}),
+      ...(canPreorder({ category, unitCount: units.length }, preorderCategories, preorderCategories.length > 0) ? { preorder: true } : {}),
     }));
 }

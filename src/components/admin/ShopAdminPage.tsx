@@ -61,6 +61,14 @@ interface Settings {
   cakePriceThreshold: number;
   cakeNextDayTime: string;
   cakeContactUrl: string;
+  snackContactUrl: string;
+  preorderEnabled: boolean;
+  preorderCategories: string[];
+  preorderCutoff: string;
+  preorderFrom: string;
+  preorderMaxDays: number;
+  preorderGroupId: number | null;
+  preorderWorkflowId: number | null;
   cakeGroupId: number | null;
   cakeWorkflowId: number | null;
   payMode: 'cod' | 'both' | 'transfer';
@@ -470,10 +478,6 @@ export default function ShopAdminPage() {
                     <input className={fieldCls} value={form.phone} disabled={!canEdit} onChange={(e) => set('phone', e.target.value)} />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className={labelCls}>Dòng giới thiệu</label>
-                    <input className={fieldCls} value={form.tagline} disabled={!canEdit} onChange={(e) => set('tagline', e.target.value)} />
-                  </div>
-                  <div className="sm:col-span-2">
                     <label className={labelCls}>Địa chỉ tiệm (nơi khách đến lấy)</label>
                     <input className={fieldCls} value={form.address} disabled={!canEdit} onChange={(e) => set('address', e.target.value)} />
                   </div>
@@ -481,7 +485,16 @@ export default function ShopAdminPage() {
                     <label className={labelCls}>Thông báo đầu trang (để trống thì không hiện)</label>
                     <textarea className={textareaCls} rows={2} value={form.notice} disabled={!canEdit} onChange={(e) => set('notice', e.target.value)} placeholder="Vd: Tiệm nghỉ Tết từ 28/1 đến 3/2" />
                   </div>
+                  <div className="sm:col-span-2">
+                    <label className={labelCls}>Page tư vấn bánh sinh nhật, bánh theo mẫu</label>
+                    <input className={fieldCls} placeholder="https://www.facebook.com/..." value={form.cakeContactUrl} disabled={!canEdit} onChange={(e) => set('cakeContactUrl', e.target.value)} />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={labelCls}>Page tư vấn trà, chè, ăn vặt</label>
+                    <input className={fieldCls} placeholder="https://www.facebook.com/..." value={form.snackContactUrl} disabled={!canEdit} onChange={(e) => set('snackContactUrl', e.target.value)} />
+                  </div>
                 </div>
+                <p className="text-xs text-slate-500">Nút &quot;Nhắn page&quot; trên web dẫn khách tới 2 link này. Để trống page nào thì web không hiện page đó.</p>
               </section>
 
               <section className="bg-white rounded-2xl p-5 space-y-3">
@@ -500,7 +513,7 @@ export default function ShopAdminPage() {
                     <input type="number" min={0} className={fieldCls} value={form.leadMinutes} disabled={!canEdit} onChange={(e) => set('leadMinutes', Number(e.target.value))} />
                   </div>
                   <div>
-                    <label className={labelCls}>Đặt trước tối đa (ngày)</label>
+                    <label className={labelCls}>Hẹn lấy bánh có sẵn tối đa (ngày)</label>
                     <input type="number" min={0} className={fieldCls} value={form.maxDays} disabled={!canEdit} onChange={(e) => set('maxDays', Number(e.target.value))} />
                   </div>
                   <div>
@@ -529,6 +542,86 @@ export default function ShopAdminPage() {
                     <input type="number" min={0} step={1000} className={fieldCls} value={form.shippingFee} disabled={!canEdit || !form.allowDelivery} onChange={(e) => set('shippingFee', Number(e.target.value))} />
                   </div>
                 </div>
+              </section>
+
+              <section className="bg-white rounded-2xl p-5 space-y-3">
+                <h3 className="text-[15px] font-extrabold text-[#1a0f07]">Đặt trước món đang hết</h3>
+                <p className="text-xs text-slate-500">
+                  Món đã hết trong tủ vẫn nhận đặt, bếp làm mới theo đơn cho ngày khách chọn. Không trừ kho thành phẩm.
+                </p>
+                <label className="flex items-center gap-2 text-xs text-slate-700">
+                  <input type="checkbox" checked={form.preorderEnabled} disabled={!canEdit} onChange={(e) => set('preorderEnabled', e.target.checked)} />
+                  Nhận đặt trước món đang hết
+                </label>
+                {form.preorderEnabled && (
+                  <>
+                    <div>
+                      <label className={labelCls}>Danh mục được đặt trước ({form.preorderCategories.length})</label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {Array.from(new Set([...categories, ...form.preorderCategories])).map((c) => {
+                          const on = form.preorderCategories.includes(c);
+                          const n = items.filter((i) => i.category === c && i.isActive && !i.hidden && i.price > 0).length;
+                          return (
+                            <button
+                              key={c}
+                              type="button"
+                              aria-pressed={on}
+                              disabled={!canEdit}
+                              onClick={() => set('preorderCategories', on ? form.preorderCategories.filter((x) => x !== c) : [...form.preorderCategories, c])}
+                              className={`h-8 px-3 rounded-lg border text-[13px] ${on ? 'bg-[#1a0f07] border-[#1a0f07] text-white font-semibold' : 'border-[#ddd0c1] text-slate-600 hover:border-[#1a0f07]'}`}
+                            >
+                              {c} <span className="opacity-70">{n}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="mt-1.5 text-xs text-slate-500">
+                        Mọi món đang hiện trên web của danh mục đã chọn đều đặt trước được. Ẩn hàng nội bộ, món trái mùa ở tab Sản phẩm trước khi chọn. Gato chọn theo ảnh không đặt trước.
+                      </p>
+                    </div>
+                    <div className="grid sm:grid-cols-3 gap-3 items-end">
+                      <div>
+                        <label className={labelCls}>Chốt đơn cho ngày mai lúc</label>
+                        <input type="time" className={fieldCls} value={form.preorderCutoff} disabled={!canEdit} onChange={(e) => set('preorderCutoff', e.target.value)} />
+                      </div>
+                      <div>
+                        <label className={labelCls}>Nhận sớm nhất lúc</label>
+                        <input type="time" className={fieldCls} value={form.preorderFrom} disabled={!canEdit} onChange={(e) => set('preorderFrom', e.target.value)} />
+                      </div>
+                      <div>
+                        <label className={labelCls}>Đặt xa nhất (ngày)</label>
+                        <input type="number" min={1} max={60} className={fieldCls} value={form.preorderMaxDays} disabled={!canEdit} onChange={(e) => set('preorderMaxDays', Number(e.target.value))} />
+                      </div>
+                      <div>
+                        <label className={labelCls}>Tổ nhận việc</label>
+                        <select className={fieldCls} value={form.preorderGroupId ?? ''} disabled={!canEdit} onChange={(e) => set('preorderGroupId', Number(e.target.value) || null)}>
+                          <option value="">Chưa giao tổ nào</option>
+                          {groups.map((g) => (
+                            <option key={g.Id} value={g.Id}>
+                              {g.Name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className={labelCls}>Quy trình</label>
+                        <select className={fieldCls} value={form.preorderWorkflowId ?? ''} disabled={!canEdit} onChange={(e) => set('preorderWorkflowId', Number(e.target.value) || null)}>
+                          <option value="">Đặt trước trên web (tự tạo khi có đơn đầu tiên)</option>
+                          {workflows
+                            .filter((w) => w.Steps.every((s) => s.stock === 'none'))
+                            .map((w) => (
+                              <option key={w.Id} value={w.Id}>
+                                {w.Name}
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      Đơn đặt từ {form.preorderCutoff} trở đi nhận từ ngày kia. Bật đặt trước làm đổi trang chính sách: nếu Bộ Công Thương đã xác nhận website thì phải khai sửa đổi trong 20 ngày làm việc.
+                    </p>
+                  </>
+                )}
               </section>
 
               <section className="bg-white rounded-2xl p-5 space-y-3">
@@ -642,11 +735,7 @@ export default function ShopAdminPage() {
                     <label className={labelCls}>Giờ chuẩn bị, bánh trên mốc giá</label>
                     <input type="number" min={0} max={72} className={fieldCls} value={form.cakeLeadHoursLarge} disabled={!canEdit} onChange={(e) => set('cakeLeadHoursLarge', Number(e.target.value))} />
                   </div>
-                  <div className="sm:col-span-2">
-                    <label className={labelCls}>Link nhắn tin Fanpage (khách cần gấp ngoài giờ)</label>
-                    <input className={fieldCls} placeholder="https://m.me/..." value={form.cakeContactUrl} disabled={!canEdit} onChange={(e) => set('cakeContactUrl', e.target.value)} />
-                  </div>
-                  <div>
+                  <div className="sm:col-span-3">
                     <label className={labelCls}>Tổ làm bánh theo mẫu</label>
                     <select className={fieldCls} value={form.cakeGroupId ?? ''} disabled={!canEdit} onChange={(e) => set('cakeGroupId', Number(e.target.value) || null)}>
                       <option value="">Sản xuất tầng 2 (tự tạo nếu chưa có)</option>

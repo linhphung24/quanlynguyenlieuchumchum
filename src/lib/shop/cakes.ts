@@ -400,7 +400,7 @@ export async function placeCakeOrder(account: ShopAccount, input: CakeOrderInput
   const flavor = String(input.flavor || '').trim();
   if (design.Flavors.length && !design.Flavors.includes(flavor)) throw new ShopError('Vui lòng chọn vị bánh');
   const qty = Math.floor(Number(input.qty) || 1);
-  if (qty < 1 || qty > 10) throw new ShopError('Số lượng từ 1 đến 10 bánh — cần nhiều hơn vui lòng gọi tiệm');
+  if (qty < 1 || qty > 10) throw new ShopError('Số lượng từ 1 đến 10 bánh — cần nhiều hơn vui lòng nhắn page của tiệm');
 
   const receiverName = String(input.receiverName || account.FullName).trim().replace(/\s+/g, ' ').slice(0, 100);
   if (receiverName.length < 2) throw new ShopError('Vui lòng nhập tên người nhận');

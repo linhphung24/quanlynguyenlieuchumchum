@@ -269,6 +269,9 @@ export interface SupplierDebtSummary {
 
 export interface SupplierDebtTransaction {
   Id: number | string;
+  /** Bảng chứa phiếu (Invoices | CashVouchers) và Id thật trong bảng đó. */
+  DocKind: 'invoice' | 'voucher';
+  DocId: number;
   DocType: 'nhap_kho' | 'xuat_kho' | 'phieu_chi' | 'phieu_thu';
   DocTypeName: string;
   DocDate: string;
