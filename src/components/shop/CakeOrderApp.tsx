@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { SIcon, TITLE, btnGo, btnLine, choiceCls, pushRecentOrder, shopInputCls, thumb, useDialog, useShopBase, vnd } from './shopCommon';
 import { AuthPanel, ShopAccountInfo, VerifyPhonePanel, useShopAccount } from './shopAccount';
 import ShopHeader from './ShopHeader';
@@ -115,12 +116,11 @@ export default function CakeOrderApp() {
   }, [designs, cats]);
 
   const visible = useMemo(() => {
-    const plain = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
-    const q = plain(search.trim());
+    const q = foldText(search.trim());
     return designs.filter((d) => {
       if (cat === 'other' && d.categoryId != null) return false;
       if (typeof cat === 'number' && d.categoryId !== cat) return false;
-      return !q || plain(`${d.code} ${d.name} ${d.description}`).includes(q);
+      return !q || foldText(`${d.code} ${d.name} ${d.description}`).includes(q);
     });
   }, [designs, cat, search]);
 

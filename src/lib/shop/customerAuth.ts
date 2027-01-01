@@ -13,6 +13,7 @@
  *   và hóa đơn mua tại quầy (POS) của khách CRM đã gắn (theo `CustomerId`). Chưa xác minh → không hiện đơn cũ.
  */
 import crypto from 'crypto';
+import { AI_LIKE } from '@/lib/searchText';
 import { NextRequest, NextResponse } from 'next/server';
 import { executeNonQuery, executeQuery, executeScalar, sql } from '@/lib/db';
 import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from '@/lib/password';
@@ -490,7 +491,7 @@ export async function listAccountsForAdmin(search: string) {
               MAX(o.CreatedAt) AS LastOrderAt
        FROM ChatOrders o WHERE o.ShopAccountId = a.Id
      ) s
-     WHERE (@Q = '' OR a.FullName LIKE @Like OR (@D <> '' AND a.Phone LIKE @DLike) OR a.Email LIKE @Like)
+     WHERE (@Q = '' OR a.FullName ${AI_LIKE} @Like OR (@D <> '' AND a.Phone LIKE @DLike) OR a.Email ${AI_LIKE} @Like)
      ORDER BY COALESCE(s.LastOrderAt, a.CreatedAt) DESC`,
     {
       Q: { type: sql.NVarChar(100), value: q },

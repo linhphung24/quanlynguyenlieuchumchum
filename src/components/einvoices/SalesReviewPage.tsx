@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { canReviewSales } from '@/lib/constants';
 import {
@@ -131,7 +132,7 @@ export default function SalesReviewPage() {
   };
 
   const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     return rows.filter((r) => {
       const okFilter =
         filter === 'all' ||
@@ -139,7 +140,7 @@ export default function SalesReviewPage() {
         (filter === 'warn' && NEEDS_APPROVAL.includes(r.State) && warnOf(r).length > 0) ||
         (filter === 'published' && (r.State === 'published' || r.State === 'publishing')) ||
         (filter === 'skipped' && r.State === 'skipped');
-      return okFilter && (!q || `${r.OrderCode} ${r.TableName || ''} ${r.CustomerName || ''} ${r.Items} ${r.Buyer.taxCode || ''} ${r.Buyer.legalName || ''}`.toLowerCase().includes(q));
+      return okFilter && (!q || foldText(`${r.OrderCode} ${r.TableName || ''} ${r.CustomerName || ''} ${r.Items} ${r.Buyer.taxCode || ''} ${r.Buyer.legalName || ''}`).includes(q));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, filter, search]);

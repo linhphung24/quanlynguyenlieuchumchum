@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import SuggestInput from '@/components/shared/SuggestInput';
 import { Invoice, InvoiceDetail, Product, Recipe, RecipeIngredient, Supplier } from '@/types';
 import { toVietnameseWords } from '@/lib/amountInWords';
 import { safeHeaderValue, toLocalDateStr, ceilMoney } from '@/lib/utils';
@@ -226,6 +227,15 @@ export default function InvoiceVoucherModal({
     setViolations([]);
   }, [isOpen, editingInvoice?.Id]);
 
+  const supplierOptions = useMemo(() => suppliers.map((s) => ({ value: s.Name, hint: s.Phone ? `SĐT: ${s.Phone}` : undefined })), [suppliers]);
+  const productOptions = useMemo(
+    () =>
+      productList.map((p) => ({
+        value: p.Name,
+        hint: `${p.Code ? `${p.Code} - ` : ''}ĐVT: ${p.Unit || 'kg'} - Tồn: ${p.StockQty} ${p.Unit || 'kg'}`,
+      })),
+    [productList]
+  );
   const totalAmount = useMemo(() => {
     return details.reduce((sum, d) => sum + (Number(d.Amount || 0) * Number(d.Price || 0)), 0);
   }, [details]);
@@ -733,23 +743,15 @@ export default function InvoiceVoucherModal({
             <label className={labelCls} htmlFor="inv-partner">
               {type === 'in' ? 'Nhà cung cấp *' : 'Người nhận / bộ phận'}
             </label>
-            <input
+            <SuggestInput
               id="inv-partner"
-              list="invoice-suppliers-datalist"
-              type="text"
+              options={supplierOptions}
               value={partner}
-              onChange={(e) => setPartner(e.target.value)}
+              onChange={setPartner}
               placeholder={type === 'in' ? 'Gõ để chọn trong danh mục' : 'VD: Bếp bánh'}
               aria-invalid={supplierMissing}
               className={`${fieldCls} ${supplierMissing ? '!border-[#c2362b]' : ''}`}
             />
-            <datalist id="invoice-suppliers-datalist">
-              {suppliers.map((s) => (
-                <option key={s.Id} value={s.Name}>
-                  {s.Phone ? `SĐT: ${s.Phone}` : ''}
-                </option>
-              ))}
-            </datalist>
             {supplierMissing && <p className="mt-1 text-xs text-[#8c1d16]">Chưa có trong danh mục Nhà cung cấp. Chọn đúng tên gợi ý, nếu không phiếu không vào được Sổ công nợ.</p>}
             {type === 'in' && currentDebt !== null && (
               <p className="mt-1 text-xs text-slate-600">
@@ -837,12 +839,10 @@ export default function InvoiceVoucherModal({
                 {details.map((d, index) => (
                   <tr key={index} className="grid grid-cols-6 gap-x-2 md:table-row align-top py-3 border-t border-[#e6dccf] md:border-0">
                     <td className="col-span-5 md:py-1 md:pr-2">
-                      <input
-                        type="text"
-                        list="productList"
-                        autoComplete="off"
+                      <SuggestInput
+                        options={productOptions}
                         value={d.ProductName}
-                        onChange={(e) => handleProductChange(index, e.target.value)}
+                        onChange={(v) => handleProductChange(index, v)}
                         onBlur={() => handleProductBlur(index)}
                         placeholder="Gõ hoặc chọn tên hàng"
                         aria-label={`Tên hàng dòng ${index + 1}`}
@@ -891,14 +891,6 @@ export default function InvoiceVoucherModal({
           <button type="button" onClick={addRow} className={`${btnSecondary} mt-2`}>
             <Icon name="plus" /> Thêm dòng
           </button>
-          <datalist id="productList">
-            {productList.map((p) => (
-              <option key={p.Id} value={p.Name}>
-                {p.Code ? `[${p.Code}] ` : ''}
-                {p.Name} (ĐVT: {p.Unit || 'kg'} | Tồn: {p.StockQty} {p.Unit || 'kg'})
-              </option>
-            ))}
-          </datalist>
         </div>
       </div>
     </Modal>

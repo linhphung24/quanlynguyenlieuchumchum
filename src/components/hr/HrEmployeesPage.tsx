@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { btnIcon, inputCls, 
@@ -30,7 +31,6 @@ import HrEmployeeForm, { Emp } from './HrEmployeeForm';
 
 const FEATURE = 'Menu_HR';
 
-const stripVn = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
 export default function HrEmployeesPage() {
   const { hasPermission, toast } = useApp();
@@ -77,7 +77,7 @@ export default function HrEmployeesPage() {
   const hasShift = useCallback((e: Emp) => e.ShiftIds.some((id) => shiftById.get(id)), [shiftById]);
 
   const rows = useMemo(() => {
-    const s = stripVn(q.trim());
+    const s = foldText(q.trim());
     return (data?.employees || []).filter((e) => {
       const resigned = workStatusOf(e) === 'resigned';
       if (filter === 'notstaff') {
@@ -92,7 +92,7 @@ export default function HrEmployeesPage() {
       if (shiftF === 'assigned' && !hasShift(e)) return false;
       if (shiftF === 'unassigned' && hasShift(e)) return false;
       if (shiftF.startsWith('s:') && !e.ShiftIds.includes(Number(shiftF.slice(2)))) return false;
-      if (s && !stripVn(`${e.Name} ${e.Username} ${e.EmployeeCode} ${e.Phone}`).includes(s)) return false;
+      if (s && !foldText(`${e.Name} ${e.Username} ${e.EmployeeCode} ${e.Phone}`).includes(s)) return false;
       return true;
     });
   }, [data, q, filter, dept, grp, shiftF, hasShift]);

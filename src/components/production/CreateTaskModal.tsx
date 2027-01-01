@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import SuggestInput from '@/components/shared/SuggestInput';
 import { useApp } from '@/contexts/AppContext';
 import { Segmented } from '@/components/shared/controls';
 import { useChatApi } from '@/components/chat/chatClient';
@@ -345,12 +346,12 @@ export default function CreateTaskModal({
             {rows.map((r, i) => (
               <div key={i} className="flex flex-wrap sm:flex-nowrap gap-1.5">
                 <div className="basis-full sm:basis-0 sm:flex-1 min-w-0">
-                  <input
+                  <SuggestInput
                     className={fieldCls}
-                    list="menu-suggestions"
+                    options={menuNames}
                     placeholder={isOrder ? 'Tên bánh / size' : 'Tên món (chọn từ Menu bán)'}
                     value={r.name}
-                    onChange={(e) => setRow(i, 'name', e.target.value)}
+                    onChange={(v) => setRow(i, 'name', v)}
                   />
                   {tracksStock && r.name.trim() && menuNames.length > 0 && !menuSet.has(norm(r.name)) && (
                     <p className="text-xs text-amber-700 mt-0.5">Không có trong Menu bán nên không tính kho thành phẩm</p>
@@ -360,7 +361,7 @@ export default function CreateTaskModal({
                 {isOrder ? (
                   <input className={`${fieldCls} !w-32 text-right`} type="number" min={0} step={1000} placeholder="Giá" value={r.price} onChange={(e) => setRow(i, 'price', e.target.value)} />
                 ) : (
-                  <input className={`${fieldCls} !w-24`} list="unit-suggestions" placeholder="ĐVT" value={r.unit} onChange={(e) => setRow(i, 'unit', e.target.value)} />
+                  <SuggestInput className={`${fieldCls} !w-24`} options={UNIT_SUGGESTIONS} placeholder="ĐVT" value={r.unit} onChange={(v) => setRow(i, 'unit', v)} />
                 )}
                 <button className={rowIconBtnDanger} onClick={() => setRows((x) => (x.length > 1 ? x.filter((_, j) => j !== i) : [emptyRow()]))} title="Bỏ dòng">
                   <Icon name="trash" />
@@ -368,16 +369,6 @@ export default function CreateTaskModal({
               </div>
             ))}
           </div>
-          <datalist id="menu-suggestions">
-            {menuNames.map((n) => (
-              <option key={n} value={n} />
-            ))}
-          </datalist>
-          <datalist id="unit-suggestions">
-            {UNIT_SUGGESTIONS.map((u) => (
-              <option key={u} value={u} />
-            ))}
-          </datalist>
           <button className="mt-1.5 text-[#8a4f22] font-semibold hover:underline inline-flex items-center gap-1" onClick={() => setRows((x) => [...x, emptyRow()])}>
             <Icon name="plus" size={12} /> Thêm dòng
           </button>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import DateInput from '@/components/shared/DateInput';
@@ -28,7 +29,6 @@ interface Data {
 type Filter = 'all' | 'active' | 'todo' | 'none' | 'ended';
 
 const STATUS_TONE: Record<ContractStatus, BadgeTone> = { upcoming: 'blue', active: 'green', expiring: 'amber', expired: 'red', renewed: 'neutral', terminated: 'neutral' };
-const stripVn = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 const nextDay = (d: string) => {
   const [y, m, x] = d.split('-').map(Number);
   return toLocalDateStr(new Date(y, m - 1, x + 1));
@@ -77,7 +77,7 @@ export default function HrContractsPage() {
     return working.filter((e) => !live.has(e.UserId) && !any.has(e.UserId));
   }, [contracts, working]);
 
-  const match = useCallback((text: string) => !q.trim() || stripVn(text).includes(stripVn(q.trim())), [q]);
+  const match = useCallback((text: string) => !q.trim() || foldText(text).includes(foldText(q.trim())), [q]);
   const rows = contracts.filter((c) => {
     if (type && c.Type !== type) return false;
     if (filter === 'active' && !['active', 'expiring'].includes(c.Status)) return false;

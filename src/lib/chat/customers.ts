@@ -1,4 +1,5 @@
 import { executeQuery, executeScalar, executeNonQuery, sql } from '@/lib/db';
+import { AI_LIKE } from '@/lib/searchText';
 import { normalizePhone } from './store';
 
 /**
@@ -45,7 +46,7 @@ export async function listCrmCustomers(f: { search?: string; segment?: string; r
     Limit: { type: sql.Int, value: Math.min(Math.max(f.limit || 200, 1), 1000) },
   };
   if (f.search) {
-    where.push('(seg.Name LIKE @S OR seg.Phone LIKE @S OR seg.CustomerCode LIKE @S)');
+    where.push(`(seg.Name ${AI_LIKE} @S OR seg.Phone ${AI_LIKE} @S OR seg.CustomerCode ${AI_LIKE} @S)`);
     params.S = { type: sql.NVarChar(120), value: `%${f.search}%` };
   }
   if (f.segment && f.segment in SEGMENTS) {

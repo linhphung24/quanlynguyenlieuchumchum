@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import SuggestInput from '@/components/shared/SuggestInput';
+import { foldText } from '@/lib/searchText';
 import { Recipe, RecipeIngredient, Product } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import { DecimalInput } from '@/components/shared/DecimalInput';
@@ -206,9 +208,13 @@ export default function RecipesPage() {
   const rows = ready ? ingredients : [];
   const totalCost = rows.reduce((sum, ing) => sum + ing.Amount * ing.Price, 0);
   const formCost = formIngredients.reduce((sum, ing) => sum + (ing.Amount || 0) * (ing.Price || 0), 0);
+  const productOptions = useMemo(
+    () => products.map((p) => ({ value: p.Name, hint: `${p.Code ? `${p.Code} - ` : ''}ĐVT: ${p.Unit || 'kg'}` })),
+    [products]
+  );
   const shownRecipes = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return q ? recipes.filter((r) => r.Name.toLowerCase().includes(q)) : recipes;
+    const q = foldText(search.trim());
+    return q ? recipes.filter((r) => foldText(r.Name).includes(q)) : recipes;
   }, [recipes, search]);
 
   return (
@@ -395,11 +401,10 @@ export default function RecipesPage() {
                     {formIngredients.map((ing, idx) => (
                       <tr key={idx}>
                         <td className="py-1 pr-2">
-                          <input
-                            type="text"
-                            list="prodRecipeList"
+                          <SuggestInput
+                            options={productOptions}
                             value={ing.ProductName}
-                            onChange={(e) => handleProductSelect(idx, e.target.value)}
+                            onChange={(v) => handleProductSelect(idx, v)}
                             placeholder="Tên nguyên liệu"
                             aria-label={`Nguyên liệu ${idx + 1}`}
                             className={fieldCls}
@@ -445,14 +450,6 @@ export default function RecipesPage() {
               <button type="button" onClick={handleAddIngredientRow} className={`${btnSecondary} mt-2`}>
                 <Icon name="plus" /> Thêm nguyên liệu
               </button>
-              <datalist id="prodRecipeList">
-                {products.map((p) => (
-                  <option key={p.Id} value={p.Name}>
-                    {p.Code ? `[${p.Code}] ` : ''}
-                    {p.Name} (ĐVT: {p.Unit || 'kg'})
-                  </option>
-                ))}
-              </datalist>
             </div>
           </form>
         </Modal>

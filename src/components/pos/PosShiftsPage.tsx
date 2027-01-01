@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { toLocalDateStr, ceilMoney } from '@/lib/utils';
 import { Badge, Icon, Kpi, KpiGrid, Spinner, fmtMoney, fmtQty, pageCls, SearchInput } from '@/components/shared/ui';
@@ -626,12 +627,12 @@ function OrdersTable({ orders, canEdit, onEdit }: { orders: ShiftOrder[]; canEdi
   const [filter, setFilter] = useState<'' | 'cash' | 'qr_transfer' | 'manual' | 'edited'>('');
   const [q, setQ] = useState('');
   const shown = useMemo(() => {
-    const s = q.trim().toLowerCase();
+    const s = foldText(q.trim());
     return orders.filter(
       (o) =>
         (!filter ||
           (filter === 'manual' ? o.ManualTransfer : filter === 'edited' ? o.EditCount > 0 : o.PaymentMethod === filter)) &&
-        (!s || `${o.OrderCode} ${o.TableName || ''} ${o.CustomerName || ''} ${o.TransactionRef || ''}`.toLowerCase().includes(s))
+        (!s || foldText(`${o.OrderCode} ${o.TableName || ''} ${o.CustomerName || ''} ${o.TransactionRef || ''}`).includes(s))
     );
   }, [orders, filter, q]);
   const total = shown.reduce((a, o) => a + Number(o.FinalAmount || 0), 0);

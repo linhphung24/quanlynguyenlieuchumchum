@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { foldText } from '@/lib/searchText';
 import { TongHopRow } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import { safeHeaderValue, fmtDate, todayStr } from '@/lib/utils';
@@ -114,12 +115,12 @@ export default function SummaryPage() {
 
   const filteredRows = useMemo(() => {
     if (!search.trim()) return rows;
-    const q = search.toLowerCase();
+    const q = foldText(search.trim());
     return rows.filter(
       (r) =>
-        r.Name.toLowerCase().includes(q) ||
-        (r.Code && r.Code.toLowerCase().includes(q)) ||
-        (r.Category && r.Category.toLowerCase().includes(q))
+        foldText(r.Name).includes(q) ||
+        (r.Code && foldText(r.Code).includes(q)) ||
+        (r.Category && foldText(r.Category).includes(q))
     );
   }, [rows, search]);
 

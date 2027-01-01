@@ -1,4 +1,5 @@
 import { executeQuery, executeNonQuery, sql } from '@/lib/db';
+import { AI_LIKE, foldText } from '@/lib/searchText';
 import {
   SupplierDebtSummary,
   SupplierDebtTransaction,
@@ -168,7 +169,7 @@ export async function getSupplierDebtSummary(
     ToDate: { type: sql.Date, value: toDate },
   });
 
-  const kw = keyword.trim().toLowerCase();
+  const kw = foldText(keyword.trim());
   // Tìm theo số phiếu (NK-..., PC-...): lấy NCC có chứng từ khớp mã
   const byCode = kw.length >= 3 ? await suppliersByDocCode(keyword.trim()) : null;
 
@@ -205,8 +206,8 @@ export async function getSupplierDebtSummary(
       if (!hasActivity) return false;
       if (!kw) return true;
       return (
-        s.SupplierName.toLowerCase().includes(kw) ||
-        (s.Phone && s.Phone.toLowerCase().includes(kw)) ||
+        foldText(s.SupplierName).includes(kw) ||
+        (s.Phone && foldText(s.Phone).includes(kw)) ||
         (!!byCode && (byCode.ids.has(s.SupplierId) || byCode.names.has(s.SupplierName.trim().toLowerCase())))
       );
     });
@@ -686,9 +687,9 @@ export async function linkDebtDocToSupplier(
 /** NCC (Id + tên chuẩn hoá) có chứng từ khớp mã đang tìm — để ô tìm kiếm Sổ công nợ tìm được theo số phiếu. */
 async function suppliersByDocCode(kw: string): Promise<{ ids: Set<number>; names: Set<string> }> {
   const rows = await executeQuery<{ SupplierId: number | null; Partner: string | null }>(
-    `SELECT SupplierId, Partner FROM Invoices WHERE Type = 'in' AND Code LIKE @Kw
+    `SELECT SupplierId, Partner FROM Invoices WHERE Type = 'in' AND Code ${AI_LIKE} @Kw
      UNION
-     SELECT SupplierId, Partner FROM CashVouchers WHERE Code LIKE @Kw`,
+     SELECT SupplierId, Partner FROM CashVouchers WHERE Code ${AI_LIKE} @Kw`,
     { Kw: { type: sql.NVarChar(100), value: `%${kw}%` } }
   );
   const ids = new Set<number>();

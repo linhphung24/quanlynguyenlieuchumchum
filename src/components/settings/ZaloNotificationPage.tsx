@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { ZaloNotificationConfig, LowStockProductItem } from '@/types';
 import { safeHeaderValue } from '@/lib/utils';
@@ -285,11 +286,11 @@ export default function ZaloNotificationPage() {
     [baseProducts]
   );
   const displayProducts = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
+    const q = foldText(searchTerm.trim());
     return baseProducts.filter(
       (p) =>
         (categoryFilter === 'all' || p.Category === categoryFilter) &&
-        (!q || p.Name.toLowerCase().includes(q) || (p.Code || '').toLowerCase().includes(q))
+        (!q || foldText(p.Name).includes(q) || foldText(p.Code).includes(q))
     );
   }, [baseProducts, searchTerm, categoryFilter]);
 

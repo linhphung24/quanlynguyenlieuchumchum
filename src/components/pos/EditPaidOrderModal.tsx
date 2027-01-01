@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { calcLine, normalizePercent } from '@/lib/pos/orderLines';
 import { Icon, fmtMoney } from '@/components/shared/ui';
@@ -408,8 +409,8 @@ function MenuPicker({ onPick, onClose }: { onPick: (m: MenuItem) => void; onClos
   }, []);
   const cats = useMemo(() => Array.from(new Set(items.map((i) => i.Category).filter(Boolean))), [items]);
   const shown = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return items.filter((i) => (!cat || i.Category === cat) && (!s || `${i.Code} ${i.Name}`.toLowerCase().includes(s)));
+    const s = foldText(q.trim());
+    return items.filter((i) => (!cat || i.Category === cat) && (!s || foldText(`${i.Code} ${i.Name}`).includes(s)));
   }, [items, q, cat]);
 
   return (

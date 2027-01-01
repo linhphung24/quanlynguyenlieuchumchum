@@ -10,6 +10,7 @@
  * Lỗi ở đây KHÔNG làm hỏng việc chuyển bước.
  */
 import { executeNonQuery, executeQuery, executeScalar, sql } from '@/lib/db';
+import { AI_LIKE } from '@/lib/searchText';
 import { logAudit } from '@/lib/audit';
 import { resolveMenuItemIds } from '@/lib/production/finishedGoods';
 
@@ -288,7 +289,7 @@ export async function listVouchers(f: { from?: string; to?: string; kind?: strin
     params.St = { type: sql.VarChar(20), value: f.status };
   }
   if (f.search?.trim()) {
-    where.push('(Code LIKE @Q OR TaskCode LIKE @Q OR Receiver LIKE @Q OR OrderCode LIKE @Q OR Lines LIKE @Q)');
+    where.push(`(Code ${AI_LIKE} @Q OR TaskCode ${AI_LIKE} @Q OR Receiver ${AI_LIKE} @Q OR OrderCode ${AI_LIKE} @Q OR Lines ${AI_LIKE} @Q)`);
     params.Q = { type: sql.NVarChar(200), value: `%${f.search.trim().slice(0, 100)}%` };
   }
   const rows = await executeQuery<any>(

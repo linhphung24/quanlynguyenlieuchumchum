@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { foldText } from '@/lib/searchText';
 import { StockOpeningAdj, Product } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import StockOpeningModal from './StockOpeningModal';
@@ -153,12 +154,12 @@ export default function StockOpeningPage() {
     }
 
     if (search.trim()) {
-      const q = search.toLowerCase().trim();
+      const q = foldText(search.trim());
       list = list.filter(
         (s) =>
-          s.ProductName.toLowerCase().includes(q) ||
-          (s.ProductCode && s.ProductCode.toLowerCase().includes(q)) ||
-          (s.Category && s.Category.toLowerCase().includes(q))
+          foldText(s.ProductName).includes(q) ||
+          (s.ProductCode && foldText(s.ProductCode).includes(q)) ||
+          (s.Category && foldText(s.Category).includes(q))
       );
     }
 

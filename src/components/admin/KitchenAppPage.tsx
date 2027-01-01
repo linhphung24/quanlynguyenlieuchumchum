@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { Tabs } from '@/components/shared/controls';
 import { useChatApi } from '@/components/chat/chatClient';
@@ -710,13 +711,13 @@ function GroupsEditor() {
   const candidates = useMemo(() => {
     if (!draft) return [];
     const inGroup = new Set(draft.members.map((m) => m.userId));
-    const s = q.trim().toLowerCase();
+    const s = foldText(q.trim());
     return users
       .filter(
         (u) =>
           !inGroup.has(u.id) &&
           (!onlyFree || !otherGroupsOf.has(u.id)) &&
-          (!s || `${u.name} ${u.username} ${roleLabel(u.role)}`.toLowerCase().includes(s))
+          (!s || foldText(`${u.name} ${u.username} ${roleLabel(u.role)}`).includes(s))
       )
       .slice(0, 30);
   }, [draft, users, q, onlyFree, otherGroupsOf]);
@@ -1049,7 +1050,7 @@ function MembersFilterView() {
   }, [users, membership]);
 
   const rows = useMemo(() => {
-    const s = q.trim().toLowerCase();
+    const s = foldText(q.trim());
     return users.filter((u) => {
       const ms = membership.get(u.id) || [];
       if (groupFilter === 'in' && !ms.length) return false;
@@ -1057,7 +1058,7 @@ function MembersFilterView() {
       if (groupFilter === 'multi' && ms.length < 2) return false;
       if (/^\d+$/.test(groupFilter) && !ms.some((x) => x.group.Id === Number(groupFilter))) return false;
       if (role && u.role !== role) return false;
-      if (s && !`${u.name} ${u.username} ${roleLabel(u.role)} ${ms.map((x) => x.group.Name).join(' ')}`.toLowerCase().includes(s)) return false;
+      if (s && !foldText(`${u.name} ${u.username} ${roleLabel(u.role)} ${ms.map((x) => x.group.Name).join(' ')}`).includes(s)) return false;
       return true;
     });
   }, [users, membership, q, groupFilter, role]);

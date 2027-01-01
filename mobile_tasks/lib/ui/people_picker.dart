@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../config.dart';
+import '../fold.dart';
 import '../models.dart';
 import '../session.dart';
 
@@ -44,25 +45,6 @@ class PeopleData {
     _of = key;
     return _cache = PeopleData(groups, users, workers, {for (final n in (d['onShift'] as List? ?? const [])) '$n'});
   }
-}
-
-const _marks = {
-  'a': 'àáạảãâầấậẩẫăằắặẳẵ',
-  'e': 'èéẹẻẽêềếệểễ',
-  'i': 'ìíịỉĩ',
-  'o': 'òóọỏõôồốộổỗơờớợởỡ',
-  'u': 'ùúụủũưừứựửữ',
-  'y': 'ỳýỵỷỹ',
-  'd': 'đ',
-};
-String _plain(String s) {
-  var r = s.toLowerCase();
-  _marks.forEach((k, v) {
-    for (final c in v.split('')) {
-      r = r.replaceAll(c, k);
-    }
-  });
-  return r;
 }
 
 /// Mở danh sách chọn nhiều người. Trả null = bỏ qua.
@@ -113,11 +95,11 @@ class _PeopleSheetState extends State<_PeopleSheet> {
   Widget build(BuildContext context) {
     final d = _data;
     final members = _group == 0 ? null : d?.groups.where((g) => g.id == _group).firstOrNull?.members.toSet();
-    final q = _plain(_q.trim());
+    final q = foldVi(_q.trim());
     final list = <String>{
       if (d != null) ...(widget.workersOnly ? d.workers : d.users),
       ...widget.selected,
-    }.where((n) => (members == null || members.contains(n)) && (q.isEmpty || _plain(n).contains(q))).toList();
+    }.where((n) => (members == null || members.contains(n)) && (q.isEmpty || foldVi(n).contains(q))).toList();
     int rank(String n) => (d?.onShift.contains(n) ?? false) ? 0 : 1;
     list.sort((a, b) => rank(a) != rank(b) ? rank(a) - rank(b) : a.compareTo(b));
     return Padding(

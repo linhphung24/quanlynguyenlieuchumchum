@@ -9,6 +9,7 @@
  * - POS tách khỏi kho: module này chỉ ĐỌC PosOrders / ChatOrders, không ghi gì vào kho.
  */
 import { randomUUID } from 'crypto';
+import { AI_LIKE } from '@/lib/searchText';
 import { executeNonQuery, executeQuery, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { buildInvoiceData, EInvoiceLineInput, OPTION_USER_DEFINED } from './build';
@@ -315,7 +316,7 @@ export async function listEInvoices(f: { from?: string; to?: string; status?: st
     p.Src = { type: sql.VarChar(10), value: f.sourceType };
   }
   if (f.search?.trim()) {
-    where.push(`(SourceCode LIKE @Q OR InvNo LIKE @Q OR BuyerFullName LIKE @Q OR BuyerLegalName LIKE @Q OR BuyerTaxCode LIKE @Q OR TransactionID LIKE @Q)`);
+    where.push(`(SourceCode ${AI_LIKE} @Q OR InvNo ${AI_LIKE} @Q OR BuyerFullName ${AI_LIKE} @Q OR BuyerLegalName ${AI_LIKE} @Q OR BuyerTaxCode ${AI_LIKE} @Q OR TransactionID ${AI_LIKE} @Q)`);
     p.Q = { type: sql.NVarChar(200), value: `%${f.search.trim()}%` };
   }
   return executeQuery<EInvoiceRow>(

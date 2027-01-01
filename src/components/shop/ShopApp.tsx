@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import LegalFooter from './LegalFooter';
 import ShopHeader from './ShopHeader';
 import { ContactLink } from './ContactPages';
@@ -26,7 +27,7 @@ import {
   useShopBase,
   vnd,
 } from './shopCommon';
-import { groupShelves, isOrderable, pickHero, plainText } from '@/lib/shop/shelves';
+import { groupShelves, isOrderable, pickHero } from '@/lib/shop/shelves';
 import { preorderEarliest, preorderLabel, stockSlots, vnDayDiff, vnDayMonth } from '@/lib/shop/preorder';
 
 /**
@@ -215,8 +216,8 @@ export default function ShopApp() {
     const ids = heroCodes.map((c) => sellable.find((i) => i.code === c)?.id ?? 0);
     return pickHero(sellable, ids, HERO_COUNT, forToday);
   }, [sellable, heroCodes, forToday]);
-  const q = plainText(search.trim());
-  const found = useMemo(() => (q ? sellable.filter((i) => plainText(i.name).includes(q)) : []), [q, sellable]);
+  const q = foldText(search.trim());
+  const found = useMemo(() => (q ? sellable.filter((i) => foldText(i.name).includes(q)) : []), [q, sellable]);
 
   const openCart = () => {
     setStep('cart');

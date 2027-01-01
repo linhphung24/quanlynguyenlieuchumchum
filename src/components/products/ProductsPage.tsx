@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import SuggestInput from '@/components/shared/SuggestInput';
+import { foldText } from '@/lib/searchText';
 import { Product } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import { DecimalInput } from '@/components/shared/DecimalInput';
@@ -11,6 +13,8 @@ import {
   KpiGrid, Kpi, Icon, Modal, SearchInput, Spinner, fmtMoney as fmt, fmtQty,
 } from '@/components/shared/ui';
 import { ItemName, Pager } from '@/components/shared/controls';
+
+const COMMON_UNITS = ['kg', 'g', 'lít', 'ml', 'hộp', 'chai', 'gói', 'lon', 'cái', 'thùng', 'bao', 'quả', 'can', 'bịch', 'cây', 'cuộn'];
 
 export default function ProductsPage() {
   const { hasPermission, toast, user } = useApp();
@@ -84,14 +88,14 @@ export default function ProductsPage() {
       list = list.filter((p) => p.StockQty > 0 && p.MinStock > 0 && p.StockQty <= p.MinStock);
     }
     if (search.trim()) {
-      const q = search.toLowerCase().trim();
+      const q = foldText(search.trim());
       list = list.filter(
         (p) =>
-          (p.Name && p.Name.toLowerCase().includes(q)) ||
-          (p.Code && p.Code.toLowerCase().includes(q)) ||
-          (p.Barcode && p.Barcode.toLowerCase().includes(q)) ||
-          (p.Supplier && p.Supplier.toLowerCase().includes(q)) ||
-          (p.Category && p.Category.toLowerCase().includes(q))
+          (p.Name && foldText(p.Name).includes(q)) ||
+          (p.Code && foldText(p.Code).includes(q)) ||
+          (p.Barcode && foldText(p.Barcode).includes(q)) ||
+          (p.Supplier && foldText(p.Supplier).includes(q)) ||
+          (p.Category && foldText(p.Category).includes(q))
       );
     }
     return list;
@@ -538,34 +542,14 @@ export default function ProductsPage() {
               <label className={labelCls}>
                 Đơn vị tính <span className="text-rose-600">*</span>
               </label>
-              <input
-                type="text"
-                list="commonUnitsList"
+              <SuggestInput
+                options={COMMON_UNITS}
                 required
                 value={formData.Unit || ''}
-                onChange={(e) => setFormData({ ...formData, Unit: e.target.value })}
+                onChange={(v) => setFormData({ ...formData, Unit: v })}
                 placeholder="kg, g, hộp..."
                 className={fieldCls}
               />
-              <datalist id="commonUnitsList">
-                <option value="kg" />
-                <option value="g" />
-                <option value="lít" />
-                <option value="ml" />
-                <option value="hộp" />
-                <option value="chai" />
-                <option value="gói" />
-                <option value="lon" />
-                <option value="cái" />
-                <option value="thùng" />
-                <option value="bao" />
-                <option value="quả" />
-                <option value="can" />
-                <option value="bịch" />
-                <option value="cây" />
-                <option value="cuộn" />
-              </datalist>
-              
             </div>
             <div>
               <label className={labelCls}>Giá vốn (₫)</label>

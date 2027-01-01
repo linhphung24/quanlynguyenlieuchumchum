@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { AI_LIKE } from '@/lib/searchText';
 import { executeQuery, executeScalar, executeNonQuery, sql } from '@/lib/db';
 
 export async function GET(req: NextRequest) {
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
     const params: Record<string, { type: any; value: any }> = {};
 
     if (search) {
-      conditions.push('(c.Phone LIKE @Search OR c.Name LIKE @Search OR c.CustomerCode LIKE @Search)');
+      conditions.push(`(c.Phone ${AI_LIKE} @Search OR c.Name ${AI_LIKE} @Search OR c.CustomerCode ${AI_LIKE} @Search)`);
       params.Search = { type: sql.NVarChar(100), value: `%${search}%` };
     }
 

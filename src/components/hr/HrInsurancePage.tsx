@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import DateInput from '@/components/shared/DateInput';
@@ -35,7 +36,6 @@ interface Data {
 }
 type Tab = 'people' | 'changes' | 'pay' | 'forms';
 
-const stripVn = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 const KIND_TONE = { opening: 'neutral', increase: 'green', decrease: 'red', adjust: 'amber' } as const;
 export const FORM_TONE = { draft: 'neutral', submitted: 'blue', accepted: 'green', rejected: 'red' } as const;
 
@@ -192,7 +192,7 @@ function Content() {
             </div>
           )}
 
-          {tab === 'people' && <PeopleTable rows={data.people.filter((p) => (p.Salary > 0 || p.ProfileSalary > 0 || p.HasHistory) && (!q || stripVn(`${p.Name} ${p.EmployeeCode} ${p.BhxhCode}`).includes(stripVn(q))))} />}
+          {tab === 'people' && <PeopleTable rows={data.people.filter((p) => (p.Salary > 0 || p.ProfileSalary > 0 || p.HasHistory) && (!q || foldText(`${p.Name} ${p.EmployeeCode} ${p.BhxhCode}`).includes(foldText(q))))} />}
 
           {tab === 'changes' && (
             <div className="flex-1 md:overflow-auto bg-white">
@@ -598,7 +598,7 @@ function PickModal({
   const [sel, setSel] = useState<Set<number>>(() => new Set(preselect ? people.map((p) => p.UserId) : []));
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
-  const shown = people.filter((p) => !q || stripVn(`${p.Name} ${p.EmployeeCode}`).includes(stripVn(q)));
+  const shown = people.filter((p) => !q || foldText(`${p.Name} ${p.EmployeeCode}`).includes(foldText(q)));
   const toggle = (id: number) =>
     setSel((s) => {
       if (single) return new Set([id]);

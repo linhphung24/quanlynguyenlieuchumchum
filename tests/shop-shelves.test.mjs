@@ -1,7 +1,7 @@
 // Chạy: npm run test:unit — xếp món lên trang cửa hàng online
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { groupShelves, pickHero, plainText, splitShelf } from '../src/lib/shop/shelves.ts';
+import { groupShelves, pickHero, splitShelf } from '../src/lib/shop/shelves.ts';
 
 const it = (id, category, o = {}) => ({ id, name: `Món ${id}`, category, imageUrl: '/a.jpg', available: 5, ...o });
 const ids = (l) => l.map((i) => i.id);
@@ -36,8 +36,4 @@ test('chia kệ: chỉ món đặt được, giữ thứ tự danh mục, gato t
 test('món chưa có ảnh nằm ở danh sách gọn', () => {
   const r = splitShelf([it(1, 'A'), it(2, 'A', { imageUrl: null }), it(3, 'A')]);
   assert.deepEqual([ids(r.photo), ids(r.plain)], [[1, 3], [2]]);
-});
-
-test('tìm bỏ dấu', () => {
-  assert.equal(plainText('Bánh Đậu Đỏ'), 'banh dau do');
 });

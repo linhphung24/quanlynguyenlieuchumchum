@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { foldText } from '@/lib/searchText';
 import { StockOpeningAdj, Product } from '@/types';
 import { DecimalInput } from '@/components/shared/DecimalInput';
 import { parseDecimal, ceilMoney } from '@/lib/utils';
@@ -94,12 +95,12 @@ export default function StockOpeningModal({
   // Lọc sản phẩm theo từ khóa tìm kiếm
   const filteredProducts = useMemo(() => {
     if (!productSearch.trim()) return products.slice(0, 25);
-    const q = productSearch.toLowerCase().trim();
+    const q = foldText(productSearch.trim());
     return products
       .filter(
         (p) =>
-          (p.Name && p.Name.toLowerCase().includes(q)) ||
-          (p.Code && p.Code.toLowerCase().includes(q))
+          (p.Name && foldText(p.Name).includes(q)) ||
+          (p.Code && foldText(p.Code).includes(q))
       )
       .slice(0, 25);
   }, [products, productSearch]);

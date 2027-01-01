@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { AI_LIKE } from '@/lib/searchText';
 import { executeQuery, sql } from '@/lib/db';
 import { createChatOrder } from '@/lib/chat/orders';
 import { requestUser } from '@/lib/chat/common';
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest) {
     }
     const search = (sp.get('search') || '').trim();
     if (search) {
-      where.push('(o.OrderCode LIKE @S OR o.CustomerName LIKE @S OR o.Phone LIKE @S)');
+      where.push(`(o.OrderCode ${AI_LIKE} @S OR o.CustomerName ${AI_LIKE} @S OR o.Phone ${AI_LIKE} @S)`);
       p.S = { type: sql.NVarChar(120), value: `%${search}%` };
     }
     if (sp.get('from')) {

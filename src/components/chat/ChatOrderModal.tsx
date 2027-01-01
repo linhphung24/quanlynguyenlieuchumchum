@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi, vnd } from './chatClient';
 import DateInput from '@/components/shared/DateInput';
@@ -153,9 +154,9 @@ export default function ChatOrderModal({
   }, [api]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     if (!q) return menu.slice(0, 30);
-    return menu.filter((m) => m.Name.toLowerCase().includes(q) || (m.Category || '').toLowerCase().includes(q)).slice(0, 30);
+    return menu.filter((m) => foldText(m.Name).includes(q) || foldText(m.Category).includes(q)).slice(0, 30);
   }, [menu, search]);
 
   const addItem = (m: MenuItem | null) => {

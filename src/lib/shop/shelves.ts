@@ -57,11 +57,3 @@ export function groupShelves<T extends ShelfItem>(items: T[], cakeCategory: stri
   }
   return { cakes, shelves: Array.from(map, ([category, list]) => ({ category, items: list })) };
 }
-
-/** Bỏ dấu + chữ thường để tìm món */
-export const plainText = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/gi, 'd')
-    .toLowerCase();

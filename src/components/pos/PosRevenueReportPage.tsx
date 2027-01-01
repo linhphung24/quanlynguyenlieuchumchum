@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { fmtPrice, fmtDate, toLocalDateStr, fmtVnd } from '@/lib/utils';
 import { PosOrder, PosReceiptTemplate } from '@/types';
@@ -293,15 +294,15 @@ export default function PosRevenueReportPage() {
   // Filtered orders list by search query
   const filteredOrders = useMemo(() => {
     if (!searchQuery.trim()) return orders;
-    const q = searchQuery.toLowerCase().trim();
+    const q = foldText(searchQuery.trim());
     return orders.filter(
       (o) =>
-        (o.OrderCode && o.OrderCode.toLowerCase().includes(q)) ||
-        (o.TableName && o.TableName.toLowerCase().includes(q)) ||
-        (o.CustomerName && o.CustomerName.toLowerCase().includes(q)) ||
+        (o.OrderCode && foldText(o.OrderCode).includes(q)) ||
+        (o.TableName && foldText(o.TableName).includes(q)) ||
+        (o.CustomerName && foldText(o.CustomerName).includes(q)) ||
         (o.CustomerPhone && o.CustomerPhone.includes(q)) ||
-        (o.TransactionRef && o.TransactionRef.toLowerCase().includes(q)) ||
-        (o.CreatedBy && o.CreatedBy.toLowerCase().includes(q))
+        (o.TransactionRef && foldText(o.TransactionRef).includes(q)) ||
+        (o.CreatedBy && foldText(o.CreatedBy).includes(q))
     );
   }, [orders, searchQuery]);
 

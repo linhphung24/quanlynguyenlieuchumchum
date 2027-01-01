@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { Badge, BadgeTone, Icon, Modal, SearchInput, Spinner, btnPrimary, btnSecondary, fieldCls, labelCls, tdCls, thCls, theadCls } from '@/components/shared/ui';
@@ -59,7 +60,6 @@ interface Item {
 }
 
 const URL = '/api/hr/zalo-intake';
-const stripVn = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 const KIND_LABELS: Record<string, string> = {
   day_off: 'Xin nghỉ',
   business: 'Công tác',
@@ -110,9 +110,9 @@ export function HrZaloIntakeSection({ canEdit }: { canEdit: boolean }) {
   }, [load]);
 
   const shown = useMemo(() => {
-    const s = stripVn(q.trim());
+    const s = foldText(q.trim());
     return members
-      .filter((m) => !s || stripVn(m.ZaloName).includes(s))
+      .filter((m) => !s || foldText(m.ZaloName).includes(s))
       .sort((a, b) => Number(!!a.UserId || a.Ignored) - Number(!!b.UserId || b.Ignored) || a.ZaloName.localeCompare(b.ZaloName, 'vi'));
   }, [members, q]);
 

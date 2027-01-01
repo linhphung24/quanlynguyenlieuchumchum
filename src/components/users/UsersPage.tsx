@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { foldText } from '@/lib/searchText';
 import { User } from '@/types';
 import { UNASSIGNED_ROLE, USER_ROLES, isUnassignedRole, roleLabel } from '@/lib/constants';
 import { useApp } from '@/contexts/AppContext';
@@ -264,11 +265,11 @@ export default function UsersPage() {
   };
 
   const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     return users.filter(
       (u) =>
         (!roleFilter || u.Role === roleFilter) &&
-        (!q || [u.Username, u.FullName, u.Position, u.Phone].some((v) => (v || '').toLowerCase().includes(q)))
+        (!q || [u.Username, u.FullName, u.Position, u.Phone].some((v) => foldText(v).includes(q)))
     );
   }, [users, search, roleFilter]);
 

@@ -11,6 +11,7 @@
  * Bấm bước dùng chung engine Công việc bếp (/api/production/tasks/:id PATCH advance, StepModal khi cần ảnh / tính kho).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { Icon, Spinner, fmtMoney, SearchInput, pageCls, toolbarCls } from '@/components/shared/ui';
@@ -138,13 +139,13 @@ export default function PosWebOrdersPage() {
   }, [api]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     const list = channel === 'all' ? tasks : tasks.filter((t) => (channel === 'web' ? isWeb(t) : !isWeb(t)));
     if (!q) return list;
     return list.filter((t) =>
       [t.OrderCode, t.Code, t.CustomerName, t.Phone, t.Address, t.Order?.CakeMessage, ...t.Items.map((i) => i.name)]
         .filter(Boolean)
-        .some((s) => String(s).toLowerCase().includes(q))
+        .some((s) => foldText(String(s)).includes(q))
     );
   }, [tasks, search, channel]);
 

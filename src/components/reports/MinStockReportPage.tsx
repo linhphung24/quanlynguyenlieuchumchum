@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import * as XLSX from 'xlsx';
 
@@ -66,7 +67,7 @@ export default function MinStockReportPage() {
   }, [rows]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     return rows
       .filter((r) =>
         filter === 'all' ? true : filter === 'need' ? r.Status === 'out' || r.Status === 'low' : r.Status === filter
@@ -74,9 +75,9 @@ export default function MinStockReportPage() {
       .filter(
         (r) =>
           !q ||
-          r.Name.toLowerCase().includes(q) ||
-          (r.Code || '').toLowerCase().includes(q) ||
-          r.Supplier.toLowerCase().includes(q)
+          foldText(r.Name).includes(q) ||
+          foldText(r.Code).includes(q) ||
+          foldText(r.Supplier).includes(q)
       )
       .sort((a, b) => b.ShortageValue - a.ShortageValue);
   }, [rows, filter, search]);

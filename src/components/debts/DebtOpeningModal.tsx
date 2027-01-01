@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { foldText } from '@/lib/searchText';
 import { SupplierOpeningDebtItem } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import { Modal, SearchInput, Spinner, btnPrimary, btnSecondary, fieldCls, fmtMoney, inputCls, thCls, theadCls } from '@/components/shared/ui';
@@ -45,13 +46,13 @@ export default function DebtOpeningModal({ isOpen, onClose, onSaved }: Props) {
   }, [isOpen]);
 
   const filteredSuppliers = useMemo(() => {
-    const kw = keyword.trim().toLowerCase();
+    const kw = foldText(keyword.trim());
     if (!kw) return suppliers;
     return suppliers.filter(
       (s) =>
-        s.SupplierName.toLowerCase().includes(kw) ||
-        (s.Phone && s.Phone.toLowerCase().includes(kw)) ||
-        (s.Address && s.Address.toLowerCase().includes(kw))
+        foldText(s.SupplierName).includes(kw) ||
+        (s.Phone && foldText(s.Phone).includes(kw)) ||
+        (s.Address && foldText(s.Address).includes(kw))
     );
   }, [suppliers, keyword]);
 

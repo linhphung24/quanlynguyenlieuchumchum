@@ -1,4 +1,5 @@
 import { executeQuery, executeNonQuery, sql } from '@/lib/db';
+import { AI_LIKE } from '@/lib/searchText';
 import { Supplier } from '@/types';
 import { logAudit } from '@/lib/audit';
 
@@ -7,7 +8,7 @@ export async function getAllSuppliers(keyword: string = ''): Promise<Supplier[]>
   const params: Record<string, { type?: any; value: any }> = {};
 
   if (keyword.trim()) {
-    queryText += ' AND (Name LIKE @Keyword OR Phone LIKE @Keyword)';
+    queryText += ` AND (Name ${AI_LIKE} @Keyword OR Phone ${AI_LIKE} @Keyword)`;
     params.Keyword = { type: sql.NVarChar(255), value: `%${keyword.trim()}%` };
   }
 

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import * as XLSX from 'xlsx';
 
@@ -63,11 +64,11 @@ export default function StockGroupReportPage() {
   }, [load]);
 
   const groups = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     const filtered = rows.filter(
       (r) =>
         (!hideZero || Math.abs(r.TonCuoi) >= 0.001) &&
-        (!q || r.Name.toLowerCase().includes(q) || (r.Code || '').toLowerCase().includes(q))
+        (!q || foldText(r.Name).includes(q) || foldText(r.Code).includes(q))
     );
     const map = new Map<string, Row[]>();
     for (const r of filtered) {

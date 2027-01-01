@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { foldText } from '@/lib/searchText';
 import { useApp } from "@/contexts/AppContext";
 import { useChatApi } from "@/components/chat/chatClient";
 import { toLocalDateStr } from "@/lib/utils";
@@ -265,7 +266,7 @@ export default function FinishedGoodsPage() {
     [rows],
   );
   const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     return rows.filter((r) => {
       const ex = expiryById.get(r.MenuItemId);
       return (
@@ -274,7 +275,7 @@ export default function FinishedGoodsPage() {
         (filter !== "negative" || r.Qty < 0) &&
         (filter !== "expired" || (ex?.ExpiredQty || 0) > 0) &&
         (filter !== "near" || (ex?.NearQty || 0) > 0) &&
-        (!q || `${r.Code} ${r.Name}`.toLowerCase().includes(q))
+        (!q || foldText(`${r.Code} ${r.Name}`).includes(q))
       );
     });
   }, [rows, search, category, filter, expiryById]);
@@ -729,11 +730,11 @@ function ExpiryTab({
   const [status, setStatus] = useState<"" | "expired" | "near" | "ok">("");
   const [search, setSearch] = useState("");
   const lots = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     return (data?.lots || []).filter(
       (l) =>
         (!status || l.Status === status) &&
-        (!q || l.Name.toLowerCase().includes(q)),
+        (!q || foldText(l.Name).includes(q)),
     );
   }, [data, status, search]);
   const count = (s: Lot["Status"]) =>
@@ -1515,11 +1516,11 @@ function ExpirySettingsModal({
     [items],
   );
   const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     return items.filter(
       (i) =>
         (!onlyCustom || i.ShelfLifeDays) &&
-        (!q || `${i.Code} ${i.Name}`.toLowerCase().includes(q)),
+        (!q || foldText(`${i.Code} ${i.Name}`).includes(q)),
     );
   }, [items, search, onlyCustom]);
   const customCount = items.filter((i) => i.ShelfLifeDays).length;
