@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useChatApi } from '@/components/chat/chatClient';
 import { Badge, Modal, SearchInput, Spinner, inputCls, theadCls, thCls } from '@/components/shared/ui';
 import { KIND_LABELS, TASK_KINDS, Task, fmtDue, fmtItem, kindTone } from './taskTypes';
@@ -38,12 +39,12 @@ export default function FinishedTasksModal({ onClose, onOpen }: { onClose: () =>
   }, [api, days, kind]);
 
   const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     if (!q) return tasks;
     return tasks.filter((t) =>
       [t.Code, t.Title, t.CustomerName, t.Phone, t.Address, t.OrderCode, ...t.Items.map((i) => i.name)]
         .filter(Boolean)
-        .some((s) => String(s).toLowerCase().includes(q))
+        .some((s) => foldText(String(s)).includes(q))
     );
   }, [tasks, search]);
 

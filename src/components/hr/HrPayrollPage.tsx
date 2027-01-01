@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { btnIcon, 
@@ -59,7 +60,6 @@ const STATUS_LABEL = {
   paid: 'Đã chi lương',
 } as const;
 
-const stripVn = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
 
 const workText = (d: PayslipDetail) =>
   d.salaryType === 'hourly' ? `${d.hours} giờ` : `${d.units + d.paidLeave + d.business + (d.salaryType === 'monthly' ? d.holidayPaidDays : 0)} công`;
@@ -104,8 +104,8 @@ function PayrollContent() {
   }, [load]);
 
   const rows: Row[] = useMemo(() => (data ? (data.payroll ? data.payslips : data.preview || []) : []), [data]);
-  const s = stripVn(q.trim());
-  const shown = useMemo(() => rows.filter((r) => !s || stripVn(`${r.UserName} ${r.Detail.department || ''}`).includes(s)), [rows, s]);
+  const s = foldText(q.trim());
+  const shown = useMemo(() => rows.filter((r) => !s || foldText(`${r.UserName} ${r.Detail.department || ''}`).includes(s)), [rows, s]);
   const status = data?.payroll?.Status || null;
   const rights = data?.rights;
   const total = (k: 'Gross' | 'Deductions' | 'Net') => rows.reduce((a, r) => a + r[k], 0);

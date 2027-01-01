@@ -1,4 +1,5 @@
 import { executeQuery, executeScalar, executeNonQuery, sql } from '@/lib/db';
+import { AI_LIKE } from '@/lib/searchText';
 import { Product } from '@/types';
 import { logAudit } from '@/lib/audit';
 
@@ -44,7 +45,7 @@ export async function getAllProducts(search: string = ''): Promise<Product[]> {
   const params: Record<string, { type?: any; value: any }> = {};
 
   if (search.trim()) {
-    queryText += ` AND (p.Name LIKE @Search OR p.Code LIKE @Search OR p.Barcode LIKE @Search)`;
+    queryText += ` AND (p.Name ${AI_LIKE} @Search OR p.Code ${AI_LIKE} @Search OR p.Barcode ${AI_LIKE} @Search)`;
     params.Search = { type: sql.NVarChar(255), value: `%${search.trim()}%` };
   }
 

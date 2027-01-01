@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../api.dart';
 import '../config.dart';
+import '../fold.dart';
 import '../models.dart';
 import '../session.dart';
 import 'people_picker.dart';
@@ -649,8 +650,8 @@ class _WhoPicker extends StatelessWidget {
           Autocomplete<String>(
             initialValue: TextEditingValue(text: user ?? ''),
             optionsBuilder: (t) {
-              final q = t.text.trim().toLowerCase();
-              return p!.users.where((u) => q.isEmpty || u.toLowerCase().contains(q)).take(30);
+              final q = foldVi(t.text.trim());
+              return p!.users.where((u) => q.isEmpty || foldVi(u).contains(q)).take(30);
             },
             onSelected: (v) => onChanged(type, groupId, v),
             fieldViewBuilder: (context, ctl, focus, submit) => TextField(

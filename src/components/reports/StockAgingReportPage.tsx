@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import * as XLSX from 'xlsx';
 import { toLocalDateStr } from '@/lib/utils';
@@ -62,9 +63,9 @@ export default function StockAgingReportPage() {
   }, [load]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     if (!q) return rows;
-    return rows.filter((r) => r.ProductName.toLowerCase().includes(q) || r.ProductCode.toLowerCase().includes(q));
+    return rows.filter((r) => foldText(r.ProductName).includes(q) || foldText(r.ProductCode).includes(q));
   }, [rows, search]);
 
   const totals = useMemo(() => {

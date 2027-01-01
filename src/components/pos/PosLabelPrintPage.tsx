@@ -12,6 +12,7 @@
  * - Tab "Tem chờ in" (PosLabelJobsView): bếp xong bước có "Đẩy tem cần in" của quy trình → số tem đẩy sang đây để in.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { Segmented, ItemName } from '@/components/shared/controls';
 import {
@@ -185,12 +186,12 @@ export default function PosLabelPrintPage() {
   };
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     return items.filter((it) => {
       if (category && it.Category !== category) return false;
       if (onlySelected && !(rows[it.Id]?.qty > 0)) return false;
       if (!q) return true;
-      return it.Name.toLowerCase().includes(q) || it.Code.toLowerCase().includes(q) || it.Barcode.toLowerCase().includes(q);
+      return foldText(it.Name).includes(q) || foldText(it.Code).includes(q) || foldText(it.Barcode).includes(q);
     });
   }, [items, search, category, onlySelected, rows]);
 

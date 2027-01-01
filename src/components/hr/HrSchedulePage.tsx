@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { shiftsOverlapTime } from '@/lib/hr/shiftOverlap';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
@@ -34,7 +35,6 @@ interface Entry {
 type ViewMode = 'month' | 'week';
 type Apply = 'day' | 'week' | 'weekday' | 'month';
 
-const stripVn = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
 
 /** Bảng màu ca (trầm, hợp tông tiệm) — ca chưa đặt màu riêng lấy theo thứ tự. */
 const SHIFT_PALETTE = ['#a35f2c', '#0f766e', '#a16207', '#be123c', '#15803d', '#7c2d12', '#0e7490', '#4d7c0f', '#9f1239', '#57534e'];
@@ -137,7 +137,7 @@ export default function HrSchedulePage() {
   );
   const leaveOf = (userId: number, date: string) => (data?.leaves || []).find((r) => r.UserId === userId && r.FromDate <= date && r.ToDate >= date);
 
-  const s = stripVn(q.trim());
+  const s = foldText(q.trim());
   const employees = useMemo(() => {
     const list = (data?.employees || []).filter((e) => {
       if (!e.Enabled) return false;
@@ -154,7 +154,7 @@ export default function HrSchedulePage() {
           e.ShiftIds.some((id) => shiftById.get(id)?.IsActive) || dates.some((d) => cellShifts(e.UserId, d).some((id) => id > 0));
         if (assigned === 'yes' ? !has : has) return false;
       }
-      if (s && !stripVn(`${e.Name} ${e.Department} ${e.EmployeeCode}`).includes(s)) return false;
+      if (s && !foldText(`${e.Name} ${e.Department} ${e.EmployeeCode}`).includes(s)) return false;
       if (shiftFilter && !dates.some((d) => shiftsOfCell(e, d).list.some((x) => x.Id === shiftFilter))) return false;
       return true;
     });
@@ -511,9 +511,9 @@ function ShiftChecklist({
   highlight?: number[];
 }) {
   const [q, setQ] = useState('');
-  const s = stripVn(q.trim());
+  const s = foldText(q.trim());
   const list = shifts
-    .filter((x) => !s || stripVn(`${x.Code} ${x.Name} ${timeText(x)}`).includes(s))
+    .filter((x) => !s || foldText(`${x.Code} ${x.Name} ${timeText(x)}`).includes(s))
     .sort((a, b) => Number(!!highlight?.includes(b.Id)) - Number(!!highlight?.includes(a.Id)));
   return (
     <div className="border border-slate-200 rounded">
@@ -678,9 +678,9 @@ function BulkAssignModal({
   const [users, setUsers] = useState<number[]>(employees.map((e) => e.UserId));
   const [q, setQ] = useState('');
   const [grp, setGrp] = useState('');
-  const s = stripVn(q.trim());
+  const s = foldText(q.trim());
   const shown = employees.filter(
-    (e) => (!grp || (e.Groups || []).includes(grp)) && (!s || stripVn(`${e.Name} ${e.EmployeeCode} ${e.Department}`).includes(s)),
+    (e) => (!grp || (e.Groups || []).includes(grp)) && (!s || foldText(`${e.Name} ${e.EmployeeCode} ${e.Department}`).includes(s)),
   );
   const groups = useMemo(() => {
     const m = new Map<string, number[]>();

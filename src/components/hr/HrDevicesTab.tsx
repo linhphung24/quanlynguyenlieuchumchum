@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import {
@@ -101,7 +102,6 @@ const fmtDT = (iso: string | null) => {
 };
 /** 'YYYY-MM-DD HH:mm:ss' (giờ trên máy) → dd/mm/yyyy HH:mm:ss */
 const fmtWall = (s: string | null) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11)}` : '—');
-const stripVn = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
 
 export function HrDevicesTab({ canEdit }: { canEdit: boolean }) {
   const { toast } = useApp();
@@ -450,11 +450,11 @@ function DeviceUsersModal({ device, canEdit, onClose }: { device: HrDevice; canE
   };
 
   const shown = useMemo(() => {
-    const k = stripVn(q.trim());
+    const k = foldText(q.trim());
     return (rows || []).filter(
       (r) =>
         (!onlyUnmapped || !r.UserId) &&
-        (!k || stripVn(`${r.DeviceUserId} ${r.DeviceName || ''} ${r.EmployeeName || ''} ${r.CardNo || ''}`).includes(k))
+        (!k || foldText(`${r.DeviceUserId} ${r.DeviceName || ''} ${r.EmployeeName || ''} ${r.CardNo || ''}`).includes(k))
     );
   }, [rows, q, onlyUnmapped]);
 
@@ -533,7 +533,6 @@ function DeviceUsersModal({ device, canEdit, onClose }: { device: HrDevice; canE
 }
 
 // Chọn nhân viên có ô tìm kiếm (tên / mã NV / mã chấm công, bỏ dấu). Danh sách dùng position: fixed để không bị bảng cuộn cắt.
-const searchKey = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 
 function StaffPicker({
   staff,
@@ -557,10 +556,10 @@ function StaffPicker({
   const current = staff.find((s) => s.UserId === value) || null;
 
   const options = useMemo(() => {
-    const k = searchKey(q.trim());
+    const k = foldText(q.trim());
     const list = !k
       ? staff
-      : staff.filter((s) => searchKey(`${s.Name} ${s.EmployeeCode} ${s.AttendanceCode || ''}`).includes(k));
+      : staff.filter((s) => foldText(`${s.Name} ${s.EmployeeCode} ${s.AttendanceCode || ''}`).includes(k));
     return list.slice(0, 80);
   }, [staff, q]);
 

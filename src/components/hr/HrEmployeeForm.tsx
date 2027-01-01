@@ -6,6 +6,7 @@
  * Thêm mới = tạo tài khoản đăng nhập + hồ sơ (POST /api/hr/employees); sửa = PUT.
  */
 import React, { useMemo, useRef, useState } from 'react';
+import SuggestInput from '@/components/shared/SuggestInput';
 import { findOverlap } from '@/lib/hr/shiftOverlap';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
@@ -305,13 +306,17 @@ export default function HrEmployeeForm({
   };
 
   // ───────────────────────── Ô nhập dùng chung ─────────────────────────
-  const T = (label: string, val: string, on: (v: string) => void, o: { req?: boolean; ph?: string; list?: string; disabled?: boolean; type?: string } = {}) => (
+  const T = (label: string, val: string, on: (v: string) => void, o: { req?: boolean; ph?: string; list?: string[]; disabled?: boolean; type?: string } = {}) => (
     <div>
       <label className={labelCls}>
         {label}
         {o.req && <span className="text-rose-600"> *</span>}
       </label>
-      <input className={fieldCls} type={o.type || 'text'} value={val} disabled={o.disabled} list={o.list} placeholder={o.ph ?? label} onChange={(e) => on(e.target.value)} />
+      {o.list ? (
+        <SuggestInput className={fieldCls} options={o.list} value={val} disabled={o.disabled} placeholder={o.ph ?? label} onChange={on} />
+      ) : (
+        <input className={fieldCls} type={o.type || 'text'} value={val} disabled={o.disabled} placeholder={o.ph ?? label} onChange={(e) => on(e.target.value)} />
+      )}
     </div>
   );
   const D = (label: string, val: string | null, on: (v: string) => void, req = false) => (
@@ -346,7 +351,7 @@ export default function HrEmployeeForm({
         {right}
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {T('Tỉnh / Thành phố', a.province, (v) => on({ ...a, province: v }), { list: 'hr-provinces', ph: 'Chọn hoặc gõ tỉnh / thành phố' })}
+        {T('Tỉnh / Thành phố', a.province, (v) => on({ ...a, province: v }), { list: VN_PROVINCES, ph: 'Chọn hoặc gõ tỉnh / thành phố' })}
         {T('Phường / Xã', a.ward, (v) => on({ ...a, ward: v }))}
         {T('Số nhà, đường', a.detail, (v) => on({ ...a, detail: v }), { ph: 'Số nhà, ngõ / ngách, tên đường...' })}
       </div>
@@ -367,7 +372,7 @@ export default function HrEmployeeForm({
               {D('Ngày sinh', f.Birthday, (v) => set('Birthday', v || null))}
               {T('Nơi sinh', P.birthPlace, (v) => setP({ birthPlace: v }))}
               {T('Quốc tịch', P.nationality, (v) => setP({ nationality: v }))}
-              {T('Dân tộc', P.ethnicity, (v) => setP({ ethnicity: v }), { list: 'hr-ethnicities', ph: 'Chọn dân tộc' })}
+              {T('Dân tộc', P.ethnicity, (v) => setP({ ethnicity: v }), { list: ETHNICITIES, ph: 'Chọn dân tộc' })}
               {S('Tình trạng hôn nhân', P.marital, (v) => setP({ marital: v }), MARITAL)}
               {T('Số điện thoại', f.Phone, (v) => set('Phone', v), { type: 'tel' })}
               {T('Email công ty', P.companyEmail, (v) => setP({ companyEmail: v }), { type: 'email' })}
@@ -457,7 +462,7 @@ export default function HrEmployeeForm({
               {D('Ngày chính thức làm việc', P.officialDate, (v) => setP({ officialDate: v }))}
               {T('Vị trí công việc (chức vụ)', f.Position, (v) => set('Position', v), { req: true, ph: 'Thợ bánh, Thu ngân...' })}
               {T('Vị trí kiêm nhiệm', P.concurrentPosition, (v) => setP({ concurrentPosition: v }))}
-              {T('Bộ phận', f.Department, (v) => set('Department', v), { list: 'hr-departments' })}
+              {T('Bộ phận', f.Department, (v) => set('Department', v), { list: departments })}
               {T('Chi nhánh làm việc', P.branch, (v) => setP({ branch: v }))}
               {S('Vùng lương tối thiểu', P.minWageRegion, (v) => setP({ minWageRegion: v }), [['1', 'Vùng I'], ['2', 'Vùng II'], ['3', 'Vùng III'], ['4', 'Vùng IV']])}
             </div>
@@ -614,7 +619,7 @@ export default function HrEmployeeForm({
           <Card icon="bank" title="Thông tin ngân hàng">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               {T('Số tài khoản ngân hàng', f.BankAccount, (v) => set('BankAccount', v.replace(/\s/g, '')))}
-              {T('Ngân hàng', f.BankName, (v) => set('BankName', v), { list: 'hr-banks' })}
+              {T('Ngân hàng', f.BankName, (v) => set('BankName', v), { list: BANKS })}
               {T('Chi nhánh', P.bankBranch, (v) => setP({ bankBranch: v }))}
               {T('Chủ tài khoản', f.BankHolder, (v) => set('BankHolder', v.toUpperCase()), { ph: 'Để trống = theo họ tên' })}
             </div>
@@ -626,8 +631,8 @@ export default function HrEmployeeForm({
           <Card icon="lock" title="Thông tin BHXH">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {T('Mã BHXH', P.bhxhCode, (v) => setP({ bhxhCode: v }), { ph: 'Nhập mã số BHXH' })}
-              {T('Tỉnh / TP nhận hồ sơ', P.bhxhProvince, (v) => setP({ bhxhProvince: v }), { list: 'hr-provinces' })}
-              {T('Tỉnh / TP đăng ký khai sinh', P.birthRegProvince, (v) => setP({ birthRegProvince: v }), { list: 'hr-provinces' })}
+              {T('Tỉnh / TP nhận hồ sơ', P.bhxhProvince, (v) => setP({ bhxhProvince: v }), { list: VN_PROVINCES })}
+              {T('Tỉnh / TP đăng ký khai sinh', P.birthRegProvince, (v) => setP({ birthRegProvince: v }), { list: VN_PROVINCES })}
               {T('Số thẻ BHYT', P.bhytNo, (v) => setP({ bhytNo: v }))}
               {T('Phường / Xã nhận hồ sơ', P.bhxhWard, (v) => setP({ bhxhWard: v }))}
               {T('Phường / Xã đăng ký khai sinh', P.birthRegWard, (v) => setP({ birthRegWard: v }))}
@@ -645,7 +650,7 @@ export default function HrEmployeeForm({
               </div>
               {T('Địa chỉ chi tiết nhận hồ sơ', P.bhxhAddress, (v) => setP({ bhxhAddress: v }))}
               <div />
-              {T('Tỉnh / TP nơi đăng ký khám chữa bệnh', P.kcbProvince, (v) => setP({ kcbProvince: v }), { list: 'hr-provinces' })}
+              {T('Tỉnh / TP nơi đăng ký khám chữa bệnh', P.kcbProvince, (v) => setP({ kcbProvince: v }), { list: VN_PROVINCES })}
               {S('Điều kiện làm việc', P.workCondition, (v) => setP({ workCondition: v }), WORK_CONDITIONS)}
               <div />
               {T('Bệnh viện đăng ký khám chữa bệnh', P.kcbHospital, (v) => setP({ kcbHospital: v }))}
@@ -813,26 +818,6 @@ export default function HrEmployeeForm({
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] bg-[#f4efe8] text-[#1a0f07] overflow-hidden">
-      <datalist id="hr-provinces">
-        {VN_PROVINCES.map((p) => (
-          <option key={p} value={p} />
-        ))}
-      </datalist>
-      <datalist id="hr-ethnicities">
-        {ETHNICITIES.map((p) => (
-          <option key={p} value={p} />
-        ))}
-      </datalist>
-      <datalist id="hr-banks">
-        {BANKS.map((p) => (
-          <option key={p} value={p} />
-        ))}
-      </datalist>
-      <datalist id="hr-departments">
-        {departments.map((p) => (
-          <option key={p} value={p} />
-        ))}
-      </datalist>
 
       {/* Đầu trang */}
       <div className="px-4 md:px-5 py-3 flex flex-wrap items-center justify-between gap-3">

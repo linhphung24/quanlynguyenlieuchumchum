@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { btnIcon, 
@@ -39,7 +40,6 @@ const STATUS_TONE: Record<RequestStatus, BadgeTone> = {
   cancelled: 'neutral',
 };
 
-const stripVn = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
 
 export function describeRequest(r: HrRequest) {
   const range = r.FromDate === r.ToDate ? fmtDate(r.FromDate) : `${fmtDate(r.FromDate)} – ${fmtDate(r.ToDate)}`;
@@ -98,10 +98,10 @@ export default function HrRequestsPage() {
     load();
   }, [load]);
 
-  const s = stripVn(q.trim());
+  const s = foldText(q.trim());
   const rows = useMemo(
     () =>
-      (list || []).filter((r) => (!status || r.Status === status) && (!type || r.Type === type) && (!s || stripVn(`${r.UserName} ${r.Reason}`).includes(s))),
+      (list || []).filter((r) => (!status || r.Status === status) && (!type || r.Type === type) && (!s || foldText(`${r.UserName} ${r.Reason}`).includes(s))),
     [list, status, type, s],
   );
   const count = (st: RequestStatus) => (list || []).filter((r) => r.Status === st).length;

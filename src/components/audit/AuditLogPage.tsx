@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { foldText } from '@/lib/searchText';
 import { AuditLogItem } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import { Badge, BadgeTone, Icon, SearchInput, Spinner, btnIcon, inputCls, pageCls, tableWrapCls, tdCls, thCls, theadCls, toolbarCls } from '@/components/shared/ui';
@@ -120,10 +121,10 @@ export default function AuditLogPage() {
   }, [loadLogs]);
 
   const filteredLogs = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     if (!q) return logs;
     return logs.filter((l) =>
-      [l.Action, actionLabel(l.Action), l.Entity, entityLabel(l.Entity), l.UserName, l.Detail, l.EntityId].some((v) => (v || '').toLowerCase().includes(q))
+      [l.Action, actionLabel(l.Action), l.Entity, entityLabel(l.Entity), l.UserName, l.Detail, l.EntityId].some((v) => foldText(v).includes(q))
     );
   }, [logs, search]);
 

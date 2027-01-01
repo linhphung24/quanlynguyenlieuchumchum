@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
+import { matchText } from '@/lib/searchText'
 import { Product } from '@/types'
 
 interface ProductPickerProps {
@@ -42,7 +43,7 @@ export default function ProductPicker({
 
   const active = products.filter((p: any) => p.IsActive !== false && p.is_active !== false)
   const filtered = query
-    ? active.filter((p: any) => (p.Name || p.name || '').toLowerCase().includes(query.toLowerCase())).slice(0, 40)
+    ? active.filter((p: any) => matchText(query, p.Name || p.name)).slice(0, 40)
     : active.slice(0, 40)
 
   // Tính vị trí fixed — thoát khỏi mọi overflow:hidden/auto

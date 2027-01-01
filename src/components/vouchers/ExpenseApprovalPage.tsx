@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { fmtDate } from '@/lib/utils';
 import { PeriodPicker, usePeriod } from '@/components/shared/period';
@@ -110,10 +111,10 @@ export default function ExpenseApprovalPage() {
   }, [load]);
 
   const filtered = useMemo(() => {
-    const k = keyword.trim().toLowerCase();
+    const k = foldText(keyword.trim());
     if (!k) return rows;
     return rows.filter((r) =>
-      [r.Code, r.Content, r.Payee, r.CreatedBy, r.ShiftCode, r.CashVoucherCode].some((x) => (x || '').toLowerCase().includes(k))
+      [r.Code, r.Content, r.Payee, r.CreatedBy, r.ShiftCode, r.CashVoucherCode].some((x) => foldText(x).includes(k))
     );
   }, [rows, keyword]);
 

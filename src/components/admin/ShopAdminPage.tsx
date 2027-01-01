@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { Tabs } from '@/components/shared/controls';
 import { useChatApi } from '@/components/chat/chatClient';
@@ -180,10 +181,10 @@ export default function ShopAdminPage() {
   }, [items, categoryOrder]);
 
   const visible = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     return sellable.filter((i) => {
       if (category && i.category !== category) return false;
-      if (q && !`${i.code} ${i.name}`.toLowerCase().includes(q)) return false;
+      if (q && !foldText(`${i.code} ${i.name}`).includes(q)) return false;
       if (filter === 'online') return !i.hidden;
       if (filter === 'instock') return !i.hidden && i.available > 0;
       if (filter === 'soldout') return !i.hidden && i.available <= 0;

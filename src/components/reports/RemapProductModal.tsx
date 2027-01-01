@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { fieldCls, btnPrimary, btnSecondary, Icon } from '@/components/shared/ui';
 import { safeHeaderValue, ceilMoney } from '@/lib/utils';
@@ -97,7 +98,7 @@ export default function RemapProductModal({ orphanName, orphanQty, orphanUnit, o
     const q = normalizeProductName(search);
     if (!q) return [];
     return products
-      .filter((p) => normalizeProductName(p.Name).includes(q) || (p.Code || '').toLowerCase().includes(search.trim().toLowerCase()))
+      .filter((p) => normalizeProductName(p.Name).includes(q) || foldText(p.Code).includes(foldText(search.trim())))
       .slice(0, 8);
   }, [products, search]);
 

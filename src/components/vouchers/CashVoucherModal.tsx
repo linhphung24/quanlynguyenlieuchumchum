@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import SuggestInput from '@/components/shared/SuggestInput';
 import { CashVoucher, CashVoucherDetail, Supplier } from '@/types';
 import { toVietnameseWords } from '@/lib/amountInWords';
 import { safeHeaderValue, toLocalDateStr } from '@/lib/utils';
@@ -170,6 +171,7 @@ export default function CashVoucherModal({
     }
   };
 
+  const supplierOptions = useMemo(() => suppliers.map((s) => ({ value: s.Name, hint: s.Phone ? `SĐT: ${s.Phone}` : undefined })), [suppliers]);
   const totalAmount = useMemo(() => {
     return details.reduce((sum, d) => sum + Number(d.Amount || 0), 0);
   }, [details]);
@@ -342,21 +344,13 @@ export default function CashVoucherModal({
 
           <div className="col-span-2">
             <label className={labelCls}>{isThu ? 'Đối tượng nộp tiền' : 'Nhà cung cấp / đối tượng nhận tiền'}</label>
-            <input
-              list="voucher-suppliers-datalist"
-              type="text"
+            <SuggestInput
+              options={supplierOptions}
               value={partner}
-              onChange={(e) => setPartner(e.target.value)}
+              onChange={setPartner}
               placeholder="Chọn nhà cung cấp hoặc gõ tên"
               className={fieldCls}
             />
-            <datalist id="voucher-suppliers-datalist">
-              {suppliers.map((s) => (
-                <option key={s.Id} value={s.Name}>
-                  {s.Phone ? `SĐT: ${s.Phone}` : ''}
-                </option>
-              ))}
-            </datalist>
             {currentDebt !== null && (
               <p className="mt-1 text-xs text-slate-600">
                 {currentDebt < 0 ? 'Đang trả dư' : 'Đang nợ'} <b className="tabular-nums text-[#1a0f07]">{fmtMoney(Math.abs(currentDebt))} ₫</b>

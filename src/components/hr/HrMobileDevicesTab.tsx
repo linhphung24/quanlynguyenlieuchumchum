@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import {
@@ -57,7 +58,6 @@ const fmtDT = (s: string | null) => {
   const d = new Date(s);
   return `${fmtDate(d.toISOString())} ${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
 };
-const strip = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
 
 export function HrMobileDevicesTab({ canEdit }: { canEdit: boolean }) {
   const { toast } = useApp();
@@ -92,9 +92,9 @@ export function HrMobileDevicesTab({ canEdit }: { canEdit: boolean }) {
   }, [list]);
 
   const rows = useMemo(() => {
-    const k = strip(q.trim());
+    const k = foldText(q.trim());
     return (list || []).filter(
-      (d) => (filter === 'all' || d.Status === filter) && (!k || strip(`${d.UserName} ${d.DeviceName} ${d.DeviceId}`).includes(k)),
+      (d) => (filter === 'all' || d.Status === filter) && (!k || foldText(`${d.UserName} ${d.DeviceName} ${d.DeviceId}`).includes(k)),
     );
   }, [list, filter, q]);
 

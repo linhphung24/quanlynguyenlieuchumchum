@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { matchText } from '@/lib/searchText'
 
 interface TextPickerProps {
   value: string
@@ -15,7 +16,7 @@ export default function TextPicker({ value, onChange, suggestions, placeholder =
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const filtered = value
-    ? suggestions.filter(s => s.toLowerCase().includes(value.toLowerCase())).slice(0, 20)
+    ? suggestions.filter(s => matchText(value, s)).slice(0, 20)
     : suggestions.slice(0, 20)
 
   const handleFocus = () => {

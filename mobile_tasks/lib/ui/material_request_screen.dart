@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../config.dart';
+import '../fold.dart';
 import '../models.dart';
 import '../session.dart';
-import 'product_picker.dart' show foldVi;
 import 'widgets.dart';
 
 /// Nguyên liệu trong danh mục kho (GET /api/production/materials).

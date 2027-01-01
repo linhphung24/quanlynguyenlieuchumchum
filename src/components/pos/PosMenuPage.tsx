@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { foldText } from '@/lib/searchText';
+import SuggestInput from '@/components/shared/SuggestInput';
 import { PosMenuItem, PosMenuItemRecipe, Product, Recipe } from '@/types';
 import { fmtPrice, fmtNum, parseDecimal } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
@@ -147,14 +149,20 @@ export default function PosMenuPage() {
       .catch((e) => console.error(e));
   }, [loadMenu]);
 
+  const warehouseOptions = useMemo(
+    () => warehouseProducts.map((p) => ({ value: p.Name, hint: `${p.Code || ''} - ${p.Unit || ''} - Giá: ${fmtPrice(p.CostPrice)}` })),
+    [warehouseProducts]
+  );
+
   // Filtered menu items
   const filteredItems = useMemo(() => {
+    const q = foldText(search.trim());
     return items.filter((item) => {
       const matchCat = selectedCategory === 'Tất cả' || item.Category === selectedCategory;
       const matchSearch =
-        !search ||
-        item.Name.toLowerCase().includes(search.toLowerCase()) ||
-        item.Code.toLowerCase().includes(search.toLowerCase());
+        !q ||
+        foldText(item.Name).includes(q) ||
+        foldText(item.Code).includes(q);
       const hasRecipe = (item.RecipeCount || 0) > 0;
       const matchRecipe =
         recipeFilter === 'all' ||
@@ -868,33 +876,23 @@ export default function PosMenuPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <div>
                     <label className={labelCls}>Nhóm món</label>
-                    <input
-                      list="category-suggestions"
+                    <SuggestInput
+                      options={categories}
                       value={formCategory}
-                      onChange={(e) => setFormCategory(e.target.value)}
+                      onChange={setFormCategory}
                       placeholder="Chọn hoặc nhập nhóm..."
                       className={fieldCls}
                     />
-                    <datalist id="category-suggestions">
-                      {categories.map((c) => (
-                        <option key={c} value={c} />
-                      ))}
-                    </datalist>
                   </div>
                   <div>
                     <label className={labelCls}>Đơn vị tính</label>
-                    <input
-                      list="unit-suggestions"
+                    <SuggestInput
+                      options={COMMON_UNITS}
                       value={formUnit}
-                      onChange={(e) => setFormUnit(e.target.value)}
+                      onChange={setFormUnit}
                       placeholder="ly, cái, ổ..."
                       className={fieldCls}
                     />
-                    <datalist id="unit-suggestions">
-                      {COMMON_UNITS.map((u) => (
-                        <option key={u} value={u} />
-                      ))}
-                    </datalist>
                   </div>
                   <div>
                     <label className={labelCls}>
@@ -1010,20 +1008,13 @@ export default function PosMenuPage() {
                           return (
                             <tr key={idx}>
                               <td className="px-3 py-1.5">
-                                <input
-                                  list={`warehouse-prod-list-${idx}`}
+                                <SuggestInput
+                                  options={warehouseOptions}
                                   value={r.ProductName}
-                                  onChange={(e) => handleRecipeProductChange(idx, e.target.value)}
+                                  onChange={(v) => handleRecipeProductChange(idx, v)}
                                   placeholder="Gõ tìm nguyên liệu kho..."
                                   className={fieldCls}
                                 />
-                                <datalist id={`warehouse-prod-list-${idx}`}>
-                                  {warehouseProducts.map((p) => (
-                                    <option key={p.Id} value={p.Name}>
-                                      {p.Code} - {p.Unit} - Giá: {fmtPrice(p.CostPrice)}
-                                    </option>
-                                  ))}
-                                </datalist>
                               </td>
                               <td className="px-3 py-1.5 text-right">
                                 <DecimalInput

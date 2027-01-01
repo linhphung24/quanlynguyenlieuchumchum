@@ -4,6 +4,7 @@ import '../../config.dart';
 
 import 'package:intl/intl.dart';
 
+import '../../fold.dart';
 import '../../session.dart';
 import '../sales/sales_format.dart';
 import 'hr_common.dart';
@@ -749,9 +750,8 @@ class _CompanyViewState extends State<_CompanyView> with AutomaticKeepAliveClien
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final q = _q.toLowerCase();
-    bool match(Map<String, dynamic> r) =>
-        q.isEmpty || '${r['Name']} ${r['Department'] ?? ''}'.toLowerCase().contains(q);
+    final q = foldVi(_q.trim());
+    bool match(Map<String, dynamic> r) => q.isEmpty || foldVi('${r['Name']} ${r['Department'] ?? ''}').contains(q);
     return Column(
       children: [
         Container(

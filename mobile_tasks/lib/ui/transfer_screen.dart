@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../config.dart';
+import '../fold.dart';
 import '../models.dart';
 import '../session.dart';
-import 'product_picker.dart' show foldVi;
 import 'widgets.dart';
 
 /// Món Menu bán kèm tồn kho thành phẩm tại kho đi (GET /api/production/menu-items?stockOf=).

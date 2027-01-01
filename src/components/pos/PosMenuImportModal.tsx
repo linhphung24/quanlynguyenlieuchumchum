@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
+import { foldText } from '@/lib/searchText';
 import * as XLSX from 'xlsx';
 import { fmtPrice } from '@/lib/utils';
 import { useApp } from '@/contexts/AppContext';
@@ -346,11 +347,11 @@ export default function PosMenuImportModal({
   // Preview filtering
   const filteredRows = parsedRows.filter((r) => {
     if (!searchPreview) return true;
-    const q = searchPreview.toLowerCase();
+    const q = foldText(searchPreview.trim());
     return (
-      r.name.toLowerCase().includes(q) ||
-      r.code.toLowerCase().includes(q) ||
-      r.category.toLowerCase().includes(q)
+      foldText(r.name).includes(q) ||
+      foldText(r.code).includes(q) ||
+      foldText(r.category).includes(q)
     );
   });
 

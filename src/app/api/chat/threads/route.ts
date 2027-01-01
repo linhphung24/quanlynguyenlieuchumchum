@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { AI_LIKE } from '@/lib/searchText';
 import { executeQuery, sql } from '@/lib/db';
 import { accessSql, getChatAccess } from '@/lib/chat/access';
 
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
     }
     const search = (sp.get('search') || '').trim();
     if (search) {
-      where.push('(c.DisplayName LIKE @S OR c.Phone LIKE @S OR cu.Name LIKE @S OR cu.Phone LIKE @S OR t.LastMessage LIKE @S)');
+      where.push(`(c.DisplayName ${AI_LIKE} @S OR c.Phone ${AI_LIKE} @S OR cu.Name ${AI_LIKE} @S OR cu.Phone ${AI_LIKE} @S OR t.LastMessage ${AI_LIKE} @S)`);
       params.S = { type: sql.NVarChar(120), value: `%${search}%` };
     }
 

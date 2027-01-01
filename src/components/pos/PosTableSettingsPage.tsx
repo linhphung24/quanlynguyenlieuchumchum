@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { foldText } from '@/lib/searchText';
 import { PosFloor, PosTable } from '@/types';
 import { useApp } from '@/contexts/AppContext';
 import {
@@ -159,10 +160,10 @@ export default function PosTableSettingsPage() {
 
       // Search term
       if (searchTerm.trim()) {
-        const q = searchTerm.toLowerCase().trim();
-        const matchName = t.Name.toLowerCase().includes(q);
-        const matchCode = t.Code.toLowerCase().includes(q);
-        const matchFloor = (t.FloorName || '').toLowerCase().includes(q);
+        const q = foldText(searchTerm.trim());
+        const matchName = foldText(t.Name).includes(q);
+        const matchCode = foldText(t.Code).includes(q);
+        const matchFloor = foldText(t.FloorName).includes(q);
         if (!matchName && !matchCode && !matchFloor) return false;
       }
 

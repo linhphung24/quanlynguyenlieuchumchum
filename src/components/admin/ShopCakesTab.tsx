@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import {
@@ -145,11 +146,11 @@ export default function ShopCakesTab({ canEdit, defaultLeadDays }: { canEdit: bo
   const catName = useMemo(() => new Map((cats || []).map((c) => [c.Id, c.Name])), [cats]);
   const uncatCount = designs.filter((d) => d.CategoryId == null).length;
   const visible = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     return designs.filter((d) => {
       if (catId === UNCAT && d.CategoryId != null) return false;
       if (catId != null && catId !== UNCAT && d.CategoryId !== catId) return false;
-      return !q || `${d.Code || ''} ${d.Name}`.toLowerCase().includes(q);
+      return !q || foldText(`${d.Code || ''} ${d.Name}`).includes(q);
     });
   }, [designs, catId, search]);
 

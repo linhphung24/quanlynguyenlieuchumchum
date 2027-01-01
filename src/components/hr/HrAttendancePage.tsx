@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import {
@@ -42,7 +43,6 @@ interface BoardRow {
   Today: AttendanceDay | null;
 }
 
-const stripVn = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
 
 function methodText(p: Punch) {
   if (p.Method === 'gps') return `GPS${p.DistanceM !== null ? ` · ${p.DistanceM} m` : ''}`;
@@ -103,23 +103,23 @@ export default function HrAttendancePage() {
     if (view === 'log') loadLog();
   }, [view, loadLog]);
 
-  const s = stripVn(q.trim());
+  const s = foldText(q.trim());
   const boardRows = useMemo(
     () =>
       (board || []).filter((r) => {
         if (boardFilter === 'on' && !r.OnShift) return false;
         if (boardFilter === 'late' && !(r.Today?.LateMinutes ?? 0)) return false;
         if (boardFilter === 'none' && r.Today) return false;
-        return !s || stripVn(`${r.Name} ${r.Department}`).includes(s);
+        return !s || foldText(`${r.Name} ${r.Department}`).includes(s);
       }),
     [board, boardFilter, s],
   );
-  const punches = useMemo(() => (log?.punches || []).filter((p) => !s || stripVn(p.UserName).includes(s)), [log, s]);
+  const punches = useMemo(() => (log?.punches || []).filter((p) => !s || foldText(p.UserName).includes(s)), [log, s]);
 
   const exportExcel = async () => {
     if (!log) return;
     const company = await fetchCompanyLines();
-    const days = log.days.filter((d) => !s || stripVn(d.UserName).includes(s));
+    const days = log.days.filter((d) => !s || foldText(d.UserName).includes(s));
     const sum = buildReportSheet({
       title: 'TỔNG HỢP CHẤM CÔNG THEO NGÀY',
       infoLines: [...company, `Từ ${fmtDate(from)} đến ${fmtDate(to)}`],

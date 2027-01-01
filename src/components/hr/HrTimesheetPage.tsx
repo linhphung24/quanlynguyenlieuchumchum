@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { Badge, Icon, Kpi, KpiGrid, Modal, SearchInput, Spinner, btnPrimary, pageCls, toolbarCls, inputCls } from '@/components/shared/ui';
@@ -33,7 +34,6 @@ interface Timesheet {
   rows: TsRow[];
 }
 
-const stripVn = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
 
 const n2 = (n: number) => (Math.round(n * 100) / 100).toLocaleString('vi-VN');
 
@@ -170,14 +170,14 @@ export default function HrTimesheetPage() {
     load();
   }, [load]);
 
-  const s = stripVn(q.trim());
+  const s = foldText(q.trim());
   const rows = useMemo(
     () =>
       (ts?.rows || []).filter((r) => {
         if (filter === 'late' && !(r.totals.lateCount + r.totals.earlyCount)) return false;
         if (filter === 'absent' && !r.totals.absent) return false;
         if (filter === 'missing' && !r.totals.missingOut) return false;
-        return !s || stripVn(`${r.Name} ${r.Department} ${r.EmployeeCode}`).includes(s);
+        return !s || foldText(`${r.Name} ${r.Department} ${r.EmployeeCode}`).includes(s);
       }),
     [ts, filter, s],
   );

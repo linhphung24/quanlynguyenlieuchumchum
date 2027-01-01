@@ -1,4 +1,5 @@
 import { executeQuery, executeNonQuery, executeScalar, sql } from '@/lib/db';
+import { AI_LIKE } from '@/lib/searchText';
 import { Invoice, InvoiceDetail } from '@/types';
 import { logAudit } from '@/lib/audit';
 import { rebuildAllFifoBatches } from './fifoBatchService';
@@ -44,9 +45,9 @@ export async function getAllInvoices(
 
   if (hasKeyword) {
     queryText += ` AND (
-      i.Code LIKE @Keyword OR 
-      i.Partner LIKE @Keyword OR 
-      EXISTS (SELECT 1 FROM InvoiceDetails d LEFT JOIN Products p ON d.ProductId = p.Id WHERE d.InvoiceId = i.Id AND (d.ProductName LIKE @Keyword OR p.Code LIKE @Keyword))
+      i.Code ${AI_LIKE} @Keyword OR 
+      i.Partner ${AI_LIKE} @Keyword OR 
+      EXISTS (SELECT 1 FROM InvoiceDetails d LEFT JOIN Products p ON d.ProductId = p.Id WHERE d.InvoiceId = i.Id AND (d.ProductName ${AI_LIKE} @Keyword OR p.Code ${AI_LIKE} @Keyword))
     )`;
     params.Keyword = { type: sql.NVarChar(255), value: `%${keyword.trim()}%` };
   }

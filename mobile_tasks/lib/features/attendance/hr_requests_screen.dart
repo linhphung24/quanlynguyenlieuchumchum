@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../api.dart';
+import '../../fold.dart';
 import '../../session.dart';
 import '../../ui/widgets.dart';
 import '../sales/sales_format.dart';
@@ -378,14 +379,12 @@ class _RequestListState extends State<_RequestList> with AutomaticKeepAliveClien
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final q = _search.text.trim().toLowerCase().replaceAll('#', '');
+    final q = foldVi(_search.text.trim()).replaceAll('#', '');
     final rows = (_list ?? const <Map<String, dynamic>>[])
         .where((r) => _type.isEmpty || r['Type'] == _type)
         .where(
           (r) =>
-              q.isEmpty ||
-              '${r['Id']}' == q ||
-              '${r['UserName']} ${r['TypeLabel']} ${r['Reason']}'.toLowerCase().contains(q),
+              q.isEmpty || '${r['Id']}' == q || foldVi('${r['UserName']} ${r['TypeLabel']} ${r['Reason']}').contains(q),
         )
         .toList();
     final b = (widget.meta['balance'] as Map?)?.cast<String, dynamic>();
@@ -1397,11 +1396,10 @@ class _EmployeePickerScreenState extends State<_EmployeePickerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final q = _q.toLowerCase();
+    final q = foldVi(_q.trim());
     final rows = (_list ?? const <Map<String, dynamic>>[])
         .where(
-          (e) =>
-              q.isEmpty || '${e['Name']} ${e['Department'] ?? ''} ${e['EmployeeCode'] ?? ''}'.toLowerCase().contains(q),
+          (e) => q.isEmpty || foldVi('${e['Name']} ${e['Department'] ?? ''} ${e['EmployeeCode'] ?? ''}').contains(q),
         )
         .toList();
     return Scaffold(

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { Badge, Icon, SearchInput, Spinner, btnIcon, btnPrimary, btnSecondary, inputCls, pageCls, toolbarCls } from '@/components/shared/ui';
@@ -111,12 +112,12 @@ export default function ProductionBoardPage() {
   }, [api]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     if (!q) return tasks;
     return tasks.filter((t) =>
       [t.Code, t.Title, t.CustomerName, t.Phone, t.OrderCode, t.AssignedTo, ...(t.Helpers || []), t.WorkflowName, ...t.Items.map((i) => i.name)]
         .filter(Boolean)
-        .some((s) => String(s).toLowerCase().includes(q))
+        .some((s) => foldText(String(s)).includes(q))
     );
   }, [tasks, search]);
 

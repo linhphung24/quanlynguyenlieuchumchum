@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { toLocalDateStr, ceilMoney } from '@/lib/utils';
 import * as XLSX from 'xlsx';
@@ -111,11 +112,11 @@ export default function StockReconcileReportPage() {
   }, [rows]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     return rows.filter(
       (r) =>
         (filter === 'all' || (filter === 'any' ? hasRealIssue(r) : r.Issues.includes(filter))) &&
-        (!q || r.Name.toLowerCase().includes(q) || (r.Code || '').toLowerCase().includes(q))
+        (!q || foldText(r.Name).includes(q) || foldText(r.Code).includes(q))
     );
   }, [rows, filter, search]);
 

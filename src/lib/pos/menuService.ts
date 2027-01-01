@@ -1,4 +1,5 @@
 import { executeQuery, executeNonQuery, executeScalar, sql } from '@/lib/db';
+import { AI_LIKE } from '@/lib/searchText';
 import { PosMenuItem, PosMenuItemRecipe } from '@/types';
 import { logAudit } from '@/lib/audit';
 
@@ -32,7 +33,7 @@ export async function getAllMenuItems(
   }
 
   if (search.trim()) {
-    queryText += ` AND (m.Name LIKE @Search OR m.Code LIKE @Search OR m.Barcode LIKE @Search)`;
+    queryText += ` AND (m.Name ${AI_LIKE} @Search OR m.Code ${AI_LIKE} @Search OR m.Barcode ${AI_LIKE} @Search)`;
     params.Search = { type: sql.NVarChar(255), value: `%${search.trim()}%` };
   }
 

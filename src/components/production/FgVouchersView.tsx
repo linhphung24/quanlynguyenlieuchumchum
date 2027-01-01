@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { foldText } from '@/lib/searchText';
 import { useApp } from '@/contexts/AppContext';
 import { useChatApi } from '@/components/chat/chatClient';
 import { toLocalDateStr } from '@/lib/utils';
@@ -193,11 +194,11 @@ export default function FgVouchersView() {
   }, [load]);
 
   const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = foldText(search.trim());
     return list.filter(
       (v) =>
         (showCancelled || v.Status === 'active') &&
-        (!q || `${v.Code} ${v.TaskCode} ${v.OrderCode || ''} ${v.Receiver} ${v.Lines.map((l) => l.name).join(' ')}`.toLowerCase().includes(q))
+        (!q || foldText(`${v.Code} ${v.TaskCode} ${v.OrderCode || ''} ${v.Receiver} ${v.Lines.map((l) => l.name).join(' ')}`).includes(q))
     );
   }, [list, search, showCancelled]);
 

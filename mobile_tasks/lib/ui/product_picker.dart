@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../config.dart';
+import '../fold.dart';
 import '../models.dart';
 import '../session.dart';
 
@@ -30,19 +31,6 @@ Future<List<MenuItem>> loadMenuItems(ApiClient api, {bool force = false}) async 
       .toList();
   _cacheAt = DateTime.now();
   return _cache!;
-}
-
-/// Bỏ dấu tiếng Việt để tìm "banh bong lan" ra "Bánh bông lan".
-String foldVi(String s) {
-  const from = 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ';
-  const to = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
-  final lower = s.toLowerCase();
-  final b = StringBuffer();
-  for (final ch in lower.split('')) {
-    final i = from.indexOf(ch);
-    b.write(i >= 0 ? to[i] : ch);
-  }
-  return b.toString();
 }
 
 /// Mở bảng chọn sản phẩm. Trả món được chọn (null = huỷ).

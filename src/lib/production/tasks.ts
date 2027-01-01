@@ -20,6 +20,7 @@
  * Hình thức nhận: bánh đặt lấy từ đơn chat (pickup|delivery), việc tạo tay lưu cột Fulfillment. Ảnh lưu cùng chỗ tệp chat (lib/chat/files) để có URL công khai gửi Zalo.
  */
 import { executeQuery, executeScalar, executeNonQuery, sql } from '@/lib/db';
+import { AI_LIKE } from '@/lib/searchText';
 import { normalizeProductName } from '@/lib/productMatch';
 import { logAudit } from '@/lib/audit';
 import { emitChat } from '@/lib/chat/bus';
@@ -613,9 +614,9 @@ export async function listTasks(f: ListTaskFilter = {}) {
   }
   const q = String(f.q || '').trim().slice(0, 100);
   if (q) {
-    // Không phân biệt hoa thường / dấu (Vietnamese_CI_AI); thoát ký tự đặc biệt của LIKE
+    // Không phân biệt hoa thường / dấu; thoát ký tự đặc biệt của LIKE
     const like = `%${q.replace(/[\[\]%_]/g, (c) => `[${c}]`)}%`;
-    const ci = 'COLLATE Vietnamese_CI_AI LIKE @Q';
+    const ci = `${AI_LIKE} @Q`;
     const cols = ['t.Title', 't.Detail', 't.Code', 't.Items', 't.PartnerName', 't.PartnerPhone',
       'o.OrderCode', 'o.CustomerName', 'o.Phone', 'o.CakeMessage', 'o.Note', 'o.Items'];
     const conds = cols.map((c) => `${c} ${ci}`);

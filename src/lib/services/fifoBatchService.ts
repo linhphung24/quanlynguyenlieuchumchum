@@ -1,4 +1,5 @@
 import { executeQuery, getDbPool, sql } from '@/lib/db';
+import { AI_LIKE } from '@/lib/searchText';
 import { Batch } from '@/types';
 
 // ─── Tính lại toàn bộ lô FIFO ─────────────────────────────────────────────────
@@ -357,7 +358,7 @@ export async function getAllBatches(
     SELECT b.*, p.Code as ProductCode
     FROM Batches b
     LEFT JOIN Products p ON b.ProductId = p.Id
-    WHERE (b.ProductName LIKE @Search OR b.InvoiceCode LIKE @Search OR p.Code LIKE @Search)
+    WHERE (b.ProductName ${AI_LIKE} @Search OR b.InvoiceCode ${AI_LIKE} @Search OR p.Code ${AI_LIKE} @Search)
   `;
 
   if (statusFilter === 'active') {

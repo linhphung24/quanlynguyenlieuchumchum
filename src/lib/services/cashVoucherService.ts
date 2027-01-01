@@ -1,4 +1,5 @@
 import { executeQuery, executeNonQuery, executeScalar, sql } from '@/lib/db';
+import { AI_LIKE } from '@/lib/searchText';
 import {
   CashVoucher,
   CashVoucherDetail,
@@ -57,10 +58,10 @@ export async function getVouchers(
 
   if (hasKeyword) {
     queryText += ` AND (
-      Code LIKE @Keyword OR
-      Partner LIKE @Keyword OR
-      Reason LIKE @Keyword OR
-      Receiver LIKE @Keyword
+      Code ${AI_LIKE} @Keyword OR
+      Partner ${AI_LIKE} @Keyword OR
+      Reason ${AI_LIKE} @Keyword OR
+      Receiver ${AI_LIKE} @Keyword
     )`;
     params.Keyword = { type: sql.NVarChar(255), value: `%${keyword.trim()}%` };
   }
@@ -483,10 +484,10 @@ export async function getCashReport(
 
   if (keyword.trim()) {
     query += ` AND (
-      Code LIKE @Keyword OR 
-      Partner LIKE @Keyword OR 
-      Receiver LIKE @Keyword OR 
-      Reason LIKE @Keyword
+      Code ${AI_LIKE} @Keyword OR 
+      Partner ${AI_LIKE} @Keyword OR 
+      Receiver ${AI_LIKE} @Keyword OR 
+      Reason ${AI_LIKE} @Keyword
     )`;
     params.Keyword = { type: sql.NVarChar(255), value: `%${keyword.trim()}%` };
   }
